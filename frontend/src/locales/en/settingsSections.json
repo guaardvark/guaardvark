@@ -101,7 +101,7 @@
   },
   "tips": {
     "label": "Tips",
-    "help": "A short “Did you know” card at the bottom left of the Home page, at most one per visit, about something the interface can do. Saved in this browser.",
+    "help": "A short “Did you know” line at the bottom of the Home page, at most one per visit, about something the interface can do. Saved in this browser.",
     "chip": "Did you know tips"
   },
   "ollama": {

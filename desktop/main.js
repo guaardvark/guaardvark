@@ -415,7 +415,7 @@ async function changeMemory() {
     message: turnOn ? `Let Guaardvark use up to ${mem.recommendedGB} GB of memory?` : `Go back to Windows' own memory limit for Linux (${mem.defaultGB} GB)?`,
     detail: [
       turnOn
-        ? `Windows gives its Linux layer half of this PC's ${mem.totalGB} GB unless told otherwise. Image and video models often need more; this leaves 8 GB for Windows.`
+        ? `Windows gives its Linux layer half of this PC's ${mem.totalGB} GB unless told otherwise. Image and video models often need more; this leaves about ${mem.windowsGB} GB for Windows while Guaardvark uses all of it.`
         : 'Large image and video models may no longer fit.',
       'The setting covers every Linux system on this PC, not only Guaardvark.',
       'The change takes effect when the Linux layer restarts. Restarting it now stops every Linux system that is running on this PC, Guaardvark included; Guaardvark starts again straight away.',
@@ -635,7 +635,7 @@ function describePlan(plan = {}) {
   const warnings = [];
   const gpu = plan.gpu;
   if (gpu && gpu.status === 'none') {
-    warnings.push('No NVIDIA graphics card was found. On Windows, Guaardvark needs an NVIDIA card to make pictures and video. Chat still works, on the processor.');
+    warnings.push('No NVIDIA graphics card was found. On Windows, Guaardvark needs one to make video. Chat works on the processor, and so do the smaller picture models, slowly: minutes for each picture.');
   } else if (gpu && gpu.status === 'old-driver') {
     warnings.push(`Your NVIDIA driver is version ${gpu.driver}. Update your NVIDIA driver to ${gpu.minDriver} or newer (nvidia.com/drivers), then run Guaardvark again. If you continue now, setup also downloads a version of PyTorch that works with this driver.`);
   }

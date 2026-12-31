@@ -136,9 +136,49 @@ def model_family(model: str | None) -> str:
     return "sd"
 
 
+def fit_auto_canvas(model: str, width: int | None, height: int | None) -> tuple[int | None, int | None]:
+    """The canvas an Auto still renders at on ``model``: the one asked for, or,
+    when it is more than the model can hold, the same shape at the model's own
+    size. Held to the model's limit instead, an SD 1.5 model asked for 1024x1024
+    rendered 768x768, half again its trained side, and drew the subject several
+    times over (Realistic Vision, 2026-12-31)."""
+    if not width or not height:
+        return width, height
+    from backend.services.image_render_limits import limits_for
+    lim = limits_for(model)
+    w, h = int(width), int(height)
+    if max(w, h) <= int(lim["max_side"]) and w * h <= int(lim["max_pixel_area"]):
+        return width, height
+    own = resolve_stills_defaults(model)
+    scale = (own["width"] * own["height"] / float(w * h)) ** 0.5
+    grid = int(lim.get("dimension_alignment") or 16)
+    floor = int(lim.get("min_side") or 256)
+    return tuple(max(floor, round(side * scale / grid) * grid) for side in (w, h))
+
+
+def drop_untyped(basis: str, model: str, *, width, height, steps, steps_explicit, guidance) -> dict[str, Any]:
+    """Sampling that was filled in for ``basis``, for a prompt Auto sends to
+    ``model``: what is still ``basis``'s own starting value, or outside what
+    ``model`` works at, goes back to None so ``model``'s own takes its place.
+    Everything else was somebody's choice and stands."""
+    from backend.services.image_render_limits import envelope_cfg, envelope_steps
+    was = resolve_stills_defaults(basis)
+    if width is not None and height is not None and (int(width), int(height)) == (was["width"], was["height"]):
+        width = height = None
+    if steps is not None and not steps_explicit and (
+            int(steps) == was["steps"] or envelope_steps(model, steps) != int(steps)):
+        steps = None
+    if guidance is not None and (abs(float(guidance) - was["guidance"]) < 1e-6
+                                 or abs(envelope_cfg(model, guidance) - float(guidance)) > 1e-6):
+        guidance = None
+    return {"width": width, "height": height, "steps": steps, "guidance": guidance}
+
+
 def resolve_stills_defaults(
     model: str | None = "auto",
     *,
+    prompt: str | None = None,
+    basis: str | None = None,
     width: int | None = None,
     height: int | None = None,
     steps: int | None = None,
@@ -152,7 +192,26 @@ def resolve_stills_defaults(
     True and the value is the classic 512/20/7.5 placeholder (then family wins
     for modern families). ``steps_explicit`` preserves typed steps, including
     legacy markers, and bypasses the floor.
+
+    With ``prompt`` ("" for a neutral one), Auto starts from the model that
+    renders it on this machine, not from the product's default family. ``basis``
+    is the model the given values were filled in for: None is the product's
+    default model, whose values a saved batch or an older client sends without
+    saying so, and "" takes the values as chosen for the model that renders.
     """
+    asked = (model or "auto").strip() or "auto"
+    if prompt is not None and asked.lower() == "auto":
+        from backend.services.stills_pipeline import auto_render_model
+        pick = auto_render_model(prompt)
+        if pick:
+            from backend.services.media_model_registry import DEFAULT_STILLS_MODEL
+            model = pick
+            basis = DEFAULT_STILLS_MODEL if basis is None else basis
+            if basis and model_family(basis) != model_family(pick):
+                kept = drop_untyped(basis, pick, width=width, height=height, steps=steps,
+                                    steps_explicit=steps_explicit, guidance=guidance)
+                width, height, steps, guidance = (kept[k] for k in ("width", "height", "steps", "guidance"))
+            width, height = fit_auto_canvas(pick, width, height)
     family = model_family(model)
     base = dict(_FAMILY_DEFAULTS.get(family) or _FAMILY_DEFAULTS["sd"])
     from backend.services.image_render_limits import defaults_for, strict_limits_enabled
@@ -216,9 +275,8 @@ def resolve_stills_defaults(
         notice = f"{label} needs at least {floor} steps; raised {resolved_steps} to {floor}."
         resolved_steps = floor
 
-    resolved_model = (model or "auto").strip() or "auto"
     return {
-        "model": resolved_model,
+        "model": asked,
         "family": family,
         "width": _pick_size(width, "width"),
         "height": _pick_size(height, "height"),

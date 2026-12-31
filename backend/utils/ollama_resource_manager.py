@@ -1285,6 +1285,13 @@ def load_in_flight(model_name: str, num_ctx: Optional[int]) -> Iterator[None]:
                 _loads_in_flight.pop(key, None)
 
 
+def loading_model() -> Optional[str]:
+    """A model this process is loading right now, else None. Until the load ends
+    /api/ps does not list it, so nothing can unload it to make room."""
+    with _loads_lock:
+        return next(iter(_loads_in_flight), None)
+
+
 def _window_in_flight(model_name: str) -> int:
     """The window of a load of ``model_name`` this process has under way, else 0."""
     key = _full_model_name(model_name) if model_name else ""

@@ -22,7 +22,8 @@ const FloatingChatFAB = () => {
       <Box
         sx={{
           position: "fixed",
-          bottom: 40,
+          // Above the tip row while one is showing (DidYouKnowTip).
+          bottom: "calc(40px + var(--tip-row-height, 0px))",
           right: 24,
           zIndex: 1400,
           "& .floating-chat-dismiss": { opacity: 0 },

@@ -405,8 +405,10 @@ def _ram_rows(monkeypatch, *, total_ram, wsl=False):
     (Z-Image 21, Krea 2 24, FLUX 16, SDXL 10, Realistic Vision 6)."""
     from backend.services import system_load_gate as slg
     from backend.services import user_image_models as uim
+    from backend.services.offline_image_generator import OfflineImageGenerator
 
     monkeypatch.setattr(slg, "total_ram_gb", lambda: total_ram)
+    monkeypatch.setattr(slg, "available_ram_gb", lambda: None)
     monkeypatch.setattr(slg, "running_under_wsl", lambda: wsl)
     monkeypatch.delenv("GUAARDVARK_RAM_HARD_MIN_GB", raising=False)
     gen = api.get_batch_image_generator().image_generator
@@ -428,12 +430,16 @@ def _ram_rows(monkeypatch, *, total_ram, wsl=False):
              "realistic-vision": 6.0}
     gen.model_ram_need_gb = needs.get
     gen.model_vram_need_mb = lambda key: {"zimage-turbo": 11000, "sd-xl": 8000}.get(key)
+    gen.model_needs_missing_card = lambda key: False
+    gen._model_family = lambda model: "zimage" if "Z-Image" in str(model) else "other"
+    gen.model_fits_ram = lambda key, total: OfflineImageGenerator.model_fits_ram(gen, key, total)
     monkeypatch.setattr(uim, "catalog_rows", lambda _g: [])
     monkeypatch.setattr(uim, "family_choices", lambda: [])
     return gen
 
 
 def test_list_sends_each_models_ram_and_vram_need_and_the_machine(client, monkeypatch):
+    from backend.services import system_load_gate as slg
     _ram_rows(monkeypatch, total_ram=15.0, wsl=True)
     data = client.get("/api/batch-image/models").get_json()["data"]
     rows = {m["id"]: m for m in data["models"]}
@@ -443,7 +449,10 @@ def test_list_sends_each_models_ram_and_vram_need_and_the_machine(client, monkey
     assert rows["zimage-turbo"]["fits_ram"] is False
     assert rows["flux-dev"]["fits_ram"] is False        # 16 + 1.5 > 15
     assert rows["sd-xl"]["fits_ram"] is True
-    assert data["machine"] == {"total_ram_gb": 15.0, "ram_floor_gb": 1.5, "wsl": True}
+    assert data["machine"] == {"total_ram_gb": 15.0, "ram_floor_gb": 1.5, "app_ram_gb": slg.APP_RAM_GB, "wsl": True,
+                               "app_memory_gb": None}
+    assert rows["sd-xl"]["wsl_memory_gb"] is None
+    assert rows["zimage-turbo"]["wsl_memory_gb"] == slg.wsl_memory_for_gb(21.0)
 
 
 def test_the_suggestion_moves_to_the_best_model_that_fits(client, monkeypatch):
@@ -461,10 +470,23 @@ def test_the_suggestion_is_unchanged_where_the_ram_is_there(client, monkeypatch)
     assert all(m["fits_ram"] for m in rows)
 
 
-def test_the_suggestion_stays_when_nothing_fits(client, monkeypatch):
-    _ram_rows(monkeypatch, total_ram=6.0)
+@pytest.mark.parametrize("total_ram", [6.0, 7.75])
+def test_when_nothing_fits_the_suggestion_is_the_model_that_needs_the_least(client, monkeypatch, total_ram):
+    # 7.75 GB is what Ubuntu sees on a 16 GB PC. The row stays marked as not fitting,
+    # and names the memory= that changes it.
+    _ram_rows(monkeypatch, total_ram=total_ram, wsl=True)
     rows = client.get("/api/batch-image/models").get_json()["data"]["models"]
-    assert [m["id"] for m in rows if m["recommended"]] == ["zimage-turbo"]
+    (row,) = [m for m in rows if m["recommended"]]
+    assert row["id"] == "realistic-vision"
+    assert row["fits_ram"] is False and row["wsl_memory_gb"] == 11
+
+
+def test_without_a_graphics_card_the_suggestion_is_one_the_processor_runs(client, monkeypatch):
+    gen = _ram_rows(monkeypatch, total_ram=64.0)
+    gen.model_needs_missing_card = lambda key: key in ("zimage-turbo", "krea2-turbo")
+    rows = {m["id"]: m for m in client.get("/api/batch-image/models").get_json()["data"]["models"]}
+    assert rows["zimage-turbo"]["needs_missing_card"] is True
+    assert [k for k, m in rows.items() if m["recommended"]] == ["sd-xl"]
 
 
 @pytest.mark.parametrize("availability, says", [
@@ -498,6 +520,44 @@ def test_dir_bytes_counts_dest_including_incomplete(tmp_path):
     (hub / "huge.incomplete").write_bytes(b"z" * 1_000_000)
     assert api._dir_bytes(dest) == 150
     assert api._dir_bytes(hub) == 1_000_000
+
+
+def test_dir_bytes_counts_a_hub_cache_file_once(tmp_path):
+    blobs, snap = tmp_path / "blobs", tmp_path / "snapshots" / "abc" / "unet"
+    blobs.mkdir()
+    snap.mkdir(parents=True)
+    (blobs / "4e08").write_bytes(b"x" * 4000)
+    (snap / "model.safetensors").symlink_to(blobs / "4e08")
+    assert api._dir_bytes(tmp_path) == 4000
+
+
+@pytest.mark.parametrize("fetched_first, ends", [(True, "completed"), (False, "failed")])
+def test_a_finished_download_may_take_long_to_load(client, monkeypatch, tmp_path, fetched_first, ends):
+    """Only a transfer without new bytes is stalled, not the load that follows it."""
+    img = api.get_batch_image_generator().image_generator
+    monkeypatch.setattr(api, "_DOWNLOAD_STALL_SECONDS", 0.5)
+    monkeypatch.setattr(api, "model_download_status", api._idle_image_download_status())
+    monkeypatch.setattr(api, "_persist_image_download_status", lambda: None)
+    monkeypatch.setattr(api, "_image_download_watch_dirs", lambda *_a: [tmp_path])
+    monkeypatch.setattr(api, "_snapshot_bytes_to_fetch", lambda *_a: 0)
+    monkeypatch.setattr(api, "_resolve_catalog_model", lambda _ref: ("realistic-vision", "SG161222/rv"))
+    monkeypatch.setattr(img, "commercial_block_reason", lambda _key: None, raising=False)
+    monkeypatch.setattr(img, "_is_model_downloaded", lambda _key: False, raising=False)
+    monkeypatch.setattr(api.na, "require", lambda *_a: None)
+
+    def install(_model, stop=None, fetched=None):
+        if fetched_first:
+            fetched.set()
+        time.sleep(3)
+        return (True, None) if fetched_first else (False, "gave up")
+
+    monkeypatch.setattr(img, "_download_model", install, raising=False)
+    assert client.post("/api/batch-image/models/download", json={"model_path": "realistic-vision"}).status_code == 200
+    deadline = time.time() + 10
+    while api.model_download_status["is_downloading"] and time.time() < deadline:
+        time.sleep(0.1)
+    assert api.model_download_status["status"] == ends
+    assert bool(api.model_download_status["error"]) is (ends == "failed")
 
 
 def test_bytes_fetched_counts_an_sd_transfer_once(tmp_path):

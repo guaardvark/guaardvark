@@ -248,8 +248,12 @@ function ImageSettingsCard({
       )}
 
       {installNeed && (
-        <Alert severity={installNeed.blocks ? 'warning' : 'info'} action={installButton} sx={{ borderRadius: 1, py: 0 }}>
-          {installNeed.blocks
+        <Alert severity={installNeed.blocks || installNeed.option.fitsRam === false ? 'warning' : 'info'} action={installButton} sx={{ borderRadius: 1, py: 0 }}>
+          {!installNeed.blocks && installNeed.option.fitsRam === false
+            ? installNeed.option.wslMemoryGb
+              ? t(installNeed.option.appMemoryGb >= installNeed.option.wslMemoryGb ? 'imagesBatch.install.noneFitsApp' : 'imagesBatch.install.noneFitsWsl', { model: installName, memory: installNeed.option.wslMemoryGb })
+              : t('imagesBatch.install.noneFits', { model: installName, ram: installNeed.option.ramGb })
+            : installNeed.blocks
             ? installSizeGb
               ? t('imagesBatch.install.notInstalledSized', { model: installName, size: installSizeGb })
               : t('imagesBatch.install.notInstalled', { model: installName })
