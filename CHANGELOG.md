@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **Crop on the Image Edit page.** Draw the area to keep, pick a shape such as 1:1, 4:5 or 16:9, or type an exact size in pixels. The crop is cut from the photo at its full size, needs no model, and is saved beside the original. Edit this result takes it straight into the next edit.
+- **Expand by percent.** Expand takes a percentage of the photo for each side, or for every side at once, as well as pixels. The new size and where the photo will sit show before anything runs. A size the editing model cannot fill is refused there with the reason, instead of coming back with its edges trimmed.
+- **Edited pictures show when outputs live in another folder.** With `GUAARDVARK_OUTPUT_DIR` set, pictures made in chat and on the Image Edit page were saved there but looked for in the default folder.
+
 ## 3.12.2 — Pick MOSS-Image and Ideogram 4 to train a character, and full-body cast pictures
 
 - **Train on MOSS-Image and Ideogram 4 from the Cast page.** Train LoRA on now also offers MOSS-Image and Ideogram 4. They arrived in 3.11 but were missing from that list, and could only be reached through the default in Settings. Both need Linux, an NVIDIA graphics card and a download of about 25 and 48 GB; a computer that cannot train on them, or whose card has too little memory, is told so before anything is downloaded.

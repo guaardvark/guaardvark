@@ -20,7 +20,8 @@ export const getCapabilities = async () => {
   return handleResponse(response);
 };
 
-// { url, name, width, height, consented, faces?, face_check_error? }
+// { url, name, width, height, full_width, full_height, consented, faces?, face_check_error? }.
+// width and height are the copy the models edit, full_* the photo as it was sent.
 export const uploadPhoto = async (file, { checkFaces = false } = {}) => {
   const formData = new FormData();
   formData.append("file", file);
@@ -47,6 +48,10 @@ export const photoInfo = (imageUrl, checkFaces = false) => postJson("/faces", { 
 
 // { mode, image, references, prompt, settings, adapters, mask, takes } -> { runs }: one queued run per take
 export const startRun = (payload) => postJson("/run", payload);
+
+// { image, settings: { x, y, width, height, shape } } in the full-size photo's pixels -> { runs }: the
+// finished crop. It is cut while the page waits, with no model.
+export const cropPhoto = (payload) => postJson("/crop", payload);
 
 // { runs }: newest first, each with what was asked (request) and what came out (result)
 export const listRuns = async () => {

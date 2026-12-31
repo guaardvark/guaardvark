@@ -1,10 +1,11 @@
 // frontend/src/pages/ImageEditPage.jsx
 // Image Edit: one place for every photo tool, with the mode chosen here rather
-// than guessed from a chat message. Four modes, each one backend tool:
+// than guessed from a chat message. Four modes that are each one backend tool, and a crop:
 //   New scene, same face -> generate_identity (PuLID-FLUX, up to three faces)
 //   Edit the photo       -> edit_image (Qwen-Image-Edit, FLUX Kontext, MOSS)
 //   Expand               -> outpaint_image
 //   Remove background    -> remove_background
+//   Crop                 -> /image-edit/crop, on the processor, from the photo as it was sent
 // LoRAs added in Manage Image Models stack on the first three, for the family
 // the editing model in use takes (capabilities name it per engine).
 // An edit can be kept to an area brushed over the photo, on the editing models
@@ -58,6 +59,9 @@ import { useSearchParams } from "react-router-dom";
 import ImageLightbox from "../components/images/ImageLightbox";
 import EditLoraPicker from "../components/images/EditLoraPicker";
 import MaskPainter from "../components/images/MaskPainter";
+import PhotoCropper, { CropSettings } from "../components/images/PhotoCropper";
+import ExpandSettings from "../components/images/ExpandSettings";
+import { CROP_SHAPES, expandPlan, startingCrop } from "../utils/imageEditOps";
 import { withTriggerWords } from "../utils/loraTriggerWords";
 import lazyWithReload from "../utils/lazyWithReload";
 import { guardedMediaSrc, isLocalAssetUrl } from "../utils/assetGuard";
@@ -66,6 +70,7 @@ import {
   cancelRun,
   checkFaces,
   clearRuns,
+  cropPhoto,
   deleteRun,
   getCapabilities,
   importRuns,
@@ -89,7 +94,9 @@ import GpuGateBanner from "../components/common/GpuGateBanner";
 
 const ImageModelsModal = lazyWithReload(() => import("../components/modals/ImageModelsModal"));
 
-const MODES = ["identity", "edit", "expand", "background"];
+const MODES = ["identity", "edit", "expand", "background", "crop"];
+// The modes that run no prompted model: no words, seed, takes or LoRAs.
+const PLAIN_MODES = ["background", "crop"];
 const FRAMING = ["faceToCamera", "mediumCloseUp", "threeQuarter", "lookingAtCamera"];
 const SIZES = ["portrait", "square", "landscape", "video", "fullhd", "vertical"];
 const MAX_SEED = 2 ** 32 - 1;
@@ -105,11 +112,6 @@ const CHECKERBOARD = {
   backgroundImage: "repeating-conic-gradient(rgba(128,128,128,0.35) 0% 25%, transparent 0% 50%)",
   backgroundSize: "16px 16px",
 };
-const EXPAND_PRESETS = {
-  presetAll: { left: 256, right: 256, top: 256, bottom: 256 },
-  presetWider: { left: 384, right: 384, top: 0, bottom: 0 },
-  presetTaller: { left: 0, right: 0, top: 384, bottom: 384 },
-};
 
 const randomSeed = () => Math.floor(Math.random() * MAX_SEED);
 
@@ -124,6 +126,8 @@ const resultOf = (run) => (run && run.status === "done" && run.result?.image_url
   loras: run.request?.loraNames || [],
   masked: Boolean(run.request?.mask),
   background: run.result.background || null,
+  width: run.result.width || null,
+  height: run.result.height || null,
   sources: run.sources || [],
   likeness: run.result.likeness || null,
 } : null);
@@ -420,7 +424,10 @@ const SETTING_DEFAULTS = {
   strength: 1.0,
   engine: "auto",
   editSteps: "",
-  pad: EXPAND_PRESETS.presetAll,
+  padUnit: "px",
+  pad: { left: 256, right: 256, top: 256, bottom: 256 },
+  padPercent: { left: 25, right: 25, top: 25, bottom: 25 },
+  cropShape: "free",
   identityEngine: "pulid",
   expandSteps: "",
   takes: 1,
@@ -449,7 +456,13 @@ const ImageEditPage = () => {
   const [newSeedEachRun, setNewSeedEachRun] = useState(true);
   const [engine, setEngine] = useState(opening.engine);
   const [editSteps, setEditSteps] = useState(opening.editSteps);
+  // Expand's four sides, kept apart for each unit so switching units loses neither.
+  const [padUnit, setPadUnit] = useState(opening.padUnit === "percent" ? "percent" : "px");
   const [pad, setPad] = useState({ ...SETTING_DEFAULTS.pad, ...opening.pad });
+  const [padPercent, setPadPercent] = useState({ ...SETTING_DEFAULTS.padPercent, ...opening.padPercent });
+  const [cropShape, setCropShape] = useState(opening.cropShape in CROP_SHAPES ? opening.cropShape : SETTING_DEFAULTS.cropShape);
+  // The area to keep, { photo, rect } in the full-size photo's pixels, for that photo only.
+  const [cropArea, setCropArea] = useState(null);
   // "With other people": the scene first, then the faces placed on the ones chosen.
   const [withOthers, setWithOthers] = useState(false);
   // "pulid" draws a new picture around the face; "kontext" restages the photo itself.
@@ -495,8 +508,8 @@ const ImageEditPage = () => {
   // Saved once the capabilities have had their say on restored engines.
   useSaveSettings(
     SAVED_SETTINGS_PAGE,
-    { mode, size, strength, engine, editSteps, pad, identityEngine, expandSteps, takes, backdrop,
-      selectedLoras, loraStrengths },
+    { mode, size, strength, engine, editSteps, padUnit, pad, padPercent, cropShape, identityEngine,
+      expandSteps, takes, backdrop, selectedLoras, loraStrengths },
     Boolean(caps || capsError),
   );
   // Reset settings: back to a first visit's values; photos and prompts stay.
@@ -507,7 +520,11 @@ const ImageEditPage = () => {
     setStrength(defaultStrength.current);
     setEngine(SETTING_DEFAULTS.engine);
     setEditSteps(SETTING_DEFAULTS.editSteps);
+    setPadUnit(SETTING_DEFAULTS.padUnit);
     setPad(SETTING_DEFAULTS.pad);
+    setPadPercent(SETTING_DEFAULTS.padPercent);
+    setCropShape(SETTING_DEFAULTS.cropShape);
+    setCropArea(null);
     setExpandSteps(SETTING_DEFAULTS.expandSteps);
     setTakes(SETTING_DEFAULTS.takes);
     setBackdrop(SETTING_DEFAULTS.backdrop);
@@ -567,7 +584,25 @@ const ImageEditPage = () => {
   const facePhotos = faceMode ? [...photos, ...secondPhotos] : [];
   // "With other people" is two renders of one seed, so it makes one take.
   const twoStep = faceMode && withOthers && !restage;
-  const seeded = mode !== "background";
+  const seeded = !PLAIN_MODES.includes(mode);
+
+  const sides = padUnit === "percent" ? padPercent : pad;
+  const askedSides = Object.fromEntries(Object.entries(sides).map(([side, amount]) => [side, Number(amount) || 0]));
+  const setSides = padUnit === "percent" ? setPadPercent : setPad;
+  const expandCaps = caps?.modes?.expand || {};
+  const expandLimits = { maxPx: expandCaps.max_px, grid: expandCaps.grid, maxRatio: expandCaps.max_ratio,
+    addsCanvas: Boolean(expandCaps.adds_canvas) };
+  const plan = primary?.width ? expandPlan(primary, padUnit, sides, expandLimits) : null;
+
+  const cropRect = !primary?.full_width ? null
+    : cropArea?.photo === primary.url ? cropArea.rect
+      : startingCrop(cropShape, primary.full_width, primary.full_height);
+  const cropsNothing = Boolean(cropRect) && cropRect.width === primary.full_width && cropRect.height === primary.full_height;
+  const setCropRect = (rect) => setCropArea({ photo: primary.url, rect });
+  const pickCropShape = (shape) => {
+    setCropShape(shape);
+    setCropArea(null);
+  };
 
   // The LoRA family the model of this run stacks, and the picks that reach it.
   const engineRow = (model) => (editCaps.engines || []).find((e) => e.model === model);
@@ -742,9 +777,19 @@ const ImageEditPage = () => {
     // Automatic never runs an engine that is chosen by name only; the reason says which one is installed.
     if (mode === "edit" && engine === "auto" && editCaps.auto_engine === null) return editCaps.auto_reason;
     if (mode === "edit" && !prompts.edit.trim()) return t("imageEdit.run.needPrompt");
-    if (mode === "expand" && !Object.values(pad).some((v) => Number(v) > 0)) return t("imageEdit.run.needSides");
+    if (mode === "expand" && plan?.problem) {
+      const { kind, side, max } = plan.problem;
+      if (kind === "none") return t("imageEdit.run.needSides");
+      if (kind === "side") {
+        return t(padUnit === "percent" ? "imageEdit.run.sideTooFarPercent" : "imageEdit.run.sideTooFar",
+          { side: t(`imageEdit.settings.${side}`), max });
+      }
+      return t(kind === "wide" ? "imageEdit.run.tooWide" : "imageEdit.run.tooTall",
+        { width: plan.width, height: plan.height });
+    }
+    if (mode === "crop" && (!cropRect || cropsNothing)) return t("imageEdit.crop.wholePhoto");
     return null;
-  }, [caps, modeCaps, editCaps, engine, primary, mode, restage, facePhotos, prompts, pad, t]);
+  }, [caps, modeCaps, editCaps, engine, primary, mode, restage, facePhotos, prompts, plan, padUnit, cropRect, cropsNothing, t]);
 
   const refreshRuns = useCallback(async () => {
     const res = await listRuns();
@@ -892,7 +937,7 @@ const ImageEditPage = () => {
       setPrimary(first);
       if (r.mode === "identity" || r.mode === "edit") setExtras((cur) => ({ ...cur, [r.mode]: refs }));
       setArea(strokes ? { photo: first.url, url: asked.mask, strokes } : null);
-      if (r.mode !== "background") setPrompts((cur) => ({ ...cur, [r.mode]: asked.prompt || "" }));
+      if (!PLAIN_MODES.includes(r.mode)) setPrompts((cur) => ({ ...cur, [r.mode]: asked.prompt || "" }));
       if (r.mode === "identity") {
         const restaged = settings.engine === "kontext";
         setIdentityEngine(restaged ? "kontext" : "pulid");
@@ -904,8 +949,13 @@ const ImageEditPage = () => {
         setEngine(settings.engine || "auto");
         setEditSteps(settings.steps ? String(settings.steps) : "");
       } else if (r.mode === "expand") {
-        setPad({ left: settings.left || 0, right: settings.right || 0, top: settings.top || 0, bottom: settings.bottom || 0 });
+        const amounts = { left: settings.left || 0, right: settings.right || 0, top: settings.top || 0, bottom: settings.bottom || 0 };
+        setPadUnit(settings.unit === "percent" ? "percent" : "px");
+        (settings.unit === "percent" ? setPadPercent : setPad)(amounts);
         setExpandSteps(settings.steps ? String(settings.steps) : "");
+      } else if (r.mode === "crop") {
+        setCropShape(settings.shape in CROP_SHAPES ? settings.shape : "free");
+        setCropArea({ photo: first.url, rect: { x: settings.x, y: settings.y, width: settings.width, height: settings.height } });
       } else if (HEX_COLOR.test(settings.background || "")) {
         setBackdrop(settings.background.toLowerCase());
       } else {
@@ -936,8 +986,30 @@ const ImageEditPage = () => {
     return known?.family || null;
   };
 
+  // Cut at once: the answer is the finished run.
+  const crop = async () => {
+    setSubmitting(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const res = await cropPhoto({ image: primary.url, settings: { ...cropRect, shape: cropShape } });
+      const made = res.data?.runs?.[0];
+      setRuns((cur) => [made, ...cur]);
+      setScene(null);
+      setSelectedId(made.id);
+    } catch (err) {
+      setError(t("imageEdit.crop.failed", { message: err.message }));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   const run = async (overrideSeed) => {
     if (blocker || submitting) return;
+    if (mode === "crop") {
+      await crop();
+      return;
+    }
     const runSeed = overrideSeed ?? (newSeedEachRun ? randomSeed() : seed);
     if (seeded) setSeed(runSeed);
     const others = twoStep;
@@ -947,7 +1019,7 @@ const ImageEditPage = () => {
       ? { size, weight: strength, seed: runSeed, ...(others ? { others: true } : {}) }
       : mode === "edit"
         ? { engine, steps: editSteps || undefined, seed: runSeed }
-        : mode === "expand" ? { ...pad, steps: expandSteps || undefined, seed: runSeed }
+        : mode === "expand" ? { unit: padUnit, ...askedSides, steps: expandSteps || undefined, seed: runSeed }
           : { background: backdrop };
     const request = {
       mode,
@@ -996,15 +1068,16 @@ const ImageEditPage = () => {
   };
   const facesReady = scene && assign.person1 !== null && (!person2.length || assign.person2 !== null);
 
-  const editResult = (entry) => {
-    setPrimary({ url: entry.url, name: entry.url.split("/").pop(), consented: false,
-      width: null, height: null });
-    setMode("edit");
-    // Size is read back so the thumbnail keeps its shape.
-    const img = new Image();
-    img.onload = () => setPrimary((cur) => (cur?.url === entry.url
-      ? { ...cur, width: img.naturalWidth, height: img.naturalHeight } : cur));
-    img.src = guardedMediaSrc(entry.url);
+  // The result becomes the photo, in the mode that is open when it takes a plain photo.
+  const editResult = async (entry) => {
+    setError(null);
+    try {
+      const res = await photoInfo(entry.url);
+      setPrimary(res.data);
+      if (caps?.modes?.edit?.available) setMode("edit");
+    } catch (err) {
+      setError(t("imageEdit.photos.uploadFailed", { message: err.message }));
+    }
   };
 
   const photoSlots = () => {
@@ -1057,6 +1130,8 @@ const ImageEditPage = () => {
     return slots;
   };
 
+  const resultSize = ["crop", "expand"].includes(result?.mode) && result.width && result.height
+    ? t("imageEdit.result.size", { width: result.width, height: result.height }) : null;
   const resultSources = result?.sources?.length ? result.sources : photos.map((p) => p.url);
 
   // The panels were outlined boxes on the old two-column page; in a card frame they are plain sections.
@@ -1079,7 +1154,7 @@ const ImageEditPage = () => {
           </span>
         </Tooltip>
       </PagePrimaryAction>
-      <GpuGateBanner needsGpu="imageEdit" />
+      {mode !== "crop" && <GpuGateBanner needsGpu="imageEdit" />}
       {capsError && <Alert severity="error">{t("imageEdit.capabilitiesFailed", { message: capsError })}</Alert>}
       {!caps && !capsError && <LinearProgress aria-label={t("imageEdit.loading")} />}
 
@@ -1143,11 +1218,16 @@ const ImageEditPage = () => {
               {mode === "identity" && !restage && (
                 <Typography variant="caption" sx={{ color: "text.secondary" }}>{t("imageEdit.photos.facesHelp")}</Typography>
               )}
-              <Grid container spacing={1}>
-                {photoSlots().map((slot) => (
-                  <Grid key={slot.key} size={{ xs: 12, sm: photos.length > 0 ? 6 : 12 }}>{slot}</Grid>
-                ))}
-              </Grid>
+              {mode === "crop" && cropRect ? (
+                <PhotoCropper photo={primary} rect={cropRect} shape={cropShape} minSide={modeCaps.min_side}
+                  onChange={setCropRect} onRemove={() => removePhoto(primary)} t={t} />
+              ) : (
+                <Grid container spacing={1}>
+                  {photoSlots().map((slot) => (
+                    <Grid key={slot.key} size={{ xs: 12, sm: photos.length > 0 ? 6 : 12 }}>{slot}</Grid>
+                  ))}
+                </Grid>
+              )}
               {mode === "edit" && primary && takesArea && (
                 <Box>
                   <Stack direction="row" spacing={1} useFlexGap sx={{ alignItems: "center", flexWrap: "wrap" }}>
@@ -1263,7 +1343,7 @@ const ImageEditPage = () => {
             layout: { x: 55, y: 0, w: 55, h: 78 },
             body: (
               <Stack spacing={2} sx={cardBodySx}>
-            {mode !== "background" && (
+            {seeded && (
               <Paper variant="outlined" sx={{ p: 2, display: "flex", flexDirection: "column", gap: 1.5 }}>
                 <TextField
                   label={t(`imageEdit.prompt.${mode}`)}
@@ -1292,7 +1372,7 @@ const ImageEditPage = () => {
               </Paper>
             )}
 
-            {mode !== "background" && (
+            {seeded && (
               <Paper variant="outlined" sx={{ p: 2, display: "flex", flexDirection: "column", gap: 2 }}>
                 {mode === "identity" && (
                   <>
@@ -1350,32 +1430,12 @@ const ImageEditPage = () => {
                 )}
                 {mode === "expand" && (
                   <>
-                    {!caps?.modes?.expand?.adds_canvas && caps?.modes?.expand?.available && (
+                    {!expandCaps.adds_canvas && expandCaps.available && (
                       <Alert severity="info">{t("imageEdit.settings.insideFrame")}</Alert>
                     )}
-                    <Typography variant="body2">{t("imageEdit.settings.sides")}</Typography>
-                    <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: "wrap" }}>
-                      {Object.entries(EXPAND_PRESETS).map(([key, value]) => (
-                        <Chip key={key} size="small" variant="outlined" label={t(`imageEdit.settings.${key}`)}
-                          onClick={() => setPad(value)} />
-                      ))}
-                    </Stack>
-                    <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: "wrap" }}>
-                      {["left", "right", "top", "bottom"].map((side) => (
-                        <TextField
-                          key={side}
-                          size="small"
-                          type="number"
-                          label={t(`imageEdit.settings.${side}`)}
-                          value={pad[side]}
-                          onChange={(e) => setPad((cur) => ({ ...cur, [side]: Math.max(0, Number(e.target.value) || 0) }))}
-                          sx={{ width: 110 }}
-                          slotProps={{
-                            htmlInput: { min: 0, max: caps?.modes?.expand?.max_px || 1024, step: 8 }
-                          }}
-                        />
-                      ))}
-                    </Stack>
+                    <ExpandSettings photo={primary} unit={padUnit} onUnit={setPadUnit} sides={sides} onSides={setSides}
+                      plan={plan}
+                      problem={plan?.problem ? blocker : null} limits={expandLimits} t={t} />
                     <TextField
                       size="small"
                       type="number"
@@ -1441,6 +1501,13 @@ const ImageEditPage = () => {
               </Paper>
             )}
 
+            {mode === "crop" && (
+              <Paper variant="outlined" sx={{ p: 2, display: "flex", flexDirection: "column", gap: 1.5 }}>
+                <CropSettings photo={primary} rect={cropRect} shape={cropShape} minSide={modeCaps.min_side}
+                  onShape={pickCropShape} onChange={setCropRect} t={t} />
+              </Paper>
+            )}
+
             {mode === "background" && (
               <Paper variant="outlined" sx={{ p: 2, display: "flex", flexDirection: "column", gap: 1.5 }}>
                 <Typography variant="subtitle2">{t("imageEdit.backdrop.title")}</Typography>
@@ -1477,7 +1544,7 @@ const ImageEditPage = () => {
 
             {error && <Alert severity="error" onClose={() => setError(null)}>{error}</Alert>}
             {notice && !error && <Alert severity="info" onClose={() => setNotice(null)}>{notice}</Alert>}
-            {blocker && caps && modeCaps.available && (
+            {blocker && caps && modeCaps.available && !(mode === "expand" && plan?.problem) && (
               <Typography variant="caption" sx={{ color: "text.secondary" }}>{blocker}</Typography>
             )}
               </Stack>
@@ -1561,9 +1628,10 @@ const ImageEditPage = () => {
                 {restageMissed && (
                   <Typography variant="caption" sx={{ color: "text.secondary" }}>{t("imageEdit.likeness.retryPulidHelp")}</Typography>
                 )}
-                {(result.seed != null || result.loras?.length > 0 || result.masked) && (
+                {(resultSize || result.seed != null || result.loras?.length > 0 || result.masked) && (
                   <Typography variant="caption" sx={{ color: "text.secondary" }}>
                     {[
+                      resultSize,
                       result.seed != null && t("imageEdit.result.seed", { seed: result.seed }),
                       result.loras?.length > 0 && t("imageEdit.result.loras", { names: result.loras.join(", ") }),
                       result.masked && t("imageEdit.result.masked"),
@@ -1591,7 +1659,7 @@ const ImageEditPage = () => {
                     onClick={() => loadRun(runs.find((r) => r.id === result.id))}>
                     {t("imageEdit.history.adjust")}
                   </Button>
-                  {result.mode === mode && (
+                  {result.mode === mode && mode !== "crop" && (
                     <Button size="small" startIcon={<ReplayIcon />} disabled={Boolean(blocker) || submitting}
                       onClick={() => run()}>
                       {t("imageEdit.result.again")}

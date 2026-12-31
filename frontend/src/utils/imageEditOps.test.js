@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   cropFromPercent, cropIsAvailable, cropRatio, cropRectFromOperations, cropToPercent, CROP_SHAPES, expandPlan,
-  fitScale, sizeCrop, startingCrop,
+  fitScale, fitSides, sizeCrop, startingCrop,
 } from './imageEditOps';
 
 describe('cropIsAvailable', () => {
@@ -75,6 +75,11 @@ describe('crop shapes', () => {
     expect(startingCrop('9:16', 4000, 3000)).toEqual({ x: 1156, y: 0, width: 1688, height: 3000 });
   });
 
+  it('starts smaller than the photo when the shape is the photo\'s own', () => {
+    expect(startingCrop('original', 4000, 3000)).toEqual({ x: 400, y: 300, width: 3200, height: 2400 });
+    expect(startingCrop('4:3', 4000, 3000)).toEqual({ x: 400, y: 300, width: 3200, height: 2400 });
+  });
+
   it('keeps every shape inside photos of odd sizes, within a pixel of its ratio', () => {
     [[1365, 2047], [999, 333], [641, 640]].forEach(([w, h]) => {
       Object.keys(CROP_SHAPES).filter((s) => CROP_SHAPES[s]).forEach((shape) => {
@@ -126,5 +131,14 @@ describe('expandPlan', () => {
     expect(expandPlan({ width: 1000, height: 600 }, 'percent', { ...none, left: 0.1 }).problem.kind).toBe('none');
     expect(expandPlan({ width: 1360, height: 768 }, 'px', { ...none, left: 384, right: 384 }, { addsCanvas: false }).problem)
       .toBeNull();
+  });
+
+  it('scales a preset down to what the model can fill', () => {
+    const wider = { left: 384, right: 384, top: 0, bottom: 0 };
+    expect(fitSides({ width: 1024, height: 1024 }, 'px', wider)).toEqual(wider);
+    const fitted = fitSides({ width: 1360, height: 768 }, 'px', wider);
+    expect(fitted).toEqual({ left: 264, right: 264, top: 0, bottom: 0 });
+    expect(expandPlan({ width: 1360, height: 768 }, 'px', fitted).problem).toBeNull();
+    expect(fitSides({ width: 2000, height: 700 }, 'px', wider)).toBeNull();
   });
 });

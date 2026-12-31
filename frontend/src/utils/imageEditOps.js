@@ -78,14 +78,17 @@ export function fitCrop(rect, width, height, { ratio, minSide = 1 } = {}) {
   };
 }
 
-/** The crop a shape starts with: 80% of the photo when free, else the largest that fits, in the middle. */
+/**
+ * The crop a shape starts with, in the middle of the photo: the largest that
+ * fits, or 80% of the photo when it is free or has the photo's own shape.
+ */
 export function startingCrop(shape, width, height) {
-  const ratio = shape === 'original' ? undefined : cropRatio(shape, width, height);
-  let w = width * 0.8;
-  let h = height * 0.8;
-  if (ratio) {
-    w = Math.min(width, height * ratio);
-    h = w / ratio;
+  const ratio = cropRatio(shape, width, height);
+  let w = ratio ? Math.min(width, height * ratio) : width;
+  let h = ratio ? w / ratio : height;
+  if (Math.round(w) === width && Math.round(h) === height) {
+    w *= 0.8;
+    h *= 0.8;
   }
   return fitCrop({ x: (width - w) / 2, y: (height - h) / 2, width: w, height: h }, width, height, { ratio });
 }
@@ -154,4 +157,16 @@ export function expandPlan({ width, height }, unit, amounts, {
     problem = { kind: newWidth > newHeight ? 'wide' : 'tall', max: maxRatio };
   }
   return { added, width: newWidth, height: newHeight, problem };
+}
+
+/** `sides` scaled down until the model can fill the result, or null when no amount of them can be added. */
+export function fitSides(size, unit, sides, limits = {}) {
+  const step = unit === 'percent' ? 1 : limits.grid || 8;
+  for (let share = 100; share > 0; share -= 5) {
+    const scaled = Object.fromEntries(EXPAND_SIDES.map((side) => {
+      return [side, Math.floor((sides[side] * share) / 100 / step) * step];
+    }));
+    if (!expandPlan(size, unit, scaled, limits).problem) return scaled;
+  }
+  return null;
 }
