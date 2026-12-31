@@ -22,6 +22,7 @@ import sys
 sys.path.append(os.path.join(os.path.dirname(__file__), '..', 'utils'))
 from tracking_to_csv_converter import convert_tracking_file as convert_to_csv
 from tracking_to_xml_converter import convert_tracking_file as convert_to_xml
+from backend.config import OUTPUT_DIR
 from backend.utils.path_guard import PathEscapesRoot, contained, contained_path
 
 output_bp = Blueprint("output_api", __name__, url_prefix="/api/outputs")
@@ -29,7 +30,6 @@ logger = logging.getLogger(__name__)
 
 # Configuration
 TRACKING_DIR = os.path.join(os.path.dirname(__file__), '..', '..', 'data', 'outputs', 'tracking')
-OUTPUT_DIR = os.path.join(os.path.dirname(__file__), '..', '..', 'data', 'outputs')
 
 # Consent records (<image>.consent, backend/services/consent_records.py) can sit
 # beside an attachment in edit_inputs/ or an image in generated_images/, and
