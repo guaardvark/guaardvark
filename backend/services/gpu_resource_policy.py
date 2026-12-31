@@ -1164,13 +1164,56 @@ class RenderStopped(Exception):
     """
 
 
+_stop_tls = _threading.local()
+
+
+@contextlib.contextmanager
+def stop_scope(should_stop, *, every_s: float = 0.0) -> Iterator[None]:
+    """Everything this thread renders inside the block ends once ``should_stop()``
+    is True, in either engine: the offline pipelines at their next denoise step,
+    ComfyUI by dropping the one prompt this thread queued.
+
+    For a job whose Stop would otherwise have to be handed down through every
+    renderer it may reach. ``should_stop`` takes no arguments; one that reads a
+    database or a file is asked at most every ``every_s`` seconds. A True answer
+    holds for the rest of the block. Work on another thread needs a scope there.
+    """
+    asked_at = None
+    answer = False
+
+    def check() -> bool:
+        nonlocal asked_at, answer
+        now = time.monotonic()
+        if not answer and (asked_at is None or now - asked_at >= every_s):
+            asked_at = now
+            answer = bool(should_stop())
+        return answer
+
+    outer = getattr(_stop_tls, "checks", ())
+    _stop_tls.checks = (*outer, check)
+    try:
+        yield
+    finally:
+        _stop_tls.checks = outer
+
+
+def stop_possible() -> bool:
+    """Whether this thread's work is under a ``stop_scope`` or in a tool job,
+    the stops a renderer cannot see from its own arguments."""
+    from backend.services import tool_jobs
+    return bool(getattr(_stop_tls, "checks", ())) or tool_jobs.in_job()
+
+
 def stop_asked(should_stop=None) -> bool:
-    """Whether the caller's own check says stop, or a person stopped this
-    thread's work from the progress footer."""
+    """Whether the caller's own check says stop, or this thread's work was
+    stopped from outside: its ``stop_scope``, its tool job, or its line in the
+    progress footer."""
     if should_stop is not None and should_stop():
         return True
-    from backend.services import footer_jobs
-    return footer_jobs.stop_requested()
+    if any(check() for check in getattr(_stop_tls, "checks", ())):
+        return True
+    from backend.services import footer_jobs, tool_jobs
+    return tool_jobs.stop_requested() or footer_jobs.stop_requested()
 
 
 def raise_if_stopped(should_stop, where: str) -> None:

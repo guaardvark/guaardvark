@@ -94,15 +94,21 @@ def test_a_music_video_past_its_last_stage_reports_the_route_reason(backend):
     assert not result.success and "Cannot cancel at stage 'complete'" in result.error
 
 
-@pytest.mark.parametrize("batch_id,fragment", [
-    ("production:4", "no cancel"),
-    ("tooljob_3fa2c1_0123456789ab", "cannot be cancelled"),
-])
-def test_jobs_without_a_cancel_are_refused_without_a_call(backend, batch_id, fragment):
+def test_a_production_has_no_cancel_and_is_refused_without_a_call(backend):
     fake = backend({})
-    result = _cancel(batch_id)
-    assert not result.success and fragment in result.error
+    result = _cancel("production:4")
+    assert not result.success and "no cancel" in result.error
     assert fake.calls == []
+
+
+def test_a_tool_job_is_asked_to_stop(backend):
+    job = "tooljob_3fa2c1_0123456789ab"
+    fake = backend({("POST", f"/api/tools/jobs/{job}/stop"): (200, {"success": True})})
+    assert _cancel(job).success
+    assert fake.calls == [("POST", f"/api/tools/jobs/{job}/stop")]
+    backend({})
+    ended = _cancel(job)
+    assert not ended.success and "has ended" in ended.error
 
 
 def test_a_stopped_backend_or_plugin_is_reported_not_guessed(backend):

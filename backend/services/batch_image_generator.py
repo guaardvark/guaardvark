@@ -1602,7 +1602,11 @@ class BatchImageGenerator:
             # ones — and dereferenced result.image_path without checking success.)
             if not result.success or not result.image_path:
                 error_msg = result.error or "Unknown generation error"
-                logger.error(f"Image generation failed for prompt {prompt.id}: {error_msg}")
+                from backend.services.gpu_resource_policy import stop_asked
+                if stop_asked():
+                    logger.info(f"Image for prompt {prompt.id} stopped: {error_msg}")
+                else:
+                    logger.error(f"Image generation failed for prompt {prompt.id}: {error_msg}")
 
                 return BatchImageResult(
                     prompt_id=prompt.id,
@@ -2025,6 +2029,7 @@ class BatchImageGenerator:
     ) -> None:
         """Execute one enqueued batch (called only from the queue worker)."""
         batch_id = request.batch_id
+        stop_event = self.cancel_events.setdefault(batch_id, threading.Event())
 
         def run_batch():
             batch_status.status = "running"
@@ -2047,12 +2052,15 @@ class BatchImageGenerator:
                 # threads must adopt it — otherwise the per-image / in-generator
                 # gpu_session tries to claim the gate the batch already holds and every
                 # image fails instantly with GpuBusyError ("GPU is busy...").
+                # The batch's Stop is thread-local too: the scope opens here, on the
+                # thread that renders, and reaches whichever engine the image uses.
                 def _gen_one(prompt):
-                    if session_held:
-                        from backend.services.gpu_resource_policy import adopt_gpu_session
-                        with adopt_gpu_session():
-                            return self._generate_single_image(batch_id, prompt, output_dir, batch_status)
-                    return self._generate_single_image(batch_id, prompt, output_dir, batch_status)
+                    from backend.services.gpu_resource_policy import adopt_gpu_session, stop_scope
+                    with stop_scope(stop_event.is_set):
+                        if session_held:
+                            with adopt_gpu_session():
+                                return self._generate_single_image(batch_id, prompt, output_dir, batch_status)
+                        return self._generate_single_image(batch_id, prompt, output_dir, batch_status)
 
                 try:
                     # Verbatim Prompts: force exact user text through (no director rewrite,
@@ -2116,11 +2124,34 @@ class BatchImageGenerator:
                         pending_futures = []
                         prompt_index = 0
 
+                        def _take(result: BatchImageResult) -> None:
+                            # The picture a stop ended is not a failure of the batch.
+                            if not result.success and stop_event.is_set():
+                                return
+                            results.append(result)
+                            with self.batch_lock:
+                                if result.success:
+                                    batch_status.completed_images += 1
+                                else:
+                                    batch_status.failed_images += 1
+                                    if not batch_status.error:
+                                        batch_status.error = result.error
+                                        batch_status.error_kind = result.error_kind
+                                batch_status.results = _ordered_results()
+
                         while prompt_index < len(request.prompts) or pending_futures:
                             if batch_status.status == "cancelled":
                                 logger.info(f"Batch {batch_id} cancelled, stopping new submissions")
                                 for future in pending_futures:
                                     future.cancel()
+                                # The renders under way end at their next step; one
+                                # that had just finished is kept.
+                                for future in pending_futures:
+                                    if not future.cancelled():
+                                        try:
+                                            _take(future.result())
+                                        except Exception as e:  # noqa: BLE001 — the batch is ending
+                                            logger.warning("Batch %s: a stopped image ended with %s", batch_id, e)
                                 break
 
                             while prompt_index < len(request.prompts) and len(pending_futures) < max_workers:
@@ -2155,19 +2186,7 @@ class BatchImageGenerator:
 
                                 for future in done_futures:
                                     try:
-                                        result = future.result()
-                                        results.append(result)
-
-                                        with self.batch_lock:
-                                            if result.success:
-                                                batch_status.completed_images += 1
-                                            else:
-                                                batch_status.failed_images += 1
-                                                if not batch_status.error:
-                                                    batch_status.error = result.error
-                                                    batch_status.error_kind = result.error_kind
-
-                                            batch_status.results = _ordered_results()
+                                        _take(future.result())
 
                                         if request.save_metadata:
                                             try:
@@ -2184,7 +2203,7 @@ class BatchImageGenerator:
                             # the same way; trying them only repeats the error once
                             # per prompt. Fail the rest now and say why once.
                             fault = self._gpu_fault_message()
-                            if fault and prompt_index < len(request.prompts):
+                            if fault and not stop_event.is_set() and prompt_index < len(request.prompts):
                                 skipped = len(request.prompts) - prompt_index
                                 logger.error(
                                     "Batch %s: GPU fault — failing the remaining %d "
@@ -2209,7 +2228,7 @@ class BatchImageGenerator:
                     if request.save_metadata:
                         self._save_batch_metadata(batch_status, output_dir)
 
-                    if batch_status.status == "completed" and batch_status.completed_images > 0:
+                    if batch_status.status in ("completed", "cancelled") and batch_status.completed_images > 0:
                         try:
                             from flask import current_app
                             from backend.services.output_registration import ensure_folder_for_dir, register_file
@@ -2289,12 +2308,18 @@ class BatchImageGenerator:
 
                 except Exception as e:
                     logger.error(f"Batch generation failed: {e}")
-                    batch_status.status = "error"
-                    batch_status.error = str(e)
+                    if not stop_event.is_set():
+                        batch_status.status = "error"
+                        batch_status.error = str(e)
                     self._cleanup_gpu_memory()
                     self._release_batch_booking(batch_id)
 
-                    if self.progress_system:
+                    if self.progress_system and stop_event.is_set():
+                        self.progress_system.cancel_process(
+                            process_id=batch_id, message="Batch generation cancelled",
+                            additional_data={"batch_id": batch_id},
+                        )
+                    elif self.progress_system:
                         self.progress_system.error_process(
                             process_id=batch_id,
                             message=f"Batch generation error: {str(e)}",
@@ -2505,10 +2530,8 @@ class BatchImageGenerator:
             if ev:
                 ev.set()
 
-            if batch_id in self.executors:
-                self.executors[batch_id].shutdown(wait=False)
-                del self.executors[batch_id]
-
+            # The batch's own loop closes its executor: it submits nothing more and
+            # waits for the render under way, which the event ends.
             logger.info(f"Cancelled batch generation {batch_id}")
             return True
 
