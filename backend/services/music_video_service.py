@@ -1371,7 +1371,7 @@ class MusicVideoService(PipelineService):
 
     CANCELLABLE_STAGES = ("analyzing", "awaiting_approval", "generating", "assembling")
 
-    def cancel(self, mv_id: int) -> str | None:
+    def cancel(self, mv_id: int, only: str | None = None) -> str | None:
         """Stop what this video is doing; the one cancel behind the page, the
         Activity page, chat and the CLI.
 
@@ -1379,7 +1379,9 @@ class MusicVideoService(PipelineService):
         any: the one in progress and those waiting end, the finished ones stay
         on their cuts and the video stays at the approval gate. Otherwise the
         video itself is cancelled. Returns "storyboards", "video", or None
-        when there is nothing to cancel at its stage.
+        when there is nothing to cancel at its stage. ``only="storyboards"``
+        never cancels the video, so a stop that arrives after the last picture
+        was drawn is harmless.
         """
         import copy
 
@@ -1403,6 +1405,9 @@ class MusicVideoService(PipelineService):
                 footer_jobs.request_stop(job)
             log.info("music_video %s: storyboards stopped", mv_id)
             return "storyboards"
+        if only == "storyboards":
+            self.s.rollback()
+            return None
 
         stage = mv.current_stage
         # The stage moves with the status: the page and resume_all read the stage.

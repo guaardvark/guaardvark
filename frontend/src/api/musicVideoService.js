@@ -95,8 +95,10 @@ export const analyzeMusicVideo = async (id) => {
   return response.data;
 };
 
-export const cancelMusicVideo = async (id) => {
-  const response = await axios.post(`${API_BASE}/music-video/${id}/cancel`);
+/** Stop what the video is doing; `cancelled` in the answer is "storyboards" or "video".
+ *  { only: "storyboards" } stops pictures being drawn and never the video (409 when there are none). */
+export const cancelMusicVideo = async (id, data = {}) => {
+  const response = await axios.post(`${API_BASE}/music-video/${id}/cancel`, data);
   return response.data;
 };
 

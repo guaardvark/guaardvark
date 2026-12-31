@@ -530,9 +530,10 @@ def _mv_dict(mv: MusicVideo) -> dict:
     out["tags"] = s.get("tags") or []
     out["updated_at"] = iso_db(mv.updated_at)
     out["progress"] = _progress_for(mv)
-    out["storyboard_generating"] = bool(s.get("storyboard_generating"))
+    drawing = storyboards_rendering(s)
+    out["storyboard_generating"] = drawing and bool(s.get("storyboard_generating"))
     # The one cut whose picture is being redrawn, or None.
-    run = s.get("storyboard_run") if storyboards_rendering(s) else None
+    run = s.get("storyboard_run") if drawing else None
     out["storyboard_redrawing"] = (run or {}).get("cut")
     if s.get("storyboard_error"):
         out["storyboard_error"] = s.get("storyboard_error")
@@ -1304,11 +1305,17 @@ def replan(mv_id):
 def cancel_music_video(mv_id):
     """Stop what the video is doing (MusicVideoService.cancel). ``cancelled`` in
     the answer says what: "storyboards" (the pictures being drawn; the finished
-    ones and the plan stay) or "video"."""
+    ones and the plan stay) or "video". Body ``{"only": "storyboards"}`` stops
+    pictures and never the video; 409 when none are being drawn."""
     mv = db.session.get(MusicVideo, mv_id)
     if mv is None:
         return jsonify({"error": "not_found"}), 404
-    what = MusicVideoService(db.session).cancel(mv_id)
+    only = (request.get_json(silent=True) or {}).get("only")
+    if only not in (None, "storyboards"):
+        return jsonify({"error": f"cannot cancel only '{only}'"}), 400
+    what = MusicVideoService(db.session).cancel(mv_id, only=only)
+    if what is None and only:
+        return jsonify({"error": "no storyboard pictures are being drawn"}), 409
     if what is None:
         return jsonify({"error": f"Cannot cancel at stage '{mv.current_stage}'"}), 409
     db.session.refresh(mv)
