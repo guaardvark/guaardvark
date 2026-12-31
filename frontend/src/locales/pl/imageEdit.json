@@ -3,13 +3,15 @@
     "identity": "Nowa scena, ta sama twarz",
     "edit": "Edytuj zdjęcie",
     "expand": "Rozszerz",
-    "background": "Usuń tło"
+    "background": "Usuń tło",
+    "crop": "Kadruj"
   },
   "modeHelp": {
     "identity": "Zachowuje twarz z Twoich zdjęć i umieszcza tę osobę w opisanej przez Ciebie scenie.",
     "edit": "Zmienia coś na zdjęciu, zachowując resztę: to samo zdjęcie, ta sama poza.",
     "expand": "Rozszerza zdjęcie poza jego krawędzie i wypełnia nowy obszar tak, aby pasował.",
-    "background": "Wytacza obiekt, na przezroczystym tle lub w wybranym kolorze."
+    "background": "Wytacza obiekt, na przezroczystym tle lub w wybranym kolorze.",
+    "crop": "Zachowuje wybrany fragment, wycinając go ze zdjęcia w pełnej wielkości. Nie wymaga modelu i nie czeka w kolejce."
   },
   "unavailable": "Nie zainstalowano",
   "install": "Zainstaluj",
@@ -102,7 +104,7 @@
     "engineAuto": "Automatyczny (najlepszy zainstalowany)",
     "steps": "Kroki",
     "stepsHelp": "Zostaw puste, aby użyć domyślnej liczby kroków modelu.",
-    "sides": "Dodane piksele",
+    "sides": "Dodaj do każdej strony",
     "left": "Lewo",
     "right": "Prawo",
     "top": "Góra",
@@ -113,7 +115,15 @@
     "insideFrame": "Zainstalowany jest tylko FLUX.1 Kontext, więc obraz zachowuje swój rozmiar, a widok rozszerza się wewnątrz niego. Qwen-Image-Edit dodaje realne płótno.",
     "takes": "Ujęcia",
     "takesHelp": "Ile wersji jedna uruchomiona kolejka przetwarza. Każda po pierwszej otrzymuje nowe ziarno (seed).",
-    "takesTwoStep": "Przy innych osobach tworzy jedną scenę naraz."
+    "takesTwoStep": "Przy innych osobach tworzy jedną scenę naraz.",
+    "unitPixels": "Piksele",
+    "unitPercent": "Procent",
+    "everySide": "Każda strona",
+    "percentHelp": "Lewa i prawa strona to udział w szerokości zdjęcia, górna i dolna to udział w jego wysokości.",
+    "newSize": "Zmieni się na {{width}} × {{height}} pikseli",
+    "photoSize": "Zdjęcie ma wymiary {{width}} × {{height}}",
+    "photoSizeScaled": "Zdjęcie jest edytowane w rozdzielczości {{width}} × {{height}}",
+    "presetNoRoom": "To zdjęcie jest już tak długie, jak pozwala na to model edycji w tym kierunku."
   },
   "run": {
     "identity": "Generuj",
@@ -126,7 +136,12 @@
     "needPrompt": "Opisz, co chcesz uzyskać.",
     "needSides": "Wybierz, o ile rozszerzyć przynajmniej jedną stronę.",
     "startFailed": "Nie udało się uruchomić: {{message}}",
-    "identityScene": "Stwórz scenę"
+    "identityScene": "Stwórz scenę",
+    "crop": "Kadruj",
+    "sideTooFar": "{{side}} może powiększyć się maksymalnie o {{max}} pikseli.",
+    "sideTooFarPercent": "{{side}} może powiększyć się maksymalnie o {{max}}% tego zdjęcia.",
+    "tooWide": "{{width}} × {{height}} jest zbyt szerokie dla modelu edycji. Zmniejsz powiększenie stron lub góry i dołu.",
+    "tooTall": "{{width}} × {{height}} jest zbyt wysokie dla modelu edycji. Zmniejsz powiększenie góry i dołu lub stron."
   },
   "job": {
     "running": "Praca... {{seconds}} s"
@@ -145,7 +160,8 @@
     "reuseSeed": "Zachowaj ziarno {{seed}}",
     "seed": "Ziarno {{seed}}",
     "loras": "LoRAs: {{names}}",
-    "masked": "tylko zaznaczony obszar"
+    "masked": "tylko zaznaczony obszar",
+    "size": "{{width}} × {{height}} pikseli"
   },
   "likeness": {
     "strong": "Podobieństwo {{score}}: silne",
@@ -232,5 +248,21 @@
     "scene": "Scena",
     "loaded": "Zdjęcia, słowa i Ustawienia tej edycji zostały przywrócone do formularza. Zmień co chcesz, a następnie uruchom.",
     "loadFailed": "Nie można załadować tej edycji: {{message}}"
+  },
+  "crop": {
+    "help": "Przeciągnij krawędzie lub rogi lub przesuń obszar, przeciągając go.",
+    "shape": "Kształt",
+    "shapes": {
+      "free": "Swobodny",
+      "original": "Taki jak zdjęcie"
+    },
+    "size": "Rozmiar w pikselach",
+    "width": "Szerokość",
+    "height": "Wysokość",
+    "fromFull": "Wytnij z pełnego zdjęcia, {{width}} × {{height}} pikseli. Samo zdjęcie zostaje zachowane.",
+    "wholePhoto": "Obszar obejmuje całe zdjęcie. Wybierz mniejszy, aby zachować.",
+    "area": "Obszar do zachowania",
+    "handle": "Zmień rozmiar od {{side}}",
+    "failed": "Nie udało się wyciąć zdjęcia: {{message}}"
   }
 }

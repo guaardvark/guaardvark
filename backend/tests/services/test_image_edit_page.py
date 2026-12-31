@@ -378,3 +378,169 @@ def test_a_cut_out_needs_no_comfyui(tmp_path, monkeypatch):
 
     assert res.status_code == 202, res.get_json()
     assert len(queued) == 1 and queued[0]["tool"] == "remove_background"
+
+
+EXPAND_CASES = [
+    # (picture, settings, pixels added left, right, top, bottom); imageEditOps.test.js has the same table.
+    ((1000, 600), {"unit": "percent", "left": 25, "right": 25, "top": 25, "bottom": 25}, (248, 248, 152, 152)),
+    ((1920, 1080), {"unit": "percent", "left": 10, "right": 10, "top": 10, "bottom": 10}, (192, 192, 112, 112)),
+    ((2048, 1365), {"unit": "percent", "left": 50, "right": 50, "top": 50, "bottom": 50}, (1024, 1024, 680, 680)),
+    ((768, 1024), {"unit": "percent", "left": 12.5, "right": 0, "top": 0, "bottom": 0}, (96, 0, 0, 0)),
+    ((1024, 768), {"left": 384, "right": 384, "top": 0, "bottom": 0}, (384, 384, 0, 0)),
+    ((1000, 600), {"unit": "px", "left": 100, "right": 7, "top": 0, "bottom": 0}, (96, 0, 0, 0)),
+]
+
+
+@pytest.mark.parametrize("size, settings, added", EXPAND_CASES)
+def test_an_expand_adds_the_share_or_the_pixels_asked_for(size, settings, added):
+    from backend.api import image_edit_api as api
+    pad, refusal = api.expand_pad(size, settings)
+    assert refusal is None
+    assert tuple(pad[side] for side in ("left", "right", "top", "bottom")) == added
+
+
+@pytest.mark.parametrize("size, settings, says", [
+    ((2048, 1365), {"unit": "percent", "left": 60}, "at most 50% of this picture"),
+    ((1000, 600), {"left": 1100}, "at most 1024 pixels"),
+    ((1360, 768), {"left": 384, "right": 384}, "2128 × 768 is too wide"),
+    ((512, 1024), {"top": 384, "bottom": 384}, "512 × 1792 is too tall"),
+    ((1000, 600), {"unit": "percent", "left": 0.1}, "at least one side"),
+    ((1000, 600), {"unit": "inches", "left": 2}, "'px' or 'percent'"),
+])
+def test_an_expand_the_model_cannot_fill_is_refused(size, settings, says):
+    from backend.api import image_edit_api as api
+    pad, refusal = api.expand_pad(size, settings)
+    assert pad is None and refusal[1] == 400
+    assert says in refusal[0]
+
+
+def test_kontext_keeps_the_picture_size_so_its_shape_is_not_checked():
+    from backend.api import image_edit_api as api
+    pad, refusal = api.expand_pad((1360, 768), {"left": 384, "right": 384}, adds_canvas=False)
+    assert refusal is None and pad["left"] == 384
+
+
+def test_an_expand_too_wide_is_refused_before_it_is_queued(tmp_path, monkeypatch):
+    from backend.api import image_edit_api as api
+    client, queued = _edit_request(tmp_path, monkeypatch, None)
+    monkeypatch.setattr(api, "_expand_adds_canvas", lambda: True)
+    ask = {"mode": "expand", "image": "/api/outputs/edit_inputs/page_src_a.png"}
+
+    res = client.post("/api/image-edit/run", json={**ask, "settings": {"unit": "percent", "left": 100, "right": 100}})
+    assert res.status_code == 400 and "192 × 64 is too wide" in res.get_json()["error"]["message"]
+    assert queued == []
+
+    res = client.post("/api/image-edit/run", json={
+        **ask, "settings": {"unit": "percent", "left": 50, "right": 50, "top": 50, "bottom": 50}})
+    assert res.status_code == 202, res.get_json()
+    assert queued[0]["request"]["settings"]["unit"] == "percent"
+
+
+@pytest.fixture()
+def crop_client(tmp_path, monkeypatch):
+    """The page's routes on an empty outputs folder, with its run store there too."""
+    from flask import Flask
+    from backend.api import image_edit_api as api
+    from backend.services import image_edit_runs as runs
+    monkeypatch.setattr(api, "_outputs_dir", lambda: str(tmp_path))
+    monkeypatch.setattr(runs, "_dir", lambda: str(tmp_path / "image_edit_runs"))
+    monkeypatch.setattr(runs, "_loaded", False)
+    runs._runs.clear()
+    app = Flask(__name__)
+    app.register_blueprint(api.image_edit_bp)
+    yield app.test_client()
+    runs._runs.clear()
+
+
+def _quadrants(width, height):
+    """A picture whose four quarters are red, green, blue and white."""
+    picture = Image.new("RGB", (width, height), "white")
+    picture.paste("red", (0, 0, width // 2, height // 2))
+    picture.paste("lime", (width // 2, 0, width, height // 2))
+    picture.paste("blue", (0, height // 2, width // 2, height))
+    return picture
+
+
+def _upload(client, picture, name="photo.png", **save):
+    import io
+    raw = io.BytesIO()
+    picture.save(raw, "JPEG" if name.endswith("jpg") else "PNG", **save)
+    raw.seek(0)
+    res = client.post("/api/image-edit/uploads", data={"file": (raw, name)})
+    assert res.status_code == 201, res.get_json()
+    return res.get_json()["data"]
+
+
+def test_a_crop_is_cut_from_the_full_size_photo(crop_client, tmp_path):
+    photo = _upload(crop_client, _quadrants(4000, 3000))
+    assert (photo["width"], photo["height"]) == (2048, 1536)
+    assert (photo["full_width"], photo["full_height"]) == (4000, 3000)
+
+    res = crop_client.post("/api/image-edit/crop", json={
+        "image": photo["url"], "settings": {"x": 1000, "y": 0, "width": 3000, "height": 1500, "shape": "free"}})
+    assert res.status_code == 201, res.get_json()
+    run = res.get_json()["data"]["runs"][0]
+    assert run["status"] == "done" and (run["result"]["width"], run["result"]["height"]) == (3000, 1500)
+    with Image.open(tmp_path / "generated_images" / run["result"]["filename"]) as cut:
+        assert cut.size == (3000, 1500)
+        assert cut.getpixel((999, 0)) == (255, 0, 0) and cut.getpixel((1000, 0)) == (0, 255, 0)
+    assert [r["id"] for r in crop_client.get("/api/image-edit/runs").get_json()["data"]["runs"]] == [run["id"]]
+
+    # Opened for the next edit it is a copy the models take, and a crop of it is still full size.
+    row = crop_client.post("/api/image-edit/faces", json={
+        "image": run["result"]["image_url"], "check_faces": False}).get_json()["data"]
+    assert (row["width"], row["height"], row["full_width"], row["full_height"]) == (2048, 1024, 3000, 1500)
+    again = crop_client.post("/api/image-edit/crop", json={
+        "image": row["url"], "settings": {"x": 0, "y": 0, "width": 2500, "height": 1000}})
+    assert again.get_json()["data"]["runs"][0]["result"]["width"] == 2500
+
+
+def test_a_sideways_phone_photo_is_cropped_as_it_is_seen(crop_client, tmp_path):
+    exif = Image.Exif()
+    exif[0x0112] = 6
+    exif[0x010F] = "PhoneMaker"
+    photo = _upload(crop_client, _quadrants(3000, 2400), "photo.jpg", exif=exif, quality=95)
+    assert (photo["full_width"], photo["full_height"]) == (2400, 3000)
+    res = crop_client.post("/api/image-edit/crop", json={
+        "image": photo["url"], "settings": {"x": 0, "y": 0, "width": 1200, "height": 1500}})
+    name = res.get_json()["data"]["runs"][0]["result"]["filename"]
+    raw = (tmp_path / "generated_images" / name).read_bytes()
+    assert b"PhoneMaker" not in raw
+    with Image.open(tmp_path / "generated_images" / name) as cut:
+        red, green, blue = cut.convert("RGB").getpixel((600, 700))
+        assert blue > 200 and red < 60 and green < 60
+
+
+@pytest.mark.parametrize("area, says", [
+    ({"x": 10, "y": 0, "width": 200, "height": 100}, "outside the photo"),
+    ({"x": -1, "y": 0, "width": 100, "height": 100}, "outside the photo"),
+    ({"x": 0, "y": 0, "width": 200, "height": 160}, "whole photo"),
+    ({"x": 0, "y": 0, "width": 200, "height": 5}, "at least 16"),
+    ({"x": 0, "y": 0, "width": 100}, "needs its left"),
+    ({"x": 0, "y": 0, "width": "wide", "height": 5}, "not a number"),
+])
+def test_a_crop_that_cannot_be_cut_is_refused(crop_client, tmp_path, area, says):
+    photo = _upload(crop_client, _quadrants(200, 160))
+    res = crop_client.post("/api/image-edit/crop", json={"image": photo["url"], "settings": area})
+    assert res.status_code == 400 and says in res.get_json()["error"]["message"]
+    assert not (tmp_path / "generated_images").exists()
+
+
+def test_a_crop_keeps_transparency_and_runs_again(crop_client, tmp_path):
+    picture = Image.new("RGBA", (200, 160), (0, 0, 0, 0))
+    picture.paste((255, 0, 0, 255), (50, 50, 100, 100))
+    photo = _upload(crop_client, picture)
+    res = crop_client.post("/api/image-edit/crop", json={
+        "image": photo["url"], "settings": {"x": 40, "y": 40, "width": 80, "height": 80}})
+    run = res.get_json()["data"]["runs"][0]
+    with Image.open(tmp_path / "generated_images" / run["result"]["filename"]) as cut:
+        assert cut.mode == "RGBA" and cut.getpixel((0, 0))[3] == 0 and cut.getpixel((20, 20)) == (255, 0, 0, 255)
+    retried = crop_client.post(f"/api/image-edit/runs/{run['id']}/retry")
+    assert retried.status_code == 202 and retried.get_json()["data"]["runs"][0]["result"]["width"] == 80
+
+
+def test_crops_and_kept_originals_are_cleared_with_the_other_results():
+    from backend.services.generation_history_service import OUTPUT_HISTORY
+    names = {folder: pattern for _key, folder, pattern in OUTPUT_HISTORY}
+    assert names["generated_images"].match("crop_20261231_120000_0a1b2c3d.png")
+    assert names["edit_inputs"].match("page_orig_0a1b2c3d4e5f.jpeg")
