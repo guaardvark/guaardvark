@@ -109,7 +109,15 @@
     "noWords": "Noch kein Text auf dem Bildschirm",
     "noNarration": "Noch keine Narration",
     "previewTooLong": "Der Text ist zu lang für dieses Layout",
-    "previewIncomplete": "Dieses Layout benötigt mehr Text, bevor es gezeichnet werden kann"
+    "previewIncomplete": "Dieses Layout benötigt mehr Text, bevor es gezeichnet werden kann",
+    "hold": "Länger zeigen",
+    "holdHelp": "Zusätzliche Zeit nach der Stimme, zum Lesen oder Ansehen",
+    "holdNone": "So lange wie nötig",
+    "tallChoose": "Andere Datei für Hochformat",
+    "tallChange": "Hochformat-Datei ändern",
+    "tallHelp": "Das Hochformat-Video zeigt stattdessen diese Datei.",
+    "holdSeconds_one": "{{count}} Sekunde länger",
+    "holdSeconds_other": "{{count}} Sekunden länger"
   },
   "hear": {
     "voice": "{{voice}} anhören",
@@ -117,6 +125,23 @@
     "stop": "Stopp",
     "loading": "Stimme wird vorbereitet",
     "sample": "So wird dein Video mit dieser Stimme klingen."
+  },
+  "package": {
+    "open": "Paket öffnen",
+    "opening": "Paket wird geöffnet",
+    "openHelp": "Ein Videopaket (.zip) enthält ein Skript mit Bildern, Clips und Musik. Es kann hier oder von jemand anderem erstellt sein.",
+    "save": "Als Paket speichern",
+    "saveHelp": "Skript, Bilder, Clips und Musik in einer Datei speichern, zum Teilen oder zum Rendern auf einem anderen Computer.",
+    "brief": "Dieses Paket enthält einen Prompt und kein Skript. Der Prompt steht unten: Klicke auf Plan schreiben."
+  },
+  "whole": {
+    "toggle": "Banner und Namen",
+    "banner_left": "Banner, linke Seite",
+    "banner_right": "Banner, rechte Seite",
+    "bannerPicture": "Das Banner ist ein Bild.",
+    "bannerRemove": "Banner entfernen",
+    "names": "Wie Namen gesprochen werden",
+    "namesHelp": "Einer pro Zeile: der Name, ein Gleichheitszeichen, wie er klingt. Untertitel behalten die Schreibweise."
   },
   "layouts": {
     "title": "Titel",
@@ -148,7 +173,11 @@
   "notes": {
     "number_not_in_brief": "Prüfe diese Zahl: {{value}} ist nicht in deinem Brief",
     "shorter_than_asked": "Dieser Plan dauert etwa {{value}}s, kürzer als du es angefordert hast.",
-    "planner_fallback": "Der Planer hat keinen nutzbaren Plan geliefert, daher wurde dieser aus deinen eigenen Worten erstellt. Bearbeite ihn oder erstelle den Plan neu."
+    "planner_fallback": "Der Planer hat keinen nutzbaren Plan geliefert, daher wurde dieser aus deinen eigenen Worten erstellt. Bearbeite ihn oder erstelle den Plan neu.",
+    "package_style": "Dieses Paket verlangt einen Stil, den es hier nicht gibt: {{value}}. Wähle einen unter Stil.",
+    "package_voice": "Das Paket verlangt diese Stimme: {{value}}. Die ähnlichste hier ist gewählt; höre sie unter Stimme und Musik an.",
+    "package_credits": "Nachweise in diesem Paket: {{value}}",
+    "package_pictures": "Bilder in diesem Paket: {{value}}. Füge sie den Einstellungen hinzu, sobald der Plan geschrieben ist."
   },
   "problems": {
     "too_long": "Dieser Text passt nicht in das Layout. Kürze ihn.",
@@ -157,7 +186,11 @@
     "no_media": "Wähle eine Datei für diese Einstellung.",
     "unknown_template": "Wähle ein Layout.",
     "unknown_part": "Diese Einstellung nennt ein Teil, eine Ansicht oder einen Weg, den die 3D-Maschine nicht hat.",
-    "missingFields": "Dieses Layout benötigt: {{fields}}."
+    "missingFields": "Dieses Layout benötigt: {{fields}}.",
+    "banner_missing": "Das Bannerbild konnte nicht gelesen werden.",
+    "banner_empty": "Das Bannerbild ist leer.",
+    "banner_covers": "Das Banner verdeckt zu viel vom Video.",
+    "banner_too_long": "Der Bannertext passt nicht über das Video."
   },
   "run": {
     "video": "Video",

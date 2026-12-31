@@ -16,7 +16,7 @@ from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
 from PIL import Image, ImageOps
 
-from backend.services.varkvid import captions, design, machine, mlt, music, style, voice
+from backend.services.varkvid import captions, design, machine, mlt, music, plan as plan_module, style, voice
 from backend.services.varkvid.scene import (
     CROSSFADE_S, Frame, Layer, Scene, SceneContext,
 )
@@ -35,6 +35,8 @@ LAST_TAIL_S = 1.9
 SENTENCE_GAP_S = 0.14
 # The beat between two speakers of a conversation, where one voice hands over to the other.
 SPEAKER_GAP_S = 0.3
+# A clip is shown for at least this long, or its whole length when it is shorter.
+CLIP_SHOWN_S = 6.0
 
 # Tracks: two backgrounds that overlap to crossfade, one of drifting light, then
 # one per element of the busiest shot, then captions.
@@ -118,8 +120,26 @@ def _background(ctx: SceneContext, look: design.Look, cache: Dict) -> None:
                                   anchor=(0.5, 0.5)))
 
 
-def _voice_layout(rows: List[List[voice.Spoken]], last: int) -> List[Dict]:
+def _clip_seconds(path: str) -> float:
+    probe = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", path],
+                           capture_output=True, text=True, timeout=30)
+    try:
+        return float(probe.stdout.strip())
+    except ValueError:
+        return 0.0
+
+
+def _shown_at_least(shot: Dict) -> float:
+    """How long a shot stays up whatever its narration takes."""
+    least = plan_module.shortest_seconds(shot)
+    if shot["template"] == "clip" and shot.get("video"):
+        least = max(least, min(CLIP_SHOWN_S, _clip_seconds(shot["video"])))
+    return least
+
+
+def _voice_layout(rows: List[List[voice.Spoken]], shots: Sequence[Dict]) -> List[Dict]:
     """Where each shot and each sentence falls on the timeline."""
+    last = len(shots) - 1
     out = []
     cursor = 0.0
     for i, row in enumerate(rows):
@@ -133,7 +153,7 @@ def _voice_layout(rows: List[List[voice.Spoken]], last: int) -> List[Dict]:
             handover = following is not None and following.voice != spoken.voice
             t = voice_end + (SPEAKER_GAP_S if handover else SENTENCE_GAP_S)
         tail = LAST_TAIL_S if i == last else TAIL_S
-        duration = voice_end + tail
+        duration = max(voice_end + tail, _shown_at_least(shots[i])) + plan_module.held_seconds(shots[i])
         out.append({"start": cursor, "duration": duration, "lines": lines, "voice_start": lead, "voice_end": voice_end})
         cursor += duration
     return out
@@ -265,7 +285,7 @@ def render(plan: Dict, folder: Path, *, shape: str = "wide", voice_id: Optional[
 
     started = time.monotonic()
     report(STAGES["draw"], 0.32)
-    layout = _voice_layout(spoken, len(shots) - 1)
+    layout = _voice_layout(spoken, shots)
     scenes: List[Scene] = []
     cues: List[captions.Cue] = []
     voice_clips: List[mlt.AudioClip] = []

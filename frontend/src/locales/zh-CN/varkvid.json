@@ -106,7 +106,14 @@
     "noWords": "屏幕上暂无文字",
     "noNarration": "暂无旁白",
     "previewTooLong": "文本太长，无法适配此布局",
-    "previewIncomplete": "此布局需要更多文本才能绘制"
+    "previewIncomplete": "此布局需要更多文本才能绘制",
+    "hold": "停留在此镜头",
+    "holdHelp": "语音结束后的额外时间，便于阅读或观看",
+    "holdNone": "按需要",
+    "tallChoose": "竖版使用其他文件",
+    "tallChange": "更换竖版文件",
+    "tallHelp": "竖版视频会改用此文件。",
+    "holdSeconds_other": "多停留{{count}}秒"
   },
   "hear": {
     "voice": "试听{{voice}}",
@@ -114,6 +121,23 @@
     "stop": "停止",
     "loading": "正在准备语音",
     "sample": "您的视频用这个声音听起来就是这样。"
+  },
+  "package": {
+    "open": "打开视频包",
+    "opening": "正在打开视频包",
+    "openHelp": "视频包（.zip）包含脚本及其图片、片段和音乐，可以在这里制作，也可以由他人制作。",
+    "save": "保存为视频包",
+    "saveHelp": "将脚本、图片、片段和音乐保存为一个文件，便于分享或在另一台电脑上渲染。",
+    "brief": "此视频包只有提示词，没有脚本。提示词在下方：请点击“编写计划”。"
+  },
+  "whole": {
+    "toggle": "横幅和名称",
+    "banner_left": "横幅左侧",
+    "banner_right": "横幅右侧",
+    "bannerPicture": "横幅是一张图片。",
+    "bannerRemove": "移除横幅",
+    "names": "名称的读法",
+    "namesHelp": "每行一个：名称、等号、读音。字幕保留您写的名称。"
   },
   "layouts": {
     "title": "标题",
@@ -145,7 +169,11 @@
   "notes": {
     "number_not_in_brief": "检查此数值：{{value}} 未包含在您的简报中",
     "shorter_than_asked": "此方案时长约为 {{value}} 秒，短于您要求的时长。",
-    "planner_fallback": "规划器未提供可用的计划，因此此计划是根据您的文字构建的。您可以编辑它，或重新生成计划。"
+    "planner_fallback": "规划器未提供可用的计划，因此此计划是根据您的文字构建的。您可以编辑它，或重新生成计划。",
+    "package_style": "此视频包要求的风格这里没有：{{value}}。请在“风格”中选择一个。",
+    "package_voice": "视频包要求的声音：{{value}}。已选择这里最接近的声音，请在“声音和音乐”中试听。",
+    "package_credits": "此视频包的署名：{{value}}",
+    "package_pictures": "此视频包中的图片：{{value}}。计划写好后，请将它们添加到各镜头。"
   },
   "problems": {
     "too_long": "此文本不符合布局要求。请缩短内容。",
@@ -154,7 +182,11 @@
     "no_media": "为该镜头选择一个文件。",
     "unknown_template": "请选择一个布局。",
     "unknown_part": "此镜头使用了 3D 主机没有的部件、视角或路线。",
-    "missingFields": "此布局需要：{{fields}}。"
+    "missingFields": "此布局需要：{{fields}}。",
+    "banner_missing": "无法读取横幅图片。",
+    "banner_empty": "横幅图片是空的。",
+    "banner_covers": "横幅遮挡了太多画面。",
+    "banner_too_long": "横幅文字超出视频宽度。"
   },
   "run": {
     "video": "视频",

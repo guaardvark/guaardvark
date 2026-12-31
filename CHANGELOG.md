@@ -26,6 +26,10 @@ Thanks to patmansk and zawarudo-coder, who wrote seven of these changes.
 
 ## 3.12.0 — Guaardvark Chat for computers without a graphics card, real PDF and Word files, and long takes built clip by clip
 
+- **Video packages.** A VarkVid video can now be one file: a zip with its script, pictures, clips and music. Open a package on the VarkVid page (or drop it on the Plan card), check the shots and approve; the words are used exactly as written. Save as package turns any VarkVid video back into one, to share or to render on another computer. `guaardvark varkvid open` and `pack` do the same in a terminal, and the format is described in docs/video-packages.md.
+- **VarkVid gives you time to read.** A shot stays up long enough to read what is on it, however short its line, and Stay on this shot adds more. A clip is shown for at least six seconds, or its whole length.
+- **Drop a picture or video on a shot.** The shot becomes a picture or clip shot and keeps its words. When both shapes are made, the tall one can have its own file.
+- **A banner and spoken names for VarkVid.** Words such as a shop's name and address can stay across the top of the whole video, and you can spell out how a name is spoken while the captions keep it as written.
 - **Hear a voice before you render.** On the VarkVid page every voice in the list has a play button, and so do the narrator, each speaker and every shot. They read lines of your own plan in the voice the video will use, so a voice can be chosen without rendering or planning again.
 - **The microphone stays where it is.** Turning voice chat off dims the microphone buttons instead of removing them, and one click on them turns it back on.
 - **Tips keep out of the way.** A tip opens only after the pointer rests on a button, closes when it leaves, and no longer catches a click meant for the button under it. The "Did you know?" card shows on the Home page only.

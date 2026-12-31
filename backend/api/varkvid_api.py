@@ -5,7 +5,9 @@ Plans and renders start tool jobs, read back over GET /api/tools/jobs/<id>; the 
 
 from __future__ import annotations
 
+import json
 import logging
+from pathlib import Path
 from typing import Dict, List
 
 from flask import Blueprint, Response, request, send_file
@@ -227,7 +229,7 @@ def hear_route():
         return error_response("A saved voice is no longer available: " + ", ".join(gone) + ". Choose another voice.",
                               400, "SAVED_VOICE_GONE", details={"voices": gone})
     try:
-        sound = service.hear(text, voice_id=voice_id, cast=cast)
+        sound = service.hear(text, voice_id=voice_id, cast=cast, say_as=body.get("say_as"))
     except VoiceUnavailable as e:
         return error_response(str(e), 503, "NO_VOICE")
     except ValueError as e:
@@ -355,6 +357,67 @@ def tracks_route():
         return success_response(_service().add_track(upload.filename, upload.save), status_code=201)
     except ValueError as e:
         return error_response(str(e), 400, "BAD_FILE")
+
+
+@varkvid_bp.route("/packages", methods=["POST"])
+def package_open_route():
+    """Open a video package (multipart ``file``): its plan, or its brief when it only holds a prompt.
+
+    ``keep=1`` keeps the plan as a run, for callers without the plan card; POST /runs/<id>/render renders it.
+    """
+    from backend.services.varkvid.package import PackageRefused
+    upload = request.files.get("file")
+    if upload is None or not upload.filename:
+        return error_response("Choose a video package (.zip).", 400, "NO_FILE")
+    service = _service()
+    try:
+        opened = (service.keep_package if request.form.get("keep") == "1" else service.open_package)(upload.stream)
+    except PackageRefused as e:
+        return error_response(str(e), 400, "BAD_PACKAGE")
+    return success_response(opened, status_code=201)
+
+
+def _send_package(write):
+    """The package ``write`` makes, as a download; the file is gone once it is sent."""
+    from backend.services.varkvid import package
+    service = _service()
+    with package.scratch(service.data_root() / "tmp") as folder:
+        target = Path(folder) / "package.zip"
+        name = write(target)
+        # Unlinked with the folder while open; the bytes stay readable until the answer is sent.
+        opened = open(target, "rb")
+    return send_file(opened, mimetype="application/zip", as_attachment=True, download_name=name)
+
+
+@varkvid_bp.route("/package", methods=["POST"])
+def package_plan_route():
+    """The plan on the card as a video package."""
+    body = request.get_json(silent=True) or {}
+    planned = body.get("plan")
+    if not isinstance(planned, dict):
+        return error_response("A plan is required.", 400, "NO_PLAN")
+    try:
+        return _send_package(lambda target: _service().write_package(
+            planned, target, shapes=_shapes(body), voice_id=body.get("voice") or None, track=body.get("track") or None))
+    except ValueError as e:
+        return error_response(str(e), 400, "CANNOT_SAVE")
+
+
+@varkvid_bp.route("/runs/<run_id>/package", methods=["GET"])
+def package_run_route(run_id: str):
+    """A run's plan, pictures, clips and own music as a video package."""
+    try:
+        return _send_package(lambda target: _service().write_run_package(run_id, target))
+    except LookupError as e:
+        return error_response(str(e), 404, "NOT_FOUND")
+    except ValueError as e:
+        return error_response(str(e), 400, "CANNOT_SAVE")
+
+
+@varkvid_bp.route("/packages/schema", methods=["GET"])
+def package_schema_route():
+    from backend.services.varkvid import package
+    return Response(json.dumps(package.schema(), indent=2), mimetype="application/schema+json")
 
 
 @varkvid_bp.route("/media", methods=["POST"])

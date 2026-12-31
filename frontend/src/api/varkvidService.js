@@ -80,6 +80,28 @@ export const addMedia = async (file) => {
   return handleResponse(await fetch(`${BASE_URL}/media`, { method: "POST", body: formData }));
 };
 
+// A video package (.zip) -> { plan, shapes, voice, track, problems }, or { brief } when it only holds a prompt.
+export const openPackage = async (file) => {
+  const formData = new FormData();
+  formData.append("file", file);
+  return handleResponse(await fetch(`${BASE_URL}/packages`, { method: "POST", body: formData }));
+};
+
+// A finished run as a package, for a download link.
+export const runPackageUrl = (runId) => `${BASE_URL}/runs/${encodeURIComponent(runId)}/package`;
+
+// The plan on the card as a package: { blob, name }.
+export const savePackage = async (payload) => {
+  const response = await fetch(`${BASE_URL}/package`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  if (!response.ok) await handleResponse(response);
+  const named = /filename="?([^";]+)"?/.exec(response.headers.get("Content-Disposition") || "");
+  return { blob: await response.blob(), name: named?.[1] || "video.video.zip" };
+};
+
 // The job's snapshot; waitS holds the answer until it finishes (at most 60 s).
 export const getJob = async (jobId, waitS = 0) => {
   const query = waitS > 0 ? `?wait_s=${waitS}` : "";

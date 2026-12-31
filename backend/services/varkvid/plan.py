@@ -22,6 +22,13 @@ from backend.services.varkvid.templates import BUILDERS, FIELDS, Overflow
 # over the 2026-11-01 sample scripts: 2.4 to 2.7 with sentence gaps.
 WORDS_PER_SECOND = 2.5
 SECONDS_PER_SHOT = 7.0
+# How long a shot stays up at least: nothing under SHORTEST_SHOT_S, and time for its
+# words to arrive and be read beside the captions, with a glance for each row.
+SHORTEST_SHOT_S = 4.0
+ARRIVE_S = 1.2
+READ_WORDS_PER_SECOND = 2.4
+ROW_S = 0.45
+MAX_HOLD_S = 20.0
 MAX_WORDS_PER_SHOT = 42
 MIN_SHOTS = 3
 MAX_SHOTS = 16
@@ -132,8 +139,35 @@ def _spoken_words(shots: Sequence[Dict]) -> int:
     return sum(len(s.get("narration", "").split()) for s in shots)
 
 
+def _on_screen(shot: Dict) -> Tuple[int, int]:
+    """The words a shot puts on screen, captions aside, and the rows they come in."""
+    rows = [row for name in ("items", "left_items", "right_items") for row in shot.get(name) or []]
+    rows += [str(bar.get("label") or "") for bar in shot.get("bars") or [] if isinstance(bar, dict)]
+    lines = [shot.get(name) for name in ("heading", "kicker", "value", "label", "left_title", "right_title",
+                                         "attribution", "action")]
+    return sum(len(str(text or "").split()) for text in [*lines, *rows]), len(rows)
+
+
+def shortest_seconds(shot: Dict) -> float:
+    """The least time a shot stays up, however short its narration: long enough to read what is on it.
+
+    A nine-word line over a three-row list was gone in 4.4 s, before the last row could be read.
+    """
+    words, rows = _on_screen(shot)
+    return max(SHORTEST_SHOT_S, ARRIVE_S + words / READ_WORDS_PER_SECOND + rows * ROW_S)
+
+
+def held_seconds(shot: Dict) -> float:
+    """The extra time a person asked a shot to stay up."""
+    try:
+        return min(MAX_HOLD_S, max(0.0, float(shot.get("hold") or 0)))
+    except (TypeError, ValueError):
+        return 0.0
+
+
 def estimated_seconds(shots: Sequence[Dict]) -> float:
-    return _spoken_words(shots) / WORDS_PER_SECOND + len(shots) * 0.95
+    return sum(max(len(s.get("narration", "").split()) / WORDS_PER_SECOND + 0.95, shortest_seconds(s)) + held_seconds(s)
+               for s in shots)
 
 
 def auto_seconds(brief: str) -> int:

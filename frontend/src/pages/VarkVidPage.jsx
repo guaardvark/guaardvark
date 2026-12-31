@@ -30,6 +30,7 @@ import {
   Add as AddIcon,
   ExpandLess as ExpandLessIcon,
   ExpandMore as ExpandMoreIcon,
+  Inventory2Outlined as PackageIcon,
   ListAlt as PlanIcon,
   PlayArrow as PlayIcon,
   Replay as ReplayIcon,
@@ -44,7 +45,9 @@ import {
   getStatus,
   listRuns,
   openInShotcut,
+  openPackage,
   reviewPlan,
+  savePackage,
   startPlan,
   startRender,
   stopRender,
@@ -56,6 +59,9 @@ import { CardWorkspace } from "../components/board";
 import EmptyState from "../components/common/EmptyState";
 import ScheduleRequestButton from "../components/jobs/ScheduleRequestButton";
 import { ConfirmActionDialog } from "../components/settings/ui";
+import FileDropOverlay from "../components/chat/FileDropOverlay";
+import useFileDropZone from "../hooks/useFileDropZone";
+import BannerAndNames from "../components/varkvid/BannerAndNames";
 import ShotCard from "../components/varkvid/ShotCard";
 import VideosCard from "../components/varkvid/VideosCard";
 import VoiceSelect, { isSavedVoice } from "../components/varkvid/VoiceSelect";
@@ -80,7 +86,7 @@ const MIN_BRIEF_CHARS = 10;
 // A field shows how much of its limit is used once it passes this share.
 const COUNT_FROM = 0.8;
 const NO_NOTES = [];
-const CONFIRM_LABELS = { open: "varkvid.run.openPlan", clear: "varkvid.plan.clear", replan: "varkvid.confirm.replan" };
+const CONFIRM_LABELS = { open: "varkvid.run.openPlan", package: "varkvid.package.open", clear: "varkvid.plan.clear", replan: "varkvid.confirm.replan" };
 
 const readStored = (key) => {
   try {
@@ -262,7 +268,13 @@ export default function VarkVidPage() {
           if (!stoppingRef.current) setError(result.error || t("varkvid.failed"));
         } else if (kind === "plan") {
           const stored = askedRef.current || readStored(BRIEF_KEY) || {};
-          setPlan({ ...result.output, asked: { brief: stored.brief || "", facts: stored.facts || "" } });
+          // The banner and the names are the person's, not the planner's: a new plan keeps them.
+          setPlan((before) => ({
+            ...result.output,
+            ...(before?.banner && { banner: before.banner }),
+            ...(before?.say_as && { say_as: before.say_as }),
+            asked: { brief: stored.brief || "", facts: stored.facts || "" },
+          }));
           setPlanEdited(false);
           setProblems([]);
           setOpenShot(null);
@@ -321,7 +333,8 @@ export default function VarkVidPage() {
     const check = await reviewPlan(plan, shapes);
     const found = check.data?.problems || [];
     setProblems(found);
-    if (found.length) setOpenShot(found[0].shot);
+    const first = found.find((p) => p.shot != null);
+    if (first) setOpenShot(first.shot);
     return found;
   };
 
@@ -387,10 +400,11 @@ export default function VarkVidPage() {
     names: Object.keys(plan?.cast || {}),
     speaker,
     sample: t("varkvid.hear.sample"),
+    say_as: plan?.say_as,
   });
   const hearShotNow = useRef(null);
   hearShotNow.current = (index) => listen(`shot:${index}`, {
-    voice: voiceId || null, cast: plan?.cast || {}, narration: plan?.shots?.[index]?.narration || "",
+    voice: voiceId || null, cast: plan?.cast || {}, narration: plan?.shots?.[index]?.narration || "", say_as: plan?.say_as,
   });
   const hearShot = useCallback((index) => hearShotNow.current(index), []);
 
@@ -516,6 +530,7 @@ export default function VarkVidPage() {
   const openPlanOf = (run) => {
     const asked = run.plan.asked || {};
     setPlan(run.plan);
+    setPlanSerial((n) => n + 1);
     setPlanEdited(false);
     setProblems([]);
     setOpenShot(null);
@@ -534,6 +549,93 @@ export default function VarkVidPage() {
     if (asked.voice) setVoiceId(asked.voice);
     if (asked.track) setTrack(asked.track);
   };
+
+  // A video package: its plan goes on the card, ready to approve; one that only
+  // holds a prompt fills the Brief card.
+  const [opening, setOpening] = useState(false);
+  const [packageNote, setPackageNote] = useState("");
+  // Counts plans put on the card whole, so fields that keep what was typed start over.
+  const [planSerial, setPlanSerial] = useState(0);
+  const packageRef = useRef(null);
+  const showPackage = (opened) => {
+    setPackageNote("");
+    if (opened.plan) {
+      openPlanOf({ plan: opened.plan, shapes: {} });
+      setVoiceId(opened.voice || "");
+      setTrack(opened.track || "auto");
+      setProblems(opened.problems || []);
+      refreshStatus();
+      return;
+    }
+    const asked = opened.brief;
+    setBrief(asked.brief);
+    setFacts(asked.facts || "");
+    setShowFacts(Boolean(asked.facts));
+    setSeconds(asked.seconds);
+    setShapes(asked.shapes);
+    setLook(asked.look || "");
+    if (asked.voice) setVoiceId(asked.voice);
+    setPackageNote(t("varkvid.package.brief"));
+  };
+  const takePackage = async (file) => {
+    if (!file || opening) return;
+    setOpening(true);
+    setError("");
+    try {
+      const opened = (await openPackage(file)).data;
+      if (opened.plan && planEdited && plan?.shots) setConfirm({ kind: "package", opened });
+      else showPackage(opened);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setOpening(false);
+    }
+  };
+  const packageDrop = useFileDropZone({ onFiles: (files) => takePackage(files[0]), enabled: !busy });
+  const onSavePackage = async () => {
+    setError("");
+    try {
+      const { blob, name } = await savePackage({ plan, shapes, voice: voiceId || null, track });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = name;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+  const openPackageButton = (
+    <>
+      <input
+        ref={packageRef}
+        type="file"
+        accept=".zip,application/zip"
+        hidden
+        data-testid="varkvid-package-file"
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          event.target.value = "";
+          takePackage(file);
+        }}
+      />
+      <Tooltip title={t("varkvid.package.openHelp")}>
+        <span>
+          <Button
+            size="small"
+            color="inherit"
+            sx={{ ...plainButtonSx, opacity: 0.8, flexShrink: 0 }}
+            startIcon={opening ? <CircularProgress size={14} color="inherit" /> : <PackageIcon />}
+            disabled={Boolean(busy) || opening}
+            onClick={() => packageRef.current?.click()}
+          >
+            {opening ? t("varkvid.package.opening") : t("varkvid.package.open")}
+          </Button>
+        </span>
+      </Tooltip>
+    </>
+  );
 
   // Once /status has answered (openPlanOf reads its looks and lengths), the run in the
   // address opens on the plan card, asking first when a plan changed by hand is there.
@@ -564,6 +666,7 @@ export default function VarkVidPage() {
 
   const onConfirm = () => {
     if (confirm?.kind === "open") openPlanOf(confirm.run);
+    if (confirm?.kind === "package") showPackage(confirm.opened);
     if (confirm?.kind === "replan") beginPlan(confirm.notes);
     if (confirm?.kind === "clear") {
       setPlan(null);
@@ -689,6 +792,7 @@ export default function VarkVidPage() {
 
   const briefCard = (
     <Box sx={cardBodySx}>
+      {packageNote && <Alert severity="info" sx={{ py: 0, flexShrink: 0 }} onClose={() => setPackageNote("")}>{packageNote}</Alert>}
       <TextField
         multiline
         sx={fillFieldSx}
@@ -854,11 +958,17 @@ export default function VarkVidPage() {
   );
 
   const planCard = !hasPlan ? (
-    <Box sx={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center" }}>
+    <Box
+      {...packageDrop.dropProps}
+      sx={{ position: "relative", flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 1 }}
+    >
+      <FileDropOverlay active={packageDrop.isDragActive} />
       <EmptyState icon={<PlanIcon />} title={t("varkvid.plan.emptyTitle")} description={t("varkvid.plan.emptyText")} />
+      {openPackageButton}
     </Box>
   ) : (
-    <Box sx={{ ...cardBodySx, gap: 1 }}>
+    <Box {...packageDrop.dropProps} sx={{ ...cardBodySx, gap: 1, position: "relative" }}>
+      <FileDropOverlay active={packageDrop.isDragActive} />
       <Stack direction="row" spacing={1} sx={{ alignItems: "center", flexShrink: 0 }}>
         <Typography variant="caption" noWrap sx={{ color: "text.secondary", flexGrow: 1, minWidth: 0 }}>
           {t("varkvid.plan.shots", { count: plan.shots.length })}
@@ -869,13 +979,24 @@ export default function VarkVidPage() {
             ? t("varkvid.plan.renderTime", { time: minutes(plan.estimate.seconds), count: plan.estimate.from_renders })
             : t("varkvid.plan.renderUnmeasured")}
         </Typography>
+        {openPackageButton}
+        <Tooltip describeChild title={t("varkvid.package.saveHelp")}>
+          <Button size="small" color="inherit" sx={{ ...plainButtonSx, opacity: 0.8, flexShrink: 0 }} onClick={onSavePackage}>
+            {t("varkvid.package.save")}
+          </Button>
+        </Tooltip>
         <Button size="small" color="inherit" sx={{ ...plainButtonSx, opacity: 0.7, flexShrink: 0 }} disabled={Boolean(busy)} onClick={() => setConfirm({ kind: "clear" })}>
           {t("varkvid.plan.clear")}
         </Button>
       </Stack>
-      {problems.length > 0 && (
-        <Alert severity="error" sx={{ py: 0, flexShrink: 0 }}>{t("varkvid.plan.problems", { count: problems.length })}</Alert>
+      {problems.some((p) => p.shot != null) && (
+        <Alert severity="error" sx={{ py: 0, flexShrink: 0 }}>
+          {t("varkvid.plan.problems", { count: problems.filter((p) => p.shot != null).length })}
+        </Alert>
       )}
+      {problems.filter((p) => p.shot == null).map((p) => (
+        <Alert key={p.code} severity="error" sx={{ py: 0, flexShrink: 0 }}>{t(`varkvid.problems.${p.code}`)}</Alert>
+      ))}
       <Box ref={shotsRef} sx={{ flex: 1, minHeight: 0, overflowY: "auto", display: "flex", flexDirection: "column", gap: 1, pt: 0.75, pr: 0.5 }}>
         <TextField
           size="small"
@@ -897,6 +1018,21 @@ export default function VarkVidPage() {
             setPlan({ ...plan, summary: e.target.value });
           }}
         />
+        <BannerAndNames
+          key={planSerial}
+          banner={plan.banner}
+          sayAs={plan.say_as}
+          onBanner={(banner) => {
+            setPlanEdited(true);
+            setProblems((found) => found.filter((p) => p.shot != null));
+            setPlan((current) => ({ ...current, banner }));
+          }}
+          onSayAs={(names) => {
+            setPlanEdited(true);
+            setPlan((current) => ({ ...current, say_as: names }));
+          }}
+          t={t}
+        />
         {planNotes.map((note, i) => (
           <Alert key={i} severity="warning" sx={{ py: 0, flexShrink: 0 }}>
             {t(`varkvid.notes.${note.code}`, { value: note.seconds ?? note.value, defaultValue: note.code })}
@@ -913,6 +1049,8 @@ export default function VarkVidPage() {
             count={plan.shots.length}
             look={plan.look}
             shape={shapes[0]}
+            banner={plan.banner}
+            bothShapes={shapes.length > 1}
             notes={notesByShot[index] || NO_NOTES}
             problem={problems.find((p) => p.shot === index)}
             open={openShot === index}
