@@ -21,6 +21,28 @@ const renderHandle = (axis, ref) => (
   <span ref={ref} className={`react-resizable-handle react-resizable-handle-${axis}`} />
 );
 
+// Until the press ends, the browser may drag only what was pressed. A window
+// pulled wider from its left edge slides its content under the pointer; if that
+// is a draggable row, the browser would carry the row off and the grid would
+// get no more mouse events, not even the release.
+let pressed = null;
+const refuseNativeDrag = (e) => {
+  if (e.target.contains(pressed)) return;
+  e.preventDefault();
+  e.stopPropagation();
+};
+const PRESS_ENDS = ["mouseup", "touchend", "touchcancel", "mousedown"];
+const releaseNativeDrag = () => {
+  pressed = null;
+  window.removeEventListener("dragstart", refuseNativeDrag, true);
+  PRESS_ENDS.forEach((end) => window.removeEventListener(end, releaseNativeDrag, true));
+};
+const holdNativeDrag = (event) => {
+  pressed = event.target;
+  window.addEventListener("dragstart", refuseNativeDrag, true);
+  PRESS_ENDS.forEach((end) => window.addEventListener(end, releaseNativeDrag, true));
+};
+
 /**
  * @param {Array} layout  items as {i, x, y, w, h, minW, minH, maxW, maxH}, one per child key
  * @param {number} width  grid width in px
@@ -48,6 +70,8 @@ const FreeGrid = ({
   dragHandle,
   dragCancel,
   gridRef,
+  onDragStart,
+  onResizeStart,
   children,
   ...rest
 }) => {
@@ -76,6 +100,14 @@ const FreeGrid = ({
   return (
     <GridLayout
       {...rest}
+      onDragStart={(items, before, after, placeholder, event, node) => {
+        holdNativeDrag(event);
+        onDragStart?.(items, before, after, placeholder, event, node);
+      }}
+      onResizeStart={(items, before, after, placeholder, event, node) => {
+        holdNativeDrag(event);
+        onResizeStart?.(items, before, after, placeholder, event, node);
+      }}
       innerRef={gridRef}
       layout={layout}
       width={width}
@@ -103,6 +135,8 @@ FreeGrid.propTypes = {
   dragHandle: PropTypes.string,
   dragCancel: PropTypes.string,
   gridRef: PropTypes.oneOfType([PropTypes.object, PropTypes.func]),
+  onDragStart: PropTypes.func,
+  onResizeStart: PropTypes.func,
   children: PropTypes.node,
 };
 
