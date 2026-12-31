@@ -17,11 +17,13 @@ from backend.utils.clock import iso_utc
 from backend.celery_dispatch import TaskNotStarted, mark_progress_not_started
 from backend.models import db, Subject, SubjectSample
 from backend.services import cast_ref_processing
+from backend.services.cast_lock import DEFAULT_BIBLE_LOCK_MAX_CHARS, FULL_BODY_BIBLE_MAX_CHARS
 from backend.services.cast_lora_selection import (
     CastLoraRefusal,
     record_subject_lora,
     set_default_lora,
 )
+from backend.services.character_identity_prompt import class_choice
 from backend.services.media_model_registry import (
     ZIMAGE_TURBO,
     FLUX_DEV,
@@ -218,6 +220,11 @@ def _serialize(s: Subject) -> dict:
         "class_token": (
             (getattr(s, "training_settings_json", None) or {}).get("class_token") or None
         ),
+        # What this member trains and renders as, and where that was read from.
+        "class_choice": class_choice(s),
+        # How much of the bible a picture drawn with the member's LoRA reads
+        # (cast_lock.bible_for_lock). The stored text is never shortened.
+        "bible_limits": {"picture": DEFAULT_BIBLE_LOCK_MAX_CHARS, "full_body": FULL_BODY_BIBLE_MAX_CHARS},
         # Captioning of uploaded photos in the background (None if never uploaded).
         "ref_processing": cast_ref_processing.read_status(s.id),
         # Whether Generate keeps the reference photos' face (PuLID) (#533).
@@ -449,11 +456,28 @@ def update_subject(subject_id):
         s.training_settings_json = merge_training_settings(
             s.training_settings_json, body["training_settings"],
         )
+        refused = _class_refusal(s, body["training_settings"])
+        if refused:
+            return refused
     db.session.commit()
     if bible_changed:
         from backend.services.cast_identity_manager import recompose_sheet_prompts
         recompose_sheet_prompts(s, include_bible=True)
     return jsonify(_serialize(s))
+
+
+def _class_refusal(s: Subject, sent):
+    """Store the class ``sent`` names. A 400 that says why when it cannot be
+    used, with nothing of the request saved, else None."""
+    if not isinstance(sent, dict) or "class_token" not in sent:
+        return None
+    from backend.services.cast_identity_manager import choose_class
+    try:
+        choose_class(s, str(sent["class_token"] or ""))
+    except ValueError as e:
+        db.session.rollback()
+        return jsonify({"error": "class_not_usable", "message": str(e)}), 400
+    return None
 
 
 def _cover_choices(s: Subject) -> dict:
@@ -1103,6 +1127,9 @@ def dispatch_train(subject_id: int):
         s.training_settings_json = merge_training_settings(
             s.training_settings_json, body["training_settings"],
         )
+        refused = _class_refusal(s, body["training_settings"])
+        if refused:
+            return refused
 
     # Gate on media model registry: Z-Image/FLUX train backends land next;
     # only train_ready profiles (currently sdxl-legacy PEFT) may dispatch.

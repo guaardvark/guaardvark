@@ -57,6 +57,35 @@ def sanitize_class_token(raw: str | None) -> str:
     return out or "person"
 
 
+def class_from_person(typed: str) -> str:
+    """The class a person wrote, as prompts use it. ValueError with a sentence
+    for them when it would not reach the prompts as written."""
+    plain = re.sub(r"\s+", " ", (typed or "").strip().lower().replace("_", " "))
+    plain = re.sub(r"^(a|an|the)\s+", "", plain).strip(" .,-")
+    cls = sanitize_class_token(plain)
+    if cls == plain:
+        return cls
+    if plain not in _REJECT_CLASS and re.fullmatch(r"[a-z0-9\s\-]+", plain):
+        raise ValueError("Keep the class to four words and 40 characters, like woman, white wolf or red sports car.")
+    raise ValueError(f"\"{typed.strip()}\" does not tell a model what this is. "
+                     "Write it in English in one to four words, like woman, white wolf or red sports car.")
+
+
+def class_choice(subject: Any) -> dict[str, str]:
+    """The class training and prompts use for this member, and where it comes
+    from: ``own`` (the person set it), ``photos`` (the photo scan), ``text``
+    (read from the description) or ``unknown`` (nothing says, so "person")."""
+    cfg = getattr(subject, "training_settings_json", None) or {}
+    value = resolve_class_token(subject)
+    if cfg.get("class_token_own"):
+        source = "own"
+    elif (cfg.get("class_token") or "").strip():
+        source = "photos"
+    else:
+        source = "unknown" if value == "person" else "text"
+    return {"value": value, "source": source}
+
+
 def resolve_class_token(
     subject: Any = None,
     *,

@@ -24,6 +24,7 @@ import {
   deleteSample, trainSubject, cancelTrainSubject, importSubjectLora, makeDefaultSubjectLora,
   setSubjectCover,
 } from '../api/productionService';
+import { bibleReach } from '../utils/bibleLimit';
 import { getMediaModels } from '../api/settingsService';
 import { SubjectThumb } from '../components/filmcrew/CastLibraryView';
 import DragDropImageUpload from '../components/filmcrew/DragDropImageUpload';
@@ -100,6 +101,7 @@ const overviewLabels = () => ({
 });
 
 const trainingLabels = () => ({
+  class_token: translate('cast.fields.classToken'),
   base_model_id: translate('cast.fields.trainBase'),
   sheet_model_id: translate('cast.fields.sheetModel'),
   resolution: translate('cast.fields.resolution'),
@@ -112,6 +114,8 @@ const trainingLabels = () => ({
 // Blank until the server answers: the numbers come from the train base's recipe
 // (subject.training_settings), which the server also applies to a blank field.
 const DEFAULT_TRAINING_SETTINGS = {
+  // What the trigger word stands for in captions and prompts ("woman").
+  class_token: '',
   resolution: '',
   rank: '',
   alpha: '',
@@ -125,6 +129,7 @@ const DEFAULT_TRAINING_SETTINGS = {
 const trainingSettingsFromSubject = (subject) => {
   const raw = subject?.training_settings || subject?.training_settings_json || {};
   return {
+    class_token: subject?.class_choice?.value || '',
     resolution: raw.resolution ?? DEFAULT_TRAINING_SETTINGS.resolution,
     rank: raw.rank ?? DEFAULT_TRAINING_SETTINGS.rank,
     alpha: raw.alpha ?? DEFAULT_TRAINING_SETTINGS.alpha,
@@ -143,8 +148,20 @@ const isPending = (s) => s.status === 'pending' || s.status === 'generating';
 // Only a sample with an image can be approved (the API refuses the rest too).
 const hasImage = (s) => s.status === 'done' && !!s.image_url;
 
+// The prompt a finished sample's image was made with; for the rest, the one it
+// will be drawn from.
+const promptOf = (s) => (s.status === 'done' && s.rendered_prompt) || s.image_prompt || '';
+
 // Generate Character sheet only: promoted samples already live on Training Data.
 const isOnGenerateSheet = (s) => !s.promoted_to_training;
+
+// Where the class came from, told under the field.
+const CLASS_SOURCE_KEYS = {
+  own: 'cast.trainingData.classOwn',
+  photos: 'cast.trainingData.classPhotos',
+  text: 'cast.trainingData.classText',
+  unknown: 'cast.trainingData.classUnknown',
+};
 
 // The Generate card is named for what the subject is.
 const GENERATE_TITLE_KEYS = {
@@ -831,6 +848,7 @@ const CastMemberPage = () => {
       steps: Number.isFinite(steps) && steps > 0 ? steps : null,
       base_model_id: trainingSettings.base_model_id || subject?.base_model_id || 'zimage-turbo',
       sheet_model_id: trainingSettings.sheet_model_id || '',
+      class_token: trainingSettings.class_token.trim(),
     };
   };
 
@@ -847,7 +865,7 @@ const CastMemberPage = () => {
       await loadSubject();
       setTrainingSettingsSaved(true);
     } catch (e) {
-      setError(formatUiError(e.response?.data?.error) || t('cast.errors.saveTrainingFailed'));
+      setError(e.response?.data?.message || formatUiError(e.response?.data?.error) || t('cast.errors.saveTrainingFailed'));
     } finally {
       setSavingTrainingSettings(false);
     }
@@ -948,6 +966,10 @@ const CastMemberPage = () => {
   }
 
   // Emptied before any training, the description comes from the photos again.
+  const reach = bibleReach(form.bible, form.name, subject.bible_limits?.picture);
+  const classSource = trainingForm.dirty.includes('class_token') && trainingSettings.class_token.trim()
+    ? 'own' : subject.class_choice?.source || 'text';
+  const classUnknown = classSource === 'unknown';
   const ownDescription = subject.bible_manual_override && Boolean(subject.bible || subject.lora_path);
 
   // Generate Character sheet excludes samples already promoted into Training Data
@@ -1104,6 +1126,15 @@ const CastMemberPage = () => {
                       : t('cast.overview.bibleNotSynced')
                 }
               />
+              {subject.bible_limits && reach.count > 0 && (
+                <Typography variant="caption" data-testid="bible-reach"
+                            sx={{ color: reach.over ? 'warning.main' : 'text.secondary', display: 'block', mt: -1 }}>
+                  {t('cast.overview.bibleCount', { chars: reach.count, limit: subject.bible_limits.picture })}{' '}
+                  {reach.over
+                    ? t('cast.overview.bibleOver', { limit: subject.bible_limits.picture, words: reach.lastWords })
+                    : t('cast.overview.bibleFullBody', { limit: subject.bible_limits.full_body })}
+                </Typography>
+              )}
               <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', alignItems: 'center' }}>
                 <Button variant="contained" onClick={handleSave}
                         disabled={saving || !form.name || !overview.isDirty}>
@@ -1195,6 +1226,22 @@ const CastMemberPage = () => {
             />
           </Box>
           <Grid container spacing={2} sx={{ mb: 2, maxWidth: 704 }}>
+            <Grid size={{ xs: 12, sm: 8 }}>
+              <TextField
+                label={t('cast.fields.classToken')}
+                size="small"
+                fullWidth
+                value={trainingSettings.class_token}
+                onChange={(e) => editTraining('class_token', e.target.value)}
+                color={classUnknown ? 'warning' : undefined}
+                focused={classUnknown || undefined}
+                disabled={training}
+                helperText={`${t(CLASS_SOURCE_KEYS[classSource])} ${t('cast.trainingData.classHelp', {
+                  trigger: subject.trigger_word || subject.name,
+                  classToken: trainingSettings.class_token.trim() || subject.class_choice?.value || 'person',
+                })}${subject.lora_path ? ` ${t('cast.trainingData.classRetrain')}` : ''}`}
+              />
+            </Grid>
             <Grid size={{ xs: 12, sm: 8 }}>
               <TextField
                 select
@@ -1545,7 +1592,7 @@ const CastMemberPage = () => {
                     )}
                     <CardContent sx={{ py: 1 }}>
                       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 0.5 }}>
-                        <Tooltip title={s.image_prompt || ''}>
+                        <Tooltip title={promptOf(s)}>
                           <Typography variant="caption" noWrap>{s.angle || t('cast.generate.shot', { number: s.index + 1 })}</Typography>
                         </Tooltip>
                         <StatusChip status={s.status} />
@@ -1844,7 +1891,7 @@ const CastMemberPage = () => {
             </IconButton>
           </DialogContent>
           <DialogActions sx={{ justifyContent: 'space-between', bgcolor: 'grey.900' }}>
-            <Tooltip title={sheetSamples[lightboxIdx].image_prompt || ''}>
+            <Tooltip title={promptOf(sheetSamples[lightboxIdx])}>
               <Typography variant="caption" noWrap sx={{ color: "grey.400", px: 1, maxWidth: '70%' }}>
                 {lightboxIdx + 1}/{sheetSamples.length} · {sheetSamples[lightboxIdx].angle || t('cast.generate.shot', { number: lightboxIdx + 1 })}
                 {sampleTrainStatus(sheetSamples[lightboxIdx], subject)

@@ -3597,7 +3597,10 @@ class SubjectSample(db.Model):
     scene = db.Column(db.String(255), nullable=True)
     # The composed image prompt (trigger + bible + variation); stored so the UI
     # can display it and the regen endpoint can override it without re-running LLM.
+    # An edit of the bible or class writes it again, so on a finished sample it is
+    # the prompt of the next redraw; rendered_prompt is the one its image came from.
     image_prompt = db.Column(db.Text, nullable=True)
+    rendered_prompt = db.Column(db.Text, nullable=True)
     # Seed used at generation time; stored so a regen can reproduce or vary.
     seed = db.Column(db.Integer, nullable=True)
     # Absolute path to the generated PNG on disk; NULL until generation completes.
@@ -3635,6 +3638,7 @@ class SubjectSample(db.Model):
             "lighting": self.lighting,
             "scene": self.scene,
             "image_prompt": self.image_prompt,
+            "rendered_prompt": self.rendered_prompt,
             "seed": self.seed,
             "image_path": self.image_path,
             # Web-accessible URL for the generated PNG (served by cast_library_api's

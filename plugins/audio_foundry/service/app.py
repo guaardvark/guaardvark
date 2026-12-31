@@ -20,6 +20,7 @@ from pydantic import BaseModel, Field, ConfigDict
 
 # Names only — this module keeps torch inside its methods, so importing it
 # here does not pull the ML stack into service startup.
+from backends.base import GenerationCancelled
 from backends.voice_gen_chatterbox import EMOTION_PRESETS
 from backends.voice_markup import ALL_EMOTION_NAMES, PauseSegment, parse_script, strip_markup
 from backends import voice_gen_chatterbox_mtl as chatterbox_mtl
@@ -316,7 +317,16 @@ def _job_runner(intent_value: str, params: dict, progress_cb, cancel_event) -> d
     result = _dispatcher.generate(
         Intent(intent_value), progress_cb=progress_cb, cancel_event=cancel_event, **params,
     )
+    _keep_unless_cancelled(result, cancel_event)
     return _finalize(result, Intent(intent_value), params)
+
+
+def _keep_unless_cancelled(result, cancel_event) -> None:
+    """The last moment a cancel counts: past it the file is in the library. One
+    that came while an engine finished its file removes the file."""
+    if not cancel_event.close():
+        Path(result.path).unlink(missing_ok=True)
+        raise GenerationCancelled("cancelled before the result was filed")
 
 
 def _song_roots() -> list[Path]:
@@ -344,6 +354,7 @@ def _run_sing(params: dict, progress_cb, cancel_event) -> dict:
         sing_in_voice.JOB, sing_in_voice.reserve_mb(), work,
         progress_cb=progress_cb, cancel_event=cancel_event,
     )
+    _keep_unless_cancelled(result, cancel_event)
     name = sung_display_name(params.get("title") or song.stem, voice_label, Path(result.path).suffix)
     return _finalize(result, register=bool(params.get("register", True)), display_name=name)
 

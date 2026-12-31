@@ -203,7 +203,11 @@ def _still_families(settings: dict, cut: dict | None = None) -> tuple[list, str 
     if settings.get("use_lora_consistency") and (ids or explicit):
         from backend.models import Subject
         subjects = [sub for sub in (db.session.get(Subject, int(i)) for i in ids) if sub is not None]
-        family = choices.cast_family(subjects, explicit)
+        from backend.services.cast_lora_selection import CastLoraRefusal
+        try:
+            family = choices.cast_still_family(subjects, explicit)
+        except CastLoraRefusal as e:
+            return [], str(e)
         if family:
             return [family], None
     from backend.services.music_video_service import default_keyframe_model
