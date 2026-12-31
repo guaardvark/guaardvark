@@ -12,7 +12,7 @@ something is untested we say so and under-promise.
 
 | Tier | GPU VRAM | What to expect |
 |------|----------|----------------|
-| **A — CPU-only / no NVIDIA GPU** | none | Chat + RAG (keyword-first retrieval), voice in and out, the parallel coding-agent Swarm, the video editor, MCP. No image, video, or music generation; no upscaling. |
+| **A — CPU-only / no NVIDIA GPU** | none | Chat + RAG (keyword-first retrieval), voice in and out, the parallel coding-agent Swarm, the video editor, MCP. Pictures with the smaller image models, about five minutes each. No video or music generation; no upscaling. |
 | **B — Entry GPU** | 8–12 GB | Everything above, plus vector RAG, screen agents, SD/SDXL-class image generation, upscaling, and (at 12 GB) music generation. Video: the Wan 2.2 TI2V-5B renders from 6 GB (held whole on 12 GB) and the Wan 2.2 14B image-to-video from 8 GB; every other video model needs 16 GB. |
 | **C — Design target** | 16 GB | The whole studio: every image model, every video model except the two larger MiniMax H3 builds (24 GB and 48 GB), music, sound effects and voices, LoRA training, Film Crew, music videos. |
 | **D — Headroom** | 20–24 GB+ | Concurrency and quality upgrades: two resident LLMs, heavier image models preferred automatically, text encoders stay on-GPU, larger agent step budgets, full-batch LoRA training. |
@@ -50,7 +50,7 @@ What works, and how the system adapts:
 - **Coding agents.** The Swarm Orchestrator (parallel coding agents in git
   worktrees) declares zero VRAM and no GPU requirement.
 - **Pictures, slowly.** Stable Diffusion 1.5 models (Realistic Vision, Epic
-  Realism) render on the processor: about three minutes for one picture on four
+  Realism) render on the processor: about five minutes for one picture on four
   cores, with 10 GB of RAM for Guaardvark. Z-Image and Krea 2 refuse to run there.
 - **Not available:** video and music generation, and upscaling — all
   require an accelerator. The video pipeline refuses outright with
