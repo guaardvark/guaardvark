@@ -1068,15 +1068,19 @@ const ImageEditPage = () => {
   };
   const facesReady = scene && assign.person1 !== null && (!person2.length || assign.person2 !== null);
 
-  // The result becomes the photo, in the mode that is open when it takes a plain photo.
+  // The result becomes the photo, in Edit the photo where a model for it is installed.
   const editResult = async (entry) => {
     setError(null);
+    // Nothing runs on the photo it replaces while it opens.
+    setSubmitting(true);
     try {
       const res = await photoInfo(entry.url);
       setPrimary(res.data);
       if (caps?.modes?.edit?.available) setMode("edit");
     } catch (err) {
       setError(t("imageEdit.photos.uploadFailed", { message: err.message }));
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -1652,7 +1656,7 @@ const ImageEditPage = () => {
                     download={result.url.split("/").pop()}>
                     {t("imageEdit.result.download")}
                   </Button>
-                  <Button size="small" startIcon={<EditIcon />} onClick={() => editResult(result)}>
+                  <Button size="small" startIcon={<EditIcon />} disabled={submitting} onClick={() => editResult(result)}>
                     {t("imageEdit.result.useAsPhoto")}
                   </Button>
                   <Button size="small" startIcon={<TuneIcon />}
