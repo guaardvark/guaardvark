@@ -140,7 +140,13 @@ export const settleLongTakeBetween = async (id, proposalId, accept) =>
 export const openLongTakeInEditor = async (id) => (await axios.post(`${BASE}/${id}/editor`, {})).data;
 
 // The take's ready clips as library files, in order: [{ id, filename }]. Asking again answers the same files.
-export const longTakeLibraryClips = async (id) => (await axios.post(`${BASE}/${id}/library-clips`, {})).data.clips;
+// `clip`, a clip row's id, asks for that one alone.
+export const longTakeLibraryClips = async (id, clip = null) =>
+  (await axios.post(`${BASE}/${id}/library-clips`, clip ? { clip } : {})).data.clips;
+
+// Which of these library files are clips of the take: [{ id, clip, current }]. `current` is false for an earlier version.
+export const longTakeClipsAmong = async (id, ids) =>
+  (await axios.get(`${BASE}/${id}/library-clips`, { params: { ids: ids.join(",") } })).data.clips;
 
 // Whether the Video Editor answers on this install.
 export const videoEditorAvailable = async () => {
