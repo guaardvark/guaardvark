@@ -29,7 +29,7 @@ from pathlib import Path
 from typing import Any
 
 from backends import kokoro_voices
-from backends.base import AudioBackend, GenerationResult, raise_if_cancelled
+from backends.base import AudioBackend, GenerationResult, raise_if_cancelled, stop_between_layers
 from backends.import_failure import import_failure
 from backends.hub_weights import (
     INSTALL_HINT,
@@ -338,19 +338,20 @@ class KokoroBackend(AudioBackend):
             spoken = self._text_for(pipeline, lang_code, item.text)
             seg_parts = []
             raise_if_cancelled(cancel_event, f"after {spoken_pieces} spoken pieces")
-            for result in pipeline(spoken, voice=voice_path):
-                spoken_pieces += 1
-                raise_if_cancelled(cancel_event, f"after {spoken_pieces} spoken pieces")
-                _, _, audio_tensor = result
-                arr = audio_tensor.cpu().numpy() if hasattr(audio_tensor, "cpu") else np.asarray(audio_tensor)
-                arr = np.asarray(arr, dtype=np.float32)
-                seg_parts.append(arr)
-                if params.get("word_times"):
-                    for token in getattr(result, "tokens", None) or []:
-                        if token.start_ts is not None and token.end_ts is not None:
-                            words.append({"text": token.text, "start": round(spoken_s + token.start_ts, 3),
-                                          "end": round(spoken_s + token.end_ts, 3)})
-                    spoken_s += arr.shape[0] / self._sample_rate
+            with stop_between_layers(self._model, cancel_event, "while speaking a piece"):
+                for result in pipeline(spoken, voice=voice_path):
+                    spoken_pieces += 1
+                    raise_if_cancelled(cancel_event, f"after {spoken_pieces} spoken pieces")
+                    _, _, audio_tensor = result
+                    arr = audio_tensor.cpu().numpy() if hasattr(audio_tensor, "cpu") else np.asarray(audio_tensor)
+                    arr = np.asarray(arr, dtype=np.float32)
+                    seg_parts.append(arr)
+                    if params.get("word_times"):
+                        for token in getattr(result, "tokens", None) or []:
+                            if token.start_ts is not None and token.end_ts is not None:
+                                words.append({"text": token.text, "start": round(spoken_s + token.start_ts, 3),
+                                              "end": round(spoken_s + token.end_ts, 3)})
+                        spoken_s += arr.shape[0] / self._sample_rate
             if seg_parts:
                 block = np.concatenate(seg_parts) if len(seg_parts) > 1 else seg_parts[0]
                 prev_pause = idx > 0 and isinstance(items[idx - 1], PauseSegment)

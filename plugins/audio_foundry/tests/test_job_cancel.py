@@ -17,7 +17,7 @@ if str(PLUGIN_ROOT) not in sys.path:
     sys.path.insert(0, str(PLUGIN_ROOT))
 
 from backends.audio_fx_sao import StableAudioOpenBackend  # noqa: E402
-from backends.base import GenerationCancelled, GenerationResult  # noqa: E402
+from backends.base import GenerationCancelled, GenerationResult, stop_between_layers  # noqa: E402
 from backends.music_gen_acestep import ACEStepBackend  # noqa: E402
 from backends.voice_gen_kokoro import KokoroBackend  # noqa: E402
 from service import app as app_module  # noqa: E402
@@ -67,6 +67,31 @@ def test_kokoro_stops_between_the_pieces_of_one_text(tmp_path, monkeypatch):
         kokoro.generate(text="A long text.", voice_id="af_heart", cancel_event=cancel)
     assert spoken == [0, 1, 2]
     assert list(tmp_path.iterdir()) == []
+
+
+def test_a_cancel_ends_a_forward_pass_at_the_next_layer_of_its_own_thread():
+    torch = pytest.importorskip("torch")
+    cancel, seen = threading.Event(), []
+
+    class Layer(torch.nn.Module):
+        def forward(self, x):
+            seen.append(x)
+            if len(seen) == 2:
+                cancel.set()
+            return x + 1
+
+    model = torch.nn.Sequential(*[Layer() for _ in range(5)])
+    with pytest.raises(GenerationCancelled):
+        with stop_between_layers(model, cancel, "while speaking a piece"):
+            model(0)
+    assert seen == [0, 1]
+    # A reply streamed from another thread goes on, and nothing stays hooked.
+    other = []
+    with stop_between_layers(model, cancel, "while speaking a piece"):
+        reply = threading.Thread(target=lambda: other.append(model(10)))
+        reply.start()
+        reply.join()
+    assert other == [15] and model(0) == 5
 
 
 def test_stable_audio_open_stops_at_a_step(tmp_path):

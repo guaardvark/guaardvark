@@ -8,11 +8,13 @@ Keep this file tiny. Implementation detail belongs in the concrete backend files
 """
 from __future__ import annotations
 
+import contextlib
 import random
+import threading
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterator
 
 
 def chosen_seed(seed: Any) -> int:
@@ -37,6 +39,30 @@ def raise_if_cancelled(cancel_event: Any, when: str) -> None:
     says how far the job got; an inline request has no event."""
     if cancel_event is not None and cancel_event.is_set():
         raise GenerationCancelled(f"cancelled {when}")
+
+
+@contextlib.contextmanager
+def stop_between_layers(model: Any, cancel_event: Any, when: str) -> Iterator[None]:
+    """Let a cancel end a torch model's forward pass at its next layer.
+
+    One Kokoro piece is about half a minute of speech, close to a minute of
+    work on a busy processor. Only the calling thread is stopped, since a
+    streamed reply may be using the same model."""
+    if model is None or cancel_event is None:
+        yield
+        return
+    caller = threading.get_ident()
+
+    def check(*_: Any) -> None:
+        if threading.get_ident() == caller:
+            raise_if_cancelled(cancel_event, when)
+
+    hooks = [layer.register_forward_pre_hook(check) for layer in model.modules()]
+    try:
+        yield
+    finally:
+        for hook in hooks:
+            hook.remove()
 
 
 @dataclass
