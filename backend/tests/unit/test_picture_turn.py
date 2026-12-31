@@ -194,6 +194,23 @@ def test_facts_that_reach_no_text_are_named():
     assert plan["left_out"] == FACTS
 
 
+def test_a_fact_in_other_words_is_on_the_page_and_a_changed_number_is_not():
+    facts = ["Crew: Neil Armstrong, Buzz Aldrin, Michael Collins", "Moon rock brought back: 47.5 pounds",
+             "Saturn V height: 363 feet"]
+    labels = ["Crew: Armstrong, Aldrin, Collins", "Moon rock: 47.5 pounds", "Saturn V: 336 feet"]
+    plan = cd.read_infographic_answer(json.dumps({**PLAN, "facts": facts, "labels": labels}), max_labels=8)
+    assert plan["left_out"] == ["Saturn V height: 363 feet"]
+
+
+@pytest.mark.parametrize("facts, message, footer", [
+    ([], "make an infographic from this", ""),
+    ([], "make a flyer from this, call 555-0142", "Call 555-0142"),
+])
+def test_a_source_nobody_gave_is_dropped(facts, message, footer):
+    reply = json.dumps({**PLAN, "facts": facts, "footer": "Call 555-0142"})
+    assert cd.read_infographic_answer(reply, max_labels=8, message=message)["footer"] == footer
+
+
 def test_a_long_scene_gives_way_to_the_words_on_the_page():
     spec = InfographicSpec(title="Apollo 11", scene="a wide navy sky " * 200, callouts=FACTS, footer="nasa.gov")
     text = spec.prompt_for("krea2-turbo")

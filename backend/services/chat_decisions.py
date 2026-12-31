@@ -348,20 +348,22 @@ def infographic_question(message: str, request: str, *, max_labels: int, images:
             {"type": "object", "properties": properties, "required": list(properties)})
 
 
-def _missing_from(page: str, fact: str) -> bool:
-    """True when ``page`` holds neither the fact's letters in a row nor all of its words."""
-    def letters(text):
-        return re.sub(r"[\W_]+", "", text).casefold()
-
+def _on_page(fact: str, texts: List[str]) -> bool:
+    """True when the page tells ``fact``: one of its texts holds all of the fact's
+    numbers, or half its words when it has none. The wording may differ ("Crew:
+    Armstrong, Aldrin"); a number may not."""
     words = set(re.findall(r"\w+", fact.casefold()))
-    return bool(words) and letters(fact) not in letters(page) and not words <= set(
-        re.findall(r"\w+", page.casefold()))
+    numbers = {w for w in words if any(c.isdigit() for c in w)}
+    needed, enough = (numbers, len(numbers)) if numbers else (words, (len(words) + 1) // 2)
+    return any(len(needed & set(re.findall(r"\w+", text.casefold()))) >= enough for text in texts)
 
 
-def read_infographic_answer(reply: str, *, max_labels: int) -> Optional[Dict[str, Any]]:
+def read_infographic_answer(reply: str, *, max_labels: int, message: str = "") -> Optional[Dict[str, Any]]:
     """The generate_infographic parameters in the model's reply, or None when it
     plans no page. ``left_out`` holds the facts that reached none of the page's
-    texts, so the person is told instead of finding out from the picture."""
+    texts, so the person is told instead of finding out from the picture. A
+    footer names a source or a contact, so one that neither the picture nor
+    ``message`` gave is dropped."""
     from backend.services.infographic_generator import ASPECT_DIMS, STYLE_PRESETS
 
     data = _reply_object(reply)
@@ -371,11 +373,14 @@ def read_infographic_answer(reply: str, *, max_labels: int) -> Optional[Dict[str
     labels = _texts(data.get("labels"))[:max_labels]
     if not scene or not (title or labels):
         return None
-    page = " ".join([title, *labels, footer])
+    facts = list(dict.fromkeys(_texts(data.get("facts"))))
+    if not facts and footer and not _on_page(footer, [message]):
+        footer = ""
+    page = [title, *labels, footer]
     plan: Dict[str, Any] = {
         "title": title, "labels": labels, "footer": footer, "scene": scene,
         "improve": _texts(data.get("improve")),
-        "left_out": [f for f in dict.fromkeys(_texts(data.get("facts"))) if _missing_from(page, f)],
+        "left_out": [f for f in facts if not _on_page(f, page)],
     }
     if data.get("style") in STYLE_PRESETS:
         plan["style"] = data["style"]

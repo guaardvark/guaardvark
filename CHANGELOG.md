@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **Chat works out what you want from a picture you share.** "Turn this into a video" used to be sent to the picture editor word for word. Chat now looks at the picture and your message together and decides: answer a question, read its text, edit it, cut out the subject, make a new picture, an infographic, a video or a 3D model. The tool gets a request written from what the picture shows, and the next messages are read with that picture in mind.
+- **"Make a better infographic than this" makes an infographic.** Chat copies the facts out of the picture you shared, plans a page with them and draws it with the Infographic page's model. It says what the page sets out to do better, and names any fact that did not fit.
+- **Long infographics keep their last lines.** When a page needed more words than the picture model reads, the last labels and the footer were lost. The description of the artwork is now shortened instead.
+
 ## 3.12.2 — Pick MOSS-Image and Ideogram 4 to train a character, and full-body cast pictures
 
 - **Train on MOSS-Image and Ideogram 4 from the Cast page.** Train LoRA on now also offers MOSS-Image and Ideogram 4. They arrived in 3.11 but were missing from that list, and could only be reached through the default in Settings. Both need Linux, an NVIDIA graphics card and a download of about 25 and 48 GB; a computer that cannot train on them, or whose card has too little memory, is told so before anything is downloaded.

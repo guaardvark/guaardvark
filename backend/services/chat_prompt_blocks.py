@@ -248,7 +248,7 @@ PICTURE_INFOGRAPHIC_SYSTEM = (
     '"title": the headline, at most eight words, saying what the page is about.\n'
     '"labels": the short texts on the page, at most {max_labels}. A reader sees only these, so each fact goes in with '
     'its value: "Opened: 31 March 1889", never a bare "Opening date". Each at most ten words.\n'
-    '"footer": one line along the bottom, where a source or contact details go; empty when there is nothing for it.\n'
+    '"footer": the source or contact details written in the picture or given by the person; otherwise empty.\n'
     '"scene": the artwork and the layout of the finished page with the improvements carried out: subject, colors, '
     "mood, how the space is used. At most 70 words, about pictures only: nothing here is written on the page.\n"
     '"style": one of {styles}.\n'

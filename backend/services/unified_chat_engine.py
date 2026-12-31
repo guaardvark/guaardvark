@@ -5812,7 +5812,7 @@ class UnifiedChatEngine:
             messages, schema, session_id, emit_fn, chat_decisions.INFOGRAPHIC_ANSWER_TOKENS)
         if is_aborted(session_id):
             return None
-        plan = chat_decisions.read_infographic_answer(reply, max_labels=most)
+        plan = chat_decisions.read_infographic_answer(reply, max_labels=most, message=message)
         if plan is None:
             logger.warning("Picture turn: no infographic plan in %r", (reply or "")[:200])
             return None

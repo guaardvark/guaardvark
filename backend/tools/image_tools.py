@@ -3573,7 +3573,7 @@ class GenerateInfographicTool(BaseTool):
                 return _failed("Infographic failed", e)
             lines = [f"Here's the infographic, made with {made['model_name']}."]
             if improve:
-                lines.append("What it does better:\n" + "\n".join(f"- {point}" for point in improve))
+                lines.append("What this page sets out to do better:\n" + "\n".join(f"- {point}" for point in improve))
             if left_out:
                 lines.append("In your picture but not on this page:\n" + "\n".join(f"- {fact}" for fact in left_out))
             return ToolResult(success=True, output="\n\n".join(lines), metadata={
