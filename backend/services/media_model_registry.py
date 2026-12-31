@@ -79,7 +79,8 @@ MEDIA_MODEL_REGISTRY: dict[str, dict[str, Any]] = {
         # adapter fused, renders on the trigger word alone (6 prompts x 3 seeds):
         # this recipe held the face, hair streaks, piercings and an arm sleeve;
         # the 512 px / rank 16 / attention-only recipe it replaces held none of
-        # the marks. 1500 steps took 89 minutes (3.6 s a step).
+        # the marks. 1500 steps took 89 minutes (3.6 s a step) then; three runs on
+        # another 16 GB card on 2026-12-28 and 29 took 6.0 to 6.1 s a step.
         "train_recipe": {
             "resolution": 1024,
             "rank": 32,
@@ -89,7 +90,7 @@ MEDIA_MODEL_REGISTRY: dict[str, dict[str, Any]] = {
             "steps_per_image": 80,
             "steps_min": 400,
             "steps_max": 1500,
-            "seconds_per_step": 3.6,
+            "seconds_per_step": 6.0,
         },
         # Z-Image Turbo is distilled; training straight on it erodes the
         # distillation and the LoRA renders soft (same measurement: without the
@@ -288,6 +289,9 @@ MEDIA_MODEL_REGISTRY: dict[str, dict[str, Any]] = {
         # card, 27 pictures, buckets 512/768/1024, rank 32, text embeddings
         # cached: steps 250 to 2,700 in 73 minutes with the load, 1.8 s a step
         # (1.65 s once running). That LoRA scored 0.74 on the identity check.
+        # Measured again 2026-12-30 from the Cast page, same kind of card, 31
+        # pictures: 2,200 steps in 1 h 58 min with the load, 3.2 s a step. The
+        # slower figure is kept, since it sets how long a run may take.
         "train_recipe": {
             "resolution": 1024,
             "rank": 32,
@@ -295,7 +299,7 @@ MEDIA_MODEL_REGISTRY: dict[str, dict[str, Any]] = {
             "steps_per_image": 100,
             "steps_min": 1500,
             "steps_max": 3000,
-            "seconds_per_step": 1.8,
+            "seconds_per_step": 3.2,
             "save_every_steps": 250,
             "scratch_mb": 2000,
         },
@@ -844,19 +848,11 @@ def license_entries():
         yield from _license_pairs(profile)
 
 
-# The bases the member page's own "Train base" field offers
-# (frontend/src/pages/CastMemberPage.jsx, Training Data tab).
-MEMBER_TRAIN_BASE_CHOICES = (ZIMAGE_TURBO, FLUX_DEV, SDXL_LEGACY)
-
-
-def trainable_base_names(among: Optional[tuple] = None) -> list[str]:
+def trainable_base_names() -> list[str]:
     """Names of the bases a Cast LoRA can be trained on here, in registry order:
-    a LoRA-base role, a ready trainer and no licence block. ``among`` limits
-    them to those ids (the choices one field offers)."""
+    a LoRA-base role, a ready trainer and no licence block."""
     out = []
     for p in sorted(MEDIA_MODEL_REGISTRY.values(), key=lambda q: q.get("order", 0)):
-        if among is not None and p["id"] not in among:
-            continue
         if "lora_train" not in (p.get("roles") or []) or not p.get("train_ready"):
             continue
         if model_license.first_block_reason(_license_pairs(p)):
@@ -882,16 +878,14 @@ def assert_train_ready(base_model_id: str, *, from_member: bool = False) -> dict
         raise ValueError(blocked)
     if not p.get("train_ready"):
         note = p.get("train_status_note") or "Trainer not ready for this base."
-        def _choices(among=None):
-            return " or ".join(f"'{n}'" for n in trainable_base_names(among)) or "a trainable base"
+        trainable = " or ".join(f"'{n}'" for n in trainable_base_names()) or "a trainable base"
         if from_member:
-            trainable = _choices(MEMBER_TRAIN_BASE_CHOICES)
             where = (
                 f"This member's own Train base (Training Data tab) is set to "
                 f"'{p['name']}' and is used instead of Settings. Set it to {trainable} there."
             )
         else:
-            where = f"Use Settings → Media models → Cast train base → {_choices()}."
+            where = f"Use Settings → Media models → Cast train base → {trainable}."
         raise ValueError(f"Character training for '{p['name']}' is not ready yet. {note} {where}")
     return p
 
@@ -1161,6 +1155,19 @@ def _base_without_sidecar(lora_path: str) -> str:
     return base
 
 
+def lora_file_base(lora_path: str | None) -> Optional[str]:
+    """The base a LoRA file itself tells: its sidecar's, else the one its weight
+    names match. None when neither says, as for a MOSS-Image or Ideogram 4 file
+    without a sidecar. Only files inside the LoRA library are opened."""
+    recorded = (read_lora_sidecar(lora_path) or {}).get("base_model_id")
+    if recorded:
+        return str(recorded)
+    from backend.services.lora_key_family import base_from_lora_file
+    from backend.services.lora_library_paths import library_lora_file
+    inside = library_lora_file(lora_path) if lora_path else None
+    return base_from_lora_file(inside) if inside is not None else None
+
+
 def resolve_inference_for_loras(lora_paths: list[str]) -> dict[str, Any]:
     """Given LoRA file paths, decide inference engine/model or raise on conflict.
 
@@ -1267,6 +1274,7 @@ def set_character_lora_strength(family: str, value: float) -> float:
 
 def public_settings_payload() -> dict[str, Any]:
     """JSON for Settings / Studio headers."""
+    from backend.services.lora_training_settings import defaults_for_base
     stills = get_stills_model_setting()
     train = get_cast_train_base_setting()
     maxq = get_max_quality_model_setting()
@@ -1284,6 +1292,8 @@ def public_settings_payload() -> dict[str, Any]:
             "max_quality_model": DEFAULT_MAX_QUALITY_MODEL,
         },
         "profiles": list_profiles(include_legacy=True),
-        "train_profiles": list_profiles(role="lora_train", include_legacy=True),
+        # train_defaults: what the Cast page's fields become when the base changes.
+        "train_profiles": [{**p, "train_defaults": defaults_for_base(p["id"])}
+                           for p in list_profiles(role="lora_train", include_legacy=True)],
         "stills_profiles": list_profiles(role="stills_t2i", include_legacy=True),
     }

@@ -388,13 +388,10 @@ def load_subject_lora_rows(subject_ids: Sequence[Any]) -> dict[int, list[dict]]:
 
 
 def _lora_file_base(path: Optional[str], subject: Any) -> Optional[str]:
-    """Base a LoRA file was made for: its sidecar first, then the member's base."""
-    from backend.services.media_model_registry import read_lora_sidecar, subject_base_model_id
+    """Base a LoRA file was made for: what the file tells, else the member's base."""
+    from backend.services.media_model_registry import lora_file_base, subject_base_model_id
 
-    meta = read_lora_sidecar(path) or {}
-    if meta.get("base_model_id"):
-        return _profile_id(str(meta["base_model_id"]))
-    return _profile_id(subject_base_model_id(subject))
+    return _profile_id(lora_file_base(path) or subject_base_model_id(subject))
 
 
 def _keep_default_as_row(subject: Any, existing: list, replacing_path: str) -> None:

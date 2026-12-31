@@ -25,6 +25,7 @@ The pieces:
 from __future__ import annotations
 
 import logging
+import re
 import sys
 from typing import Iterable, Optional
 
@@ -52,6 +53,11 @@ ZIMAGE_STACKED_STRENGTH = {2: 0.6, 3: 0.45}
 ZIMAGE_STACKED_TOTAL = 1.35
 _MIN_STRENGTH, _MAX_STRENGTH = 0.0, 1.5
 
+# A head-to-toe Z-Image picture, one cast LoRA: at 0.9 a small face can melt. Measured 2026-12-29
+# on Image Gen at 832x1216: one seed melted at 0.9 both times it was drawn and came out clean at
+# 0.75; eight other seeds kept the same likeness at both.
+FULL_BODY_ZIMAGE_STRENGTH = 0.75
+
 # SystemSetting keys (optional operator overrides).
 SETTING_STRENGTH_ZIMAGE = "character_lora_strength_zimage"
 SETTING_STRENGTH_SDXL = "character_lora_strength_sdxl"
@@ -66,6 +72,13 @@ def _read_setting_float(key: str) -> Optional[float]:
     if row is None or row.value in (None, ""):
         return None
     return float(row.value)
+
+
+def full_body_lora_strength(model: Optional[str], strength: float) -> float:
+    """The default strength for a head-to-toe picture. A strength saved in Settings stays."""
+    if "zimage" not in (model or "").lower() or _setting_float(SETTING_STRENGTH_ZIMAGE) is not None:
+        return strength
+    return min(strength, FULL_BODY_ZIMAGE_STRENGTH)
 
 
 def _setting_float(key: str) -> Optional[float]:
@@ -163,10 +176,21 @@ def _dedup(seq: Iterable[str]) -> list[str]:
 
 # Z-Image has a long prompt budget; keep bible useful without drowning the scene.
 DEFAULT_BIBLE_LOCK_MAX_CHARS = 480
+# A head-to-toe picture gets a shorter description, no marks list, and the framing and the
+# prompt ahead of the description. Measured 2026-12-29 on Image Gen with one Z-Image Turbo
+# cast LoRA, every picture counted. The whole lock ahead of the prompt (about 600 characters):
+# 11 headshots in 11. This short one ahead of the prompt: 8 of 8 cut off at the thigh or higher
+# for "full body photo of" and "standing in a bar"; with the framing between them, 4 of 4 head to
+# toe but 2 hunched. Framing and prompt first: 3 of 3 standing, head to toe, with her face.
+FULL_BODY_BIBLE_MAX_CHARS = 280
+FULL_BODY_FRAMING = "full body shot, head to toe, the entire figure in frame, feet on the ground"
+_IDENTITY_CORE_RE = re.compile(r"(a photo of [^,]+, [^,]+), (.+)", re.IGNORECASE | re.DOTALL)
 
 
-def bible_for_lock(subject, *, max_chars: int = DEFAULT_BIBLE_LOCK_MAX_CHARS) -> str:
-    """Clean subject.bible for prompt lock: strip name prefix, collapse whitespace, cap length."""
+def bible_for_lock(subject, *, max_chars: int = DEFAULT_BIBLE_LOCK_MAX_CHARS, full_body: bool = False) -> str:
+    """Clean subject.bible for prompt lock: strip name prefix, collapse whitespace, cap length.
+
+    ``full_body`` leaves out the fine facial detail, which pulls the picture up to the face."""
     raw = (getattr(subject, "bible", None) or "").replace("\n", " ").strip()
     if not raw:
         return ""
@@ -178,8 +202,13 @@ def bible_for_lock(subject, *, max_chars: int = DEFAULT_BIBLE_LOCK_MAX_CHARS) ->
             raw = rest
     # Collapse spaces
     raw = " ".join(raw.split())
+    if full_body:
+        from backend.services.character_generator_service import _soften_face_detail
+        raw, max_chars = _soften_face_detail(raw), min(max_chars, FULL_BODY_BIBLE_MAX_CHARS)
     if len(raw) > max_chars:
         cut = raw[:max_chars].rsplit(" ", 1)[0].strip()
+        if full_body and max(cut.rfind(","), cut.rfind(".")) > 0:
+            cut = cut[:max(cut.rfind(","), cut.rfind("."))]  # end on a whole phrase
         raw = cut or raw[:max_chars]
     return raw.strip().strip(",")
 
@@ -189,6 +218,7 @@ def subjects_to_lock(
     *,
     include_bible: bool = True,
     include_marks: bool = True,
+    full_body: bool = False,
 ) -> tuple[list[str], str]:
     """Given trained cast Subject objects (anything with ``.lora_path``, ``.trigger_word`` /
     ``.name``, and optionally ``.bible``), return ``(lora_paths, lock_prefix)``.
@@ -203,7 +233,8 @@ def subjects_to_lock(
     When ``include_bible`` is True (default), the stored vision bible is appended so
     costume detail (armor, cowl, emblem color, …) reaches Batch/Chat/Video — not only
     the weak one-line marks. Callers that pre-compose the full prompt (Cast sheet) should
-    pass ``include_bible=False`` to avoid doubling.
+    pass ``include_bible=False`` to avoid doubling. ``full_body`` shortens the lock for a
+    head-to-toe picture (``FULL_BODY_BIBLE_MAX_CHARS``).
     """
     from backend.services.character_identity_prompt import (
         compose_identity_core,
@@ -220,17 +251,22 @@ def subjects_to_lock(
         trigger = (
             getattr(subj, "trigger_word", None) or getattr(subj, "name", None) or ""
         ).strip()
-        marks = short_marks_from_subject(subj) if include_marks else ""
+        bible_txt = bible_for_lock(subj, full_body=full_body) if include_bible else ""
+        # Marks repeat the face and hair; with a full figure they crowd out the body.
+        use_marks = include_marks and not (full_body and bible_txt)
+        marks = short_marks_from_subject(subj) if use_marks else ""
+        # Marks taken from the description itself would only say it twice.
+        if marks and " ".join(marks.lower().split()) in bible_txt.lower().replace(". ", ", "):
+            marks = ""
         cls = resolve_class_token(subj)
         # Prefer class-anchored core so FilmCrew/chat match Cast generate shape.
-        core = compose_identity_core(trigger, cls, marks if include_marks else "")
+        core = compose_identity_core(trigger, cls, marks)
         piece_parts: list[str] = []
         if core:
             piece_parts.append(core)
         elif trigger:
             piece_parts.append(trigger)
         if include_bible:
-            bible_txt = bible_for_lock(subj)
             if bible_txt:
                 # Avoid repeating the entire core / marks if bible starts the same way.
                 bl = bible_txt.lower()
@@ -242,8 +278,12 @@ def subjects_to_lock(
     return _dedup(lora_paths), ", ".join(_dedup(lock_parts))
 
 
-def apply_lock(base_prompt: str, lock_prefix: str) -> str:
+def apply_lock(base_prompt: str, lock_prefix: str, *, full_body: bool = False) -> str:
     """Front-load the identity lock onto a prompt. No-op when ``lock_prefix`` is empty.
+
+    With ``full_body`` only the trigger and class stay in front; the framing and the prompt
+    come next and the description last.
+
 
     Double-lock guard: if the base already starts with the lock (or the same
     ``a photo of {trigger}`` core), do not prefix again — FilmCrew / Cast sheet
@@ -266,4 +306,9 @@ def apply_lock(base_prompt: str, lock_prefix: str) -> str:
         base_rest = bl[len("a photo of "):].split(",", 1)[0].strip()
         if lock_rest and lock_rest == base_rest:
             return base
+    if full_body and base:
+        core = _IDENTITY_CORE_RE.fullmatch(lock)
+        if core:
+            return f"{core[1]}, {FULL_BODY_FRAMING}, {base.rstrip(' .,')}. {core[2]}"
+        return f"{lock}, {FULL_BODY_FRAMING}, {base}"
     return f"{lock}, {base}" if base else lock

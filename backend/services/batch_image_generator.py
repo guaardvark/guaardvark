@@ -1359,6 +1359,10 @@ class BatchImageGenerator:
 
         width = prompt.width if prompt.width and prompt.width >= 768 else 1024
         height = prompt.height if prompt.height and prompt.height >= 768 else 1024
+        from backend.services.character_generator_service import asks_full_body
+        if width == height == 1024 and asks_full_body(final_prompt):
+            # The page's default square cuts a standing figure; the Cast sheet's portrait holds it.
+            width, height = 832, 1216
 
         import tempfile, os as _os, time as _time
         out_path = _os.path.join(

@@ -99,6 +99,16 @@ class ProcessType(Enum):
     UNKNOWN = "unknown"
 
 
+# Seconds without an update before a job is marked failed. Maxed Wan renders run
+# 1 to 3 hours. A stuck training is ended by its own trainer after 45 minutes
+# (RealLoraTrainer._TRAIN_STALL_S), whose reason must reach the job first.
+_IDLE_LIMIT_S = {ProcessType.VIDEO_RENDER: 10800.0, ProcessType.TRAINING: 3600.0}
+
+
+def _idle_limit_s(process_type: ProcessType) -> float:
+    return _IDLE_LIMIT_S.get(process_type, 2400.0)
+
+
 class ProgressEvent:
     """Represents a progress event"""
     def __init__(
@@ -367,7 +377,7 @@ class UnifiedProgressSystem:
         # Schedule initial timeout for stuck processes.
         # Video renders (maxed Wan) can run 1–3h; activity-aware Comfy wait
         # keeps them alive — the footer must not declare error at 40min.
-        initial_ttl = 10800.0 if process_type == ProcessType.VIDEO_RENDER else 2400.0
+        initial_ttl = _idle_limit_s(process_type)
         self._schedule_timeout_timer(safe_process_id, initial_ttl)
 
         logger.debug(
@@ -437,7 +447,7 @@ class UnifiedProgressSystem:
         
         # Reschedule timeout timer — video_render uses a long TTL so maxed Wan
         # jobs are not marked error while Comfy is still at 99% util.
-        ttl = 10800.0 if event.process_type == ProcessType.VIDEO_RENDER else 2400.0
+        ttl = _idle_limit_s(event.process_type)
         self._schedule_timeout_timer(process_id, ttl)
         
         return True
@@ -624,7 +634,7 @@ class UnifiedProgressSystem:
                 self._cancel_timeout_timer(process_id)
                 self._schedule_cleanup(process_id)
             else:
-                ttl = 10800.0 if event.process_type == ProcessType.VIDEO_RENDER else 2400.0
+                ttl = _idle_limit_s(event.process_type)
                 self._schedule_timeout_timer(process_id, ttl)
         return True
     

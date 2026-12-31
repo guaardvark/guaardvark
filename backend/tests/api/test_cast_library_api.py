@@ -160,6 +160,90 @@ def test_patch_bible_clears_vision_grounded_sets_manual_override(client):
     assert data["bible_vision_grounded"] is False
     assert data["bible_manual_override"] is True
     assert data["bible"] == "manual rewrite with different hair"
+    assert data["bible_identity_marks"] == "manual rewrite with different hair"
+
+
+def test_an_edited_bible_is_what_the_prompt_says(client):
+    from backend.models import db, Subject
+    from backend.services.cast_lock import subjects_to_lock
+    sid = client.post("/api/cast-library/subjects", json={
+        "kind": "character", "name": "Alex", "trigger_word": "alxtok", "bible": "A woman with red hair.",
+    }).get_json()["id"]
+    s = db.session.get(Subject, sid)
+    s.lora_path = "/x/Alex_v1.safetensors"
+    s.training_settings_json = {
+        "bible_vision_grounded": True, "class_token": "woman",
+        "bible_identity_marks": "red hair, heavy freckles", "bible_vision_tags": ["red hair", "heavy freckles"],
+    }
+    db.session.commit()
+
+    client.patch(f"/api/cast-library/subjects/{sid}", json={"bible": "A woman with honey-blonde hair. Light freckles."})
+    _, lock = subjects_to_lock([db.session.get(Subject, sid)])
+    assert "honey-blonde" in lock and "Light freckles" in lock
+    assert "red hair" not in lock and "heavy freckles" not in lock
+
+    client.patch(f"/api/cast-library/subjects/{sid}", json={"bible": ""})
+    _, lock = subjects_to_lock([db.session.get(Subject, sid)])
+    assert lock.strip(" ,.") == "a photo of alxtok, woman"
+
+
+@pytest.mark.parametrize("bible, lora, scans", [
+    ("A woman with honey-blonde hair.", None, 0), ("", "/x/Alex_v1.safetensors", 0), ("", None, 1),
+], ids=["written", "emptied after training", "emptied before training"])
+def test_train_and_generate_leave_a_written_description_alone(client, monkeypatch, bible, lora, scans):
+    from backend.models import db, Subject
+    from backend.services import cast_identity_manager as cim
+    sid = client.post("/api/cast-library/subjects", json={
+        "kind": "character", "name": "Alex", "trigger_word": "alxtok", "bible": "A woman with red hair.",
+    }).get_json()["id"]
+    s = db.session.get(Subject, sid)
+    s.bible, s.lora_path, s.ref_image_paths = "A woman with red hair.", lora, ["/x/a.png"]
+    s.training_settings_json = {"bible_vision_grounded": True, "bible_identity_marks": "red hair"}
+    db.session.commit()
+    client.patch(f"/api/cast-library/subjects/{sid}", json={"bible": bible})
+
+    called = []
+    monkeypatch.setattr(cim, "sync_identity_from_refs", lambda i, **k: called.append(i) or {"ok": True})
+    s = db.session.get(Subject, sid)
+    assert cim.ensure_vision_identity(s)["ok"] and len(called) == scans
+    assert (s.bible or "") == bible
+    # Sync identity from photos stays the way back.
+    cim.ensure_vision_identity(s, force=True)
+    assert len(called) == scans + 1
+
+
+def test_a_member_edited_before_the_marks_followed_uses_its_own_words(client):
+    from types import SimpleNamespace
+    from backend.services.cast_lock import subjects_to_lock
+    member = SimpleNamespace(name="Alex", trigger_word="alxtok", lora_path="/x/a.safetensors",
+                             bible="A woman. Honey-blonde hair. Light freckles.", description="", training_settings_json={
+                                 "bible_manual_override": True, "class_token": "woman",
+                                 "bible_identity_marks": "red hair", "bible_vision_tags": ["red hair"]})
+    _, lock = subjects_to_lock([member])
+    assert "red hair" not in lock and lock.count("Honey-blonde") == 1
+    _, short = subjects_to_lock([member], include_bible=False)
+    assert short == "a photo of alxtok, woman, A woman, Honey-blonde hair, Light freckles"
+
+
+def test_an_edit_reaches_the_planned_sheet_and_the_training_captions(client):
+    from backend.models import db, Subject, SubjectSample
+    from backend.services.lora_pretrain_gate import caption_without_identity
+    sid = client.post("/api/cast-library/subjects", json={
+        "kind": "character", "name": "Alex", "trigger_word": "alxtok"}).get_json()["id"]
+    s = db.session.get(Subject, sid)
+    s.bible = "A woman with red hair, gold hoop earrings."
+    s.training_settings_json = {"bible_vision_grounded": True, "class_token": "woman",
+                                "bible_identity_marks": "red hair", "bible_vision_tags": ["gold hoop earrings"]}
+    db.session.add(SubjectSample(subject_id=sid, index=0, angle="front", framing="close-up", expression="", lighting="",
+                                 scene="reading", image_prompt="a photo of alxtok, woman, red hair. front.", status="pending"))
+    db.session.commit()
+
+    client.patch(f"/api/cast-library/subjects/{sid}", json={"bible": "A woman with honey-blonde hair."})
+    client.patch(f"/api/cast-library/subjects/{sid}", json={"bible": "A woman with honey-blonde hair, a scar."})
+    prompt = SubjectSample.query.filter_by(subject_id=sid).one().image_prompt
+    assert "honey-blonde" in prompt and "red hair" not in prompt and "reading" in prompt
+    caption = "a photo of alxtok, woman, gold hoop earrings, close-up, reading"
+    assert caption_without_identity(caption, db.session.get(Subject, sid)) == "a photo of alxtok, woman, close-up, reading"
 
 
 # --- upload-refs ---------------------------------------------------------
