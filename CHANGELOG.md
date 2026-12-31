@@ -19,6 +19,8 @@
 - **A library that shows everything.** The Library card lists videos, songs and pictures a page at a time with a search box, instead of stopping at the newest hundred or two.
 - **3D figures move in the Android app.** Add moves works from the phone too: the computer gives the figure its skeleton, and it walks in the app's viewer as soon as it is done. Pick any of its moves there or while it stands in the room. (Arrives with the next app version.)
 - **At a doorway.** With a moving figure in the room, press At a doorway and tap the floor where the wall ends, then once more along the wall if the phone asks. The figure walks up, puts its back to the wall, looks round the edge and swings out with the pistol raised, its shadow on the wall beside it. (Arrives with the next app version.)
+- **Make a long take's clip from the Cut card.** Right-click a clip on the Cut card to make it, make another version or change its length. When the new clip is ready it takes the old one's place in the cut.
+- **See what a change renders before you make it.** Changing a clip's length now names the clips that will be rendered again, with their length and seed, and the ones that are kept. A clip you go back to, or one that only needs cutting shorter, is taken from what you already have and says so. The timeline marks every clip still to be made, and Change length is in each clip's right-click menu.
 
 ## 3.12.2 — Pick MOSS-Image and Ideogram 4 to train a character, and full-body cast pictures
 
