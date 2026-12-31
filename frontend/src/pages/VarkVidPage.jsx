@@ -625,7 +625,7 @@ export default function VarkVidPage() {
           <Button
             size="small"
             color="inherit"
-            sx={{ ...plainButtonSx, opacity: 0.8, flexShrink: 0 }}
+            sx={{ ...plainButtonSx, opacity: 0.8, flexShrink: 0, whiteSpace: "nowrap" }}
             startIcon={opening ? <CircularProgress size={14} color="inherit" /> : <PackageIcon />}
             disabled={Boolean(busy) || opening}
             onClick={() => packageRef.current?.click()}
@@ -969,8 +969,9 @@ export default function VarkVidPage() {
   ) : (
     <Box {...packageDrop.dropProps} sx={{ ...cardBodySx, gap: 1, position: "relative" }}>
       <FileDropOverlay active={packageDrop.isDragActive} />
-      <Stack direction="row" spacing={1} sx={{ alignItems: "center", flexShrink: 0 }}>
-        <Typography variant="caption" noWrap sx={{ color: "text.secondary", flexGrow: 1, minWidth: 0 }}>
+      {/* The buttons take a row of their own when the card is too narrow for both. */}
+      <Stack direction="row" useFlexGap sx={{ alignItems: "center", flexShrink: 0, flexWrap: "wrap", columnGap: 1, justifyContent: "flex-end" }}>
+        <Typography variant="caption" noWrap sx={{ color: "text.secondary", flex: "1 1 280px", minWidth: 0 }}>
           {t("varkvid.plan.shots", { count: plan.shots.length })}
           {" · "}
           {t("varkvid.plan.spoken", { time: minutes(plan.estimated_seconds || 0) })}
@@ -981,7 +982,7 @@ export default function VarkVidPage() {
         </Typography>
         {openPackageButton}
         <Tooltip describeChild title={t("varkvid.package.saveHelp")}>
-          <Button size="small" color="inherit" sx={{ ...plainButtonSx, opacity: 0.8, flexShrink: 0 }} onClick={onSavePackage}>
+          <Button size="small" color="inherit" sx={{ ...plainButtonSx, opacity: 0.8, flexShrink: 0, whiteSpace: "nowrap" }} onClick={onSavePackage}>
             {t("varkvid.package.save")}
           </Button>
         </Tooltip>

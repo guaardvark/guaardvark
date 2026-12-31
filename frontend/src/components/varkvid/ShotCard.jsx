@@ -220,8 +220,8 @@ const ShotCard = React.memo(function ShotCard({
         <ShotPreview shot={shot} index={index} count={count} look={look} shape={shape} banner={banner} large={open} onClick={toggle} t={t} />
         {open ? (
           <Stack spacing={1} sx={{ flex: "1 1 260px", minWidth: 0 }}>
-            <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
-              <Typography variant="overline" sx={{ lineHeight: 1.6, color: "text.secondary" }}>
+            <Stack direction="row" spacing={1} useFlexGap sx={{ alignItems: "center", flexWrap: "wrap", rowGap: 0.5 }}>
+              <Typography variant="overline" noWrap sx={{ lineHeight: 1.6, color: "text.secondary" }}>
                 {t("varkvid.shot.number", { number: index + 1, count })}
               </Typography>
               {fields ? (
@@ -249,7 +249,7 @@ const ShotCard = React.memo(function ShotCard({
               </Tooltip>
             </Stack>
             {MEDIA_LAYOUTS.has(shot.template) && (
-              <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+              <Stack direction="row" spacing={1} useFlexGap sx={{ alignItems: "center", flexWrap: "wrap", rowGap: 0.5 }}>
                 <input
                   ref={mediaRef}
                   type="file"
@@ -257,7 +257,7 @@ const ShotCard = React.memo(function ShotCard({
                   accept={shot.template === "still" ? "image/*" : "video/*"}
                   onChange={onMedia(false)}
                 />
-                <Button size="small" startIcon={<UploadIcon />} onClick={() => mediaRef.current?.click()} sx={{ textTransform: "none" }}>
+                <Button size="small" startIcon={<UploadIcon />} onClick={() => mediaRef.current?.click()} sx={{ textTransform: "none", whiteSpace: "nowrap" }}>
                   {t(shot.template === "still" ? "varkvid.shot.choosePicture" : "varkvid.shot.chooseClip")}
                 </Button>
                 {bothShapes && shot.media && (
@@ -270,7 +270,7 @@ const ShotCard = React.memo(function ShotCard({
                       onChange={onMedia(true)}
                     />
                     <Tooltip describeChild title={t("varkvid.shot.tallHelp")}>
-                      <Button size="small" onClick={() => tallRef.current?.click()} sx={{ textTransform: "none" }}>
+                      <Button size="small" onClick={() => tallRef.current?.click()} sx={{ textTransform: "none", whiteSpace: "nowrap" }}>
                         {t(shot.media_tall ? "varkvid.shot.tallChange" : "varkvid.shot.tallChoose")}
                       </Button>
                     </Tooltip>
