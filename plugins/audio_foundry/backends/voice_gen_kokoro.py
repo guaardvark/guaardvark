@@ -29,7 +29,7 @@ from pathlib import Path
 from typing import Any
 
 from backends import kokoro_voices
-from backends.base import AudioBackend, GenerationResult
+from backends.base import AudioBackend, GenerationResult, raise_if_cancelled
 from backends.import_failure import import_failure
 from backends.hub_weights import (
     INSTALL_HINT,
@@ -301,6 +301,7 @@ class KokoroBackend(AudioBackend):
         text: str = params["text"]
         voice = params.get("voice_id") or self._default_voice
         requested_format = params.get("output_format", "wav")
+        cancel_event = params.get("cancel_event")
         # Kokoro has no reference-clip cloning — silently ignore those args.
 
         voice = kokoro_voices.check_voice_id(voice)
@@ -323,6 +324,7 @@ class KokoroBackend(AudioBackend):
         segments = []
         words: list[dict[str, Any]] = []
         spoken_s = 0.0
+        spoken_pieces = 0
         fade_len = max(1, int(0.005 * self._sample_rate))
         items = parsed.items
         for idx, item in enumerate(items):
@@ -335,7 +337,10 @@ class KokoroBackend(AudioBackend):
 
             spoken = self._text_for(pipeline, lang_code, item.text)
             seg_parts = []
+            raise_if_cancelled(cancel_event, f"after {spoken_pieces} spoken pieces")
             for result in pipeline(spoken, voice=voice_path):
+                spoken_pieces += 1
+                raise_if_cancelled(cancel_event, f"after {spoken_pieces} spoken pieces")
                 _, _, audio_tensor = result
                 arr = audio_tensor.cpu().numpy() if hasattr(audio_tensor, "cpu") else np.asarray(audio_tensor)
                 arr = np.asarray(arr, dtype=np.float32)

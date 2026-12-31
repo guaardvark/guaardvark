@@ -32,6 +32,13 @@ class GenerationCancelled(Exception):
     """
 
 
+def raise_if_cancelled(cancel_event: Any, when: str) -> None:
+    """Raise GenerationCancelled when the job's cancel event is set. ``when``
+    says how far the job got; an inline request has no event."""
+    if cancel_event is not None and cancel_event.is_set():
+        raise GenerationCancelled(f"cancelled {when}")
+
+
 @dataclass
 class GenerationResult:
     """What every backend returns.

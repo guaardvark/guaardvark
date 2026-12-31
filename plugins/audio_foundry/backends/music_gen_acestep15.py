@@ -335,7 +335,7 @@ class ACEStep15Backend(ACEStepBackend):
             arrangement["caption_check"] = report
         return arrangement
 
-    def generate(self, **params: Any) -> GenerationResult:
+    def _render(self, **params: Any) -> GenerationResult:
         if not self.is_loaded:
             raise RuntimeError("ACE-Step 1.5 not loaded; dispatcher should call load() first")
         if params.get("cover_path"):
