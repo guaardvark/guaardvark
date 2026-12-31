@@ -15,7 +15,8 @@
     "rank": "LoRA rank",
     "alpha": "LoRA alpha",
     "learningRate": "Współczynnik uczenia",
-    "steps": "Kroki"
+    "steps": "Kroki",
+    "classToken": "Co to jest (klasa)"
   },
   "trainStatus": {
     "trained": "wytrenowane",
@@ -59,7 +60,10 @@
     "bibleNotSynced": "Nie zsynchronizowano jeszcze z zdjęciami",
     "save": "Zapisz zmiany",
     "scanning": "Skanowanie zdjęć…",
-    "sync": "Zsynchronizuj tożsamość ze zdjęć"
+    "sync": "Zsynchronizuj tożsamość ze zdjęć",
+    "bibleCount": "{{chars}} z {{limit}} znaków.",
+    "bibleOver": "Cały tekst zostaje zapisany, ale obraz tworzony z wytrenowaną LoRA czyta tylko pierwsze {{limit}}, do „… {{words}}”. Umieść najważniejsze na początku albo skróć tekst.",
+    "bibleFullBody": "Obraz całej postaci czyta najwyżej {{limit}} z nich."
   },
   "generate": {
     "replanConfirm_one": "Ponowne planowanie odrzuci obecną arkusz, w tym Twoją {{count}} zatwierdzoną próbkę. Aby DODAĆ więcej bez utraty tej, użyj zamiast tego \"Wygeneruj dodatkowe\".\n\nPonownie zaplanować od zera?",
@@ -211,7 +215,13 @@
     "sheetFlux": "FLUX.1 Dev (twarz ze zdjęć z PuLID)",
     "sheetSdxl": "SDXL Legacy",
     "trainTooltip": "Trenuje na Twoich {{images}} + {{samples}}. Wymagane minimum 4 obrazy; ujęcia w trzech czwartych i sylwetkowe ułatwiają proces.",
-    "sheetOptional": "Arkusz referencyjny jest opcjonalny: jeśli Twoje zdjęcia już obejmują różne kąty i odległości (przód, trzy czwarte, profil, sylwetka), możesz trenować na samych nich."
+    "sheetOptional": "Arkusz referencyjny jest opcjonalny: jeśli Twoje zdjęcia już obejmują różne kąty i odległości (przód, trzy czwarte, profil, sylwetka), możesz trenować na samych nich.",
+    "classOwn": "Ustawione przez ciebie; wyczyść pole, aby wrócić do odczytanej wartości.",
+    "classPhotos": "Odczytane ze zdjęć.",
+    "classText": "Odczytane z opisu.",
+    "classUnknown": "Nic nie mówi, co to jest, więc trening potraktuje to jako osobę. Jeśli to błąd, przed treningiem wpisz po angielsku, co to jest: woman, man, white wolf, red sports car.",
+    "classHelp": "Podpisy i prompty zaczynają się od „a photo of {{trigger}}, {{classToken}}”.",
+    "classRetrain": "Po zmianie wytrenuj ponownie: obecna LoRA nauczyła się starego słowa."
   },
   "page": {
     "backToStudio": "Powrót do studia",

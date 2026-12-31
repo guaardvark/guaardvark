@@ -310,3 +310,41 @@ def test_render_on_a_picked_model_loads_that_base_lora(tmp_path, ivy, ivy_rows):
     assert kwargs["model"] == "flux-dev"
     assert "ivy_flux" in still.prompt_used
     get_gen.assert_not_called()
+
+
+MOSS = "moss-image"
+
+
+def test_the_lora_picker_offers_the_family_both_members_have(monkeypatch):
+    """Ivy's default is Z-Image, but MOSS-Image is the only base Ivy and Max share."""
+    from backend.services import image_lora_choices as choices
+    monkeypatch.setattr(choices, "cast_family", lambda subjects=None, lora_paths=None: (
+        [s.training_settings_json["base_model_id"] for s in subjects or []] or list(lora_paths))[0])
+    ivy = member(1, "Ivy", "/loras/ivy_zimage.safetensors", ZIMAGE)
+    max_ = member(2, "Max", "/loras/max_moss.safetensors", MOSS)
+    rows = {1: [row(ZIMAGE, "/loras/ivy_zimage.safetensors"), row(MOSS, "/loras/ivy_moss.safetensors")]}
+    # Rows are read for database members only.
+    monkeypatch.setattr(sel, "load_subject_lora_rows", lambda ids: rows)
+    ivy._sa_instance_state = max_._sa_instance_state = None
+
+    assert choices.cast_still_family([ivy, max_]) == MOSS
+    assert choices.cast_still_family([ivy]) == ZIMAGE
+    # The still a batch renders names Ivy's MOSS-Image LoRA itself.
+    assert choices.cast_still_family([ivy, max_], ["/loras/ivy_moss.safetensors"]) == MOSS
+    flux = member(3, "Kit", "/loras/kit_flux.safetensors", FLUX)
+    with pytest.raises(CastLoraRefusal):
+        choices.cast_still_family([ivy, flux])
+
+
+def test_a_film_shot_takes_the_loras_its_members_share(monkeypatch):
+    from backend.tasks import production_swarm_tasks as pst
+    ivy = member(1, "Ivy", "/loras/ivy_zimage.safetensors", ZIMAGE)
+    max_ = member(2, "Max", "/loras/max_moss.safetensors", MOSS)
+    ivy._sa_instance_state = max_._sa_instance_state = None
+    rows = {1: [row(ZIMAGE, "/loras/ivy_zimage.safetensors"), row(MOSS, "/loras/ivy_moss.safetensors")]}
+    monkeypatch.setattr(sel, "load_subject_lora_rows", lambda ids: rows)
+    shot = SimpleNamespace(id=9, image_prompt="A kitchen",
+                           shot_subjects=[SimpleNamespace(subject=ivy), SimpleNamespace(subject=max_)])
+    assert pst._shot_loras_and_prompt(shot) == (["/loras/ivy_moss.safetensors", "/loras/max_moss.safetensors"], "A kitchen")
+    alone = SimpleNamespace(id=9, image_prompt="A kitchen", shot_subjects=[SimpleNamespace(subject=ivy)])
+    assert pst._shot_loras_and_prompt(alone)[0] == ["/loras/ivy_zimage.safetensors"]

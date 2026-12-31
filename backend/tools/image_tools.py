@@ -364,7 +364,7 @@ class ImageGeneratorTool(BaseTool):
         entries = getattr(choices._generator(), "user_entries", {}) or {}
         extras = []
         if subject_ids:
-            families, refusal = choices.request_families(model, subject_ids, default_family=None)
+            families, refusal = choices.request_families(model, subject_ids, default_family=None, image_model=model)
             problem = refusal or choices.problem(picks, families)
             if problem:
                 return [], [], prompt, problem.replace(" keyframes.", ".")
