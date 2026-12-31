@@ -26,6 +26,8 @@ import numpy as np
 import requests
 import soundfile
 
+from backend.services.varkvid.captions import word_times
+
 logger = logging.getLogger(__name__)
 
 SAMPLE_RATE = 48000
@@ -93,6 +95,65 @@ def parts(text: str, cast: Optional[Dict[str, str]] = None) -> List[Tuple[str, O
 def spoken_text(text: str, cast: Optional[Dict[str, str]] = None) -> str:
     """The narration as it is heard, with the speaker names taken out."""
     return " ".join(said for said, _ in parts(text, cast))
+
+
+class Said:
+    """A line as it is written and as it is spoken, with the way back from one to the other.
+
+    ``say_as`` maps a name to how it sounds, such as ``{"Nguyen": "win"}``. The voice
+    reads ``spoken``; captions and everything timed to the voice keep ``shown``. A name
+    matches whole words in any case, except one written all in capitals, which matches
+    only that way, so "US" leaves "us" alone.
+    """
+
+    def __init__(self, shown: str, say_as: Optional[Dict[str, str]] = None):
+        self.shown = shown
+        # Runs of the line as (shown start, shown end, spoken start, spoken end).
+        self._runs: List[Tuple[int, int, int, int]] = []
+        names = sorted((n for n in (say_as or {}) if n), key=len, reverse=True)
+        spoken = ""
+        cursor = 0
+        if names:
+            wanted = "|".join(re.escape(n) if n.isupper() else f"(?i:{re.escape(n)})" for n in names)
+            for match in re.finditer(rf"(?<!\w)(?:{wanted})(?!\w)", shown):
+                written = match.group(0)
+                name = next(n for n in names if n == written or (not n.isupper() and n.lower() == written.lower()))
+                spoken = self._run(cursor, match.start(), spoken, shown[cursor:match.start()])
+                spoken = self._run(match.start(), match.end(), spoken, say_as[name])
+                cursor = match.end()
+        self.changed = cursor > 0
+        self.spoken = self._run(cursor, len(shown), spoken, shown[cursor:])
+
+    def _run(self, start: int, end: int, before: str, text: str) -> str:
+        if end > start:
+            self._runs.append((start, end, len(before), len(before) + len(text)))
+        return before + text
+
+    def _place(self, at: int, ending: bool) -> float:
+        """Where a place in the written line falls in the spoken one."""
+        for start, end, spoken_start, spoken_end in self._runs:
+            if start < at <= end if ending else start <= at < end:
+                return spoken_start + (at - start) / (end - start) * (spoken_end - spoken_start)
+        return float(len(self.spoken))
+
+    def shown_times(self, spoken_words: Sequence[Tuple[str, float, float]]) -> List[Tuple[str, float, float]]:
+        """The written words, timed by when their spoken form is heard."""
+        timed = []
+        cursor = 0
+        for match in re.finditer(r"\S+", self.spoken):
+            # A lone dash or sign has no timing of its own.
+            if cursor < len(spoken_words) and spoken_words[cursor][0] == match.group(0):
+                timed.append((*match.span(), *spoken_words[cursor][1:]))
+                cursor += 1
+
+        def when(at: float, ending: bool) -> float:
+            for a, b, start, end in timed:
+                if at < b or (ending and at <= b):
+                    return start + max(0.0, at - a) / (b - a) * (end - start)
+            return timed[-1][3]
+
+        return [(m.group(0), when(self._place(m.start(), False), False), when(self._place(m.end(), True), True))
+                for m in re.finditer(r"\S+", self.shown)] if timed else []
 
 
 def _foundry_url() -> str:
@@ -299,7 +360,8 @@ def _kokoro_ids() -> Optional[set]:
 
 
 def speak(lines: Sequence[str], folder: Path, *, voice: Optional[str] = None, engine: str = "auto",
-          progress=None, cast: Optional[Dict[str, str]] = None, stopped=None) -> List[List[Spoken]]:
+          progress=None, cast: Optional[Dict[str, str]] = None, say_as: Optional[Dict[str, str]] = None,
+          stopped=None) -> List[List[Spoken]]:
     """Speak each shot's narration; returns the sentences of each shot with their files.
 
     ``cast`` maps the speaker names a narration may carry to their voices; see ``parts``.
@@ -308,6 +370,8 @@ def speak(lines: Sequence[str], folder: Path, *, voice: Optional[str] = None, en
     A saved voice, the render's or a speaker's, is never replaced and is read by
     Audio Foundry whatever ``engine`` says; ``VoiceUnavailable`` carries the
     reason when it cannot be.
+    ``say_as`` maps names to how they sound; see ``Said``. The lines returned keep the
+    names as written, timed to the spoken form.
     ``stopped`` is checked before each sentence and raises ``SpeakingStopped``.
     """
     folder.mkdir(parents=True, exist_ok=True)
@@ -330,6 +394,7 @@ def speak(lines: Sequence[str], folder: Path, *, voice: Optional[str] = None, en
     done: List[List[Spoken]] = []
     written: List[Path] = []
     tokens: List[List[Dict]] = []
+    lines_said: List[Said] = []
     total = sum(len(row) for row in script) or 1
     count = 0
     for shot, sentences_of_shot in enumerate(script):
@@ -338,11 +403,12 @@ def speak(lines: Sequence[str], folder: Path, *, voice: Optional[str] = None, en
             if stopped and stopped():
                 raise SpeakingStopped("Stopped")
             path = folder / f"line_{shot:02d}_{i:02d}.wav"
+            line_said = Said(sentence, say_as)
             for name in order:
                 chosen = voice_for(name, who)
                 # Only Audio Foundry speaks a saved voice, and it raises rather
                 # than leave the line to the next engine.
-                said = speakers["kokoro" if is_saved_voice(chosen) else name](sentence, chosen, path)
+                said = speakers["kokoro" if is_saved_voice(chosen) else name](line_said.spoken, chosen, path)
                 if said is not None:
                     tokens.append(said)
                     break
@@ -351,6 +417,7 @@ def speak(lines: Sequence[str], folder: Path, *, voice: Optional[str] = None, en
                     "No voice is available. Start Audio Foundry on the Plugins page, or install a Piper voice in Settings.")
             _resample(path)
             written.append(path)
+            lines_said.append(line_said)
             row.append(Spoken(sentence, str(path), 0.0, voice=chosen))
             count += 1
             if progress:
@@ -362,8 +429,14 @@ def speak(lines: Sequence[str], folder: Path, *, voice: Optional[str] = None, en
         for spoken in row:
             info = soundfile.info(spoken.path)
             spoken.duration = info.frames / info.samplerate
-            words = match_words(spoken.text, tokens[line])
+            line_said = lines_said[line]
+            words = match_words(line_said.spoken, tokens[line])
             if words:
-                spoken.words = [(w, max(0.0, a - heads[line]), max(0.0, b - heads[line])) for w, a, b in words]
+                words = [(w, max(0.0, a - heads[line]), max(0.0, b - heads[line])) for w, a, b in words]
+            if line_said.changed:
+                # Without the engine's timings, the spoken form still says how long each word takes.
+                words = line_said.shown_times(words or word_times(line_said.spoken, 0.0, spoken.duration))
+            if words:
+                spoken.words = words
             line += 1
     return done

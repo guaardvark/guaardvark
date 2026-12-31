@@ -31,6 +31,7 @@
   "errors": {
     "agentModeNotSaved": "La modalità agente non è stata salvata per la nuova chat: {{reason}}. Invia /agent per riprovare.",
     "agentModeNotSavedRequestFailed": "La modalità agente non è stata salvata per la nuova chat: la richiesta è fallita. Invia /agent per riprovare.",
+    "lessonNotStarted": "La lezione non è iniziata: {{reason}}.",
     "lessonNotSaved": "La lezione è terminata ma non è stata salvata: {{reason}}.",
     "lessonNotSavedRequestFailed": "La lezione è terminata ma non è stata salvata: la richiesta è fallita.",
     "lessonNotSavedHttp": "La lezione è terminata ma non è stata salvata: il backend ha risposto con HTTP {{status}}."
@@ -39,17 +40,8 @@
     "title": "Chat",
     "messageCount_one": "{{count}} msg",
     "messageCount_other": "{{count}} msgs",
-    "beginLesson": "Inizia lezione — i pollici in su saranno uniti in un riassunto della lezione",
-    "endLesson": "Termina lezione — sintetizza i punti chiave in un riassunto modificabile",
     "allChats": "Tutte le chat",
     "newChat": "Inizia una nuova sessione di chat",
-    "activeModel": "Modello attivo: {{model}}",
-    "modelLoading": "Caricamento...",
-    "modelFetchError": "Errore nel recupero del modello",
-    "modelUnknown": "N/D",
-    "model": "Modello: {{model}}",
-    "modelError": "Errore",
-    "modelDefault": "Predefinito",
     "contextUse": "· {{used}} di {{window}} del contesto",
     "contextUseTip": "L'ultimo prompt di questa chat ha usato {{used}} token della finestra di {{window}} token del modello. I messaggi più vecchi vengono riassunti, così la conversazione può continuare."
   },

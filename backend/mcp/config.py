@@ -256,6 +256,12 @@ class MCPConfig:
     # ``wait_for_result=true`` gets the longer ceiling ``tools_adapter._call_timeout``
     # works out from the two constants below.
     timeout_seconds: int = 120
+    # A finished picture goes back to the client as image content next to its
+    # link (generate_image with wait_for_result, get_generation_status once a
+    # batch is complete; the first four of a batch). On by default; off gives
+    # links only. ``server.show_pictures`` in mcp.json or
+    # ``GUAARDVARK_MCP_SHOW_PICTURES``.
+    show_pictures: bool = True
 
 
 # Ceiling for calls that asked to wait for a render (``wait_for_result=true``),
@@ -296,6 +302,7 @@ SERVER_TIMEOUT_ENV = "GUAARDVARK_MCP_SERVER_TIMEOUT"
 SHARED_TIMEOUT_ENV = "GUAARDVARK_MCP_TIMEOUT"
 # Optional path to mcp.json; "none" or "" skips loading any file (useful in tests).
 CONFIG_ENV = "GUAARDVARK_MCP_CONFIG"
+SHOW_PICTURES_ENV = "GUAARDVARK_MCP_SHOW_PICTURES"
 
 
 def _as_bool(value: Any) -> bool | None:
@@ -394,6 +401,10 @@ def _apply_file(cfg: MCPConfig, raw: Any) -> None:
             cfg.disabled_by = "" if flag else "server.enabled in data/config/mcp.json"
     if "name" in server:
         cfg.server_name = str(server["name"])
+    if "show_pictures" in server:
+        flag = _flag(server["show_pictures"], "server.show_pictures in mcp.json")
+        if flag is not None:
+            cfg.show_pictures = flag
     if "timeout_seconds" in server:
         seconds = _timeout(server["timeout_seconds"], "server.timeout_seconds in mcp.json",
                            cfg.timeout_seconds)
@@ -543,6 +554,7 @@ def load_config(toolset: str | None = None) -> MCPConfig:
       1. Built-in defaults
       2. ``data/config/mcp.json`` (if it exists)
       3. Env vars: ``GUAARDVARK_MCP_SERVER_ENABLED``, ``GUAARDVARK_MCP_TOOLSET``,
+         ``GUAARDVARK_MCP_SHOW_PICTURES``,
          and ``GUAARDVARK_MCP_SERVER_TIMEOUT`` or, when that is unset,
          ``GUAARDVARK_MCP_TIMEOUT``.
       4. ``toolset``, the command line's ``--toolset``.
@@ -579,6 +591,11 @@ def load_config(toolset: str | None = None) -> MCPConfig:
         if flag is not None:
             cfg.enabled = flag
             cfg.disabled_by = "" if flag else SERVER_ENABLED_ENV
+    env_pictures = os.environ.get(SHOW_PICTURES_ENV)
+    if env_pictures is not None:
+        flag = _flag(env_pictures, SHOW_PICTURES_ENV)
+        if flag is not None:
+            cfg.show_pictures = flag
     for name in (SERVER_TIMEOUT_ENV, SHARED_TIMEOUT_ENV):
         env_timeout = os.environ.get(name)
         if env_timeout is None:

@@ -232,7 +232,8 @@ def _edit(client, run_id: str, planned: dict) -> dict | None:
     """Open the plan in $EDITOR as JSON and keep what comes back; None when nothing was kept."""
     editor = os.environ.get("VISUAL") or os.environ.get("EDITOR") or "vi"
     shown = {"title": planned.get("title", ""), "summary": planned.get("summary", ""),
-             "shots": planned.get("shots") or []}
+             "shots": planned.get("shots") or [], "banner": planned.get("banner") or {},
+             "say_as": planned.get("say_as") or {}}
     with tempfile.NamedTemporaryFile("w", suffix=".json", prefix="varkvid-", delete=False, encoding="utf-8") as f:
         json.dump(shown, f, indent=2, ensure_ascii=False)
         path = f.name
@@ -270,7 +271,8 @@ def _review_then_render(client, started: dict, render_body: dict, *, wait: bool,
             "plan": planned, "shapes": render_body.get("shapes") or ["wide"]})).get("problems") or []
         if problems:
             output.print_warning(f"{len(problems)} shot(s) cannot render as written: "
-                                 + ", ".join(f"shot {p['shot'] + 1} ({p['code']})" for p in problems))
+                                 + ", ".join(f"shot {p['shot'] + 1} ({p['code']})" if p.get("shot") is not None
+                                             else str(p["code"]) for p in problems))
         try:
             answer = typer.prompt("Render it? [Y/n/e]", default="y", show_default=False).strip().lower()
         except (KeyboardInterrupt, EOFError, typer.Abort):
@@ -434,6 +436,58 @@ def varkvid_revise(
             return
         _finish(client, started, wait=wait, save=save, json_out=json_out, label="Revising and rendering",
                 open_ok=open_ok)
+    except LlxError as e:
+        raise output.fail(e)
+
+
+@varkvid_app.command("open")
+def varkvid_open(
+    package: Path = typer.Argument(..., help="A video package (.zip): a script with its pictures, clips and music"),
+    yes: bool = typer.Option(False, "--yes", "-y", help="Render without asking"),
+    plan_only: bool = typer.Option(False, "--plan-only", help="Check and keep the plan, render nothing"),
+    wait: bool = typer.Option(None, "--wait/--no-wait", help="Wait for the video (the default in a terminal)"),
+    no_open: bool = typer.Option(False, "--no-open", help="Do not open the video in another program"),
+    save: Path = typer.Option(None, "--save", help="With --wait: download the (first) video to this file"),
+    server: str = typer.Option(None, "--server", "-s", help="Override server URL"),
+    json_out: bool = typer.Option(False, "--json", "-j", help="Output as JSON"),
+):
+    """Open a video package and render it as written; no AI model rewrites it."""
+    json_out = json_out or get_global_json()
+    output.set_json_mode(json_out)
+    wait = _interactive(json_out) if wait is None else wait
+    try:
+        if not package.expanduser().is_file():
+            raise LlxError(f"No such file: {package}")
+        client = _client(server)
+        run = _unwrap(client.upload("/api/varkvid/packages", package.expanduser(), keep="1"))
+        run_id, planned = run.get("id"), run.get("plan") or {}
+        if not json_out:
+            console.print(f"[bold]{escape(str(run.get('title') or ''))}[/bold]  {len(planned.get('shots') or [])} shots, "
+                          f"about {planned.get('estimated_seconds')} s, kept as run {run_id}")
+        if run.get("problems"):
+            raise LlxError(f"{len(run['problems'])} thing(s) to fix before this renders; open /varkvid?run={run_id}.")
+        if plan_only or (_interactive(json_out) and not yes and not typer.confirm("Render it?", default=True)):
+            if json_out:
+                output.print_json(run)
+            return
+        started = _unwrap(client.post(f"/api/varkvid/runs/{run_id}/render", json={}))
+        _finish(client, started, wait=wait, save=save, json_out=json_out, label="Rendering",
+                open_ok=_interactive(json_out) and not no_open)
+    except LlxError as e:
+        raise output.fail(e)
+
+
+@varkvid_app.command("pack")
+def varkvid_pack(
+    run_id: str = typer.Argument(..., help="The run (guaardvark varkvid list shows them)"),
+    out: Path = typer.Option(None, "--out", "-o", help="Where to save it (default: <run>.video.zip here)"),
+    server: str = typer.Option(None, "--server", "-s", help="Override server URL"),
+):
+    """Save a run as a video package: its script, pictures, clips and own music in one zip."""
+    try:
+        target = (out or Path(f"{run_id}.video.zip")).expanduser()
+        _client(server).download(f"/api/varkvid/runs/{run_id}/package", target)
+        console.print(f"Saved {target}")
     except LlxError as e:
         raise output.fail(e)
 

@@ -13,10 +13,11 @@ const CLICK_HINT = {
 
 /**
  * @param {object} state voice session store state
- * @param {{systemName?: string, mode?: string}} context
+ * @param {{systemName?: string, mode?: string, enabled?: boolean}} context
+ *   `enabled` is the Settings "Voice chat" switch
  * @returns {{title: string, hint: string}}
  */
-export function describeVoicePhase(state, { systemName = "Guaardvark", mode = "handsfree" } = {}) {
+export function describeVoicePhase(state, { systemName = "Guaardvark", mode = "handsfree", enabled = true } = {}) {
   const s = state || {};
   switch (s.phase) {
     case "requesting-permission":
@@ -42,6 +43,7 @@ export function describeVoicePhase(state, { systemName = "Guaardvark", mode = "h
     case "error":
       return { title: translate("messages.voicePhase.error"), hint: s.error || "" };
     default:
+      if (!enabled) return { title: translate("messages.voicePhase.off.title"), hint: translate("messages.voicePhase.off.hint") };
       return { title: translate("messages.voicePhase.micOff"), hint: CLICK_HINT[mode] || CLICK_HINT.handsfree };
   }
 }

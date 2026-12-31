@@ -59,6 +59,7 @@
     "heardText": "“{{text}}”",
     "stopListening": "듣기 중지",
     "startListening": "듣기 시작",
+    "turnOn": "음성 채팅 켜기",
     "talkNow": "지금 말하기",
     "stopSpeaking": "말하기 중지",
     "wakeToggle": "“Hey {{systemName}}” 기다리기",

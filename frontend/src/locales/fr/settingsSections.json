@@ -101,7 +101,7 @@
   },
   "tips": {
     "label": "Conseils",
-    "help": "Une petite carte « Saviez-vous ? » en bas à gauche, au maximum une par visite, sur une fonctionnalité de l'interface. Enregistré dans ce navigateur.",
+    "help": "Une petite carte « Saviez-vous ? » en bas à gauche de la page d'accueil, au maximum une par visite, sur une fonctionnalité de l'interface. Enregistré dans ce navigateur.",
     "chip": "Conseils Saviez-vous ?"
   },
   "ollama": {

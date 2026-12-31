@@ -4,8 +4,6 @@ import AddIcon from "@mui/icons-material/Add";
 import HistoryIcon from "@mui/icons-material/History";
 import ChevronLeftIcon from "@mui/icons-material/ChevronLeft";
 import ChevronRightIcon from "@mui/icons-material/ChevronRight";
-import SchoolIcon from "@mui/icons-material/School";
-import StopCircleIcon from "@mui/icons-material/StopCircle";
 import LessonPearlsFloater from "../components/agent/LessonPearlsFloater";
 import LessonSummaryModal from "../components/modals/LessonSummaryModal";
 import { useAppStore } from "../stores/useAppStore";
@@ -29,7 +27,6 @@ import PageLayout from "../components/layout/PageLayout";
 import BackgroundWaveform from "../components/voice/BackgroundWaveform";
 import { useVoice } from "../contexts/VoiceContext";
 import VoiceSubstitutionNotice from "../components/voice/VoiceSubstitutionNotice";
-import { useStatus } from "../contexts/StatusContext";
 import { generateBulkCSV } from "../api/bulkGenerationService";
 import {
   ProcessType,
@@ -527,12 +524,14 @@ const ChatPage = () => {
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.success) {
         console.error("Begin lesson failed:", data?.error || res.status);
+        setError({ notice: "lessonNotStarted", reason: formatUiError(data?.error) || `HTTP ${res.status}` });
         return;
       }
       clearLessonPearls();
       setActiveLessonId(data.lesson_id);
     } catch (err) {
       console.error("Begin lesson error:", err);
+      setError({ notice: "lessonNotStarted", reason: formatUiError(err) });
     } finally {
       setLessonBusy(false);
     }
@@ -666,7 +665,6 @@ const ChatPage = () => {
     setVoiceState(state);
   }, []);
 
-  const { activeModel, isLoadingModel, modelError } = useStatus();
   // How much of the model's window this conversation's last prompt used,
   // from the newest reply that recorded it.
   const contextUse = useMemo(() => {
@@ -676,7 +674,11 @@ const ChatPage = () => {
     }
     return null;
   }, [messages]);
-  const kTokens = (n) => (n >= 1024 ? `${Math.round(n / 1024)}K` : `${n}`);
+  const setChatContextUse = useAppStore((s) => s.setChatContextUse);
+  useEffect(() => {
+    setChatContextUse(contextUse);
+    return () => setChatContextUse(null);
+  }, [contextUse, setChatContextUse]);
 
   // Cold start: poll model readiness so first message isn't slow
   const [llmReady, setLlmReady] = useState(false);
@@ -2606,6 +2608,7 @@ const ChatPage = () => {
         ? t("chatPage.errors.agentModeNotSaved", { reason })
         : t("chatPage.errors.agentModeNotSavedRequestFailed");
     }
+    if (notice === "lessonNotStarted") return t("chatPage.errors.lessonNotStarted", { reason });
     if (reason) return t("chatPage.errors.lessonNotSaved", { reason });
     return status === undefined
       ? t("chatPage.errors.lessonNotSavedRequestFailed")
@@ -2664,44 +2667,7 @@ const ChatPage = () => {
         </Box>
 
         {}
-        <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
-          {!activeLessonId ? (
-            <Tooltip title={t("chatPage.header.beginLesson")}>
-              <span>
-                <IconButton
-                  aria-label={t("chatPage.header.beginLesson")}
-                  onClick={handleBeginLesson}
-                  disabled={lessonBusy || !sessionId}
-                  sx={{
-                    width: 40,
-                    height: 40,
-                    color: "text.secondary",
-                    transition: "all 0.2s ease-in-out",
-                  }}
-                >
-                  <SchoolIcon />
-                </IconButton>
-              </span>
-            </Tooltip>
-          ) : (
-            <Tooltip title={t("chatPage.header.endLesson")}>
-              <span>
-                <IconButton
-                  aria-label={t("chatPage.header.endLesson")}
-                  onClick={handleEndLesson}
-                  disabled={lessonBusy}
-                  sx={{
-                    width: 40,
-                    height: 40,
-                    color: "error.main",
-                    transition: "all 0.2s ease-in-out",
-                  }}
-                >
-                  <StopCircleIcon />
-                </IconButton>
-              </span>
-            </Tooltip>
-          )}
+        <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
           <Tooltip title={t("chatPage.header.allChats")}>
             <span>
               <IconButton
@@ -2724,8 +2690,8 @@ const ChatPage = () => {
                 aria-label={t("chatPage.header.newChat")}
                 onClick={handleNewChat}
                 sx={{
-                  width: 20,
-                  height: 20,
+                  width: 40,
+                  height: 40,
                   color: "text.secondary",
                   "&:active": {
                     transform: "scale(0.95)",
@@ -2733,47 +2699,10 @@ const ChatPage = () => {
                   transition: "all 0.2s ease-in-out",
                 }}
               >
-                <AddIcon sx={{ fontSize: 18 }} />
+                <AddIcon sx={{ fontSize: 24, stroke: "currentColor", strokeWidth: 1 }} />
               </IconButton>
             </span>
           </Tooltip>
-
-          <Tooltip
-            title={t("chatPage.header.activeModel", {
-              model: isLoadingModel
-                ? t("chatPage.header.modelLoading")
-                : modelError
-                  ? t("chatPage.header.modelFetchError")
-                  : activeModel || t("chatPage.header.modelUnknown"),
-            })}
-          >
-            <span>
-              <Typography variant="caption" sx={{ color: "text.secondary" }}>
-                {t("chatPage.header.model", {
-                  model: isLoadingModel
-                    ? t("chatPage.header.modelLoading")
-                    : modelError
-                      ? t("chatPage.header.modelError")
-                      : activeModel || t("chatPage.header.modelDefault"),
-                })}
-              </Typography>
-            </span>
-          </Tooltip>
-          {contextUse && (!activeModel || !contextUse.model || contextUse.model === activeModel) && (
-            <Tooltip
-              title={t("chatPage.header.contextUseTip", {
-                used: (contextUse.prompt_tokens || 0).toLocaleString(),
-                window: contextUse.num_ctx.toLocaleString(),
-              })}
-            >
-              <Typography variant="caption" sx={{ color: "text.secondary", ml: 1 }}>
-                {t("chatPage.header.contextUse", {
-                  used: kTokens(contextUse.prompt_tokens || 0),
-                  window: kTokens(contextUse.num_ctx),
-                })}
-              </Typography>
-            </Tooltip>
-          )}
         </Box>
       </Box>
 
@@ -2977,6 +2906,8 @@ const ChatPage = () => {
         onClearComposerError={() => setComposerError("")}
         ref={chatInputRef}
         onVoiceStateChange={handleVoiceStateChange}
+        lessonActive={Boolean(activeLessonId)}
+        onToggleLesson={activeLessonId ? handleEndLesson : handleBeginLesson}
         onAddMessage={(msg) => setMessages((prev) => [...prev, { ...msg, id: msg.tempId || `msg_${Date.now()}` }])}
         onUpdateMessage={(tempId, updates) => setMessages((prev) =>
           prev.map((m) => (m.tempId === tempId || m.id === tempId) ? { ...m, ...updates } : m)

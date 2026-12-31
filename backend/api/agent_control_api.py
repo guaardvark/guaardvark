@@ -19,6 +19,7 @@ from backend.utils.privileged_apt import (
     manual_apt_command,
     passwordless_sudo_available,
     run_privileged_apt,
+    running_as_root,
 )
 
 logger = logging.getLogger(__name__)
@@ -1787,9 +1788,14 @@ def _passwordless_sudo_available() -> bool:
     return passwordless_sudo_available()
 
 
+def _running_as_root() -> bool:
+    """True when the backend runs as root, as it does in the container images."""
+    return running_as_root()
+
+
 def _manual_apt_command(packages: list) -> str:
     """The exact line a user should paste to install `packages` themselves."""
-    return manual_apt_command(packages)
+    return manual_apt_command(packages, root_probe=_running_as_root)
 
 
 def _desktop_session_available() -> bool:
@@ -1800,15 +1806,24 @@ def _desktop_session_available() -> bool:
 # Everything this endpoint is ever allowed to install. Package names come from the
 # module constants above, never from the request, but this is interpolated into a
 # shell line for pkexec — so gate it explicitly rather than relying on that.
+# Debian (the container images' base) has no `firefox` package, only firefox-esr,
+# which also installs /usr/bin/firefox, so the browser probe finds it as `firefox`.
+_BROWSER_NO_CANDIDATE_FALLBACK = {"firefox": "firefox-esr"}
+
 _ALLOWED_APT_PACKAGES = frozenset(
     [pkg for pkg, _ in _DISPLAY_SYSTEM_DEPS]
     + [pkg for pkg, _ in _DISPLAY_BROWSER_CHOICES]
+    + list(_BROWSER_NO_CANDIDATE_FALLBACK.values())
 )
 
 
 def _apt_install_script(packages: list) -> str:
     """One shell line that refreshes the index then installs `packages`."""
-    return apt_install_script(packages, allowed=_ALLOWED_APT_PACKAGES)
+    return apt_install_script(
+        packages,
+        allowed=_ALLOWED_APT_PACKAGES,
+        no_candidate_fallbacks=_BROWSER_NO_CANDIDATE_FALLBACK,
+    )
 
 
 def _run_privileged_apt(packages: list, timeout: int = 600) -> dict:
@@ -1825,6 +1840,8 @@ def _run_privileged_apt(packages: list, timeout: int = 600) -> dict:
         log_label="Agent display install",
         sudo_probe=_passwordless_sudo_available,
         desktop_probe=_desktop_session_available,
+        root_probe=_running_as_root,
+        no_candidate_fallbacks=_BROWSER_NO_CANDIDATE_FALLBACK,
     )
 
 
@@ -1901,7 +1918,9 @@ def display_install_need():
     install_method = None
     manual_command = None
     if missing_apt:
-        if _passwordless_sudo_available():
+        if _running_as_root():
+            install_method = "root"
+        elif _passwordless_sudo_available():
             install_method = "sudo"
         elif _desktop_session_available():
             install_method = "pkexec"
@@ -2012,7 +2031,9 @@ def display_status():
     install_method = None
     manual_command = None
     if missing_apt:
-        if _passwordless_sudo_available():
+        if _running_as_root():
+            install_method = "root"
+        elif _passwordless_sudo_available():
             install_method = "sudo"
         elif _desktop_session_available():
             install_method = "pkexec"

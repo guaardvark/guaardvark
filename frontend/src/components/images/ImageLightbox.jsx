@@ -225,11 +225,11 @@ const ImageLightbox = ({
             </Tooltip>
           )}
           {onDownload && (
-            <IconButton onClick={onDownload} sx={{ color: 'white' }} size="small">
+            <IconButton onClick={onDownload} sx={{ color: 'white' }} size="small" aria-label={t('images.lightbox.download')}>
               <DownloadIcon />
             </IconButton>
           )}
-          <IconButton onClick={onClose} sx={{ color: 'white' }} size="small">
+          <IconButton onClick={onClose} sx={{ color: 'white' }} size="small" aria-label={t('common.close')}>
             <CloseIcon />
           </IconButton>
         </Box>
@@ -238,6 +238,7 @@ const ImageLightbox = ({
       {/* Previous arrow */}
       {hasPrev && (
         <IconButton
+          aria-label={t('images.lightbox.previous')}
           onClick={(e) => { e.stopPropagation(); onPrev?.(); }}
           sx={{
             position: 'absolute', left: 16, color: 'white',
@@ -253,6 +254,7 @@ const ImageLightbox = ({
       {/* Next arrow */}
       {hasNext && (
         <IconButton
+          aria-label={t('images.lightbox.next')}
           onClick={(e) => { e.stopPropagation(); onNext?.(); }}
           sx={{
             position: 'absolute', right: 16, color: 'white',

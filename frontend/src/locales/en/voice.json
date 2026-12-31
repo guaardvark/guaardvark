@@ -59,6 +59,7 @@
     "heardText": "“{{text}}”",
     "stopListening": "Stop listening",
     "startListening": "Start listening",
+    "turnOn": "Turn on voice chat",
     "talkNow": "Talk now",
     "stopSpeaking": "Stop speaking",
     "wakeToggle": "Wait for “Hey {{systemName}}”",
