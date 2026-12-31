@@ -128,6 +128,23 @@ const CardBoard = ({
   }, [endGesture]);
   useEffect(() => endGesture, [endGesture]);
 
+  // While a card is dragged near an edge the grid scrolls whatever scrolls
+  // there, which would slide every other card away as one is put down by the
+  // right edge. It picks those scrollers as the press lands and has no setting
+  // for it, so the board is not one until the next frame; nothing is painted in
+  // between. The padding keeps the height a visible scrollbar takes.
+  const holdSideScroll = useCallback(() => {
+    const el = boxRef.current;
+    if (!el || el.style.overflowX) return;
+    const bar = el.offsetHeight - el.clientHeight;
+    el.style.overflowX = "hidden";
+    if (bar > 0) el.style.paddingBottom = `${bar}px`;
+    requestAnimationFrame(() => {
+      el.style.overflowX = "";
+      el.style.paddingBottom = "";
+    });
+  }, []);
+
   // An edge-to-edge board can still show a strip of page round each card
   // (the theme's choice); it pads inside the cell, so the grid is unchanged
   // apart from a minimized card's slot, which also holds the strip.
@@ -151,6 +168,8 @@ const CardBoard = ({
   return (
     <Box
       ref={setBox}
+      onMouseDownCapture={holdSideScroll}
+      onTouchStartCapture={holdSideScroll}
       sx={{
         width: "100%",
         // A card slid past the window's right edge is reached by scrolling the board.
