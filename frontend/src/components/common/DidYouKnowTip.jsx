@@ -67,6 +67,27 @@ const stripSx = {
   bgcolor: "background.paper",
 };
 
+/** The row, which tells the floating chat button how far to move up (--tip-row-height). */
+const Strip = ({ label, children }) => {
+  const ref = useRef(null);
+  useEffect(() => {
+    const { style } = document.documentElement;
+    const measure = () => style.setProperty("--tip-row-height", `${ref.current?.offsetHeight || 0}px`);
+    const observer = new ResizeObserver(measure);
+    observer.observe(ref.current);
+    measure();
+    return () => {
+      observer.disconnect();
+      style.removeProperty("--tip-row-height");
+    };
+  }, []);
+  return (
+    <Box ref={ref} role="region" aria-label={label} sx={stripSx}>
+      {children}
+    </Box>
+  );
+};
+
 /** The icon, title and sentence; the sentence takes the width that is left. */
 const StripText = ({ icon: Icon, title, children }) => (
   <Box sx={{ display: "flex", alignItems: "center", gap: 1, flex: "1 1 260px", minWidth: 0 }}>
@@ -220,7 +241,7 @@ const DidYouKnowTip = ({
   if (starAsk) {
     const appName = brand.appName;
     return (
-      <Box role="region" aria-label={t("layoutCommon.starAsk.regionLabel")} sx={stripSx}>
+      <Strip label={t("layoutCommon.starAsk.regionLabel")}>
         <StripText icon={StarBorderIcon} title={t("layoutCommon.starAsk.title", { appName })}>
           {t("layoutCommon.starAsk.text", { appName })}
         </StripText>
@@ -245,14 +266,14 @@ const DidYouKnowTip = ({
             <CloseIcon sx={{ fontSize: 16 }} />
           </IconButton>
         </Box>
-      </Box>
+      </Strip>
     );
   }
 
   const hasShowMe = Boolean(tip.route || TIP_ACTIONS[tip.action]);
 
   return (
-    <Box role="region" aria-label={t("layoutCommon.didYouKnow.regionLabel")} sx={stripSx}>
+    <Strip label={t("layoutCommon.didYouKnow.regionLabel")}>
       <StripText icon={LightbulbOutlinedIcon} title={t("layoutCommon.didYouKnow.title")}>
         <span>{tip.text}</span>
       </StripText>
@@ -272,7 +293,7 @@ const DidYouKnowTip = ({
           <CloseIcon sx={{ fontSize: 16 }} />
         </IconButton>
       </Box>
-    </Box>
+    </Strip>
   );
 };
 

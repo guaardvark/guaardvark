@@ -203,6 +203,16 @@ describe("DidYouKnowTip", () => {
     const { position } = window.getComputedStyle(screen.getByRole("region", { name: "Did you know" }));
     expect(["", "static"]).toContain(position);
   });
+
+  it("tells the chat button its height while it is up, and clears it after", () => {
+    const height = () => document.documentElement.style.getPropertyValue("--tip-row-height");
+    renderTip();
+    expect(height()).toBe("");
+    wait();
+    expect(height()).toMatch(/^\d+px$/);
+    fireEvent.click(screen.getByRole("button", { name: "Close tip" }));
+    expect(height()).toBe("");
+  });
 });
 
 describe("DidYouKnowTip star ask", () => {
