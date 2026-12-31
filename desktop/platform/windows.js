@@ -81,9 +81,10 @@ const TAIL_SCRIPT = [
 
 // The memory offered on a PC too small for the 8 GB rule in memoryChoice, and the
 // least RAM it is offered on ("16 GB" PCs report 15.4 to 16.0). Guaardvark's
-// smallest image model needs 9.2 GB of what Linux sees, 9.65 of memory=10GB
-// (backend/services/system_load_gate.py, wsl_memory_for_gb).
-const SMALL_PC_MEMORY_GB = 10;
+// smallest image model needs 9.9 GB of what Linux sees, 10.6 of memory=11GB
+// (backend/services/system_load_gate.py, wsl_memory_for_gb). With 10 the first
+// picture after an install found 0.1 GB too little and never started.
+const SMALL_PC_MEMORY_GB = 11;
 const SMALL_PC_MIN_GB = 15;
 
 function restartRequiredError(evt) {

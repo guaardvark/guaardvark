@@ -475,7 +475,7 @@ def test_when_nothing_fits_the_suggestion_is_the_model_that_needs_the_least(clie
     rows = client.get("/api/batch-image/models").get_json()["data"]["models"]
     (row,) = [m for m in rows if m["recommended"]]
     assert row["id"] == "realistic-vision"
-    assert row["fits_ram"] is False and row["wsl_memory_gb"] == 10
+    assert row["fits_ram"] is False and row["wsl_memory_gb"] == 11
 
 
 def test_without_a_graphics_card_the_suggestion_is_one_the_processor_runs(client, monkeypatch):
@@ -517,6 +517,44 @@ def test_dir_bytes_counts_dest_including_incomplete(tmp_path):
     (hub / "huge.incomplete").write_bytes(b"z" * 1_000_000)
     assert api._dir_bytes(dest) == 150
     assert api._dir_bytes(hub) == 1_000_000
+
+
+def test_dir_bytes_counts_a_hub_cache_file_once(tmp_path):
+    blobs, snap = tmp_path / "blobs", tmp_path / "snapshots" / "abc" / "unet"
+    blobs.mkdir()
+    snap.mkdir(parents=True)
+    (blobs / "4e08").write_bytes(b"x" * 4000)
+    (snap / "model.safetensors").symlink_to(blobs / "4e08")
+    assert api._dir_bytes(tmp_path) == 4000
+
+
+@pytest.mark.parametrize("fetched_first, ends", [(True, "completed"), (False, "failed")])
+def test_a_finished_download_may_take_long_to_load(client, monkeypatch, tmp_path, fetched_first, ends):
+    """Only a transfer without new bytes is stalled, not the load that follows it."""
+    img = api.get_batch_image_generator().image_generator
+    monkeypatch.setattr(api, "_DOWNLOAD_STALL_SECONDS", 0.5)
+    monkeypatch.setattr(api, "model_download_status", api._idle_image_download_status())
+    monkeypatch.setattr(api, "_persist_image_download_status", lambda: None)
+    monkeypatch.setattr(api, "_image_download_watch_dirs", lambda *_a: [tmp_path])
+    monkeypatch.setattr(api, "_snapshot_bytes_to_fetch", lambda *_a: 0)
+    monkeypatch.setattr(api, "_resolve_catalog_model", lambda _ref: ("realistic-vision", "SG161222/rv"))
+    monkeypatch.setattr(img, "commercial_block_reason", lambda _key: None, raising=False)
+    monkeypatch.setattr(img, "_is_model_downloaded", lambda _key: False, raising=False)
+    monkeypatch.setattr(api.na, "require", lambda *_a: None)
+
+    def install(_model, stop=None, fetched=None):
+        if fetched_first:
+            fetched.set()
+        time.sleep(3)
+        return (True, None) if fetched_first else (False, "gave up")
+
+    monkeypatch.setattr(img, "_download_model", install, raising=False)
+    assert client.post("/api/batch-image/models/download", json={"model_path": "realistic-vision"}).status_code == 200
+    deadline = time.time() + 10
+    while api.model_download_status["is_downloading"] and time.time() < deadline:
+        time.sleep(0.1)
+    assert api.model_download_status["status"] == ends
+    assert bool(api.model_download_status["error"]) is (ends == "failed")
 
 
 def test_bytes_fetched_counts_an_sd_transfer_once(tmp_path):

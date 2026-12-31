@@ -118,12 +118,14 @@ def _persist_image_download_status() -> None:
 
 
 def _dir_bytes(d: Path) -> int:
-    """Bytes currently under dest, including hf_hub_download .incomplete staging."""
+    """Bytes currently under dest, including hf_hub_download .incomplete staging.
+
+    Links are skipped: the hub cache lists every blob a second time as one."""
     total = 0
     if d.exists():
         for f in d.rglob("*"):
             try:
-                if f.is_file():
+                if f.is_file() and not f.is_symlink():
                     total += f.stat().st_size
             except OSError:
                 pass
@@ -1415,6 +1417,8 @@ def _start_image_model_download(model_path: str):
             dest_baseline = sum(_dir_bytes(d) for d in dests)
             cache_baseline = _dir_bytes(hf_cache) if hf_cache is not None else 0
             stalled = threading.Event()
+            # Every byte is here; loading and saving the model can take minutes more.
+            fetched = threading.Event()
 
             try:
                 remaining = _snapshot_bytes_to_fetch(generator.image_generator, hf_model_id, dests)
@@ -1446,7 +1450,7 @@ def _start_image_model_download(model_path: str):
                             if on_disk != last_bytes:
                                 last_bytes = on_disk
                                 last_change = now_m
-                            elif (now_m - last_change) > _DOWNLOAD_STALL_SECONDS:
+                            elif not fetched.is_set() and (now_m - last_change) > _DOWNLOAD_STALL_SECONDS:
                                 stalled.set()
                                 with model_download_lock:
                                     if model_download_status.get("epoch") != epoch:
@@ -1486,7 +1490,7 @@ def _start_image_model_download(model_path: str):
 
                 try:
                     success, dl_error = generator.image_generator._download_model(
-                        hf_model_id, stop=stalled
+                        hf_model_id, stop=stalled, fetched=fetched
                     )
                 finally:
                     stop_monitor.set()
@@ -1495,12 +1499,13 @@ def _start_image_model_download(model_path: str):
                 with model_download_lock:
                     if model_download_status.get("epoch") != epoch:
                         return
-                    if stalled.is_set():
+                    if stalled.is_set() and not success:
                         return
                     if success:
                         total_gb = model_download_status.get("total_gb") or total_gb
                         model_download_status.update({
                             "status": "completed",
+                            "error": None,
                             "progress": 100,
                             "downloaded_gb": total_gb,
                             "total_gb": total_gb,

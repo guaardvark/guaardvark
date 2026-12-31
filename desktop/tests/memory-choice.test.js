@@ -14,13 +14,13 @@ function pc(t, totalGB, wslconfig) {
   return { home, app: windows.create({ localAppData: home, userProfile: home, totalMemBytes: totalGB * 2 ** 30 }) };
 }
 
-test('a 16 GB PC is offered 10 GB, says what Windows keeps, and is not ticked', (t) => {
+test('a 16 GB PC is offered 11 GB, says what Windows keeps, and is not ticked', (t) => {
   for (const total of [15.4, 15.7, 16]) {
     const mem = pc(t, total).app.getMemory();
-    assert.equal(mem.recommendedGB, 10);
+    assert.equal(mem.recommendedGB, 11);
     assert.equal(mem.offered, true);
     assert.equal(mem.defaultOn, false);
-    assert.match(mem.label, /up to 10 GB.*Windows keeps about [56] GB/);
+    assert.match(mem.label, /up to 11 GB.*Windows keeps about [45] GB/);
   }
 });
 
@@ -41,7 +41,7 @@ test('taking it writes one line, asks for a restart of WSL, and going back remov
   const { home, app } = pc(t, 15.7);
   const file = path.join(home, '.wslconfig');
   assert.equal(app.setMemory(true).needsWslRestart, true);
-  assert.match(fs.readFileSync(file, 'utf8'), /\[wsl2\]\r\nmemory=10GB/);
+  assert.match(fs.readFileSync(file, 'utf8'), /\[wsl2\]\r\nmemory=11GB/);
   assert.equal(app.getMemory().on, true);
   assert.equal(app.setMemory(false).needsWslRestart, true);
   assert.equal(fs.existsSync(file), false);

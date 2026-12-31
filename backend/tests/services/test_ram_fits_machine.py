@@ -73,7 +73,7 @@ def test_the_size_advised_for_wslconfig_is_one_the_job_starts_under():
         size = slg.wsl_memory_for_gb(need)
         assert slg.ram_fits_beside_app(need, size * slg.WSL_SEEN_SHARE) is True
         assert slg.ram_fits_beside_app(need, (size - 1) * slg.WSL_SEEN_SHARE) is False
-    assert slg.wsl_memory_for_gb(6.0) == 10
+    assert slg.wsl_memory_for_gb(6.0) == 11
 
 
 def test_unreadable_ram_never_refuses(monkeypatch):

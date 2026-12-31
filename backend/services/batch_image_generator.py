@@ -2380,6 +2380,16 @@ class BatchImageGenerator:
                             # render can run for hours): wait for it, and keep
                             # the deadline for VRAM that does not come free.
                             deadline = max(deadline, time.time() + admit_deadline_s)
+                        elif isinstance(e, SystemLoadBusyError):
+                            # A chat model half loaded holds RAM and cannot be
+                            # unloaded yet; the deadline starts when it can.
+                            from backend.utils.ollama_resource_manager import loading_model
+                            loading = loading_model()
+                            if loading:
+                                deadline = max(deadline, time.time() + admit_deadline_s)
+                                e = SystemLoadBusyError(
+                                    f"the chat model {loading} is still loading; the picture starts after it"
+                                )
                         remaining = deadline - time.time()
                         if remaining <= 0:
                             batch_status.gpu_wait_reason = None

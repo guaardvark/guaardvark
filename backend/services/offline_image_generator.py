@@ -2109,7 +2109,10 @@ class OfflineImageGenerator:
         logger.error(msg)
         return False, msg
 
-    def _download_model(self, model_id: str, stop=None) -> tuple[bool, str | None]:
+    def _download_model(self, model_id: str, stop=None, fetched=None) -> tuple[bool, str | None]:
+        """Install a model. ``stop`` (an Event) asks a wedged download to end;
+        ``fetched`` is set once every byte is here and only loading and saving
+        are left."""
         if not self.service_available:
             msg = "Diffusion service not available for model download"
             logger.error(msg)
@@ -2222,8 +2225,14 @@ class OfflineImageGenerator:
 
             logger.info(f"Downloading with {pipeline_class.__name__} (family: {family})")
 
+            def fetch_and_load():
+                pipeline_class.download(model_id, **load_kwargs)
+                if fetched is not None:
+                    fetched.set()
+                return pipeline_class.from_pretrained(model_id, **load_kwargs)
+
             try:
-                pipeline = pipeline_class.from_pretrained(model_id, **load_kwargs)
+                pipeline = fetch_and_load()
             except ValueError as e:
                 # diffusers raises this before fetching any weights when the repo
                 # has no fp16 files (Realistic Vision 5.1, epiCRealism).
@@ -2231,7 +2240,7 @@ class OfflineImageGenerator:
                     raise
                 logger.info(f"{model_id} has no fp16 variant; downloading its default weights")
                 load_kwargs.pop("variant")
-                pipeline = pipeline_class.from_pretrained(model_id, **load_kwargs)
+                pipeline = fetch_and_load()
 
             pipeline.save_pretrained(model_path)
 

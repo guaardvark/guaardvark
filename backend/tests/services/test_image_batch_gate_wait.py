@@ -175,6 +175,49 @@ def test_queued_batch_reports_the_gate_wait_before_it_is_admitted(monkeypatch, t
     assert updates[0]["additional_data"]["gpu_wait_reason"] == updates[0]["message"]
 
 
+def test_a_chat_model_still_loading_does_not_use_up_the_wait(monkeypatch, tmp_path):
+    """It cannot be unloaded until its load ends, however long that takes."""
+    from backend.utils import ollama_resource_manager as orm
+
+    monkeypatch.setenv("GUAARDVARK_IMAGE_VRAM_WAIT_S", "1")
+    monkeypatch.setattr(grp, "vram_probe_snapshot", lambda **_kw: {})
+    monkeypatch.setattr(grp, "compositor_vram_reserve_mb", lambda: 0)
+    tries = []
+
+    @contextmanager
+    def session(*_a, **_kw):
+        tries.append(1)
+        if len(tries) == 1:
+            load.__enter__()
+        elif len(tries) == 4:
+            load.__exit__(None, None, None)
+        raise jog.SystemLoadBusyError("system RAM too low")
+        yield  # pragma: no cover
+
+    load = orm.load_in_flight("qwen3.5:4b", 4096)
+    monkeypatch.setattr(grp, "gpu_session", session)
+    gen = BatchImageGenerator.__new__(BatchImageGenerator)
+    gen.progress_system = _Progress()
+    gen.image_generator = SimpleNamespace(_device="cpu")
+    gen.cancel_events = {}
+    gen._kept_model_for_batch = lambda _req: None
+    gen._batch_resource_estimates = lambda _req, _reuse: (8000, 4.0)
+    gen.refusal_before_start = lambda _prompts: None
+    gen._save_batch_metadata = lambda *_a, **_kw: None
+    request = BatchImageRequest(
+        batch_id="ImageBatch_2", prompts=[BatchPrompt(id="p1", prompt="a red teapot")],
+        output_dir=str(tmp_path), save_metadata=False,
+    )
+    status = _status()
+
+    gen._run_batch_job(request, status, tmp_path)
+
+    waits = [kw["message"] for kind, kw in gen.progress_system.calls if kind == "update"]
+    assert len(tries) >= 4, "the load ended the wait instead of extending it"
+    assert "qwen3.5:4b is still loading" in waits[0]
+    assert status.status == "error"  # with nothing loading, the wait of 1 s runs out
+
+
 @pytest.mark.parametrize("device", ["cpu", "mps", "cuda"])
 def test_every_image_of_a_batch_renders_whatever_the_device(monkeypatch, tmp_path, device):
     """The second image must not be refused by the cooldown the first one started."""

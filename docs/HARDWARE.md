@@ -51,7 +51,7 @@ What works, and how the system adapts:
   worktrees) declares zero VRAM and no GPU requirement.
 - **Pictures, slowly.** Stable Diffusion 1.5 models (Realistic Vision, Epic
   Realism) render on the processor: about five minutes for one picture on four
-  cores, with 10 GB of RAM for Guaardvark. Z-Image and Krea 2 refuse to run there.
+  cores, with 11 GB of RAM for Guaardvark. Z-Image and Krea 2 refuse to run there.
 - **Not available:** video and music generation, and upscaling — all
   require an accelerator. The video pipeline refuses outright with
   "GPU required for video generation" when no NVIDIA GPU is detected.

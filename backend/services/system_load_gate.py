@@ -220,13 +220,13 @@ WSL_MEMORY_HINT = (
 
 
 # What Guaardvark and the system under it hold with no model loaded, in GB. A job
-# has all the RAM the system sees, less this. Measured 2026-12-30 on 3.12.2, chat
-# models unloaded: 2.35 GB on Windows 11 with WSL (7.75 GB seen, 5.4 free when a
-# picture was refused, 26 minutes and two chats after the start); 1.6 GB in a Linux
-# container without a desktop six minutes after the start, 2.2 GB there after 16. The higher figure,
-# because it is the one that grows; ram_fits_beside_app lets RAM that is free
-# right now overrule it.
-APP_RAM_GB = 2.3
+# has all the RAM the system sees, less this. Measured with chat models unloaded, on
+# Windows 11 with WSL: 2.83 GB 22 minutes after the start, just after installing an
+# image model (2026-12-31; with memory=10GB that left 6.9 GB for a picture that needs
+# 7.0), 2.35 GB after two chats (2026-12-30). In a Linux container 1.6 to 2.2 GB. The
+# highest figure, because a first picture follows an install; ram_fits_beside_app
+# lets RAM that is free right now overrule it.
+APP_RAM_GB = 2.9
 
 # What of ``memory=`` in .wslconfig Ubuntu gets to see: 7.75 GB of 8 (WSL 3.0.5,
 # kernel 6.18, 2026-12-30).
