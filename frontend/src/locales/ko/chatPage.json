@@ -31,6 +31,7 @@
   "errors": {
     "agentModeNotSaved": "새 채팅에 대한 에이전트 모드가 저장되지 않았습니다: {{reason}}. 다시 시도하려면 /agent를 입력하세요.",
     "agentModeNotSavedRequestFailed": "새 채팅에 대한 에이전트 모드가 저장되지 않았습니다: 요청 실패. 다시 시도하려면 /agent를 입력하세요.",
+    "lessonNotStarted": "학습을 시작하지 못했습니다: {{reason}}.",
     "lessonNotSaved": "학습이 종료되었으나 저장되지 않았습니다: {{reason}}.",
     "lessonNotSavedRequestFailed": "학습이 종료되었으나 저장되지 않았습니다: 요청에 실패했습니다.",
     "lessonNotSavedHttp": "학량 종료되었으나 저장되지 않았습니다: 백엔드에서 HTTP {{status}} 응답을 반환했습니다."
@@ -38,17 +39,8 @@
   "header": {
     "title": "채팅",
     "messageCount_other": "{{count}} 메시지",
-    "beginLesson": "학습 시작 — 따봉(thumbs-up)이 모여 학습 요약으로 변환됩니다",
-    "endLesson": "학습 종료 — 핵심 내용을 편집 가능한 요약으로 추출",
     "allChats": "모든 채팅",
     "newChat": "새 채팅 세션 시작",
-    "activeModel": "활성 모델: {{model}}",
-    "modelLoading": "로딩 중...",
-    "modelFetchError": "모델을 가져오는 중 오류 발생",
-    "modelUnknown": "N/A",
-    "model": "모델: {{model}}",
-    "modelError": "오류",
-    "modelDefault": "기본값",
     "contextUse": "· {{window}} 중 {{used}} 컨텍스트 사용",
     "contextUseTip": "이 채팅의 마지막 프롬프트에서 모델의 {{window}} 토큰 창 중 {{used}} 토큰을 사용했습니다. 이전 메시지는 요약되므로 대화를 계속 이어갈 수 있습니다."
   },

@@ -222,6 +222,8 @@ What you say is transcribed on your own machine and sent to the floating chat, o
 the Chat page when you are on it. With **Speak replies** on (the default) the answer is
 read aloud, and the mic pauses while it speaks.
 
+Turning **Voice chat** off in Settings → Chat dims every mic button but leaves it in place; a click turns voice chat back on.
+
 The microphone only opens when you click it or press the shortcut; the first time, the
 browser asks for permission. Browsers allow the microphone only on `localhost` or over
 HTTPS, so opening Guaardvark from another computer by a plain `http://` address shows
@@ -298,8 +300,8 @@ and one light. Pick one and press **Apply Theme**. The theme is saved in this br
 
 ## Did you know tips
 
-After first-run setup, a small "Did you know?" card appears at the bottom left, one per
-visit, with a tip about the interface. **Show me** opens the page the tip is about,
+After first-run setup, a small "Did you know?" card appears at the bottom left of the Home
+page, one per visit, with a tip about the interface. **Show me** opens the page the tip is about,
 **Next tip** shows another, and **Don't show tips** turns them off. Tips you have seen
 are remembered in this browser, so new ones come first. Turn tips back on, or off, with
 **Settings → General → Tips**.

@@ -218,6 +218,7 @@ function VideoPromptCard({
           {promptGallery?.source?.url && (
             <Tooltip
               arrow
+              disableInteractive={false}
               title={
                 <Trans
                   i18nKey="videoGenerator.prompt.galleryHint"

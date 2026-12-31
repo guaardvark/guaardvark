@@ -1,0 +1,437 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Video package, version 1",
+  "type": "object",
+  "required": [
+    "format",
+    "version",
+    "title"
+  ],
+  "anyOf": [
+    {
+      "required": [
+        "shots"
+      ]
+    },
+    {
+      "required": [
+        "prompt"
+      ]
+    }
+  ],
+  "properties": {
+    "format": {
+      "const": "video-package"
+    },
+    "version": {
+      "const": 1
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120
+    },
+    "prompt": {
+      "type": "string",
+      "minLength": 10,
+      "maxLength": 20000
+    },
+    "facts": {
+      "type": "string",
+      "maxLength": 20000
+    },
+    "seconds": {
+      "type": "integer",
+      "minimum": 10,
+      "maximum": 600
+    },
+    "shapes": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "wide",
+          "tall"
+        ]
+      }
+    },
+    "style": {
+      "type": "string"
+    },
+    "language": {
+      "type": "string"
+    },
+    "music": {
+      "type": "string",
+      "description": "auto, none, or an audio file in the package"
+    },
+    "voice": {
+      "$ref": "#/$defs/voice"
+    },
+    "say_as": {
+      "type": "object",
+      "maxProperties": 60,
+      "additionalProperties": {
+        "type": "string",
+        "maxLength": 160
+      },
+      "description": "How names sound, by how they are written; the captions keep the written form"
+    },
+    "banner": {
+      "type": "object",
+      "minProperties": 1,
+      "properties": {
+        "left": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "right": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "picture": {
+          "$ref": "#/$defs/media"
+        }
+      },
+      "description": "Stays over every shot: words at the left and right, or a transparent picture"
+    },
+    "assets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "properties": {
+          "file": {
+            "$ref": "#/$defs/path"
+          },
+          "about": {
+            "type": "string",
+            "maxLength": 300
+          },
+          "credit": {
+            "type": "string"
+          },
+          "license": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "shots": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 16,
+      "items": {
+        "$ref": "#/$defs/shot"
+      }
+    },
+    "requires": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "made_with": {
+      "type": "string"
+    },
+    "extensions": {
+      "type": "object"
+    },
+    "cast": {
+      "type": "object",
+      "maxProperties": 6,
+      "additionalProperties": {
+        "$ref": "#/$defs/voice"
+      },
+      "description": "Speakers of a conversation. A say line hands over with the name and a colon, as in: Ann: Ready? Ben: Yes."
+    },
+    "summary": {
+      "type": "string",
+      "maxLength": 600
+    }
+  },
+  "$defs": {
+    "path": {
+      "type": "string",
+      "pattern": "^assets/(?!.*(^|/)\\.\\.(/|$))[^\\\\:]+$"
+    },
+    "media": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/path"
+        },
+        {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": false,
+          "properties": {
+            "wide": {
+              "$ref": "#/$defs/path"
+            },
+            "tall": {
+              "$ref": "#/$defs/path"
+            }
+          }
+        }
+      ]
+    },
+    "lines": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 5,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 58
+      }
+    },
+    "side": {
+      "type": "object",
+      "required": [
+        "title",
+        "items"
+      ],
+      "properties": {
+        "title": {
+          "type": "string",
+          "maxLength": 22
+        },
+        "items": {
+          "$ref": "#/$defs/lines"
+        }
+      }
+    },
+    "shot": {
+      "type": "object",
+      "required": [
+        "layout",
+        "say"
+      ],
+      "properties": {
+        "layout": {
+          "enum": [
+            "title",
+            "statement",
+            "list",
+            "steps",
+            "compare",
+            "quote",
+            "stat",
+            "chart",
+            "picture",
+            "clip",
+            "closing",
+            "machine"
+          ]
+        },
+        "say": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "heading": {
+          "type": "string",
+          "maxLength": 150
+        },
+        "items": {
+          "$ref": "#/$defs/lines"
+        },
+        "left": {
+          "$ref": "#/$defs/side"
+        },
+        "right": {
+          "$ref": "#/$defs/side"
+        },
+        "value": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "bars": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 6,
+          "items": {
+            "type": "object",
+            "required": [
+              "label",
+              "value"
+            ]
+          }
+        },
+        "picture": {
+          "$ref": "#/$defs/media"
+        },
+        "clip": {
+          "$ref": "#/$defs/media"
+        },
+        "kicker": {
+          "type": "string",
+          "maxLength": 34
+        },
+        "attribution": {
+          "type": "string",
+          "maxLength": 50
+        },
+        "action": {
+          "type": "string",
+          "maxLength": 46
+        },
+        "highlight": {
+          "type": "array",
+          "maxItems": 8,
+          "items": {
+            "type": "string",
+            "maxLength": 60
+          }
+        },
+        "hold": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 20,
+          "description": "Seconds the shot stays on after it would have moved on"
+        },
+        "extensions": {
+          "type": "object"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "layout": {
+                "const": "picture"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "picture",
+              "heading"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "layout": {
+                "const": "clip"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "clip",
+              "heading"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "layout": {
+                "enum": [
+                  "list",
+                  "steps"
+                ]
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "items",
+              "heading"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "layout": {
+                "const": "compare"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "left",
+              "right"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "layout": {
+                "const": "stat"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "value",
+              "label"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "layout": {
+                "const": "chart"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "bars",
+              "heading"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "layout": {
+                "enum": [
+                  "title",
+                  "statement",
+                  "quote",
+                  "closing"
+                ]
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "heading"
+            ]
+          }
+        }
+      ]
+    },
+    "voice": {
+      "type": "object",
+      "properties": {
+        "like": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "The voice in words, such as: warm female narrator"
+        },
+        "prefer": {
+          "type": "array",
+          "maxItems": 12,
+          "items": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "description": "Voices by name, best first, such as kokoro:af_heart"
+        }
+      }
+    }
+  }
+}

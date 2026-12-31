@@ -41,6 +41,8 @@ def machine(monkeypatch):
         state["posted"].append(path)
         return {"rendered_mp4": "/x/cut.mp4"}, 200
     monkeypatch.setattr(vea, "_proxy_post", post)
+    state["up"] = True
+    monkeypatch.setattr(vea, "_service_up", lambda: state["up"])
     return state
 
 
@@ -181,3 +183,74 @@ def test_a_melt_with_fedora_s_name_is_found(monkeypatch):
         monkeypatch.delenv(key, raising=False)
     monkeypatch.setattr(render.shutil, "which", lambda name: "/usr/bin/mlt-melt" if name == "mlt-melt" else None)
     assert render.resolve_melt() == "/usr/bin/mlt-melt"
+
+
+
+@pytest.fixture
+def stopped(machine, monkeypatch, tmp_path):
+    """The editor service is stopped and its packages are installed. ``starts``
+    records each start asked for; a start brings the service up unless
+    ``start_error`` is set."""
+    machine.update(up=False, starts=[], start_error=None)
+    python = tmp_path / "python"
+    python.write_text("")
+    monkeypatch.setattr(vea, "_PLUGIN_VENV_PYTHON", python)
+    monkeypatch.delenv("GUAARDVARK_JOB_SERVICE_START", raising=False)
+
+    def start(route):
+        machine["starts"].append(route)
+        machine["up"] = machine["start_error"] is None
+        return {"success": machine["up"], "error": machine["start_error"]}
+    monkeypatch.setattr("backend.services.plugin_bridge.start_route_plugins", start)
+    return machine
+
+
+PLAN = {"bin_clips": [{"clip_id": "a", "source_path": "/x/a.mp4"}], "song_path": "/x/song.mp3"}
+
+
+def test_a_press_starts_the_stopped_service_then_carries_on(client, stopped):
+    resp = client.post("/api/video-editor/plan", json=PLAN)
+    assert resp.status_code == 200
+    assert stopped["starts"] == ["/video-editor"] and stopped["posted"] == ["/plan"]
+
+
+def test_a_running_service_is_not_started_again(client, stopped):
+    stopped["up"] = True
+    assert client.post("/api/video-editor/plan", json=PLAN).status_code == 200
+    assert stopped["starts"] == []
+
+
+def test_a_start_that_fails_says_why_and_forwards_nothing(client, stopped):
+    stopped["start_error"] = "could not start 'video_editor': Start script failed: noise\nError: setup_venv.sh failed"
+    resp = client.post("/api/video-editor/shotcut/compose-arrangement", json={"render_mp4": False})
+    assert resp.status_code == 503
+    assert resp.get_json()["error"] == "The Video Editor service could not be started: setup_venv.sh failed"
+    assert stopped["posted"] == []
+
+
+def test_missing_packages_with_network_access_off_get_the_network_refusal(client, stopped, monkeypatch, tmp_path):
+    from backend.utils import network_access as na
+    monkeypatch.setattr(vea, "_PLUGIN_VENV_PYTHON", tmp_path / "absent")
+
+    def refuse(needed, purpose="", action=None, host=""):
+        raise na.NetworkAccessBlocked(purpose, host, na.OFF, needed, na.blocked_message(host, na.OFF, needed, purpose, action))
+    monkeypatch.setattr("backend.utils.network_access.require_mode", refuse)
+    resp = client.post("/api/video-editor/plan", json=PLAN)
+    body = resp.get_json()
+    assert resp.status_code == 409 and body["code"] == na.CODE and body["needed"] == "internet"
+    assert "install the Video Editor's packages" in body["error"]
+    assert stopped["starts"] == [] and stopped["posted"] == []
+
+
+def test_the_switch_that_keeps_services_stopped_is_obeyed(client, stopped, monkeypatch):
+    monkeypatch.setenv("GUAARDVARK_JOB_SERVICE_START", "0")
+    resp = client.post("/api/video-editor/plan", json=PLAN)
+    assert resp.status_code == 503 and "GUAARDVARK_JOB_SERVICE_START" in resp.get_json()["error"]
+    assert stopped["starts"] == []
+
+
+def test_the_routes_a_page_polls_never_start_the_service(client, stopped, monkeypatch):
+    monkeypatch.setattr(vea, "_proxy_get", lambda path, timeout=10: ({"error": "Video Editor service not running"}, 503))
+    for path in ("/health", "/status", "/recipes", "/jobs"):
+        assert client.get(f"/api/video-editor{path}").status_code == 503
+    assert stopped["starts"] == []

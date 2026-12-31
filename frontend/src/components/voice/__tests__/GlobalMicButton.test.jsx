@@ -24,6 +24,7 @@ vi.mock("../../../contexts/VoiceSessionContext", async () => {
 vi.mock("../../../contexts/VoiceContext", () => ({ useVoice: () => ({ availableVoices: [] }) }));
 
 import GlobalMicButton from "../GlobalMicButton";
+import { useAppStore } from "../../../stores/useAppStore";
 
 const setSession = (patch) =>
   act(() => {
@@ -104,9 +105,42 @@ describe("GlobalMicButton", () => {
     );
   });
 
-  it("is hidden when Settings turns voice chat off", () => {
-    localStorage.setItem("guaardvark_voiceChatEnabled", "false");
+  describe("with voice chat off in Settings", () => {
+    beforeEach(() => localStorage.setItem("guaardvark_voiceChatEnabled", "false"));
+
+    it("stays in place, and a click turns voice chat on without opening the mic", () => {
+      renderButton();
+      const button = micButton();
+      expect(button).toHaveAccessibleName("Voice: Voice chat is off");
+      fireEvent.pointerDown(button, { button: 0 });
+      act(() => {
+        vi.advanceTimersByTime(350);
+      });
+      fireEvent.pointerUp(button, { button: 0 });
+      fireEvent.click(button);
+      expect(localStorage.getItem("guaardvark_voiceChatEnabled")).toBe("true");
+      expect(button).toHaveAccessibleName("Voice: Mic off");
+      expect(voice.toggle).not.toHaveBeenCalled();
+      expect(voice.pushStart).not.toHaveBeenCalled();
+
+      fireEvent.click(button);
+      expect(voice.toggle).toHaveBeenCalledTimes(1);
+    });
+
+    it("its popover offers to turn voice chat on", () => {
+      renderButton();
+      fireEvent.contextMenu(micButton());
+      fireEvent.click(screen.getByRole("button", { name: "Turn on voice chat" }));
+      expect(localStorage.getItem("guaardvark_voiceChatEnabled")).toBe("true");
+      expect(voice.start).not.toHaveBeenCalled();
+    });
+  });
+
+  it("is absent on an install without voice", () => {
+    const { profile } = useAppStore.getState();
+    useAppStore.setState({ profile: { ...profile, studio: false } });
     renderButton();
     expect(screen.queryByRole("button", { name: /^Voice:/ })).toBe(null);
+    act(() => useAppStore.setState({ profile }));
   });
 });

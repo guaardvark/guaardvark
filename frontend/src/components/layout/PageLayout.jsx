@@ -164,7 +164,7 @@ const PageLayout = ({
                   "&:not(:empty) ~ .page-title": { display: "none" },
                 }}
               />
-              <Tooltip title={subtitle || ""} placement="bottom-start" enterDelay={400}>
+              <Tooltip title={subtitle || ""} placement="bottom-start">
                 <Typography
                   className="page-title"
                   variant={typoTokens.pageTitle.variant}

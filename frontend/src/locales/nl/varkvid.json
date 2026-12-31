@@ -109,7 +109,39 @@
     "noWords": "Nog geen woorden op het scherm",
     "noNarration": "Nog geen narratie",
     "previewTooLong": "De tekst is te lang voor deze layout",
-    "previewIncomplete": "Deze layout heeft meer tekst nodig voordat deze getekend kan worden"
+    "previewIncomplete": "Deze layout heeft meer tekst nodig voordat deze getekend kan worden",
+    "hold": "Op dit shot blijven",
+    "holdHelp": "Extra tijd na de stem, om te lezen of te kijken",
+    "holdNone": "Zo lang als nodig",
+    "tallChoose": "Ander bestand voor staand",
+    "tallChange": "Staand bestand wijzigen",
+    "tallHelp": "De staande video toont dit bestand.",
+    "holdSeconds_one": "{{count}} seconde langer",
+    "holdSeconds_other": "{{count}} seconden langer"
+  },
+  "hear": {
+    "voice": "{{voice}} beluisteren",
+    "shot": "Dit shot beluisteren",
+    "stop": "Stoppen",
+    "loading": "Stem wordt voorbereid",
+    "sample": "Zo klinkt je video met deze stem."
+  },
+  "package": {
+    "open": "Pakket openen",
+    "opening": "Pakket wordt geopend",
+    "openHelp": "Een videopakket (.zip) bevat een script met afbeeldingen, clips en muziek. Het kan hier of door iemand anders gemaakt zijn.",
+    "save": "Opslaan als pakket",
+    "saveHelp": "Sla script, afbeeldingen, clips en muziek op als één bestand, om te delen of op een andere computer te renderen.",
+    "brief": "Dit pakket bevat een prompt en geen script. De prompt staat hieronder: klik op Schrijf een plan."
+  },
+  "whole": {
+    "toggle": "Banner en namen",
+    "banner_left": "Banner, linkerkant",
+    "banner_right": "Banner, rechterkant",
+    "bannerPicture": "De banner is een afbeelding.",
+    "bannerRemove": "Banner verwijderen",
+    "names": "Hoe namen klinken",
+    "namesHelp": "Eén per regel: de naam, een isgelijkteken, hoe die klinkt. Ondertitels houden de naam zoals geschreven."
   },
   "layouts": {
     "title": "Titel",
@@ -141,7 +173,11 @@
   "notes": {
     "number_not_in_brief": "Controleer dit nummer: {{value}} staat niet in je brief",
     "shorter_than_asked": "Dit plan duurt ongeveer {{value}}s, korter dan je vroeg.",
-    "planner_fallback": "De planner gaf geen bruikbaar plan, dus deze is opgebouwd uit je eigen woorden. Bewerk hem, of maak het plan opnieuw."
+    "planner_fallback": "De planner gaf geen bruikbaar plan, dus deze is opgebouwd uit je eigen woorden. Bewerk hem, of maak het plan opnieuw.",
+    "package_style": "Dit pakket vraagt om een stijl die hier niet is: {{value}}. Kies er een bij Stijl.",
+    "package_voice": "Het pakket vraagt om deze stem: {{value}}. De best passende hier is gekozen; beluister die bij Stem en muziek.",
+    "package_credits": "Vermeldingen in dit pakket: {{value}}",
+    "package_pictures": "Afbeeldingen in dit pakket: {{value}}. Voeg ze toe aan hun shots zodra het plan geschreven is."
   },
   "problems": {
     "too_long": "Deze tekst past niet in de lay-out. Maak hem korter.",
@@ -150,7 +186,11 @@
     "no_media": "Kies een bestand voor deze shot.",
     "unknown_template": "Kies een lay-out.",
     "unknown_part": "Dit shot noemt een onderdeel, weergave of route die de 3D-machine niet heeft.",
-    "missingFields": "Deze lay-out heeft nodig: {{fields}}."
+    "missingFields": "Deze lay-out heeft nodig: {{fields}}.",
+    "banner_missing": "De bannerafbeelding kon niet worden gelezen.",
+    "banner_empty": "De bannerafbeelding is leeg.",
+    "banner_covers": "De banner bedekt te veel van de video.",
+    "banner_too_long": "De bannertekst past niet over de breedte van de video."
   },
   "run": {
     "video": "Video",

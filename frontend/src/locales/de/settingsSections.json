@@ -101,7 +101,7 @@
   },
   "tips": {
     "label": "Tipps",
-    "help": "Kurze Tipps zu Funktionen der Oberfläche unten links, höchstens einmal pro Besuch. Wird in diesem Browser gespeichert.",
+    "help": "Kurze Tipps zu Funktionen der Oberfläche unten links auf der Startseite, höchstens einmal pro Besuch. Wird in diesem Browser gespeichert.",
     "chip": "„Schon gewusst?“-Tipps"
   },
   "ollama": {
