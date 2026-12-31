@@ -14,6 +14,7 @@ import math
 import multiprocessing as mp
 import os
 import subprocess
+import tempfile
 from pathlib import Path
 from typing import Any, Dict, Iterator, List, Optional, Tuple
 
@@ -146,25 +147,24 @@ class Plan:
             dim = spec.get("dim", 0.0)
             span = {"out_start": round(shot.start / fps, 3), "out_end": round(shot.end / fps, 3)}
             if shot.panels:
-                decoded = [decode_shot({**p, "dur": spec["dur"]}, n, fps)[0] for p in spec["panels"]]
+                decoded = [_held(decode_shot({**p, "dur": spec["dur"]}, n, fps)[0], n) for p in spec["panels"]]
                 cys = [p.get("cy", 0.45) if shot.kind == "triptych" else 0.5 for p in spec["panels"]]
                 push = spec.get("push", 0.04)
-                for i in range(n):
+                for i, srcs in enumerate(zip(*decoded)):
                     t = tl.time(shot, i)
                     z = 1.0 + push * shot.progress(i)
-                    srcs = [d[min(i, len(d) - 1)] for d in decoded]
-                    yield ((shot.kind, srcs, cys, z), self.overlay_draws(t), self.flash(t), dim)
+                    yield ((shot.kind, list(srcs), cys, z), self.overlay_draws(t), self.flash(t), dim)
                 self.log.append({"src": shot.kind, **span})
                 continue
             src, sw, sh = decode_shot(spec, n, fps)
             ff_draw = self.ff_draw(spec)
-            for i in range(n):
+            for i, picture in enumerate(_held(src, n)):
                 t = tl.time(shot, i)
                 box = tl.box(shot, i, sw, sh)
                 draws = [ff_draw] if ff_draw and tl.fast_forward(shot, i) else []
                 draws += self.overlay_draws(t)
                 sharpen = (box[2] - box[0]) < self.W * SHARPEN["below_fill"]
-                yield (("crop", src[min(i, len(src) - 1)], box, sharpen), draws, self.flash(t), dim)
+                yield (("crop", picture, box, sharpen), draws, self.flash(t), dim)
             self.log.append({"src": Path(spec["src"]).name, **span, "from": shot.src_from, "speed": shot.speed})
         self.total = tl.total_s
 
@@ -183,27 +183,50 @@ class Plan:
         return self._sizes[key]
 
 
-def decode_shot(shot: Dict[str, Any], n: int, fps: int) -> Tuple[List[np.ndarray], int, int]:
-    """n frames of a shot's source at the output rate, speed applied, as RGBA arrays.
-    A still (kind "still") decodes to one frame, held for the whole shot."""
+def decode_shot(shot: Dict[str, Any], n: int, fps: int) -> Tuple[Iterator[np.ndarray], int, int]:
+    """Up to n frames of a shot's source at the output rate, speed applied, as RGBA arrays, with
+    its width and height. A still (kind "still") decodes to one frame.
+
+    Frames are read as they are asked for: a minute of 1080p is 15 GB once decoded."""
     w, h = probe_size(shot["src"])
     if shot.get("kind") == "still":
-        raw = subprocess.run([FFMPEG, "-v", "error", "-i", str(shot["src"]), "-frames:v", "1", "-f", "rawvideo",
-                              "-pix_fmt", "rgba", "-"], capture_output=True, check=True).stdout
-        return [np.frombuffer(raw[:w * h * 4], np.uint8).reshape(h, w, 4)], w, h
-    speed = shot.get("speed", 1.0)
-    vf = f"setpts=PTS/{speed},fps={fps}" if speed != 1.0 else f"fps={fps}"
-    # Six decimals: a join at frame 3 of a 32 fps take is 0.09375 s, and four would round the seek
-    # past that frame and start the shot one frame late.
-    cmd = [FFMPEG, "-v", "error", "-ss", f"{shot.get('from', 0):.6f}", "-i", str(shot["src"]), "-vf", vf,
-           "-frames:v", str(n), "-f", "rawvideo", "-pix_fmt", "rgba", "-"]
-    raw = subprocess.run(cmd, capture_output=True, check=True).stdout
-    size = w * h * 4
-    got = len(raw) // size
-    if got == 0:
-        raise RuntimeError(f"no frames from {shot['src']} at {shot.get('from', 0)}")
-    arr = np.frombuffer(raw[:got * size], np.uint8).reshape(got, h, w, 4)
-    return [arr[i] for i in range(got)], w, h  # the last frame holds if the source runs short
+        cmd = [FFMPEG, "-v", "error", "-i", str(shot["src"]), "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "rgba", "-"]
+    else:
+        speed = shot.get("speed", 1.0)
+        vf = f"setpts=PTS/{speed},fps={fps}" if speed != 1.0 else f"fps={fps}"
+        # Six decimals: a join at frame 3 of a 32 fps take is 0.09375 s, and four would round the seek
+        # past that frame and start the shot one frame late.
+        cmd = [FFMPEG, "-v", "error", "-ss", f"{shot.get('from', 0):.6f}", "-i", str(shot["src"]), "-vf", vf,
+               "-frames:v", str(n), "-f", "rawvideo", "-pix_fmt", "rgba", "-"]
+    return _read_frames(cmd, w, h, f"no frames from {shot['src']} at {shot.get('from', 0)}"), w, h
+
+
+def _read_frames(cmd: List[str], w: int, h: int, none: str) -> Iterator[np.ndarray]:
+    size, got = w * h * 4, 0
+    with tempfile.TemporaryFile() as said:
+        source = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=said)
+        try:
+            while len(raw := source.stdout.read(size)) == size:
+                got += 1
+                yield np.frombuffer(raw, np.uint8).reshape(h, w, 4)
+            if source.wait():
+                said.seek(0)
+                raise RuntimeError(f"{Path(cmd[0]).name} failed: {said.read()[-1500:].decode(errors='replace')}")
+        finally:
+            source.stdout.close()
+            if source.poll() is None:
+                source.kill()
+                source.wait()
+    if not got:
+        raise RuntimeError(none)
+
+
+def _held(pictures: Iterator[np.ndarray], n: int) -> Iterator[np.ndarray]:
+    """Exactly n pictures: the last one holds if the source runs short."""
+    last = None
+    for _ in range(n):
+        last = next(pictures, last)
+        yield last
 
 
 # --------------------------------------------------------------------------- frame drawing (worker side)

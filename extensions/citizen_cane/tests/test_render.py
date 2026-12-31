@@ -59,6 +59,7 @@ def test_a_program_that_fails_raises_with_its_name_and_its_message(media):
 
 def test_decode_starts_at_the_in_point_and_gives_one_frame_per_output_frame(media):
     frames, w, h = R.decode_shot({"src": str(media / "ramp.mov"), "from": 0.5}, 10, 30)
+    frames = list(frames)
     assert (w, h) == (64, 36) and frames[0].shape == (36, 64, 4)
     assert [int(f[0, 0, 0]) // 2 for f in frames] == list(range(15, 25))
     assert all((f[..., 3] == 255).all() for f in frames)
@@ -66,33 +67,56 @@ def test_decode_starts_at_the_in_point_and_gives_one_frame_per_output_frame(medi
 
 def test_decode_at_double_speed_takes_every_other_source_frame(media):
     frames, _, _ = R.decode_shot({"src": str(media / "ramp.mov"), "from": 0.5, "speed": 2.0}, 10, 30)
+    frames = list(frames)
     assert [int(f[0, 0, 0]) // 2 for f in frames] == list(range(15, 35, 2))
 
 
 def test_decode_at_half_speed_shows_each_source_frame_twice(media):
     frames, _, _ = R.decode_shot({"src": str(media / "ramp.mov"), "speed": 0.5}, 8, 30)
+    frames = list(frames)
     assert [int(f[0, 0, 0]) // 2 for f in frames] == [0, 0, 1, 1, 2, 2, 3, 3]
 
 
 def test_decode_resamples_to_the_output_rate(media):
     frames, _, _ = R.decode_shot({"src": str(media / "ramp.mov")}, 8, 60)
+    frames = list(frames)
     assert [int(f[0, 0, 0]) // 2 for f in frames] == [0, 0, 1, 1, 2, 2, 3, 3]
 
 
 def test_decode_returns_what_the_source_has_when_it_runs_short(media):
     frames, _, _ = R.decode_shot({"src": str(media / "ramp.mov"), "from": 3.5}, 30, 30)
+    frames = list(frames)
     assert [int(f[0, 0, 0]) // 2 for f in frames] == list(range(105, 120))
 
 
 def test_decode_past_the_end_of_the_source_is_an_error(media):
     with pytest.raises(RuntimeError, match="no frames"):
-        R.decode_shot({"src": str(media / "ramp.mov"), "from": 10.0}, 5, 30)
+        next(R.decode_shot({"src": str(media / "ramp.mov"), "from": 10.0}, 5, 30)[0])
 
 
 def test_a_still_decodes_to_one_frame(media):
     frames, w, h = R.decode_shot({"kind": "still", "src": str(media / "card.png"), "dur": 2.0}, 60, 30)
+    frames = list(frames)
     assert len(frames) == 1 and (w, h) == (64, 36)
     assert tuple(frames[0][18, 32]) == (*GREEN, 255)
+
+
+def test_a_long_shot_is_read_as_it_is_drawn(tiny_style, tiny_edit, media, monkeypatch):
+    """Frames wait in the source, not in memory: drawing one asks for one."""
+    asked = []
+    real = R._read_frames
+
+    def counted(*args):
+        for frame in real(*args):
+            asked.append(1)
+            yield frame
+
+    monkeypatch.setattr(R, "_read_frames", counted)
+    tasks = R.Plan(tiny_style, tiny_edit({"src": str(media / "ramp.mov"), "dur": 3.0})).frames()
+    for drawn in range(1, 6):
+        next(tasks)
+        assert len(asked) == drawn
+    tasks.close()
 
 
 # --------------------------------------------------------------------------- the plan
