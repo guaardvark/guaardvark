@@ -609,7 +609,7 @@ class Painter:
         draw.line([tuple(p) for p in flat], fill=(*color, int(255 * min(1.0, alpha))), width=width, joint="curve" if width > 3 else None)
 
     def _solid(self, draw, lens: _Lens, s: Solid, lit: float, focus: bool, t: float, fade: float) -> None:
-        rest = 0.42 if focus else 0.95
+        rest = 0.5 if focus else 0.95
         strength = (rest + (1 - rest) * min(1.0, lit)) * s.weight * fade
         if lit and s.part in ("card_ports", "board_ports") and s.color != PARTS[s.part].color:
             # Lit, the outputs say which to use: green for the card's, red for the board's.
