@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- **Cancel stops an audio job.** A voice clip, a song or a sound effect used to finish and land in your library after you pressed Cancel. It now stops where it is, leaves no file, and shows as cancelled.
+- **See how much of a character's description a picture reads.** A picture drawn with a trained character reads the first 480 characters of its identity bible. The Cast page now counts as you type and, past that, shows where the reading stops. Your text is kept whole.
+- **Set what a character is before you train it.** A character described before any photo could train as "person" without a word about it. Training Data now shows what it will train as, a woman, a white wolf, a red sports car, and you can change it. Your photos' captions follow.
+- **A finished sample shows its own prompt.** After you edited a character, the tip on a finished picture showed the new prompt instead of the one it was made with. A picture finished and edited before this update may still show the later one.
+- **The right LoRAs for two characters together.** When two characters share only one model, the image LoRA picker for keyframes and Film Crew's storyboards now offer LoRAs for that model.
+- **Long imports are not called timed out while they wait.** A document waiting its turn for more than 45 minutes was marked as timed out. It now has the same day the footer gives it.
+
 ## 3.12.2 — Pick MOSS-Image and Ideogram 4 to train a character, and full-body cast pictures
 
 - **Train on MOSS-Image and Ideogram 4 from the Cast page.** Train LoRA on now also offers MOSS-Image and Ideogram 4. They arrived in 3.11 but were missing from that list, and could only be reached through the default in Settings. Both need Linux, an NVIDIA graphics card and a download of about 25 and 48 GB; a computer that cannot train on them, or whose card has too little memory, is told so before anything is downloaded.
