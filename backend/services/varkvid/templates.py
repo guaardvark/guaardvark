@@ -14,7 +14,7 @@ from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
 from PIL import Image, ImageDraw, ImageOps
 
-from backend.services.varkvid import design, icons, style
+from backend.services.varkvid import design, icons, machine, style
 from backend.services.varkvid.design import Font, TextBlock, draw_line, fit_text, paste, rgba
 from backend.services.varkvid.scene import (
     FPS, SceneContext, centre_of, format_number, parse_number,
@@ -35,6 +35,7 @@ FIELDS: Dict[str, Dict] = {
     "chart": {"heading": {"chars": 60, "required": True}, "bars": {"min": 2, "max": 6}},
     "still": {"heading": {"chars": 70, "required": True}, "media": {"required": True}},
     "clip": {"heading": {"chars": 70, "required": True}, "media": {"required": True}},
+    "machine": {"heading": {"chars": 60, "required": True}, "parts": {"max": 9}},
     "closing": {"heading": {"chars": 70, "required": True}, "action": {"chars": 46}},
 }
 TEMPLATES = tuple(FIELDS)
@@ -586,6 +587,30 @@ def clip(ctx: SceneContext, shot: Dict) -> None:
     _lower_third(ctx, shot["heading"])
 
 
+# ---------------------------------------------------------------- machine
+
+
+def machine_shot(ctx: SceneContext, shot: Dict) -> machine.Shot:
+    """The shot as the 3D drawing needs it, timed to this context's words."""
+    f, look = ctx.frame, ctx.look
+    base = design.rgb(look.base) if look.dark else (6, 8, 16)
+    return machine.direct(shot, width=f.width, height=f.height, duration=ctx.duration, voice=(ctx.voice_start, ctx.voice_end),
+                          words=ctx.words, font=str(design.FONT_DIR / look.body.file), base=base)
+
+
+def inside(ctx: SceneContext, shot: Dict) -> None:
+    """The inside of a PC in 3D: parts light up as they are named and energy runs between them."""
+    f, look, u = ctx.frame, ctx.look, ctx.frame.u
+    if not ctx.dry:
+        path = ctx.assets / f"s{ctx.scene.index:02d}_machine.mp4"
+        machine.write(machine_shot(ctx, shot), path, FPS)
+        ctx.place(path, video=True)
+    width = f.box_w if f.portrait else f.box_w * 0.36
+    block = _block(shot["heading"], look.heading, width, f.box_h * (0.24 if f.portrait else 0.7), 100 * u, 46 * u, 5)
+    y = f.top if f.portrait else f.top + (f.box_h - block.height) / 2
+    ctx.arrive(_text_layer(ctx, block, f.left, y, width, rgba("#ffffff")), "line", 0.2)
+
+
 # ---------------------------------------------------------------- closing
 
 
@@ -628,5 +653,6 @@ BUILDERS: Dict[str, Callable[[SceneContext, Dict], None]] = {
     "chart": chart,
     "still": still,
     "clip": clip,
+    "machine": inside,
     "closing": closing,
 }

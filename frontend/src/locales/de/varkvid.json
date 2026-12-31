@@ -122,6 +122,7 @@
     "chart": "Diagramm",
     "still": "Bild",
     "clip": "Videoclip",
+    "machine": "Im Inneren eines PCs",
     "closing": "Abschluss"
   },
   "fields": {
@@ -148,6 +149,7 @@
     "no_narration": "Füge eine Narration für diese Einstellung hinzu.",
     "no_media": "Wähle eine Datei für diese Einstellung.",
     "unknown_template": "Wähle ein Layout.",
+    "unknown_part": "Diese Einstellung nennt ein Teil, eine Ansicht oder einen Weg, den die 3D-Maschine nicht hat.",
     "missingFields": "Dieses Layout benötigt: {{fields}}."
   },
   "run": {

@@ -372,3 +372,61 @@ def test_a_look_from_before_styles_opens_in_a_style():
     assert design.look_id("no such style") is None
     result = plan.normalise(_reply(), BRIEF, look="paper")
     assert result["look"] == "calm"
+
+
+def test_energy_follows_the_real_route_between_parts():
+    from backend.services.varkvid import machine
+    kind, points = machine.wire("ssd", "ram")
+    processor = machine.PARTS["cpu"].at
+    assert kind == "data" and min(abs(p - processor).max() for p in points) < 0.2
+    assert machine.wire("gpu", "gpu") is None and machine.wire("ssd", "case") is None
+
+
+def test_boxes_are_painted_back_to_front():
+    import numpy as np
+    from backend.services.varkvid import machine
+    lo = np.array([[0, 0, 5], [0, 0, 0], [0, 0, 2.5]], float)
+    for eye, wanted in (((0.5, 0.5, 50.0), [1, 2, 0]), ((0.5, 0.5, -50.0), [0, 2, 1])):
+        order = []
+        machine._back_to_front(lo, lo + 1, np.array(eye), np.arange(3), order)
+        assert order == wanted
+
+
+def _machine(**shot):
+    from backend.services.varkvid import machine
+    words = [("Then", 0.4, 0.6), ("the", 0.6, 0.8), ("SSD", 2.0, 2.4), ("fills", 3.0, 3.3), ("memory.", 4.0, 4.5)]
+    return machine.direct(shot, width=480, height=270, duration=6.0, voice=(0.4, 5.0), words=words, font="", base=(4, 8, 15))
+
+
+def test_a_machine_part_lights_on_the_word_that_names_it():
+    timed = _machine(parts=["ssd", "ram"], flow=["ssd>ram", "nowhere>ram"], view=["whole", "ssd"])
+    assert dict(timed.lights) == pytest.approx({"ssd": 1.92, "ram": 3.92})
+    assert [(a, b) for a, b, *_ in timed.flows] == [("ssd", "ram")]
+    assert timed.flows[0][3] > 1.92
+    assert len(timed.cameras) == 2
+
+
+def test_a_lit_part_changes_the_picture():
+    from backend.services.varkvid import machine
+    from PIL import ImageChops
+    painter = machine.Painter(_machine(parts=["ram"], view=["board"]))
+    assert painter.frame(5.0).size == (480, 270)
+    assert ImageChops.difference(painter.frame(3.8), painter.frame(4.1)).getbbox()
+
+
+def test_a_machine_shot_is_checked_before_it_renders():
+    from backend.services.varkvid import service
+    good = {"template": "machine", "heading": "Inside", "narration": "The memory.", "parts": ["ram"], "view": ["board"]}
+    assert service.review({"shots": [good], "look": "high-tech"}, ["wide", "tall"]) == []
+    for wrong in ({"parts": ["flux"]}, {"flow": ["ram>case"]}, {"view": ["moon"]}):
+        assert [p["code"] for p in service.review({"shots": [{**good, **wrong}]}, ["wide"])] == ["unknown_part"]
+
+
+def test_a_machine_clip_is_written_by_workers_of_its_own(tmp_path):
+    import shutil
+    from dataclasses import replace
+    from backend.services.varkvid import machine
+    if not shutil.which("ffmpeg"):
+        pytest.skip("ffmpeg is not installed")
+    machine.write(replace(_machine(parts=["ram"]), duration=0.3), tmp_path / "m.mp4", 30)
+    assert (tmp_path / "m.mp4").stat().st_size > 1000

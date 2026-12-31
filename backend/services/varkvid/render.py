@@ -16,11 +16,11 @@ from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
 from PIL import Image, ImageOps
 
-from backend.services.varkvid import captions, design, mlt, music, style, voice
+from backend.services.varkvid import captions, design, machine, mlt, music, style, voice
 from backend.services.varkvid.scene import (
     CROSSFADE_S, Frame, Layer, Scene, SceneContext,
 )
-from backend.services.varkvid.templates import BUILDERS
+from backend.services.varkvid.templates import BUILDERS, machine_shot
 
 logger = logging.getLogger(__name__)
 
@@ -366,7 +366,10 @@ def preview(shot: Dict, look_id: Optional[str], shape: str, index: int, count: i
     ctx = _Preview(scene, frame, look, Path("."), words, 0.4, 7.4, flood=flood)
     BUILDERS[shot["template"]](ctx, dict(shot))
     canvas = style.ground(look, frame.width, frame.height, index).convert("RGBA")
-    behind = _media_picture(shot, frame.width, frame.height)
+    if shot["template"] == "machine":
+        behind = machine.Painter(machine_shot(ctx, shot)).frame(ctx.duration - 0.6)
+    else:
+        behind = _media_picture(shot, frame.width, frame.height)
     if behind is not None:
         canvas.paste(behind, (0, 0))
     for picture, box in ctx.pictures:

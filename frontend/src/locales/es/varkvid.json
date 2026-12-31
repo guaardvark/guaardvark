@@ -122,6 +122,7 @@
     "chart": "Gráfico",
     "still": "Imagen",
     "clip": "Clip de vídeo",
+    "machine": "Interior de un PC",
     "closing": "Cierre"
   },
   "fields": {
@@ -148,6 +149,7 @@
     "no_narration": "Añade narración para esta toma.",
     "no_media": "Elige un archivo para esta toma.",
     "unknown_template": "Elige un diseño.",
+    "unknown_part": "Esta toma nombra una pieza, vista o ruta que la máquina 3D no tiene.",
     "missingFields": "Este diseño necesita: {{fields}}."
   },
   "run": {

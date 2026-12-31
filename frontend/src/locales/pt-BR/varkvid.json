@@ -122,6 +122,7 @@
     "chart": "Gráfico",
     "still": "Imagem",
     "clip": "Clipe de vídeo",
+    "machine": "Interior de um PC",
     "closing": "Encerramento"
   },
   "fields": {
@@ -148,6 +149,7 @@
     "no_narration": "Adicione narração para esta cena.",
     "no_media": "Escolha um arquivo para esta cena.",
     "unknown_template": "Escolha um layout.",
+    "unknown_part": "Esta cena cita uma peça, vista ou rota que a máquina 3D não tem.",
     "missingFields": "Este layout precisa de: {{fields}}."
   },
   "run": {

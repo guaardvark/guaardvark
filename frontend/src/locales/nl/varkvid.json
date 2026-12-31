@@ -122,6 +122,7 @@
     "chart": "Grafiek",
     "still": "Afbeelding",
     "clip": "Videoclip",
+    "machine": "Binnenin een pc",
     "closing": "Afsluiting"
   },
   "fields": {
@@ -148,6 +149,7 @@
     "no_narration": "Voeg een vertelling toe voor deze shot.",
     "no_media": "Kies een bestand voor deze shot.",
     "unknown_template": "Kies een lay-out.",
+    "unknown_part": "Dit shot noemt een onderdeel, weergave of route die de 3D-machine niet heeft.",
     "missingFields": "Deze lay-out heeft nodig: {{fields}}."
   },
   "run": {

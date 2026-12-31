@@ -122,6 +122,7 @@
     "chart": "Chart",
     "still": "Picture",
     "clip": "Video clip",
+    "machine": "Inside a PC",
     "closing": "Closing"
   },
   "fields": {
@@ -148,6 +149,7 @@
     "no_narration": "Add narration for this shot.",
     "no_media": "Choose a file for this shot.",
     "unknown_template": "Choose a layout.",
+    "unknown_part": "This shot names a part, view or route the 3D machine does not have.",
     "missingFields": "This layout needs: {{fields}}."
   },
   "run": {

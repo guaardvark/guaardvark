@@ -125,6 +125,7 @@
     "chart": "Wykres",
     "still": "Obraz",
     "clip": "Klip wideo",
+    "machine": "Wnętrze komputera",
     "closing": "Zakończenie"
   },
   "fields": {
@@ -151,6 +152,7 @@
     "no_narration": "Dodaj narrację dla tego ujęcia.",
     "no_media": "Wybierz plik dla tego ujęcia.",
     "unknown_template": "Wybierz układ.",
+    "unknown_part": "To ujęcie wymienia część, widok lub trasę, których maszyna 3D nie ma.",
     "missingFields": "Ten układ wymaga: {{fields}}."
   },
   "run": {

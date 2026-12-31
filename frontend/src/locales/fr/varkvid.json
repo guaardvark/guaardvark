@@ -122,6 +122,7 @@
     "chart": "Graphique",
     "still": "Image",
     "clip": "Clip vidéo",
+    "machine": "Intérieur d'un PC",
     "closing": "Conclusion"
   },
   "fields": {
@@ -148,6 +149,7 @@
     "no_narration": "Ajoutez une narration pour ce plan.",
     "no_media": "Choisissez un fichier pour ce plan.",
     "unknown_template": "Choisissez une mise en page.",
+    "unknown_part": "Ce plan nomme une pièce, une vue ou un trajet que la machine 3D n'a pas.",
     "missingFields": "Cette mise en page nécessite : {{fields}}."
   },
   "run": {

@@ -119,6 +119,7 @@
     "chart": "图表",
     "still": "图片",
     "clip": "视频片段",
+    "machine": "电脑内部",
     "closing": "结尾"
   },
   "fields": {
@@ -145,6 +146,7 @@
     "no_narration": "为该镜头添加旁白。",
     "no_media": "为该镜头选择一个文件。",
     "unknown_template": "请选择一个布局。",
+    "unknown_part": "此镜头使用了 3D 主机没有的部件、视角或路线。",
     "missingFields": "此布局需要：{{fields}}。"
   },
   "run": {

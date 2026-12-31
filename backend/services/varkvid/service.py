@@ -20,7 +20,7 @@ from PIL import Image
 
 from backend.services import footer_jobs, tool_jobs
 from backend.services.agent_tools import ToolResult
-from backend.services.varkvid import design, music, plan as plan_module, render, voice, writer
+from backend.services.varkvid import design, machine, music, plan as plan_module, render, voice, writer
 from backend.services.varkvid.templates import FIELDS
 
 logger = logging.getLogger(__name__)
@@ -293,6 +293,9 @@ def review(planned: Dict, shapes: Sequence[str]) -> List[Dict]:
                     if "min" in rule and len(shot.get(name) or []) < rule["min"]]
         if missing:
             problems.append({"shot": index, "code": "missing", "fields": missing})
+            continue
+        if shot["template"] == "machine" and machine.unknown_names(shot):
+            problems.append({"shot": index, "code": "unknown_part"})
             continue
         if "media" in spec and media_path(shot.get("media")) is None:
             problems.append({"shot": index, "code": "no_media"})
@@ -968,10 +971,10 @@ def add_media(name: str, saver) -> Dict:
 def _shot_with_media(shot: Dict) -> Dict:
     """A picture or clip shot naming its stored file; a file path sent with the shot is never used."""
     shot = {k: v for k, v in shot.items() if k not in ("image", "video")}
-    if shot["template"] in ("still", "clip"):
+    if shot["template"] in ("still", "clip", "machine"):
         found = media_path(shot.get("media"))
         if found:
-            shot["image" if shot["template"] == "still" else "video"] = str(found)
+            shot["video" if shot["template"] == "clip" else "image"] = str(found)
     return shot
 
 
