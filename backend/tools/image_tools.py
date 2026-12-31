@@ -664,7 +664,11 @@ class ImageGeneratorTool(BaseTool):
         ``adapters`` are the person's LoRA picks; with them the batch is built
         by the route's own intake (queue_prompts_batch), which checks them."""
         from backend.services.stills_defaults import resolve_stills_defaults
-        sampling = resolve_stills_defaults(model, width=width, height=height, steps=steps, guidance=guidance)
+        # From another process the backend answers with what it queued, so the image
+        # generator is not loaded here only to plan the steps.
+        sampling = resolve_stills_defaults(
+            model, prompt=None if via_http else prompt,
+            width=width, height=height, steps=steps, guidance=guidance)
         params = {
             "model": model or "auto",
             "steps_explicit": False,
@@ -702,7 +706,7 @@ class ImageGeneratorTool(BaseTool):
                 batch_id = data["batch_id"]
                 served = data.get("parameters") or {}
                 sampling.update({k: v for k, v in served.items()
-                                 if k in ("steps", "steps_requested", "steps_notice")})
+                                 if k in ("steps", "steps_requested", "steps_notice", "width", "height")})
                 model = served.get("model") or model
                 notes = [str(w) for w in (data.get("validation") or {}).get("warnings") or []]
             elif via_http:
@@ -712,7 +716,7 @@ class ImageGeneratorTool(BaseTool):
                 # The route is the authority on what was queued: its model, steps and warnings.
                 served = data.get("parameters") or {}
                 sampling.update({k: v for k, v in served.items()
-                                 if k in ("steps", "steps_requested", "steps_notice")})
+                                 if k in ("steps", "steps_requested", "steps_notice", "width", "height")})
                 model = served.get("model") or model
                 notes = [str(w) for w in (data.get("validation") or {}).get("warnings") or []]
             else:
@@ -741,7 +745,7 @@ class ImageGeneratorTool(BaseTool):
             output="\n".join([
                 f"Image queued as batch {batch_id}.",
                 f"Prompt: {prompt}",
-                f"Size: {width}x{height} | Model: {model or 'auto'} | Style: {style}",
+                f"Size: {sampling['width']}x{sampling['height']} | Model: {model or 'auto'} | Style: {style}",
                 f"Steps: {sampling['steps']} (planned)",
                 *([sampling["steps_notice"]] if sampling.get("steps_notice") else []),
                 *[f"Note: {note}" for note in notes],
@@ -759,8 +763,8 @@ class ImageGeneratorTool(BaseTool):
                 "steps_notice": sampling.get("steps_notice"),
                 "studio_url": self.STUDIO_URL,
                 "status_tool": "get_generation_status",
-                "width": width,
-                "height": height,
+                "width": sampling["width"],
+                "height": sampling["height"],
                 "model": model or "auto",
                 "subject_ids": list(subject_ids or []),
             },

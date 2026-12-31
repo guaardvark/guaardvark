@@ -339,6 +339,17 @@ class BatchImageGenerator:
         (output_dir / "thumbnails").mkdir(exist_ok=True)
         return output_dir
 
+    @staticmethod
+    def _auto_basis(model: str, params: Dict[str, Any]) -> Optional[str]:
+        """For an Auto batch, the model its values were filled in for: Auto's pick
+        for a neutral prompt. None for a named model, and for rows a cast or a
+        LoRA sends to a model of its own (they are resampled where that is set)."""
+        if (model or "auto").strip().lower() != "auto" or any(
+                params.get(k) for k in ("subject_ids", "loras", "adapter_loras")):
+            return None
+        from backend.services.stills_pipeline import auto_render_model
+        return auto_render_model("")
+
     def _parse_csv_prompts(
         self,
         csv_content: str,
@@ -357,10 +368,12 @@ class BatchImageGenerator:
         Empty CSV cells inherit form-level model/size/steps/guidance (the old
         path ignored the form and hard-coded SD-era 512/20/7.5/sd-1.5).
         """
-        from backend.services.stills_defaults import resolve_stills_defaults
+        from backend.services.stills_defaults import drop_untyped, model_family, resolve_stills_defaults
+        from backend.services.stills_pipeline import auto_render_model
 
         prompts = []
         default_model = (form_model or "auto").strip() or "auto"
+        basis = self._auto_basis("auto", {})
 
         try:
             if hasattr(csv_content, 'read'):
@@ -404,10 +417,21 @@ class BatchImageGenerator:
                     s_in = _cell_int('steps', form_steps)
                     steps_explicit = str(row.get('steps_explicit', form_steps_explicit)).strip().lower() in ('true', '1', 'yes')
                     g_in = _cell_float('guidance', form_guidance)
+                    # Only what the form filled in may give way to this row's own model.
+                    pick = auto_render_model(prompt_text) if basis and row_model.lower() == "auto" else None
+                    if pick and model_family(pick) != model_family(basis):
+                        kept = drop_untyped(basis, pick, width=w_in, height=h_in, steps=s_in,
+                                            steps_explicit=steps_explicit, guidance=g_in)
+                        w_in = _cell_int('width', kept["width"])
+                        h_in = _cell_int('height', kept["height"])
+                        s_in = _cell_int('steps', kept["steps"])
+                        g_in = _cell_float('guidance', kept["guidance"])
                     seed = int(row['seed']) if row.get('seed') and str(row.get('seed')).strip() else None
 
                     resolved = resolve_stills_defaults(
                         row_model,
+                        prompt=prompt_text,
+                        basis="",
                         width=w_in,
                         height=h_in,
                         steps=s_in,
@@ -428,7 +452,7 @@ class BatchImageGenerator:
                 except (ValueError, TypeError) as e:
                     logger.warning(f"Row {i+1} has invalid numeric values, using family defaults: {e}")
                     steps_explicit = False
-                    resolved = resolve_stills_defaults(row_model)
+                    resolved = resolve_stills_defaults(row_model, prompt=prompt_text)
                     width = int(resolved["width"])
                     height = int(resolved["height"])
                     steps = int(resolved["steps"])
@@ -3083,27 +3107,9 @@ class BatchImageGenerator:
                         'text_encoders', 'lora_strength', 'cast_extra_loras']
 
         model = kwargs.get("model") or "auto"
-        resolved = resolve_stills_defaults(
-            model,
-            width=kwargs.get("width"),
-            height=kwargs.get("height"),
-            steps=kwargs.get("steps"),
-            steps_explicit=kwargs.get("steps_explicit", False),
-            guidance=kwargs.get("guidance"),
-            replace_legacy_sd_markers=True,
-        )
-        # Apply resolved defaults into kwargs for BatchPrompt construction.
         filled = dict(kwargs)
         filled.setdefault("model", model)
-        filled.setdefault("width", resolved["width"])
-        filled.setdefault("height", resolved["height"])
-        filled.setdefault("steps", resolved["steps"])
-        filled.setdefault("guidance", resolved["guidance"])
-        # Prefer resolved family values when caller passed legacy 512/20/7.5.
-        filled["width"] = resolved["width"]
-        filled["height"] = resolved["height"]
-        filled["steps"] = resolved["steps"]
-        filled["guidance"] = resolved["guidance"]
+        basis = self._auto_basis(model, kwargs)
 
         from backend.services.image_prompt_sanitize import sanitize_image_prompt
         # A typed seed numbers the batch from itself, so a reused image seed
@@ -3114,6 +3120,19 @@ class BatchImageGenerator:
             cleaned = sanitize_image_prompt(prompt)
             if not cleaned:
                 continue
+            resolved = resolve_stills_defaults(
+                model,
+                prompt=cleaned if basis else None,
+                basis=basis,
+                width=kwargs.get("width"),
+                height=kwargs.get("height"),
+                steps=kwargs.get("steps"),
+                steps_explicit=kwargs.get("steps_explicit", False),
+                guidance=kwargs.get("guidance"),
+                replace_legacy_sd_markers=True,
+            )
+            # Prefer resolved family values when caller passed legacy 512/20/7.5.
+            filled.update({k: resolved[k] for k in ("width", "height", "steps", "guidance")})
             prompts.append(BatchPrompt(
                 id=f"prompt_{i+1}",
                 prompt=cleaned,

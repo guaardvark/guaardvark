@@ -172,19 +172,19 @@ class BatchImageHandler(BaseTaskHandler):
             enhance_anatomy = config.get("enhance_anatomy", True)
             enhance_faces = config.get("enhance_faces", True)
             enhance_hands = config.get("enhance_hands", True)
-            form_defaults = resolve_stills_defaults(
-                default_model,
-                width=config.get("width"),
-                height=config.get("height"),
-                steps=config.get("steps"),
-                steps_explicit=config.get("steps_explicit", False) is True,
-                guidance=config.get("guidance"),
-                replace_legacy_sd_markers=True,
-            )
-
             for i, p in enumerate(raw_prompts):
                 if isinstance(p, str):
-                    # Simple string prompt
+                    # Simple string prompt; Auto starts from the model that renders it.
+                    form_defaults = resolve_stills_defaults(
+                        default_model,
+                        prompt=p,
+                        width=config.get("width"),
+                        height=config.get("height"),
+                        steps=config.get("steps"),
+                        steps_explicit=config.get("steps_explicit", False) is True,
+                        guidance=config.get("guidance"),
+                        replace_legacy_sd_markers=True,
+                    )
                     batch_prompts.append(BatchPrompt(
                         id=f"prompt_{i+1}",
                         prompt=p,
@@ -215,11 +215,12 @@ class BatchImageHandler(BaseTaskHandler):
                     row_explicit = p.get("steps_explicit", row_meta.get("steps_explicit", config.get("steps_explicit", False))) is True
                     row_res = resolve_stills_defaults(
                         row_model,
-                        width=p.get("width", form_defaults["width"]),
-                        height=p.get("height", form_defaults["height"]),
+                        prompt=p.get("prompt", ""),
+                        width=p.get("width", config.get("width")),
+                        height=p.get("height", config.get("height")),
                         steps=p.get("steps", config.get("steps")),
                         steps_explicit=row_explicit,
-                        guidance=p.get("guidance", form_defaults["guidance"]),
+                        guidance=p.get("guidance", config.get("guidance")),
                         replace_legacy_sd_markers=True,
                     )
                     batch_prompts.append(BatchPrompt(

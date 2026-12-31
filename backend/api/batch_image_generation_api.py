@@ -656,6 +656,10 @@ def _parse_generation_params(data: Dict[str, Any]) -> Tuple[Dict[str, Any], Dict
     _raw_g = data.get('guidance', None)
     _resolved = resolve_stills_defaults(
         params['model'],
+        prompt="",  # Auto starts from the model that renders here
+        # A page that names the model it set the controls for: _fit_auto_sampling
+        # squares them with the model that renders, and says what it changed.
+        basis="" if data.get('sampling_model') else None,
         width=int(_raw_w) if _raw_w is not None else None,
         height=int(_raw_h) if _raw_h is not None else None,
         steps=int(_raw_steps) if _raw_steps is not None else None,
@@ -968,9 +972,15 @@ def _fit_auto_sampling(sampling_model, params: dict, gen) -> None:
     if resampled_at_intake:
         return
 
-    own_steps = int(resolve_stills_defaults(target)["steps"])
+    own = resolve_stills_defaults(target)
+    own_steps = int(own["steps"])
+    was_size = resolve_stills_defaults(sampling)
+    if (params.get("width"), params.get("height")) == (was_size["width"], was_size["height"]):
+        params["width"], params["height"] = own["width"], own["height"]
     guidance = params.get("guidance")
     own_guidance = envelope_cfg(target, guidance)
+    if guidance is None or abs(own_guidance - float(guidance)) > 1e-6:
+        own_guidance = float(own["guidance"])
     changes = []
     if steps != own_steps:
         changes.append(f"steps {steps} → {own_steps}")
@@ -1598,6 +1608,7 @@ def validate_settings():
         model = data.get('model', 'auto')
         _r = resolve_stills_defaults(
             model,
+            prompt=str(data.get('prompt') or ''),
             width=int(data['width']) if data.get('width') is not None else None,
             height=int(data['height']) if data.get('height') is not None else None,
             steps=int(data['steps']) if data.get('steps') is not None else None,
