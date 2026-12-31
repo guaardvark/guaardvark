@@ -1317,17 +1317,13 @@ class ComfyUIImageGenerator:
         or this thread's work is stopped another way (``stop_asked``), the
         prompt is cancelled and RenderStopped is raised."""
         from backend.services.gpu_resource_policy import RenderStopped, stop_asked
-
-        def end_if_stopped() -> None:
-            if stop_asked(should_stop):
-                self._cancel(prompt_id)
-                raise RenderStopped(f"while ComfyUI rendered prompt {prompt_id}")
-
         start = time.time()
         queued_s = 0.0
         last = start
         while self._may_run_on(time.time() - start - queued_s, timeout, bridge):
-            end_if_stopped()
+            if stop_asked(should_stop):
+                self._cancel(prompt_id)
+                raise RenderStopped(f"while ComfyUI rendered prompt {prompt_id}")
             try:
                 resp = requests.get(f"{self.comfy_url}/history/{prompt_id}", timeout=5)
                 resp.raise_for_status()
@@ -1347,9 +1343,7 @@ class ComfyUIImageGenerator:
             if self._prompt_pending(prompt_id) and queued_s < self.QUEUE_TIMEOUT_S:
                 queued_s += now - last
             last = now
-            for _ in range(4):
-                time.sleep(0.5)
-                end_if_stopped()
+            time.sleep(1)
         # The caller gives up and releases the GPU; the prompt must not keep rendering.
         self._cancel(prompt_id)
         return None
