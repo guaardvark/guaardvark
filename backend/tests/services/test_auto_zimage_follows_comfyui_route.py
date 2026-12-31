@@ -31,7 +31,7 @@ def _batch(pick="zimage-turbo"):
 
 
 def _prompt(model="auto", **kw):
-    return BatchPrompt(id="p1", prompt="a lighthouse at dusk", model=model, **kw)
+    return BatchPrompt(id="p1", prompt="a street market at dusk", model=model, **kw)
 
 
 @pytest.fixture
