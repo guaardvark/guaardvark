@@ -101,7 +101,7 @@
   },
   "tips": {
     "label": "Consejos",
-    "help": "Una tarjeta corta de «¿Sabías que?» en la parte inferior izquierda, como máximo una por visita, sobre algo que la interfaz puede hacer. Guardado en este navegador.",
+    "help": "Una tarjeta corta de «¿Sabías que?» en la parte inferior izquierda de la página de inicio, como máximo una por visita, sobre algo que la interfaz puede hacer. Guardado en este navegador.",
     "chip": "Consejos de \"¿Sabías que...?\""
   },
   "ollama": {

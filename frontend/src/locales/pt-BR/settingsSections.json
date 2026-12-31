@@ -101,7 +101,7 @@
   },
   "tips": {
     "label": "Dicas",
-    "help": "Um pequeno cartão \"Você sabia\" no canto inferior esquerdo, no máximo um por visita, sobre algo que a interface pode fazer. Salvo neste navegador.",
+    "help": "Um pequeno cartão \"Você sabia\" no canto inferior esquerdo da página inicial, no máximo um por visita, sobre algo que a interface pode fazer. Salvo neste navegador.",
     "chip": "Dicas \"Você sabia\""
   },
   "ollama": {
