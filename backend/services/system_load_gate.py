@@ -315,7 +315,7 @@ def ram_capacity_refusal(ram_gb: Optional[float], total_gb: Optional[float] = No
     return (
         f"this job needs {float(ram_gb):.1f} GB of system RAM (not VRAM) plus a "
         f"{floor:.1f} GB floor, and this system has {total_gb:.1f} GB in all, so "
-        f"waiting will not help; {ram_advice(total_gb, ram_gb)}"
+        f"waiting will not help; {ram_advice(total_gb, ram_gb)}."
     )
 
 
@@ -333,7 +333,7 @@ def ram_refusal_beside_app(ram_gb: float) -> Optional[str]:
     return (
         f"this job needs {float(ram_gb):.1f} GB of free system RAM (not VRAM) plus a {floor:.1f} GB "
         f"floor. This system has {total_gb:.1f} GB in all{left}, so waiting will not help. "
-        f"To run it, {ram_advice(total_gb, ram_gb)}"
+        f"To run it, {ram_advice(total_gb, ram_gb)}."
     )
 
 
