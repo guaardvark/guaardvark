@@ -264,8 +264,6 @@ PICTURE_CHANGES = frozenset({"edit", "cut_out", "extend"})
 PICTURE_NEEDS_REQUEST = frozenset({"edit", "infographic", "new_picture", "same_person", "video"})
 PICTURE_ANSWER_TOKENS = 400
 INFOGRAPHIC_ANSWER_TOKENS = 1200
-# Most labels a planned page gets when its model has no lower limit of its own.
-INFOGRAPHIC_MAX_LABELS = 8
 
 
 def picture_actions(registered: Callable[[str], Any], *, commands_only: bool = False) -> List[str]:
@@ -329,8 +327,9 @@ def read_picture_answer(reply: str, actions: List[str]) -> Optional[Dict[str, st
 
 
 def infographic_question(message: str, request: str, *, max_labels: int, images: Optional[List[str]] = None,
-                         description: Optional[str] = None) -> Tuple[List[dict], dict]:
-    """(messages, reply schema) asking for the page to draw."""
+                         description: Optional[str] = None, aspect: str = "") -> Tuple[List[dict], dict]:
+    """(messages, reply schema) asking for the page to draw. ``aspect``: the
+    offered shape nearest to the shared picture's."""
     from backend.services.chat_prompt_blocks import PICTURE_INFOGRAPHIC_SYSTEM
     from backend.services.infographic_generator import ASPECT_DIMS, STYLE_PRESETS
 
@@ -344,6 +343,8 @@ def infographic_question(message: str, request: str, *, max_labels: int, images:
     system = PICTURE_INFOGRAPHIC_SYSTEM.format(
         max_labels=max_labels, styles=", ".join(STYLE_PRESETS), aspects=", ".join(ASPECT_DIMS))
     text = f"The message:\n{message}\n\nWhat they want: {request}"
+    if aspect:
+        text += f"\n\nThe shared picture's shape: {aspect}"
     return ([{"role": "system", "content": system}, _picture_message(text, images, description)],
             {"type": "object", "properties": properties, "required": list(properties)})
 
@@ -367,7 +368,8 @@ def read_infographic_answer(reply: str, *, max_labels: int, message: str = "") -
     texts, so the person is told instead of finding out from the picture; one
     the plan forgot goes on the page while there is room for a label. A footer
     names a source or a contact, so one that neither the picture nor
-    ``message`` gave is dropped."""
+    ``message`` gave is dropped. ``own_words``: the picture had no writing, so
+    the model wrote the page's."""
     from backend.services.infographic_generator import ASPECT_DIMS, STYLE_PRESETS
 
     data = _reply_object(reply)
@@ -389,7 +391,7 @@ def read_infographic_answer(reply: str, *, max_labels: int, message: str = "") -
     plan: Dict[str, Any] = {
         "title": title, "labels": labels + missing[:room], "footer": footer, "scene": scene,
         "improve": _texts(data.get("improve")),
-        "left_out": missing[room:],
+        "left_out": missing[room:], "own_words": not facts,
     }
     if data.get("style") in STYLE_PRESETS:
         plan["style"] = data["style"]

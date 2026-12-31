@@ -2411,6 +2411,17 @@ def _picture_base64(path: Optional[str]) -> Optional[str]:
         return None
 
 
+def _picture_aspect(path: str) -> str:
+    """The infographic shape nearest to the picture's own, or "" when it cannot be read."""
+    from PIL import Image, ImageOps
+    from backend.services.infographic_generator import nearest_aspect
+    try:
+        with Image.open(path) as picture:
+            return nearest_aspect(*ImageOps.exif_transpose(picture).size)
+    except OSError:
+        return ""
+
+
 def _with_history_picture(history: List[Dict[str, Any]], model: str) -> List[Dict[str, Any]]:
     """``history`` with the latest shared picture back on the message that brought
     it, for a model that sees; the earlier ones stay a mention in words."""
@@ -5802,12 +5813,13 @@ class UnifiedChatEngine:
             model_id = generator.resolve_model(None)
         except InfographicModelMissing as e:
             return self._pipeline_usage_notice(session_id, emit_fn, request_id, message, str(e))
-        most = generator.label_limit(model_id) or chat_decisions.INFOGRAPHIC_MAX_LABELS
+        most = generator.label_limit(model_id)
         talk = _SESSION_PICTURE_TALK[session_id]
         images, description = self._picture_for_model(talk, message, session_id, options or {}, emit_fn)
         emit_fn("chat:thinking", {"iteration": 0, "status": "Planning the new page from the picture..."})
         messages, schema = chat_decisions.infographic_question(
-            message, (routed or {}).get("prompt") or "", max_labels=most, images=images, description=description)
+            message, (routed or {}).get("prompt") or "", max_labels=most, images=images, description=description,
+            aspect=_picture_aspect(talk["path"]))
         reply = self._ask_about_picture(
             messages, schema, session_id, emit_fn, chat_decisions.INFOGRAPHIC_ANSWER_TOKENS)
         if is_aborted(session_id):

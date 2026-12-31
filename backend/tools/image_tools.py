@@ -3534,12 +3534,15 @@ class GenerateInfographicTool(BaseTool):
         "left_out": ToolParameter(
             name="left_out", type="list", items="string", required=False, default=None,
             description="Facts from the picture that are not on the page; told to the user, not drawn."),
+        "own_words": ToolParameter(
+            name="own_words", type="bool", required=False, default=False,
+            description="True when the words on the page are yours, not from the user or their picture."),
         "seed": ToolParameter(name="seed", type="int", required=False, default=None,
                               description="Seed for a repeatable result; omit for a new take."),
     }
 
     def execute(self, scene: str = "", title: str = "", labels=None, footer: str = "", style: str = "editorial",
-                aspect: str = "16:9", improve=None, left_out=None, seed=None, **kwargs) -> ToolResult:
+                aspect: str = "16:9", improve=None, left_out=None, own_words=False, seed=None, **kwargs) -> ToolResult:
         from backend.services.infographic_generator import (
             InfographicModelMissing, InfographicSpec, get_infographic_generator,
         )
@@ -3574,6 +3577,9 @@ class GenerateInfographicTool(BaseTool):
             lines = [f"Here's the infographic, made with {made['model_name']}."]
             if improve:
                 lines.append("What this page sets out to do better:\n" + "\n".join(f"- {point}" for point in improve))
+            if own_words:
+                lines.append("There was no writing to take from your picture, so the words on this page are mine. "
+                             "Check them before you use it.")
             if left_out:
                 lines.append("In your picture but not on this page:\n" + "\n".join(f"- {fact}" for fact in left_out))
             return ToolResult(success=True, output="\n\n".join(lines), metadata={

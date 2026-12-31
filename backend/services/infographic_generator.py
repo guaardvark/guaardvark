@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import logging
+import math
 import random
 import re
 import shutil
@@ -46,6 +47,11 @@ INFOGRAPHIC_MODELS: List[Dict[str, Any]] = [
      "license_note": "Qwen Research License: non-commercial use only."},
 ]
 
+# The most labels in the 2026-10-27 posters. Krea 2 Turbo was clean up to here; a
+# page planned with six on 2026-12-31 came out with "Armsstong", a label twice and
+# one cut short. A page typed on the Infographic page may hold more.
+MEASURED_LABELS = 5
+
 # Seconds a render waits for the GPU (another render, or the cooldown after
 # one) before it gives up.
 GPU_WAIT_S = 600
@@ -75,6 +81,11 @@ ASPECT_DIMS: Dict[str, tuple] = {
 _ASPECT_WORDS = {"16:9": "wide", "1:1": "square", "9:16": "tall vertical", "4:5": "portrait", "3:2": "landscape"}
 _NUMBER_WORDS = {1: "one", 2: "two", 3: "three", 4: "four", 5: "five", 6: "six", 7: "seven", 8: "eight"}
 _ORDINALS = ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth"]
+
+
+def nearest_aspect(width: int, height: int) -> str:
+    """The offered aspect whose shape is closest to ``width`` x ``height``."""
+    return min(ASPECT_DIMS, key=lambda a: abs(math.log((width / height) / (ASPECT_DIMS[a][0] / ASPECT_DIMS[a][1]))))
 
 
 def _clean(text: str) -> str:
@@ -255,12 +266,13 @@ class InfographicGenerator:
                 return row["id"]
         return None
 
-    def label_limit(self, model_id: Optional[str]) -> Optional[int]:
-        """The most labels ``model_id`` draws without dropping one, or None when no limit was measured."""
+    def label_limit(self, model_id: Optional[str]) -> int:
+        """The most labels to plan a page with for ``model_id``: one fewer than
+        where it drops labels, else MEASURED_LABELS."""
         for entry in INFOGRAPHIC_MODELS:
             if entry["id"] == model_id and entry.get("crowded_at"):
                 return entry["crowded_at"] - 1
-        return None
+        return MEASURED_LABELS
 
     def resolve_model(self, requested: Optional[str]) -> str:
         rows = {row["id"]: row for row in self.models()}

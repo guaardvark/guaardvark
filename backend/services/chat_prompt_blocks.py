@@ -209,8 +209,9 @@ PICTURE_ACTION_TEXT = {
         "and what the person wants from it."
     ),
     "new_picture": (
-        "Make a new picture, without set text, that takes its subject, style or idea from this one. Request: a full "
-        "description of the new picture for an image model that has not seen this one."
+        "Make a new picture now, without set text, that takes its subject, style or idea from this one. Someone who "
+        "asks for a prompt or a description to use elsewhere wants words: that is answer. Request: a full description "
+        "of the new picture for an image model that has not seen this one."
     ),
     "same_person": (
         "Show the person in this photo, with the same face, in a new scene, outfit or time. Request: the new scene "
@@ -260,7 +261,7 @@ PICTURE_INFOGRAPHIC_SYSTEM = (
     "the subject, its colors and light, and where the space for the text is. At most 70 words, about pictures only: "
     "nothing here is written on the page.\n"
     '"style": one of {styles}.\n'
-    '"aspect": one of {aspects}; the shape of the shared picture unless the person asks for another.\n\n'
+    '"aspect": one of {aspects}; the shape given for the shared picture unless the person asks for another.\n\n'
     "Every fact appears in the title, a label or the footer, worded as in the picture, two short ones on one label "
     "when there are more facts than labels. Change a fact's words only when the person asks for that. "
     "Never invent a figure, name or claim: a picture without writing gives a title and labels that name what it "

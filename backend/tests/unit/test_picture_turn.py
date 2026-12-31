@@ -7,7 +7,7 @@ import pytest
 from backend.services import chat_decisions as cd
 from backend.services import unified_chat_engine as uce
 from backend.services.agent_tools import ToolResult
-from backend.services.infographic_generator import InfographicSpec
+from backend.services.infographic_generator import InfographicGenerator, InfographicSpec, nearest_aspect
 from backend.services.prompt_token_budget import estimate_prompt_tokens
 
 ALL = list(cd.PICTURE_ACTION_TOOLS)
@@ -58,13 +58,11 @@ def chat(monkeypatch, tmp_path):
         return {"response": "made"}
 
     class Generator:
-        limit = None
-
         def resolve_model(self, requested):
             return "krea2-turbo"
 
         def label_limit(self, model_id):
-            return self.limit
+            return 5
 
     monkeypatch.setattr(engine, "_ask_about_picture", ask, raising=False)
     monkeypatch.setattr(engine, "_save_message", lambda *a, **k: None, raising=False)
@@ -218,6 +216,22 @@ def test_a_fact_in_other_words_stays_and_a_changed_number_is_put_right():
 def test_a_source_nobody_gave_is_dropped(facts, message, footer):
     reply = json.dumps({**PLAN, "facts": facts, "footer": "Call 555-0142"})
     assert cd.read_infographic_answer(reply, max_labels=8, message=message)["footer"] == footer
+
+
+def test_words_the_picture_did_not_have_are_the_models_own():
+    assert _plan(facts=[])["own_words"] is True
+    assert _plan()["own_words"] is False
+
+
+@pytest.mark.parametrize("size, aspect", [((900, 1200), "4:5"), ((1920, 1080), "16:9"), ((1080, 2400), "9:16"),
+                                          ((1000, 980), "1:1"), ((600, 400), "3:2")])
+def test_the_page_takes_the_shape_of_the_shared_picture(size, aspect):
+    assert nearest_aspect(*size) == aspect
+
+
+def test_a_page_is_planned_with_no_more_labels_than_were_measured():
+    generator = InfographicGenerator()
+    assert generator.label_limit("krea2-turbo") == 5 and generator.label_limit("zimage-turbo") == 4
 
 
 def test_a_long_scene_gives_way_to_the_words_on_the_page():
