@@ -199,6 +199,8 @@ class InterconnectorFileSyncService:
             "backend/socketio_instance.py",
             "backend/requirements.txt",
             "backend/requirements-base.txt",
+            # What the chat profile installs in place of requirements.txt.
+            "backend/requirements-chat.txt",
             # requirements-cv was never listed (pre-existing gap): the CV extra
             # and its jax/jaxlib pins silently never reached clients.
             "backend/requirements-cv.txt",

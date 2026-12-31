@@ -2962,7 +2962,7 @@ const FileDesktop = forwardRef(({
                           </Tooltip>
                         </Box>
                       )}
-                      <Tooltip title={window.folder.name} enterDelay={600} placement="bottom">
+                      <Tooltip title={window.folder.name} placement="bottom">
                         <Typography variant="body2" noWrap>
                           {window.folder.name}
                         </Typography>
@@ -3096,7 +3096,7 @@ const FileDesktop = forwardRef(({
                         isImageFile(file.filename) || isVideoFile(file.filename) ? 40 : 44,
                         features.indexing ? file.index_status : null, file.path,
                       )}
-                      <Tooltip title={file.filename} enterDelay={600} placement="bottom">
+                      <Tooltip title={file.filename} placement="bottom">
                         <Typography variant="body2" noWrap sx={{ mt: 0.5 }}>
                           {file.filename}
                         </Typography>

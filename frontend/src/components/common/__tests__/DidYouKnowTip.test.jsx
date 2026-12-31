@@ -25,11 +25,14 @@ function Where() {
     <div>
       <div data-testid="where">{pathname}</div>
       <button type="button" onClick={() => navigate("/elsewhere")}>Leave page</button>
+      <button type="button" onClick={() => navigate("/dashboard")}>Go home</button>
     </div>
   );
 }
 
 const leavePage = () => fireEvent.click(screen.getByRole("button", { name: "Leave page" }));
+
+const goHome = () => fireEvent.click(screen.getByRole("button", { name: "Go home" }));
 
 const REPO = "https://github.com/guaardvark/guaardvark";
 
@@ -191,9 +194,14 @@ describe("DidYouKnowTip", () => {
     expect(screen.getByText("First tip text.")).toBeInTheDocument();
   });
 
-  it("stays off the chat page", () => {
-    renderTip("/chat");
+  it("shows on Home only", () => {
+    renderTip("/video");
     wait(DELAY * 10);
+    expect(screen.queryByRole("region", { name: "Did you know" })).toBeNull();
+    goHome();
+    wait();
+    expect(screen.getByText("First tip text.")).toBeInTheDocument();
+    leavePage();
     expect(screen.queryByRole("region", { name: "Did you know" })).toBeNull();
   });
 
@@ -244,35 +252,33 @@ describe("DidYouKnowTip star ask", () => {
     expect(screen.queryByRole("region", STAR)).toBeNull();
   });
 
-  it("asks once the person leaves the page a render finished on", () => {
+  it("asks on Home after a render finished on another page", () => {
     renderTip();
     wait();
     fireEvent.click(screen.getByRole("button", { name: "Close tip" }));
+    leavePage();
     act(() => {
       recordWin("image_generation");
     });
-    wait();
-    // The fresh result is on this page: the card holds while it is open.
     wait(DELAY * 50);
     expect(screen.queryByRole("region", STAR)).toBeNull();
-    leavePage();
+    goHome();
     expect(screen.queryByRole("region", STAR)).toBeNull();
     wait();
     expect(screen.getByRole("region", STAR)).toBeInTheDocument();
   });
 
-  it("holds the session's ask on the page a render just finished on", () => {
-    renderTip();
+  it("holds the session's ask until the person is on Home", () => {
+    renderTip("/video");
     act(() => {
       recordWin("image_generation");
     });
-    wait();
     wait(10000);
     expect(screen.queryByRole("region", STAR)).toBeNull();
-    expect(screen.queryByText("First tip text.")).toBeNull();
-    leavePage();
+    goHome();
     wait();
     expect(screen.getByRole("region", STAR)).toBeInTheDocument();
+    expect(screen.queryByText("First tip text.")).toBeNull();
   });
 
   it("does not cover a tip on screen; the next session asks instead", () => {

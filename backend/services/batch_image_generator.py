@@ -323,7 +323,66 @@ class BatchImageGenerator:
         self._worker_thread.start()
         logger.info("BatchImageGenerator queue worker started")
 
+        # Only the API process settles batches a previous process left behind.
+        # Celery workers and the MCP server build this class too, each with an
+        # empty active_batches, and must not mark a batch the API is running.
+        if self._owns_batches():
+            self._mark_interrupted_batches()
+
         logger.info(f"BatchImageGenerator initialized - Service available: {self.service_available}")
+
+    INTERRUPTED_MESSAGE = "The backend restarted before this batch finished"
+
+    @staticmethod
+    def _owns_batches() -> bool:
+        if os.environ.get("CELERY_WORKER_MODE", "").lower() == "true":
+            return False
+        if os.environ.get("GUAARDVARK_MCP_PROCESS") == "1":
+            return False
+        return True
+
+    def _mark_interrupted_batches(self) -> int:
+        """Once at start: a batch on disk still marked queued, pending or running
+        belongs to a process that is gone. Without this it kept that status for
+        good, Cancel could not find it and Settings > Manage models refused every
+        Remove while it "waited" (#695). It becomes an error with Retry, the
+        pictures it finished stay in its results, and the record is written once.
+        """
+        from backend.services.output_registration import iter_batch_dirs
+        marked = 0
+        try:
+            dirs = list(iter_batch_dirs(self.base_output_dir))
+        except Exception as e:  # noqa: BLE001 - the API starts without it
+            logger.warning("Could not scan image batches after restart: %s", e)
+            return 0
+        for batch_dir in dirs:
+            metadata_file = batch_dir / "batch_metadata.json"
+            try:
+                with open(metadata_file, "r") as f:
+                    data = json.load(f)
+            except (OSError, ValueError):
+                continue
+            if data.get("status") not in self._ACTIVE_STATUSES:
+                continue
+            batch_id = data.get("batch_id") or batch_dir.name
+            with self.batch_lock:
+                if batch_id in self.active_batches:
+                    continue
+            data["status"] = "error"
+            data["error"] = self.INTERRUPTED_MESSAGE
+            data["end_time"] = datetime.now().isoformat()
+            tmp = metadata_file.with_name(metadata_file.name + ".tmp")
+            try:
+                with open(tmp, "w") as f:
+                    json.dump(data, f, indent=2 if len(data.get("results") or []) <= 200 else None)
+                os.replace(tmp, metadata_file)
+            except OSError as e:
+                logger.warning("Could not mark batch %s as interrupted: %s", batch_id, e)
+                continue
+            marked += 1
+        if marked:
+            logger.warning("Marked %d image batch(es) left unfinished by the previous process as interrupted", marked)
+        return marked
 
     def _generate_batch_id(self, kind: str = "image") -> str:
         from backend.services.output_registration import bates_name
@@ -717,6 +776,19 @@ class BatchImageGenerator:
         p.metadata["steps_notice"] = f"{prior} {note}" if prior else note
         return note
 
+    def _prompt_model_key(self, prompt: BatchPrompt) -> str:
+        """The catalog key this prompt renders with: its own model, or for Auto
+        what the offline router picks. The pick is asked once per prompt and kept
+        on it, so the estimate, the missing-model check and the render route by
+        the same answer (#688)."""
+        if (prompt.model or "").strip().lower() not in ("", "auto"):
+            return prompt.model
+        picked = getattr(prompt, "_auto_model_key", None)
+        if not picked:
+            picked = self._resolve_batch_model_key(prompt.model, prompt.prompt)
+            prompt._auto_model_key = picked
+        return picked
+
     def _resolve_batch_model_key(self, model_key: str, prompt_text: str = "") -> str:
         """Map a batch prompt model key to a catalog key for resource estimates."""
         if not model_key or model_key in ("auto", ""):
@@ -766,7 +838,7 @@ class BatchImageGenerator:
         elif self._comfy_zimage_route(prompt):
             return None
         else:
-            model_key = self._resolve_batch_model_key(prompt.model, prompt.prompt)
+            model_key = self._prompt_model_key(prompt)
         if self._comfy_t2i_family(model_key):
             return None
         return gen.available_models.get(model_key, model_key)
@@ -800,7 +872,7 @@ class BatchImageGenerator:
             if prompt.loras or getattr(prompt, "subject_ids", None):
                 model_key = self._character_model_key(prompt)
             else:
-                model_key = self._resolve_batch_model_key(prompt.model, prompt.prompt)
+                model_key = self._prompt_model_key(prompt)
             if self._is_zimage_model(model_key) and self._zimage_via_comfyui_enabled():
                 # The flag sends Z-Image to ComfyUI (_generate_with_comfyui_zimage),
                 # so the offline pipeline's RAM is never taken here.
@@ -1265,8 +1337,18 @@ class BatchImageGenerator:
     def _comfy_zimage_route(self, prompt: BatchPrompt) -> bool:
         """Whether a Z-Image prompt renders on the ComfyUI Z-Image graph. Its user
         LoRAs go with it: the graph stacks them model-only at the row's strength,
-        and refuses a file ComfyUI would apply only in part (comfyui_zimage_lora)."""
-        return self._zimage_via_comfyui_enabled() and self._is_zimage_model(prompt.model)
+        and refuses a file ComfyUI would apply only in part (comfyui_zimage_lora).
+
+        An Auto prompt goes by the model Auto renders with (_prompt_model_key),
+        the one the estimate priced: before, only a prompt naming Z-Image took
+        this route, and Auto fell through to the offline pipeline in the Flask
+        process (#688). An Auto infographic picks its own model."""
+        if not self._zimage_via_comfyui_enabled():
+            return False
+        if (prompt.model or "").strip().lower() in ("", "auto") \
+                and (prompt.metadata or {}).get("render") == "infographic":
+            return False
+        return self._is_zimage_model(self._prompt_model_key(prompt))
 
     @staticmethod
     def _is_zimage_model(model_key: str | None) -> bool:

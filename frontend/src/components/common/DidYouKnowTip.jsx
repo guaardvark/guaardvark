@@ -8,8 +8,6 @@ import StarBorderIcon from "@mui/icons-material/StarBorder";
 import { useShallow } from "zustand/react/shallow";
 import { useAppStore } from "../../stores/useAppStore";
 import { useFloatingChatStore } from "../../stores/useFloatingChatStore";
-import { chatSurfacesFor } from "../../config/profile";
-import { isFloatingChatHiddenRoute } from "../../config/floatingChat";
 import { brand } from "../../config/brand";
 import { TIPS } from "../../config/tips";
 import { SHOW_SHORTCUTS_EVENT } from "./KeyboardShortcutsOverlay";
@@ -35,6 +33,8 @@ export const TIP_DELAY_MS = 6000;
 // next page to settle first.
 export const STAR_ASK_AFTER_WIN_MS = 4000;
 const DIALOG_RETRY_MS = 5000;
+// Elsewhere it would take room from the page someone is working on.
+const HOME_ROUTES = ["/", "/dashboard"];
 // The theme's wide letter spacing would break each label onto two lines; in
 // longer languages the row wraps instead, between buttons.
 const starButtonSx = { textTransform: "none", whiteSpace: "nowrap", letterSpacing: 0.2, minWidth: 0, px: 1 };
@@ -103,16 +103,14 @@ const StripText = ({ icon: Icon, title, children }) => (
 
 /**
  * A "Did you know" strip between the page and the footer bar, one per browser
- * session. The page gives up the strip's height, so the strip never lies on a
- * control. It waits for the first-run profile choice, stays off while the update
- * notice is up and off chat pages. Settings → General turns it off, as does
- * "Don't show tips".
+ * session, on the Home page only. The page gives up the strip's height, so the
+ * strip never lies on a control. It waits for the first-run profile choice and
+ * stays off while the update notice is up. Settings → General turns it off, as
+ * does "Don't show tips".
  *
- * The same strip asks, at most twice ever, for a star on GitHub: after a
- * render finishes when no card is showing, or in place of the session's tip
- * once a render has finished or on the third day of use (starAskModel.js). A
- * render's result is on screen where it finished, so the ask waits until the
- * person moves on from that page.
+ * The same strip asks, at most twice ever, for a star on GitHub: on Home after a
+ * render has finished when no strip is showing, or in place of the session's tip
+ * once a render has finished or on the third day of use (starAskModel.js).
  *
  * @param {{tips?: Array<object>, delayMs?: number, starRepoUrl?: string|null, starDelayMs?: number}} props
  *   All four are test seams.
@@ -139,10 +137,10 @@ const DidYouKnowTip = ({
   const [starAsk, setStarAsk] = useState(false);
   // The page a render just finished on; the ask is held while it is open.
   const [heldWinPath, setHeldWinPath] = useState(null);
-  const onChatPage = isFloatingChatHiddenRoute(pathname, chatSurfacesFor(profile));
+  const onHome = HOME_ROUTES.includes(pathname);
   const hiddenRoutes = profile?.hidden_routes;
   const latest = useRef({});
-  latest.current = { tipsEnabled, ready, tip, starAsk, onChatPage, updateNoticeVisible, pathname, heldWinPath };
+  latest.current = { tipsEnabled, ready, tip, starAsk, onHome, updateNoticeVisible, pathname, heldWinPath };
 
   const showStarAsk = useCallback(() => {
     markTipShownThisSession();
@@ -155,7 +153,7 @@ const DidYouKnowTip = ({
   }, [starRepoUrl]);
 
   useEffect(() => {
-    if (!tipsEnabled || !ready || tip || starAsk || onChatPage || tipShownThisSession()) return undefined;
+    if (!tipsEnabled || !ready || tip || starAsk || !onHome || tipShownThisSession()) return undefined;
     let timer = null;
     const attempt = () => {
       if (dialogOpen()) {
@@ -178,11 +176,10 @@ const DidYouKnowTip = ({
     };
     timer = setTimeout(attempt, delayMs);
     return () => clearTimeout(timer);
-  }, [tipsEnabled, ready, tip, starAsk, onChatPage, tips, hiddenRoutes, delayMs, starRepoUrl, showStarAsk]);
+  }, [tipsEnabled, ready, tip, starAsk, onHome, tips, hiddenRoutes, delayMs, starRepoUrl, showStarAsk]);
 
-  // A finished render asks once the person has left the page it finished on
-  // (its result is on screen there) and the slot is free; otherwise the next
-  // session's card does.
+  // A finished render asks the next time the person is on Home and the slot is
+  // free; otherwise the next session's card does.
   useEffect(() => {
     if (!starRepoUrl) return undefined;
     const onWin = () => setHeldWinPath(latest.current.pathname);
@@ -191,15 +188,15 @@ const DidYouKnowTip = ({
   }, [starRepoUrl]);
 
   useEffect(() => {
-    if (!starRepoUrl || heldWinPath === null || pathname === heldWinPath) return undefined;
+    if (!starRepoUrl || heldWinPath === null || !onHome || pathname === heldWinPath) return undefined;
     const timer = setTimeout(() => {
       setHeldWinPath(null);
       const s = latest.current;
-      const slotFree = s.tipsEnabled && s.ready && !s.tip && !s.starAsk && !s.onChatPage && !s.updateNoticeVisible;
+      const slotFree = s.tipsEnabled && s.ready && !s.tip && !s.starAsk && s.onHome && !s.updateNoticeVisible;
       if (slotFree && !dialogOpen() && starAskDue()) showStarAsk();
     }, starDelayMs);
     return () => clearTimeout(timer);
-  }, [starRepoUrl, heldWinPath, pathname, starDelayMs, showStarAsk]);
+  }, [starRepoUrl, heldWinPath, onHome, pathname, starDelayMs, showStarAsk]);
 
   const close = useCallback(() => setTip(null), []);
 
@@ -236,7 +233,7 @@ const DidYouKnowTip = ({
     setStarAsk(false);
   }, []);
 
-  if ((!tip && !starAsk) || !tipsEnabled || updateNoticeVisible || onChatPage) return null;
+  if ((!tip && !starAsk) || !tipsEnabled || updateNoticeVisible || !onHome) return null;
 
   if (starAsk) {
     const appName = brand.appName;

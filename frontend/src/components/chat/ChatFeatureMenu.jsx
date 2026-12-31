@@ -73,7 +73,7 @@ export default function ChatFeatureMenu({
   }, []);
 
   const features = CHAT_FEATURES.filter(
-    (f) => chatHasTools(profile, f.needs) && (!avail.tools || (f.needs || []).every((name) => avail.tools.has(name))),
+    (f) => (!f.mode || modes[f.mode] !== undefined) && chatHasTools(profile, f.needs) && (!avail.tools || (f.needs || []).every((name) => avail.tools.has(name))),
   );
   const isOff = (f) => Boolean(f.webAccess && avail.webAccess === false);
 
@@ -174,8 +174,9 @@ export default function ChatFeatureMenu({
           {features.map((f, i) => {
             const on = Boolean(f.mode && modes[f.mode]);
             const off = isOff(f);
-            const label = t(`chat.features.${f.id}.label`);
-            const hint = off ? t(`chat.features.${f.id}.off`) : t(`chat.features.${f.id}.hint`);
+            const suffix = on && f.ends ? "On" : "";
+            const label = t(`chat.features.${f.id}.label${suffix}`);
+            const hint = off ? t(`chat.features.${f.id}.off`) : t(`chat.features.${f.id}.hint${suffix}`);
             const command = f.prefill ? f.prefill.trim() : f.mode === "plan" ? "/plan" : f.mode === "agent" ? "/agent" : "";
             return (
               <Tooltip key={f.id} title={command && !off ? `${hint} (${command})` : hint} placement="top">

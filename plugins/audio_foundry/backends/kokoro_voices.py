@@ -12,6 +12,8 @@ pack is on disk, which is the point: Install fetches it, generation never does.
 ``spacy.cli.download`` when it is absent, which pip-installs from GitHub in the
 middle of a generation request. The Manage-models Install puts the pinned
 wheel into this plugin's venv instead.
+Its ``names`` are words outside misaki's dictionary that its fallback misreads
+("Guaardvark" came out as "gward-vark"), by lang_code.
 
 Each group names its language (``lang``, Kokoro's lang_code). ``languages``
 gives the label, and for a language whose phonemizer is not part of the base
@@ -81,6 +83,11 @@ def voice_file(voice_id: str) -> str:
 
 def english_g2p() -> dict[str, Any]:
     return dict(load_catalog()["english_g2p"])
+
+
+def spoken_names(lang_code: str) -> dict[str, str]:
+    """Names the English phonemizer guesses wrong, with the phonemes to read them by."""
+    return {name: said[lang_code] for name, said in english_g2p().get("names", {}).items() if lang_code in said}
 
 
 def max_phonemes() -> int:

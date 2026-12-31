@@ -131,10 +131,10 @@ if os.environ.get("GUAARDVARK_ALLOWED_PATHS"):
 ALLOWED_APPS = [
     "code", "code-insiders",
     "firefox", "firefox-esr", "chrome", "chromium", "chromium-browser",
-    "gnome-terminal", "konsole", "xterm", "alacritty", "kitty",
+    "gnome-terminal", "konsole", "xterm", "alacritty", "kitty", "ptyxis",
     "nautilus", "dolphin", "thunar", "nemo",
     "gedit", "kate", "nano", "vim",
-    "libreoffice", "gimp", "inkscape",
+    "libreoffice", "gimp", "inkscape", "vlc",
 ]
 if os.environ.get("GUAARDVARK_ALLOWED_APPS"):
     ALLOWED_APPS.extend(os.environ.get("GUAARDVARK_ALLOWED_APPS").split(":"))

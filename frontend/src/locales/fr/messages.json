@@ -269,6 +269,10 @@
     "denied": "Microphone bloqué",
     "error": "La voix ne fonctionne pas",
     "micOff": "Micro désactivé",
+    "off": {
+      "title": "Le chat vocal est désactivé",
+      "hint": "Cliquez pour l'activer"
+    },
     "outcomes": {
       "sent": "envoyé",
       "wake": "phrase de réveil",

@@ -109,7 +109,39 @@
     "noWords": "Nenhuma palavra na tela ainda",
     "noNarration": "Nenhuma narração ainda",
     "previewTooLong": "O texto é muito longo para este layout",
-    "previewIncomplete": "Este layout precisa de mais texto antes de poder ser desenhado"
+    "previewIncomplete": "Este layout precisa de mais texto antes de poder ser desenhado",
+    "hold": "Ficar nesta cena",
+    "holdHelp": "Tempo extra depois da voz, para ler ou olhar",
+    "holdNone": "O tempo necessário",
+    "tallChoose": "Outro arquivo para vertical",
+    "tallChange": "Trocar o arquivo vertical",
+    "tallHelp": "O vídeo vertical mostra este arquivo.",
+    "holdSeconds_one": "{{count}} segundo a mais",
+    "holdSeconds_other": "{{count}} segundos a mais"
+  },
+  "hear": {
+    "voice": "Ouvir {{voice}}",
+    "shot": "Ouvir esta cena",
+    "stop": "Parar",
+    "loading": "Preparando a voz",
+    "sample": "É assim que seu vídeo vai soar com esta voz."
+  },
+  "package": {
+    "open": "Abrir um pacote",
+    "opening": "Abrindo o pacote",
+    "openHelp": "Um pacote de vídeo (.zip) contém um roteiro com imagens, clipes e música. Pode ter sido feito aqui ou por outra pessoa.",
+    "save": "Salvar como pacote",
+    "saveHelp": "Salve o roteiro, as imagens, os clipes e a música em um só arquivo, para compartilhar ou renderizar em outro computador.",
+    "brief": "Este pacote contém um prompt e nenhum roteiro. O prompt está abaixo: clique em Escrever um plano."
+  },
+  "whole": {
+    "toggle": "Faixa e nomes",
+    "banner_left": "Faixa, lado esquerdo",
+    "banner_right": "Faixa, lado direito",
+    "bannerPicture": "A faixa é uma imagem.",
+    "bannerRemove": "Remover a faixa",
+    "names": "Como os nomes são falados",
+    "namesHelp": "Um por linha: o nome, um sinal de igual, como soa. As legendas mantêm o nome como foi escrito."
   },
   "layouts": {
     "title": "Título",
@@ -122,6 +154,7 @@
     "chart": "Gráfico",
     "still": "Imagem",
     "clip": "Clipe de vídeo",
+    "machine": "Interior de um PC",
     "closing": "Encerramento"
   },
   "fields": {
@@ -140,7 +173,11 @@
   "notes": {
     "number_not_in_brief": "Verifique este número: {{value}} não está no seu brief",
     "shorter_than_asked": "Este plano dura cerca de {{value}}s, mais curto do que você pediu.",
-    "planner_fallback": "O planejador não forneceu um plano utilizável, então este foi construído a partir das suas próprias palavras. Edite-o ou refaça o plano."
+    "planner_fallback": "O planejador não forneceu um plano utilizável, então este foi construído a partir das suas próprias palavras. Edite-o ou refaça o plano.",
+    "package_style": "Este pacote pede um estilo que não existe aqui: {{value}}. Escolha um em Estilo.",
+    "package_voice": "O pacote pede esta voz: {{value}}. A mais próxima daqui foi escolhida; ouça em Voz e música.",
+    "package_credits": "Créditos neste pacote: {{value}}",
+    "package_pictures": "Imagens neste pacote: {{value}}. Adicione-as às cenas quando o plano estiver pronto."
   },
   "problems": {
     "too_long": "Este texto não cabe no layout. Encurte-o.",
@@ -148,7 +185,12 @@
     "no_narration": "Adicione narração para esta cena.",
     "no_media": "Escolha um arquivo para esta cena.",
     "unknown_template": "Escolha um layout.",
-    "missingFields": "Este layout precisa de: {{fields}}."
+    "unknown_part": "Esta cena cita uma peça, vista ou rota que a máquina 3D não tem.",
+    "missingFields": "Este layout precisa de: {{fields}}.",
+    "banner_missing": "Não foi possível ler a imagem da faixa.",
+    "banner_empty": "A imagem da faixa está vazia.",
+    "banner_covers": "A faixa cobre demais o vídeo.",
+    "banner_too_long": "O texto da faixa não cabe na largura do vídeo."
   },
   "run": {
     "video": "Vídeo",

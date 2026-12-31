@@ -288,7 +288,14 @@
     "delivery": "强度 / 节奏 / 变化",
     "pauses": "停顿",
     "model": "模型",
-    "useVoiceSeed": "使用此种子"
+    "useVoiceSeed": "使用此种子",
+    "otherJob": {
+      "music": "正在生成一首歌曲。",
+      "voice": "正在生成一段语音。",
+      "fx": "正在生成一个音效。",
+      "other": "正在生成音频。",
+      "progress": "{{current}} / {{total}}（{{percent}}%）"
+    }
   },
   "consent": {
     "fallbackStatement": "我有权克隆此语音：这是我自己的，或者说话的人已同意克隆其语音。",

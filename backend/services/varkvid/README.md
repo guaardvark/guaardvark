@@ -11,6 +11,7 @@ The page is at `/varkvid`, in Studio beside Infographic.
 | `writer.py` | One model call: brief to reply, held to a JSON schema |
 | `plan.py` | The fixed plan shape and the code that repairs any reply |
 | `templates.py` | The designed shots; each owns its layout |
+| `machine.py` | The inside of a PC in 3D: parts that light up and energy that runs between them |
 | `design.py` | The named styles as data, fonts, text fitting, shapes |
 | `style.py` | Each style's ground, decor and cut between shots |
 | `icons.py` | Material icons picked from the words on screen |
@@ -32,6 +33,17 @@ planner writes a cast when the brief asks for a conversation, an interview or tw
 people talking, and the service gives each speaker a different installed voice;
 the Voice and music card lets a person change them. A speaker's voice that the engine reading
 the line does not have, and a speaker with no voice, use the render's voice.
+
+## The machine shot
+
+`{"template": "machine", "heading": "Through memory", "parts": ["ram"], "flow": ["ssd>ram"], "view": ["board"]}`
+draws a see-through PC in 3D. Each name in `parts` lights on the word of the narration that names it.
+`flow` sends energy along the real route between two parts, so `ssd>ram` passes through the processor; add
+`:power`, `:heat`, `:data` or `:picture` to choose what it carries. `view` lists the camera's stops: `whole`, a part for
+a close look, or `apart` and `together`, where the machine comes apart or goes together. `cores: "6/1"` draws six cores with
+one at work, `media` puts a picture on the monitor, and `names` changes what a part is called on screen. The parts, routes and views are
+`PARTS`, `_WIRES` and `VIEWS` in `machine.py`. The planner does not write this shot yet, and the page shows it but
+cannot edit its parts.
 
 ## Styles
 

@@ -9,12 +9,13 @@ render will, so a shot that would overflow is caught while it can still be fixed
 from __future__ import annotations
 
 import os
+import re
 import subprocess
 from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
 from PIL import Image, ImageDraw, ImageOps
 
-from backend.services.varkvid import design, icons, style
+from backend.services.varkvid import design, icons, machine, style
 from backend.services.varkvid.design import Font, TextBlock, draw_line, fit_text, paste, rgba
 from backend.services.varkvid.scene import (
     FPS, SceneContext, centre_of, format_number, parse_number,
@@ -35,6 +36,7 @@ FIELDS: Dict[str, Dict] = {
     "chart": {"heading": {"chars": 60, "required": True}, "bars": {"min": 2, "max": 6}},
     "still": {"heading": {"chars": 70, "required": True}, "media": {"required": True}},
     "clip": {"heading": {"chars": 70, "required": True}, "media": {"required": True}},
+    "machine": {"heading": {"chars": 60, "required": True}, "parts": {"max": 9}},
     "closing": {"heading": {"chars": 70, "required": True}, "action": {"chars": 46}},
 }
 TEMPLATES = tuple(FIELDS)
@@ -540,18 +542,48 @@ def chart(ctx: SceneContext, shot: Dict) -> None:
 # ---------------------------------------------------------------- still and clip
 
 
+def _by_sentence(text: str, block: TextBlock, width: float, height: float, min_size: float,
+                 max_lines: int = 4) -> TextBlock:
+    """``block`` with its lines broken between sentences, where that costs little size: "Side guards. Fan guards."
+    reads as two things, and a line ending in "Fan" does not."""
+    font = block.font
+    said = [s for s in re.split(r"(?<=[.!?])\s+", " ".join(text.split())) if s]
+    if len(said) < 2:
+        return block
+    if font.upper:
+        said = [s.upper() for s in said]
+    for size in range(block.size, int(max(min_size, block.size * 0.6)) - 1, -2):
+        drawn = design.face(font, size, " ".join(said))
+        rows: List[str] = []
+        for sentence in said:
+            joined = f"{rows[-1]} {sentence}" if rows else sentence
+            if rows and drawn.getlength(joined) + len(joined) * size * font.tracking / 1000 <= width:
+                rows[-1] = joined
+            else:
+                rows.append(sentence)
+        leading = int(round(size * font.leading))
+        if (len(rows) <= max_lines and leading * len(rows) <= height
+                and all(drawn.getlength(r) + len(r) * size * font.tracking / 1000 <= width for r in rows)):
+            return TextBlock(rows, size, font, leading)
+    return block
+
+
 def _lower_third(ctx: SceneContext, heading: str) -> None:
     """Words low in the frame over a soft shade, so they read on any picture."""
     f, look, u = ctx.frame, ctx.look, ctx.frame.u
     scrim = ctx.canvas()
     height = int(f.height * 0.5)
-    fade = Image.linear_gradient("L").resize((f.width, height))
-    shade = Image.new("RGBA", (f.width, height), (0, 0, 0, 0))
-    shade.putalpha(fade.point(lambda v: int(v * 0.8)))
-    y_top = int(f.bottom + 150 * u) - height if not f.portrait else int(f.height * 0.72) - height
-    scrim.paste(shade, (0, y_top), shade)
+    darkest = int(f.bottom + 150 * u) if not f.portrait else int(f.height * 0.72 - f.lift)
+    # Past its darkest row the shade holds to the foot of the frame, so it never ends in a line across the picture.
+    fade = Image.new("L", (f.width, height + f.height - darkest), 255)
+    fade.paste(Image.linear_gradient("L").resize((f.width, height)), (0, 0))
+    shade = Image.new("RGBA", fade.size, (0, 0, 0, 0))
+    # Eased at both ends: a straight ramp shows a line where it starts and stops on a white picture.
+    shade.putalpha(fade.point(lambda v: int(204 * (v / 255) ** 2 * (3 - 2 * v / 255))))
+    scrim.paste(shade, (0, darkest - height), shade)
     ctx.add(scrim, "scrim", 0.1, enter="fade", enter_s=0.5)
     block = _block(heading, look.heading, f.box_w * 0.86, f.box_h * 0.4, 112 * u, 54 * u, 4)
+    block = _by_sentence(heading, block, f.box_w * 0.86, f.box_h * 0.4, 54 * u)
     y = f.bottom - block.height
     ctx.arrive(_text_layer(ctx, block, f.left, y, f.box_w, rgba("#ffffff")), "line", 0.3)
 
@@ -563,7 +595,8 @@ def still(ctx: SceneContext, shot: Dict) -> None:
         photo = ImageOps.fit(Image.open(shot["image"]).convert("RGB"), (f.width, f.height), Image.LANCZOS)
         path = ctx.assets / f"s{ctx.scene.index:02d}_photo.jpg"
         photo.save(path, quality=93)
-        ctx.place(path, drift=(1.0, 1.07))
+        # The push in leaves the top edge where it is: heads stay whole, and what is lost lies under the heading's shade.
+        ctx.place(path, drift=(1.0, 1.07), anchor=(0.5, 0.0))
     _lower_third(ctx, shot["heading"])
 
 
@@ -580,6 +613,30 @@ def clip(ctx: SceneContext, shot: Dict) -> None:
                        check=True, timeout=600, env={**os.environ, "CUDA_VISIBLE_DEVICES": ""})
         ctx.place(path, video=True)
     _lower_third(ctx, shot["heading"])
+
+
+# ---------------------------------------------------------------- machine
+
+
+def machine_shot(ctx: SceneContext, shot: Dict) -> machine.Shot:
+    """The shot as the 3D drawing needs it, timed to this context's words."""
+    f, look = ctx.frame, ctx.look
+    base = design.rgb(look.base) if look.dark else (6, 8, 16)
+    return machine.direct(shot, width=f.width, height=f.height, duration=ctx.duration, voice=(ctx.voice_start, ctx.voice_end),
+                          words=ctx.words, font=str(design.FONT_DIR / look.body.file), base=base)
+
+
+def inside(ctx: SceneContext, shot: Dict) -> None:
+    """The inside of a PC in 3D: parts light up as they are named and energy runs between them."""
+    f, look, u = ctx.frame, ctx.look, ctx.frame.u
+    if not ctx.dry:
+        path = ctx.assets / f"s{ctx.scene.index:02d}_machine.mp4"
+        machine.write(machine_shot(ctx, shot), path, FPS)
+        ctx.place(path, video=True)
+    width = f.box_w if f.portrait else f.box_w * 0.36
+    block = _block(shot["heading"], look.heading, width, f.box_h * (0.24 if f.portrait else 0.7), 100 * u, 46 * u, 5)
+    y = f.top if f.portrait else f.top + (f.box_h - block.height) / 2
+    ctx.arrive(_text_layer(ctx, block, f.left, y, width, rgba("#ffffff")), "line", 0.2)
 
 
 # ---------------------------------------------------------------- closing
@@ -624,5 +681,6 @@ BUILDERS: Dict[str, Callable[[SceneContext, Dict], None]] = {
     "chart": chart,
     "still": still,
     "clip": clip,
+    "machine": inside,
     "closing": closing,
 }

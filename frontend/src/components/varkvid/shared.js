@@ -17,6 +17,8 @@ export const LAYOUT_FIELDS = {
 };
 // A chart's bars come only from the planner, so it is not offered as a layout to switch to.
 export const LAYOUTS = Object.keys(LAYOUT_FIELDS).filter((name) => name !== "chart");
+// Extra seconds a shot can be asked to stay up.
+export const HOLDS = [0, 1, 2, 3, 5, 8];
 export const MEDIA_LAYOUTS = new Set(["still", "clip"]);
 
 export const minutes = (seconds) => {

@@ -80,6 +80,7 @@
     "planModeBadge": "PLAN MODUS",
     "planModeToggle": "Planmodus",
     "planModeOff": "Schakel planmodus uit (/plan)",
+    "lessonBadge": "LES",
     "placeholderPlan": "Zeg wat je gedaan wilt hebben. Niets verandert totdat je het plan goedkeurt."
   },
   "sessions": {
@@ -417,6 +418,12 @@
     "plan": {
       "label": "Plan",
       "hint": "Bekijk het eerst en verander niets totdat je een plan goedkeurt"
+    },
+    "lesson": {
+      "label": "Les",
+      "hint": "Leer met voorbeelden: antwoorden met een duim omhoog worden verzameld in een les",
+      "labelOn": "Les beëindigen",
+      "hintOn": "Beëindig de les en maak van het verzamelde een bewerkbare samenvatting"
     }
   },
   "agentUndo": {
@@ -430,7 +437,7 @@
     "keep": "Behouden"
   },
   "camera": {
-    "start": "Camera aan: de assistent ziet wat je laat zien",
+    "start": "Zet de camera aan zodat de assistent ziet wat je laat zien",
     "stop": "Camera uitzetten",
     "on": "Camera aan",
     "device": "Camera",

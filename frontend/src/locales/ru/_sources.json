@@ -6933,8 +6933,7 @@
       "out": "a90b7cbc92c1"
     },
     "camera.start": {
-      "en": "8bc5f67f41bc",
-      "out": "acc3fd194156"
+      "en": "7a3d846d5260"
     },
     "camera.stop": {
       "en": "5df86e8a4581",
@@ -7222,14 +7221,6 @@
       "en": "0f437302b21a",
       "out": "1e5582c9424f"
     },
-    "header.beginLesson": {
-      "en": "0e5d1145e32c",
-      "out": "82fbd1fca8be"
-    },
-    "header.endLesson": {
-      "en": "c5ee499cbc51",
-      "out": "103abfb9e26e"
-    },
     "header.allChats": {
       "en": "398e5b9e3d2b",
       "out": "bbd7dc306a15"
@@ -7237,34 +7228,6 @@
     "header.newChat": {
       "en": "b80c14d50b9a",
       "out": "735acb44dea9"
-    },
-    "header.activeModel": {
-      "en": "5978870f2646",
-      "out": "8e2570811364"
-    },
-    "header.modelLoading": {
-      "en": "b04ba49f8486",
-      "out": "a90ed3357338"
-    },
-    "header.modelFetchError": {
-      "en": "99734134635b",
-      "out": "f90a8d333f4b"
-    },
-    "header.modelUnknown": {
-      "en": "08d2e98e6754",
-      "out": "90d1d6683b5f"
-    },
-    "header.model": {
-      "en": "27d16e37c9dc",
-      "out": "e9ab3d2bc827"
-    },
-    "header.modelError": {
-      "en": "7f2f6a15cf8d",
-      "out": "72aecd9ad856"
-    },
-    "header.modelDefault": {
-      "en": "808d7dca8a74",
-      "out": "469631cb165d"
     },
     "header.contextUse": {
       "en": "9562a5fb9920",
@@ -43677,8 +43640,7 @@
       "out": "873bd9c2550f"
     },
     "tips.help": {
-      "en": "897c8dea9c51",
-      "out": "a9b9414eb76d"
+      "en": "31abb0030e63"
     },
     "tips.chip": {
       "en": "b84c253dcb07",
