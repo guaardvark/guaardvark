@@ -4626,6 +4626,9 @@ def _no_gpu_hardware() -> bool:
 
 
 def _accept_or_refuse(model_id: str, role: str, comfyui_down_ok: bool = False) -> tuple:
+    # Before "not installed": installing a model would not let it render here.
+    if _no_gpu_hardware():
+        return None, RenderFailure(RenderErrorKind.CARD_TOO_SMALL, NO_VIDEO_GPU_MESSAGE)
     ready, err = preflight_video_model(model_id)
     # A caller that runs prepare_video_model next starts a stopped ComfyUI
     # itself; refusing here would stop it before that start. Callers without

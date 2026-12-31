@@ -223,7 +223,7 @@ WSL_MEMORY_HINT = (
 # has all the RAM the system sees, less this. Measured 2026-12-30 on 3.12.2, chat
 # models unloaded: 2.35 GB on Windows 11 with WSL (7.75 GB seen, 5.4 free when a
 # picture was refused, 26 minutes and two chats after the start); 1.6 GB in a Linux
-# container without a desktop, six minutes after the start. The higher figure,
+# container without a desktop six minutes after the start, 2.2 GB there after 16. The higher figure,
 # because it is the one that grows; ram_fits_beside_app lets RAM that is free
 # right now overrule it.
 APP_RAM_GB = 2.3
@@ -276,13 +276,10 @@ def ram_advice(total_gb: Optional[float] = None, ram_gb: Optional[float] = None)
     ``ram_gb``, the advice under WSL names the size to set."""
     if running_under_wsl():
         if ram_gb is not None:
-            if total_gb is None:
-                total_gb = total_ram_gb()
-            seen = f"Ubuntu sees {total_gb:.1f} GB of this PC's RAM. " if total_gb else ""
             return (
-                f"pick a lighter model, or give Ubuntu more RAM. {seen}Write memory={wsl_memory_for_gb(ram_gb)}GB under [wsl2] in "
+                f"give Ubuntu more RAM: write memory={wsl_memory_for_gb(ram_gb)}GB under [wsl2] in "
                 "%UserProfile%\\.wslconfig, run wsl --shutdown in PowerShell and start Guaardvark "
-                "again"
+                "again. Or pick a lighter model, where there is one"
             )
         if total_gb is None:
             total_gb = total_ram_gb()
@@ -336,7 +333,7 @@ def ram_refusal_beside_app(ram_gb: float) -> Optional[str]:
     return (
         f"this job needs {float(ram_gb):.1f} GB of free system RAM (not VRAM) plus a {floor:.1f} GB "
         f"floor. This system has {total_gb:.1f} GB in all{left}, so waiting will not help. "
-        f"To go on, {ram_advice(total_gb, ram_gb)}"
+        f"To run it, {ram_advice(total_gb, ram_gb)}"
     )
 
 

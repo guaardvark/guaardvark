@@ -26,6 +26,7 @@ import {
   ConfirmActionDialog,
 } from "../components/settings/ui";
 import useJobsGate from "../hooks/useJobsGate";
+import useNoGpu from "../hooks/useNoGpu";
 import useBatchVideo from "../hooks/useBatchVideo";
 import useStableCallbacks from "../hooks/useStableCallbacks";
 import VideoPromptCard from "../components/videogen/cards/VideoPromptCard";
@@ -550,8 +551,7 @@ const VideoGeneratorPage = ({ embedded = false }) => {
   // null = not yet known; true/false once the model list loads. Drives the
   // first-run "no model installed" nudge below (issue #36 discoverability).
   const [anyModelReady, setAnyModelReady] = useState(null);
-  // True when the machine has no graphics card at all, so no model can render here.
-  const [noGpu, setNoGpu] = useState(false);
+  const noGpu = useNoGpu();
   // Active accelerator ({vendor, memoryGb}) for an honest "where will this
   // run" chip — issue #43 Tier 1. null until known; worded when shown.
   const [accel, setAccel] = useState(null);
@@ -587,7 +587,6 @@ const VideoGeneratorPage = ({ embedded = false }) => {
         const ids = new Set(vids.map(m => m.id));
         if (ids.size > 0) setApiModelIds(ids);
         setAnyModelReady(vids.some(m => m.is_ready));
-        setNoGpu(Boolean(data.data.no_gpu));
         setAdapterModels((data.data.models || []).filter((m) => m.type === "lora" && m.is_ready));
         setEncoderModels((data.data.models || []).filter((m) => m.type === "encoder" && m.user && m.is_ready));
         const meta = {};
@@ -1854,7 +1853,7 @@ const VideoGeneratorPage = ({ embedded = false }) => {
     // route them to install it. Fail-OPEN when readiness is unknown (API down /
     // offline) so we never block a legitimately-installed model.
     if (noGpu) {
-      setError(t("videoGenerator.clip.noCard"));
+      setError(t("layoutCommon.gpuGate.noGpu.video"));
       return;
     }
     const effectiveModelId = computedParams.model || model;
@@ -2692,7 +2691,6 @@ const VideoGeneratorPage = ({ embedded = false }) => {
                   advancedParams={advancedParams}
                   allowedAspectRatios={allowedAspectRatios}
                   anyModelReady={anyModelReady}
-                  noGpu={noGpu}
                   applicableAdapters={applicableAdapters}
                   applicableEncoders={applicableEncoders}
                   keyframeImageLoras={keyframeImageLoraPanel}

@@ -95,7 +95,7 @@ def test_the_refusal_names_system_ram_and_the_numbers():
 def test_under_wsl_the_advice_is_the_wslconfig_memory_line(monkeypatch):
     monkeypatch.setattr(slg, "running_under_wsl", lambda: True)
     text = slg.ram_capacity_refusal(21.0, 15.0)
-    assert "Ubuntu sees 15.0 GB" in text
+    assert "15.0 GB in all" in text and "give Ubuntu more RAM" in text
     assert f"memory={slg.wsl_memory_for_gb(21.0)}GB" in text
     assert "memory=" in text and "[wsl2]" in text and ".wslconfig" in text
     assert "wsl --shutdown" in text

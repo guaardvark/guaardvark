@@ -23,6 +23,7 @@ import {
   OpenInNew as OpenInNewIcon,
   Tune as ManageModelsIcon,
 } from "@mui/icons-material";
+import useNoGpu from "../../../hooks/useNoGpu";
 import GpuGateBanner from "../../common/GpuGateBanner";
 import { SettingChip, ChoiceChips, ActionButton, Line, Sep, Hint } from "../../settings/ui";
 import ChangedDot from "../../settings/ui/ChangedDot";
@@ -125,7 +126,6 @@ function VideoSettingsCard({
   advancedParams,
   allowedAspectRatios,
   anyModelReady,
-  noGpu,
   applicableAdapters,
   applicableEncoders,
   keyframeImageLoras,
@@ -226,6 +226,7 @@ function VideoSettingsCard({
   videoSize,
   voiceClips,
 }) {
+  const noGpu = useNoGpu();
   const { t } = useUiTranslation();
   const shownKeyframeModel = keyframeModel === "from-lora" ? DEFAULT_KEYFRAME_MODEL : keyframeModel;
   const keyframeMissing = (id) => keyframeRows?.find((row) => row.id === id)?.installed === false;
@@ -573,7 +574,8 @@ function VideoSettingsCard({
         )}
         <CommercialBlockNote row={meta} sx={{ mt: -0.5 }} />
         <CommercialBlockChip row={meta} sx={{ alignSelf: "flex-start" }} />
-        {noGpu && <Hint sx={{ color: "warning.main" }}>{t("videoGenerator.clip.noCard")}</Hint>}
+        {/* Said beside the model, where the offer to install one is. */}
+        {noGpu && <GpuGateBanner needsGpu="video" />}
         {!noGpu && anyModelReady === false && <Hint sx={{ color: "warning.main" }}>{t("videoGenerator.clip.noModel")}</Hint>}
         <VideoAdapterChips
           adapters={applicableAdapters}
@@ -889,7 +891,7 @@ function VideoSettingsCard({
           faceRestore={advancedParams.face_restore}
         />
       )}
-      <GpuGateBanner gpuBusy={gpuBusy} blockReason={blockReason} blockDetail={blockDetail} queueMode needsGpu="video" />
+      <GpuGateBanner gpuBusy={gpuBusy} blockReason={blockReason} blockDetail={blockDetail} queueMode />
       {showStart && (
         <ActionButton
           kind={canQueue ? "primary" : "neutral"}
