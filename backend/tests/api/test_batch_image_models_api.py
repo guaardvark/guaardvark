@@ -403,6 +403,7 @@ def _ram_rows(monkeypatch, *, total_ram, wsl=False):
     (Z-Image 21, Krea 2 24, FLUX 16, SDXL 10, Realistic Vision 6)."""
     from backend.services import system_load_gate as slg
     from backend.services import user_image_models as uim
+    from backend.services.offline_image_generator import OfflineImageGenerator
 
     monkeypatch.setattr(slg, "total_ram_gb", lambda: total_ram)
     monkeypatch.setattr(slg, "available_ram_gb", lambda: None)
@@ -428,6 +429,8 @@ def _ram_rows(monkeypatch, *, total_ram, wsl=False):
     gen.model_ram_need_gb = needs.get
     gen.model_vram_need_mb = lambda key: {"zimage-turbo": 11000, "sd-xl": 8000}.get(key)
     gen.model_needs_missing_card = lambda key: False
+    gen._model_family = lambda model: "zimage" if "Z-Image" in str(model) else "other"
+    gen.model_fits_ram = lambda key, total: OfflineImageGenerator.model_fits_ram(gen, key, total)
     monkeypatch.setattr(uim, "catalog_rows", lambda _g: [])
     monkeypatch.setattr(uim, "family_choices", lambda: [])
     return gen

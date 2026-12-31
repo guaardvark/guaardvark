@@ -306,6 +306,15 @@ def test_auto_keeps_the_first_installed_when_nothing_fits(monkeypatch):
     assert gen._auto_select_model("a lighthouse") == "zimage-turbo"
 
 
+def test_zimage_sent_to_comfyui_keeps_the_answer_it_had(monkeypatch):
+    # Admitted there at comfyui_ram_gb, 11 GB, not at the 21 GB the row lists.
+    gen = _gen(monkeypatch, downloaded={"zimage-turbo", "realistic-vision"}, total_ram=24.0)
+    monkeypatch.setenv("GUAARDVARK_ZIMAGE_USE_COMFYUI", "1")
+    assert gen.model_fits_ram("zimage-turbo", 24.0) is True
+    monkeypatch.delenv("GUAARDVARK_ZIMAGE_USE_COMFYUI")
+    assert gen.model_fits_ram("zimage-turbo", 24.0) is False
+
+
 def test_the_router_row_has_no_ram_figure(monkeypatch):
     gen = _gen(monkeypatch, downloaded=set(), total_ram=15.0)
     assert gen.model_ram_need_gb("comfyui") is None

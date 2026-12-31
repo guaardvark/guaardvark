@@ -1127,24 +1127,23 @@ def image_models_payload(generator, check: bool = False) -> Dict[str, Any]:
     meta = generator.image_generator.get_available_models(probe_remote=check)
     from backend.services.stills_defaults import prompt_style, prompt_style_for_family
     from backend.services.system_load_gate import (
-        APP_RAM_GB, available_ram_gb, effective_ram_hard_min_gb, ram_fits_beside_app,
-        running_under_wsl, total_ram_gb, wsl_memory_for_gb,
+        APP_RAM_GB, effective_ram_hard_min_gb, running_under_wsl, total_ram_gb, wsl_memory_for_gb,
     )
     image_gen = generator.image_generator
-    total_ram, free_ram, wsl = total_ram_gb(), available_ram_gb(), running_under_wsl()
+    total_ram, wsl = total_ram_gb(), running_under_wsl()
     models = []
     unavailable = []
     for model_id, info in sorted(meta.items(), key=lambda kv: kv[1].get("order", 99)):
         family = info.get("family")
         ram_need = vram_need = None
-        needs_missing_card = False
+        needs_missing_card, fits_ram = False, True
         try:
             ram_need = image_gen.model_ram_need_gb(model_id)
             vram_need = image_gen.model_vram_need_mb(model_id)
+            fits_ram = image_gen.model_fits_ram(model_id, total_ram)
             needs_missing_card = image_gen.model_needs_missing_card(model_id)
         except Exception as e:  # noqa: BLE001 — a figure missing must not empty the list
             logger.debug("RAM/VRAM need for %s unavailable: %s", model_id, e)
-        fits_ram = ram_fits_beside_app(ram_need, total_ram, free_ram) is not False
         row = {
             "id": model_id,
             "path": info["id"],

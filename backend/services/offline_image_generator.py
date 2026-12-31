@@ -1513,13 +1513,20 @@ class OfflineImageGenerator:
     def model_fits_ram(self, model_key: str, total_gb: Optional[float] = None) -> bool:
         """False only when ``model_key``'s RAM need cannot be admitted here beside
         Guaardvark itself (system_load_gate.ram_fits_beside_app); unknown counts
-        as fitting."""
-        from backend.services.system_load_gate import available_ram_gb, ram_fits_beside_app
+        as fitting. Z-Image sent to ComfyUI is admitted at a smaller figure than
+        the one listed here, so there it is asked against all the RAM only."""
+        from backend.services.stills_pipeline import zimage_via_comfyui_enabled
+        from backend.services.system_load_gate import (
+            available_ram_gb, ram_fits_beside_app, ram_fits_machine,
+        )
         try:
             need = self.model_ram_need_gb(model_key)
         except Exception as e:  # noqa: BLE001 — no figure: never refuse on a guess
             logger.debug("RAM need for %s unavailable: %s", model_key, e)
             need = None
+        if self._model_family(self.available_models.get(model_key) or model_key) == "zimage" \
+                and zimage_via_comfyui_enabled():
+            return ram_fits_machine(need, total_gb) is not False
         return ram_fits_beside_app(need, total_gb, available_ram_gb()) is not False
 
     def model_needs_missing_card(self, model_key: str) -> bool:
