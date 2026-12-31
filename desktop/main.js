@@ -415,7 +415,7 @@ async function changeMemory() {
     message: turnOn ? `Let Guaardvark use up to ${mem.recommendedGB} GB of memory?` : `Go back to Windows' own memory limit for Linux (${mem.defaultGB} GB)?`,
     detail: [
       turnOn
-        ? `Windows gives its Linux layer half of this PC's ${mem.totalGB} GB unless told otherwise. Image and video models often need more; this leaves 8 GB for Windows.`
+        ? `Windows gives its Linux layer half of this PC's ${mem.totalGB} GB unless told otherwise. Image and video models often need more; this leaves about ${mem.windowsGB} GB for Windows while Guaardvark uses all of it.`
         : 'Large image and video models may no longer fit.',
       'The setting covers every Linux system on this PC, not only Guaardvark.',
       'The change takes effect when the Linux layer restarts. Restarting it now stops every Linux system that is running on this PC, Guaardvark included; Guaardvark starts again straight away.',

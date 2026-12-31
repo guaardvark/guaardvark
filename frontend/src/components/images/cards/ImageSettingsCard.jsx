@@ -44,6 +44,9 @@ import {
 import { triggerWordsNeeded, triggerWordsOf } from '../../../utils/loraTriggerWords';
 import { useUiTranslation } from '../../../i18n';
 
+// The Windows app's own window, which has a menu for WSL's memory limit.
+const IN_DESKTOP_APP = /\bElectron\//.test(window.navigator.userAgent);
+
 // Whether More options is open; kept per browser.
 const MORE_KEY = 'imageGenMoreOptions';
 const readMoreOpen = () => {
@@ -251,7 +254,7 @@ function ImageSettingsCard({
         <Alert severity={installNeed.blocks || installNeed.option.fitsRam === false ? 'warning' : 'info'} action={installButton} sx={{ borderRadius: 1, py: 0 }}>
           {!installNeed.blocks && installNeed.option.fitsRam === false
             ? installNeed.option.wslMemoryGb
-              ? t('imagesBatch.install.noneFitsWsl', { model: installName, memory: installNeed.option.wslMemoryGb })
+              ? t(IN_DESKTOP_APP ? 'imagesBatch.install.noneFitsApp' : 'imagesBatch.install.noneFitsWsl', { model: installName, memory: installNeed.option.wslMemoryGb })
               : t('imagesBatch.install.noneFits', { model: installName, ram: installNeed.option.ramGb })
             : installNeed.blocks
             ? installSizeGb
