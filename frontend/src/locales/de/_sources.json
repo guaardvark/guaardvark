@@ -6835,41 +6835,11 @@
       "en": "0f437302b21a",
       "out": "68203c94cdab"
     },
-    "header.beginLesson": {
-      "en": "0e5d1145e32c"
-    },
-    "header.endLesson": {
-      "en": "c5ee499cbc51"
-    },
     "header.allChats": {
       "en": "398e5b9e3d2b"
     },
     "header.newChat": {
       "en": "b80c14d50b9a"
-    },
-    "header.activeModel": {
-      "en": "5978870f2646",
-      "out": "303e931cef1a"
-    },
-    "header.modelLoading": {
-      "en": "b04ba49f8486"
-    },
-    "header.modelFetchError": {
-      "en": "99734134635b",
-      "out": "4276f4191c00"
-    },
-    "header.modelUnknown": {
-      "en": "08d2e98e6754"
-    },
-    "header.model": {
-      "en": "27d16e37c9dc",
-      "out": "50ec732c3f77"
-    },
-    "header.modelError": {
-      "en": "7f2f6a15cf8d"
-    },
-    "header.modelDefault": {
-      "en": "808d7dca8a74"
     },
     "header.contextUse": {
       "en": "9562a5fb9920",

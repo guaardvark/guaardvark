@@ -4,7 +4,9 @@
 //   starter  puts the start of a plain request in the box (its text is a
 //            translated string, chat.features.<id>.starter)
 //   attach   opens the file picker
-//   mode     switches a chat mode on or off (shown as a chip while on)
+//   mode     switches a chat mode on or off (shown as a chip while on); a tile
+//            with `ends` says so while on (labelOn, hintOn), and one a chat
+//            surface does not list in its modes is left out there
 // `needs` names chat tools (GET /api/tools) the tile cannot work without; a
 // tile whose tool this install lacks is left out. `webAccess` tiles are shown
 // but disabled while web search cannot run (Network Access not set to
@@ -20,6 +22,7 @@ import ManageSearchIcon from "@mui/icons-material/ManageSearch";
 import MovieCreationIcon from "@mui/icons-material/MovieCreation";
 import MusicVideoIcon from "@mui/icons-material/MusicVideo";
 import NoteAddIcon from "@mui/icons-material/NoteAdd";
+import SchoolIcon from "@mui/icons-material/School";
 import TravelExploreIcon from "@mui/icons-material/TravelExplore";
 import VideoCameraBackIcon from "@mui/icons-material/VideoCameraBack";
 
@@ -37,6 +40,7 @@ export const CHAT_FEATURES = [
   { id: "swarm", Icon: HiveIcon, starter: true, needs: ["launch_swarm"] },
   { id: "agent", Icon: DesktopWindowsIcon, mode: "agent", needs: ["agent_task_execute"] },
   { id: "plan", Icon: ChecklistIcon, mode: "plan" },
+  { id: "lesson", Icon: SchoolIcon, mode: "lesson", ends: true },
 ];
 
 // Tiles per row in the grid.

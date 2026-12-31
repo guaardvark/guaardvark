@@ -31,6 +31,7 @@
   "errors": {
     "agentModeNotSaved": "Agent mode was not saved for the new chat: {{reason}}. Send /agent to try again.",
     "agentModeNotSavedRequestFailed": "Agent mode was not saved for the new chat: the request failed. Send /agent to try again.",
+    "lessonNotStarted": "The lesson did not start: {{reason}}.",
     "lessonNotSaved": "The lesson ended but was not saved: {{reason}}.",
     "lessonNotSavedRequestFailed": "The lesson ended but was not saved: the request failed.",
     "lessonNotSavedHttp": "The lesson ended but was not saved: the backend answered HTTP {{status}}."
@@ -39,17 +40,8 @@
     "title": "Chat",
     "messageCount_one": "{{count}} msg",
     "messageCount_other": "{{count}} msgs",
-    "beginLesson": "Begin Lesson — thumbs-ups will string into a lesson summary",
-    "endLesson": "End Lesson — distill pearls into an editable summary",
     "allChats": "All chats",
     "newChat": "Start a new chat session",
-    "activeModel": "Active Model: {{model}}",
-    "modelLoading": "Loading...",
-    "modelFetchError": "Error fetching model",
-    "modelUnknown": "N/A",
-    "model": "Model: {{model}}",
-    "modelError": "Error",
-    "modelDefault": "Default",
     "contextUse": "· {{used}} of {{window}} context",
     "contextUseTip": "The last prompt of this chat used {{used}} tokens of the model's {{window}}-token window. Older messages are summarized, so the conversation can keep going."
   },

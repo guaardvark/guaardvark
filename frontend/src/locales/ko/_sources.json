@@ -7014,14 +7014,6 @@
       "en": "0f437302b21a",
       "out": "503ffe34a879"
     },
-    "header.beginLesson": {
-      "en": "0e5d1145e32c",
-      "out": "3b734051041c"
-    },
-    "header.endLesson": {
-      "en": "c5ee499cbc51",
-      "out": "b71ab7d240f3"
-    },
     "header.allChats": {
       "en": "398e5b9e3d2b",
       "out": "6c5b54b6960a"
@@ -7029,34 +7021,6 @@
     "header.newChat": {
       "en": "b80c14d50b9a",
       "out": "fa220772e34e"
-    },
-    "header.activeModel": {
-      "en": "5978870f2646",
-      "out": "a7d8abccc416"
-    },
-    "header.modelLoading": {
-      "en": "b04ba49f8486",
-      "out": "06e61b86cbda"
-    },
-    "header.modelFetchError": {
-      "en": "99734134635b",
-      "out": "1033e2578f8c"
-    },
-    "header.modelUnknown": {
-      "en": "08d2e98e6754",
-      "out": "08d2e98e6754"
-    },
-    "header.model": {
-      "en": "27d16e37c9dc",
-      "out": "94e78f82fa65"
-    },
-    "header.modelError": {
-      "en": "7f2f6a15cf8d",
-      "out": "3efa8afd60b4"
-    },
-    "header.modelDefault": {
-      "en": "808d7dca8a74",
-      "out": "8cf63d61bc59"
     },
     "header.contextUse": {
       "en": "9562a5fb9920",

@@ -2,6 +2,7 @@
 // Version 2.0: Unified API service integration
 import AttachFileIcon from "@mui/icons-material/AttachFile";
 import ChecklistIcon from "@mui/icons-material/Checklist";
+import SchoolIcon from "@mui/icons-material/School";
 import CloseIcon from "@mui/icons-material/Close";
 import SendIcon from "@mui/icons-material/Send";
 import StopIcon from "@mui/icons-material/Stop";
@@ -55,7 +56,7 @@ import { useUiTranslation } from "../../i18n";
 import { setPlanMode } from "../../api/planModeService";
 
 const ChatInput = forwardRef(
-  ({ onSendMessage, onStop, disabled = false, chimeIn = false, onChimeIn, sessionId = "default", codeGenMode = false, onVoiceStateChange = () => { }, onAddMessage, onUpdateMessage, onClearMessages, onPlanCreated, projectId, composerError, onClearComposerError }, ref) => {
+  ({ onSendMessage, onStop, disabled = false, chimeIn = false, onChimeIn, sessionId = "default", codeGenMode = false, onVoiceStateChange = () => { }, onAddMessage, onUpdateMessage, onClearMessages, onPlanCreated, lessonActive = false, onToggleLesson, projectId, composerError, onClearComposerError }, ref) => {
     const { t } = useUiTranslation();
     const [inputText, setInputText] = useState("");
     const fileRef = useRef(null);
@@ -230,7 +231,8 @@ const ChatInput = forwardRef(
     const switchMode = useCallback((mode) => {
       if (mode === "plan") togglePlanMode();
       else if (mode === "agent") executeCommand(agentModeActive ? "/chat" : "/agent");
-    }, [togglePlanMode, executeCommand, agentModeActive]);
+      else if (mode === "lesson") onToggleLesson?.();
+    }, [togglePlanMode, executeCommand, agentModeActive, onToggleLesson]);
 
     // Voice state for the page's background waveform.
     useEffect(() => {
@@ -963,7 +965,7 @@ Please try a different image or check if the vision model is properly loaded.`;
             onPrefill={prefillInput}
             onAttach={() => fileRef.current?.click()}
             onMode={switchMode}
-            modes={{ plan: planModeActive, agent: agentModeActive }}
+            modes={{ plan: planModeActive, agent: agentModeActive, lesson: onToggleLesson ? lessonActive : undefined }}
             disabled={!sessionId}
           />
 
@@ -981,6 +983,24 @@ Please try a different image or check if the vision model is properly loaded.`;
                   aria-pressed={planModeActive}
                   aria-label={t("chat.input.planModeToggle")}
                   data-testid="plan-mode-toggle"
+                  sx={{ fontWeight: 600, letterSpacing: 0.5 }}
+                />
+              </span>
+            </Tooltip>
+          )}
+
+          {/* A lesson in progress, shown the same way; clicking it ends the lesson. */}
+          {lessonActive && onToggleLesson && (
+            <Tooltip title={t("chat.features.lesson.hintOn")}>
+              <span style={{ alignSelf: "center" }}>
+                <Chip
+                  icon={<SchoolIcon />}
+                  label={t("chat.input.lessonBadge")}
+                  color="primary"
+                  size="small"
+                  onClick={onToggleLesson}
+                  aria-label={t("chat.features.lesson.labelOn")}
+                  data-testid="lesson-toggle"
                   sx={{ fontWeight: 600, letterSpacing: 0.5 }}
                 />
               </span>

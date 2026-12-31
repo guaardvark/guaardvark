@@ -75,6 +75,7 @@
     "planModeBadge": "プランモード",
     "planModeToggle": "プランモード",
     "planModeOff": "プランモードをオフにする (/plan)",
+    "lessonBadge": "レッスン中",
     "placeholderPlan": "実行したい内容を入力してください。あなたが承認するまで、何も変更されません。"
   },
   "sessions": {
@@ -409,6 +410,12 @@
     "plan": {
       "label": "計画",
       "hint": "まず内容を確認し、計画を承認するまで何も変更しません"
+    },
+    "lesson": {
+      "label": "レッスン",
+      "hint": "例で教える：高評価した返信がレッスンにまとめられます",
+      "labelOn": "レッスンを終了",
+      "hintOn": "レッスンを終了し、集めた内容を編集可能な要約にします"
     }
   },
   "agentUndo": {

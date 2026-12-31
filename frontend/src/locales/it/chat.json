@@ -80,6 +80,7 @@
     "planModeBadge": "MODALITÀ PIANO",
     "planModeToggle": "Modalità piano",
     "planModeOff": "Disattiva modalità piano (/plan)",
+    "lessonBadge": "LEZIONE",
     "placeholderPlan": "Dì cosa vuoi che venga fatto. Nulla cambierà finché non approverai il piano."
   },
   "sessions": {
@@ -417,6 +418,12 @@
     "plan": {
       "label": "Piano",
       "hint": "Esaminalo prima e non cambiare nulla finché non approvi il piano"
+    },
+    "lesson": {
+      "label": "Lezione",
+      "hint": "Insegna con gli esempi: le risposte con pollice in su vengono raccolte in una lezione",
+      "labelOn": "Termina lezione",
+      "hintOn": "Termina la lezione e trasforma quanto raccolto in un riassunto modificabile"
     }
   },
   "agentUndo": {

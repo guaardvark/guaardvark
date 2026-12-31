@@ -81,6 +81,7 @@
     "planModeBadge": "PLAN MODE",
     "planModeToggle": "Plan mode",
     "planModeOff": "Turn plan mode off (/plan)",
+    "lessonBadge": "LESSON",
     "placeholderPlan": "Say what you want done. Nothing changes until you approve the plan."
   },
   "sessions": {
@@ -418,6 +419,12 @@
     "plan": {
       "label": "Plan",
       "hint": "Look into it first, and change nothing until you approve a plan"
+    },
+    "lesson": {
+      "label": "Lesson",
+      "hint": "Teach by example: replies you give a thumbs-up are gathered into a lesson",
+      "labelOn": "End lesson",
+      "hintOn": "End the lesson and turn what was gathered into a summary you can edit"
     }
   },
   "agentUndo": {

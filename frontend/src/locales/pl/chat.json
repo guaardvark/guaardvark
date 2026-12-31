@@ -85,6 +85,7 @@
     "planModeBadge": "TRYB PLANU",
     "planModeToggle": "Tryb planu",
     "planModeOff": "Wyłącz tryb planu (/plan)",
+    "lessonBadge": "LEKCJA",
     "placeholderPlan": "Powiedz, co chcesz zrobić. Nic nie zmieni się, dopóki nie zatwierdzisz planu."
   },
   "sessions": {
@@ -425,6 +426,12 @@
     "plan": {
       "label": "Plan",
       "hint": "Najpierw przeanalizuj, a następnie nie zmieniaj niczego, dopóki nie zatwierdzisz planu"
+    },
+    "lesson": {
+      "label": "Lekcja",
+      "hint": "Ucz na przykładach: odpowiedzi z kciukiem w górę są zbierane w lekcję",
+      "labelOn": "Zakończ lekcję",
+      "hintOn": "Zakończ lekcję i zamień zebrane odpowiedzi w podsumowanie, które możesz edytować"
     }
   },
   "agentUndo": {

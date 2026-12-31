@@ -31,6 +31,7 @@
   "errors": {
     "agentModeNotSaved": "Режим агента не был сохранен для нового чата: {{reason}}. Отправьте /agent, чтобы попробовать снова.",
     "agentModeNotSavedRequestFailed": "Режим агента не был сохранен для нового чата: запрос не удался. Отправьте /agent, чтобы попробовать снова.",
+    "lessonNotStarted": "Урок не начался: {{reason}}.",
     "lessonNotSaved": "Урок завершен, но не был сохранен: {{reason}}.",
     "lessonNotSavedRequestFailed": "Урок завершен, но не был сохранен: запрос не удался.",
     "lessonNotSavedHttp": "Урок завершен, но не был сохранен: бэкенд ответил HTTP {{status}}."
@@ -40,17 +41,8 @@
     "messageCount_one": "{{count}} сообщ.",
     "messageCount_few": "{{count}} сообщ.",
     "messageCount_many": "{{count}} сообщ.",
-    "beginLesson": "Начать урок — лайки превратятся в резюме урока",
-    "endLesson": "Закончить урок — извлечь ключевые моменты в редактируемое резюме",
     "allChats": "Все чаты",
     "newChat": "Начать новый чат",
-    "activeModel": "Активная модель: {{model}}",
-    "modelLoading": "Загрузка...",
-    "modelFetchError": "Ошибка получения модели",
-    "modelUnknown": "Н/Д",
-    "model": "Модель: {{model}}",
-    "modelError": "Ошибка",
-    "modelDefault": "По умолчанию",
     "contextUse": "· {{used}} из {{window}} контекста",
     "contextUseTip": "Последний запрос в этом чате использовал {{used}} токенов из {{window}}-токового окна модели. Более старые сообщения суммируются, поэтому разговор может продолжаться."
   },

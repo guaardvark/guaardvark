@@ -75,6 +75,7 @@
     "planModeBadge": "계획 모드",
     "planModeToggle": "계획 모드",
     "planModeOff": "계획 모드 끄기 (/plan)",
+    "lessonBadge": "학습 중",
     "placeholderPlan": "수행하고 싶은 내용을 말씀해 주세요. 계획을 승인하기 전까지는 아무것도 변경되지 않습니다."
   },
   "sessions": {
@@ -409,6 +410,12 @@
     "plan": {
       "label": "계획",
       "hint": "먼저 내용을 확인하고, 계획을 승인하기 전까지는 아무것도 변경하지 마세요"
+    },
+    "lesson": {
+      "label": "학습",
+      "hint": "예시로 가르치기: 좋아요를 누른 답변이 하나의 학습으로 모입니다",
+      "labelOn": "학습 종료",
+      "hintOn": "학습을 종료하고 모은 내용을 편집 가능한 요약으로 만듭니다"
     }
   },
   "agentUndo": {
