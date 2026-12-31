@@ -3,13 +3,15 @@
     "identity": "新场景，同面孔",
     "edit": "编辑照片",
     "expand": "扩图",
-    "background": "移除背景"
+    "background": "移除背景",
+    "crop": "裁剪"
   },
   "modeHelp": {
     "identity": "保留您照片中的面孔，并将此人置于您描述的场景中。",
     "edit": "修改照片中的某些内容并保留其余部分：相同的图片，相同的姿势。",
     "expand": "延伸图片边界并填充新区域以保持一致。",
-    "background": "抠出主体，置于透明背景或您选定的颜色上。"
+    "background": "抠出主体，置于透明背景或您选定的颜色上。",
+    "crop": "保留您选择的部分，并按原尺寸从照片中裁剪。此操作无需模型，且无需排队。"
   },
   "unavailable": "未安装",
   "install": "安装",
@@ -102,7 +104,7 @@
     "engineAuto": "自动（最佳已安装模型）",
     "steps": "步数",
     "stepsHelp": "留空则使用模型默认步数。",
-    "sides": "新增像素",
+    "sides": "每侧添加",
     "left": "左侧",
     "right": "右侧",
     "top": "顶部",
@@ -113,7 +115,15 @@
     "insideFrame": "仅限安装了 FLUX.1 Kontext 时，图片保持原尺寸并在内部扩展视野。Qwen-Image-Edit 则会增加实际画布。",
     "takes": "生成数量",
     "takesHelp": "单次运行队列中的版本数量。除第一个版本外，每个版本都会获得新的种子。",
-    "takesTwoStep": "包含其他人物时，每次生成一个场景。"
+    "takesTwoStep": "包含其他人物时，每次生成一个场景。",
+    "unitPixels": "像素",
+    "unitPercent": "百分比",
+    "everySide": "每侧",
+    "percentHelp": "左和右是照片宽度的比例，顶部和底部是高度的比例。",
+    "newSize": "变为 {{width}} × {{height}} 像素",
+    "photoSize": "照片尺寸为 {{width}} × {{height}}",
+    "photoSizeScaled": "照片将以 {{width}} × {{height}} 尺寸进行编辑",
+    "presetNoRoom": "此照片在编辑模型可填充的方向上已达到最大长度。"
   },
   "run": {
     "identity": "生成",
@@ -126,7 +136,12 @@
     "needPrompt": "描述您想要的内容。",
     "needSides": "选择至少一个方向的扩展范围。",
     "startFailed": "无法启动：{{message}}",
-    "identityScene": "生成场景"
+    "identityScene": "生成场景",
+    "crop": "裁剪",
+    "sideTooFar": "{{side}} 最多可增加 {{max}} 像素。",
+    "sideTooFarPercent": "{{side}} 最多可增加此照片的 {{max}}%。",
+    "tooWide": "{{width}} × {{height}} 对编辑模型来说太宽了。请减少两侧的扩展，或减少顶部和底部的扩展。",
+    "tooTall": "{{width}} × {{height}} 对编辑模型来说太高了。请减少顶部和底部的扩展，或减少两侧的扩展。"
   },
   "job": {
     "running": "工作中… {{seconds}} 秒"
@@ -145,7 +160,8 @@
     "reuseSeed": "保留种子 {{seed}}",
     "seed": "种子 {{seed}}",
     "loras": "LoRAs: {{names}}",
-    "masked": "仅限涂抹区域"
+    "masked": "仅限涂抹区域",
+    "size": "{{width}} × {{height}} 像素"
   },
   "likeness": {
     "strong": "相似度 {{score}}：高",
@@ -226,5 +242,21 @@
     "scene": "场景",
     "loaded": "该编辑的照片、文字和设置已加载到表单中。修改您喜欢的内容，然后运行。",
     "loadFailed": "无法加载该编辑：{{message}}"
+  },
+  "crop": {
+    "help": "拖动边缘或角落，或拖动区域进行移动。",
+    "shape": "形状",
+    "shapes": {
+      "free": "自由",
+      "original": "与照片相同"
+    },
+    "size": "像素尺寸",
+    "width": "宽度",
+    "height": "高度",
+    "fromFull": "从全图裁剪，尺寸为 {{width}} × {{height}} 像素。原图将予以保留。",
+    "wholePhoto": "区域覆盖了整张照片。请选择较小的区域以保留。",
+    "area": "保留区域",
+    "handle": "从 {{side}} 调整大小",
+    "failed": "无法裁剪照片：{{message}}"
   }
 }

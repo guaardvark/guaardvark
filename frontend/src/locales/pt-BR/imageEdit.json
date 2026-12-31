@@ -3,13 +3,15 @@
     "identity": "Nova cena, mesmo rosto",
     "edit": "Editar a foto",
     "expand": "Expandir",
-    "background": "Remover fundo"
+    "background": "Remover fundo",
+    "crop": "Recortar"
   },
   "modeHelp": {
     "identity": "Mantém o rosto das suas fotos e coloca a pessoa em uma cena descrita por você.",
     "edit": "Altera algo na foto e mantém o resto: mesma imagem, mesma pose.",
     "expand": "Estende a imagem além de suas bordas e preenche a nova área para combinar.",
-    "background": "Recorta o assunto, em um fundo transparente ou em uma cor que você escolher."
+    "background": "Recorta o assunto, em um fundo transparente ou em uma cor que você escolher.",
+    "crop": "Mantém a parte que você escolher, cortada da foto em seu tamanho total. Não precisa de modelo e não entra na fila."
   },
   "unavailable": "Não instalado",
   "install": "Instalar",
@@ -102,7 +104,7 @@
     "engineAuto": "Automático (melhor instalado)",
     "steps": "Passos",
     "stepsHelp": "Deixe em branco para usar a contagem própria do modelo.",
-    "sides": "Pixels para adicionar",
+    "sides": "Adicionar a cada lado",
     "left": "Esquerda",
     "right": "Direita",
     "top": "Topo",
@@ -113,7 +115,15 @@
     "insideFrame": "Apenas o FLUX.1 Kontext está instalado, então a imagem mantém seu tamanho e a visão se expande dentro dela. O Qwen-Image-Edit adiciona uma tela real.",
     "takes": "Takes",
     "takesHelp": "Quantas versões uma execução coloca na fila. Cada uma após a primeira recebe uma nova semente.",
-    "takesTwoStep": "Com outras pessoas, cria uma cena por vez."
+    "takesTwoStep": "Com outras pessoas, cria uma cena por vez.",
+    "unitPixels": "Pixels",
+    "unitPercent": "Percentual",
+    "everySide": "Todos os lados",
+    "percentHelp": "Esquerda e direita são uma parte da largura da foto, topo e fundo da sua altura.",
+    "newSize": "Torna-se {{width}} × {{height}} pixels",
+    "photoSize": "A foto é {{width}} × {{height}}",
+    "photoSizeScaled": "A foto é editada em {{width}} × {{height}}",
+    "presetNoRoom": "Esta foto já tem o comprimento máximo que o modelo de edição pode preencher naquela direção."
   },
   "run": {
     "identity": "Gerar",
@@ -126,7 +136,12 @@
     "needPrompt": "Descreva o que você quer.",
     "needSides": "Escolha o quanto estender pelo menos um lado.",
     "startFailed": "Não foi possível iniciar: {{message}}",
-    "identityScene": "Criar a cena"
+    "identityScene": "Criar a cena",
+    "crop": "Recortar",
+    "sideTooFar": "{{side}} pode crescer no máximo {{max}} pixels.",
+    "sideTooFarPercent": "{{side}} pode crescer no máximo {{max}}% desta foto.",
+    "tooWide": "{{width}} × {{height}} é muito largo para o modelo de edição. Estenda menos os lados, ou o topo e o fundo também.",
+    "tooTall": "{{width}} × {{height}} é muito alto para o modelo de edição. Estenda menos o topo e o fundo, ou os lados também."
   },
   "job": {
     "running": "Trabalho… {{seconds}} s"
@@ -145,7 +160,8 @@
     "reuseSeed": "Manter semente {{seed}}",
     "seed": "Semente {{seed}}",
     "loras": "LoRAs: {{names}}",
-    "masked": "apenas área pintada"
+    "masked": "apenas área pintada",
+    "size": "{{width}} × {{height}} pixels"
   },
   "likeness": {
     "strong": "Semelhança {{score}}: forte",
@@ -229,5 +245,21 @@
     "scene": "Cena",
     "loaded": "As fotos, palavras e configurações desta edição voltaram ao formulário. Altere o que desejar e, em seguida, execute.",
     "loadFailed": "Esta edição não pôde ser carregada: {{message}}"
+  },
+  "crop": {
+    "help": "Arraste as bordas ou os cantos, ou arraste a área para movê-la.",
+    "shape": "Forma",
+    "shapes": {
+      "free": "Livre",
+      "original": "Igual à foto"
+    },
+    "size": "Tamanho em pixels",
+    "width": "Largura",
+    "height": "Altura",
+    "fromFull": "Cortar da foto completa, {{width}} × {{height}} pixels. A foto original é mantida.",
+    "wholePhoto": "A área cobre a foto inteira. Escolha uma menor para manter.",
+    "area": "Área a manter",
+    "handle": "Redimensionar por {{side}}",
+    "failed": "A foto não pôde ser cortada: {{message}}"
   }
 }
