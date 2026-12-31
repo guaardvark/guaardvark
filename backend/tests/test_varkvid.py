@@ -414,6 +414,21 @@ def test_a_lit_part_changes_the_picture():
     assert ImageChops.difference(painter.frame(3.8), painter.frame(4.1)).getbbox()
 
 
+def test_the_monitor_cable_ends_on_one_of_the_cards_own_sockets():
+    from backend.services.varkvid import machine
+    _, points = machine.wire("gpu", "monitor")
+    bracket = next(solid for solid in machine.build() if solid.part == "card_ports")
+    assert points[0][0] < bracket.lo[0] and all(bracket.lo[i] <= points[0][i] <= bracket.hi[i] for i in (1, 2))
+    assert all(p[0] < bracket.lo[0] for p in points), "the cable runs back through the case"
+
+
+def test_the_power_button_reaches_its_pins():
+    from backend.services.varkvid import machine
+    kind, points = machine.wire("button", "front_panel")
+    pins = next(solid for solid in machine.build() if solid.part == "front_panel")
+    assert kind == "power" and np.all(points[-1][:2] >= pins.lo[:2] - 0.3) and np.all(points[-1][:2] <= pins.hi[:2] + 0.3)
+
+
 def test_a_machine_shot_is_checked_before_it_renders():
     from backend.services.varkvid import service
     good = {"template": "machine", "heading": "Inside", "narration": "The memory.", "parts": ["ram"], "view": ["board"]}

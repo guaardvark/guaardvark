@@ -62,9 +62,11 @@ PARTS: Dict[str, Part] = {
     "vram": Part("Card memory", CYAN, ("memory", "own", "vram"), (12, 22.8, 8), (-16, -42, 46), (0, -2, 24), (16, 23.6, 7.8)),
     "chip": Part("Graphics chip", MAGENTA, ("cores", "chip", "graphics"), (12, 22.8, 8), (-10, -48, 34), (0, -2, 24), (11.8, 23.4, 8.2)),
     "psu": Part("Power supply", GOLD, ("power", "supply"), (8.5, 5.3, 9.5), (-26, 12, 62), (0, -3, 22)),
-    "fans": Part("Fans", BLUE, ("fans", "fan", "air"), (22, 23, 11), (-30, 8, 112)),
+    "fans": Part("Fans", BLUE, ("fans", "fan", "air"), (22, 23, 11), (-30, 8, 112), (0, 0, 0), (41.8, 22.3, 9.7)),
     "wide_plug": Part("Wide plug", GOLD, ("wide",), (27, 33.5, 3.5), (-34, 8, 42)),
     "small_plug": Part("Small plug", GOLD, ("small", "processor"), (7.4, 43.6, 3), (18, 10, 40)),
+    "front_panel": Part("Power button pins", GOLD, ("pins", "front", "panel"), (25.2, 15, 3), (-30, 20, 46)),
+    "button": Part("Power button", GOLD, ("button", "wires"), (32, 28, 8), (34, 12, 84), (0, 0, 0), (45.4, 41, 10.5)),
     "card_ports": Part("Card outputs", GREEN, ("card", "graphics"), (0.4, 27.5, 7), (-72, 5, 76), (0, 0, 0), (0.2, 22.3, 9)),
     "board_ports": Part("Board outputs", (255, 84, 84), ("motherboard", "sockets"), (0.4, 36, 4.2), (-74, 6, 62)),
     "monitor": Part("Monitor", (235, 240, 255), ("screen", "monitor"), (-34, 26, 6), (-6, 6, 150), (0, 0, 0), (-14, 41, 3.4)),
@@ -78,7 +80,9 @@ _WIRES: Dict[Tuple[str, str], Tuple[str, List[Vec]]] = {
     ("ssd", "cpu"): ("data", [(16.4, 27.6, 3), (17.6, 28.4, 2.5), (17.6, 32.5, 2.5), (14, 35.4, 2.6), (12, 37, 3.1)]),
     ("cpu", "ram"): ("data", [(12, 37, 3.1), (14.4, 37.4, 2.5), (19.4, 37.4, 2.5), (21.7, 37.4, 3), (21.7, 42.6, 4.4), (23.7, 42.6, 4.4), (23.7, 32, 4.4)]),
     ("cpu", "gpu"): ("data", [(12, 37, 3.1), (10, 34.4, 2.5), (7.4, 31.6, 2.5), (7.4, 25.6, 2.5), (9, 24.2, 3), (12, 24.2, 8)]),
-    ("gpu", "monitor"): ("picture", [(12, 24.2, 8), (4, 23.4, 8), (0.6, 22.6, 7), (-5, 21.4, 7), (-10, 13, 6), (-20, 9, 4), (-31, 11, 1), (-34, 14, 1)]),
+    # The cable's end sits on one of the card's own sockets, outside the case.
+    ("gpu", "monitor"): ("picture", [(0.1, 23.1, 7.1), (-3, 23, 7.1), (-6, 21, 7), (-10, 13, 6), (-20, 9, 4), (-31, 11, 1), (-34, 14, 1)]),
+    ("button", "front_panel"): ("power", [(44.6, 41, 10.5), (43.6, 38, 6), (39, 24, 2.4), (36, 12.6, 2.2), (29, 12.4, 2.2), (25.4, 14.2, 3.2)]),
     ("keyboard", "cpu"): ("data", [(-21.4, 2.4, 34), (-18, 2, 26), (-12, 4, 14), (-6, 20, 6), (-3, 33, 4.4), (1, 34, 4.4), (6, 35.4, 2.5), (12, 37, 3.1)]),
     ("psu", "board"): ("power", [(16, 7, 9), (24, 7.6, 9), (31, 12, 8), (32, 26, 7), (30, 33.5, 5.4), (27, 33.5, 3.6)]),
     ("psu", "cpu"): ("power", [(8, 9.6, 2.5), (3.4, 14, 1.4), (3.4, 40, 1.4), (6, 45, 1.8), (7.4, 43.6, 3), (9.4, 40.4, 2.5), (12, 37, 3.1)]),
@@ -255,6 +259,10 @@ def build() -> List[Solid]:
                 _on_face(stick, side, _rows(34, True, 0.03, 0.16, 0.02, 0.98))
             _on_face(stick, 5, [[(.5, .03), (.5, .97)]])
 
+    # The slots' numbers on a strip under them, counted from the processor.
+    strip = box("ram", 20.1, 27.6, 2.0, 24.1, 29.6, 2.1, weight=0.5)
+    _on_face(strip, 5, [[(.03 + .25 * i + .19 * u, .14 + .72 * v) for u, v in run] for i in range(4) for run in _DIGITS[i]])
+
     # M.2 SSD between the processor and the card.
     ssd = box("ssd", 9, 26.5, 2.5, 17, 28.7, 2.8)
     _on_face(ssd, 5, [_rect(.08, .16, .30, .84), _rect(.36, .16, .58, .84), _rect(.64, .22, .80, .78),
@@ -289,6 +297,9 @@ def build() -> List[Solid]:
     _on_face(wide, 5, [[(.5, 0), (.5, 1)], *_rows(12, False)])
     small = box("small_plug", 6.2, 43.3, 2.0, 8.4, 44.4, 3.5)
     _on_face(small, 5, [[(0, .5), (1, .5)], *_rows(4, True)])
+    pins = box("front_panel", 23.8, 14.4, 2.0, 26.6, 15.3, 2.9)
+    _on_face(pins, 5, [[(0, .5), (1, .5)], *_rows(5, True)])
+    box("button", 45.0, 39.8, 9.3, 45.5, 42.2, 11.7)
     psu = box("psu", 0.8, 1.2, 1.6, 15.8, 9.6, 16.6)
     _on_face(psu, 5, [_rect(.06, .1, .94, .9), _rect(.12, .24, .52, .76), [(.62, .66), (.70, .30), (.72, .50), (.80, .50), (.70, .78)]])
     _on_face(psu, 3, [[(.5 + r * math.cos(t), .5 + r * math.sin(t)) for t in np.linspace(0, 2 * math.pi, 33)] for r in (.16, .28, .4)])
@@ -314,6 +325,13 @@ def build() -> List[Solid]:
     return solids
 
 
+# One to four as strokes in a unit square, for the memory slots.
+_DIGITS = (
+    [[(.2, .75), (.55, 1), (.55, 0)]],
+    [[(.05, .8), (.3, 1), (.75, 1), (.95, .75), (.9, .55), (0, 0), (1, 0)]],
+    [[(.05, 1), (.95, 1), (.45, .6), (.9, .45), (.95, .15), (.65, 0), (.2, 0), (0, .18)]],
+    [[(.75, 0), (.75, 1), (0, .3), (1, .3)]],
+)
 CASE = (np.array([0.0, 0.0, 0.0]), np.array([45.0, 46.5, 21.0]))
 # Which part a plan names lights which solids beside its own.
 _LIGHTS = {"gpu": ("gpu", "chip", "vram"), "keyboard": ("enter",)}
@@ -814,12 +832,17 @@ class Painter:
         rows = sorted((name for name, _ in self.shot.lights), key=lambda n: -(PARTS[n].tag or PARTS[n].at)[1])
         column = len(rows) >= COLUMN_FROM
         for name, when in self.shot.lights:
-            shown = _ease((t - when) / 0.25) * (1 - self.under_cover(t) if name == "gpu" else 1)
+            lifted = self.under_cover(t)
+            shown = _ease((t - when) / 0.25)
+            # The card's own name gives way as its cover lifts; what lies under it is named once it can be seen.
+            shown *= 1 - lifted if name == "gpu" else _ease((lifted - 0.6) / 0.4) if name in _UNDER_COVER else 1
             if shown <= 0.01:
                 continue
             part = PARTS[name]
             point = np.array(part.tag or part.at, float) + np.array(part.apart, float) * apart
             (x, y) = lens(point[None])[0][0] / OVERSAMPLE
+            if not (0 <= x < image.width and 0 <= y < image.height):
+                continue
             text = self.shot.names.get(name, part.label)
             wide = font.getlength(text) + 28 * u
             tall = size * 1.55
