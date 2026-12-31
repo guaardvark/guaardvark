@@ -148,6 +148,7 @@
     "ramWarnDescription": "Image Gen refuses a render whose RAM need plus the safety floor is more than all the RAM this system has, so this model will not run here until the machine has more RAM. You can still download it.",
     "ramWarnWsl": "Under WSL the RAM that counts is what Ubuntu sees, and WSL gives Ubuntu half of the PC's RAM unless memory= is set. To give it more, add memory=<size>GB under [wsl2] in %UserProfile%\\.wslconfig, run wsl --shutdown in PowerShell, then start Guaardvark again. You can still download the model now.",
     "ramWarnWslSize": "Under WSL the RAM that counts is what Ubuntu sees, and WSL gives Ubuntu half of the PC's RAM unless memory= is set. To run this model, write memory={{size}}GB under [wsl2] in %UserProfile%\\.wslconfig, run wsl --shutdown in PowerShell, then start Guaardvark again. The PC needs more than {{size}} GB in all. You can still download the model now.",
+    "ramWarnAppSize": "This model starts when Guaardvark may use {{size}} GB of the PC's memory. Press Alt, open the Guaardvark menu and choose Memory for Guaardvark: it shows how much this PC can give. If that is less than {{size}} GB, the model will not run on this PC. You can still download it now.",
     "ramWarnApp": "Guaardvark itself uses about",
     "ramWarnNeeds": "Needs",
     "ramWarnNeedsValue": "{{need}} of RAM plus a {{floor}} floor",

@@ -1,6 +1,6 @@
 import React from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, cleanup } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 
 // The page lays its cards out on the shared board, which reads the grid from the layout context.
@@ -110,7 +110,14 @@ describe("Image Gen model install", () => {
       await renderPage();
       expect(screen.getByText(/Ubuntu has too little RAM. Realistic Vision needs the least. Write memory=10GB/)).toBeInTheDocument();
       expect(screen.queryByText("No image model is installed yet.")).not.toBeInTheDocument();
+
+      cleanup();
+      vi.spyOn(window.navigator, "userAgent", "get").mockReturnValue("Mozilla/5.0 Chrome/150.0 Electron/45.5.0");
+      await renderPage();
+      expect(screen.getByText(/press Alt, open the Guaardvark menu, choose Memory for Guaardvark/)).toBeInTheDocument();
+      expect(screen.queryByText(/wslconfig/)).not.toBeInTheDocument();
     } finally {
+      vi.restoreAllMocks();
       ["ram_gb", "fits_ram", "wsl_memory_gb"].forEach((key) => delete model[key]);
       Object.assign(model, saved);
     }

@@ -635,7 +635,7 @@ function describePlan(plan = {}) {
   const warnings = [];
   const gpu = plan.gpu;
   if (gpu && gpu.status === 'none') {
-    warnings.push('No NVIDIA graphics card was found. On Windows, Guaardvark needs an NVIDIA card to make pictures and video. Chat still works, on the processor.');
+    warnings.push('No NVIDIA graphics card was found. On Windows, Guaardvark needs one to make video. Chat works on the processor, and so do the smaller picture models, slowly: minutes for each picture.');
   } else if (gpu && gpu.status === 'old-driver') {
     warnings.push(`Your NVIDIA driver is version ${gpu.driver}. Update your NVIDIA driver to ${gpu.minDriver} or newer (nvidia.com/drivers), then run Guaardvark again. If you continue now, setup also downloads a version of PyTorch that works with this driver.`);
   }

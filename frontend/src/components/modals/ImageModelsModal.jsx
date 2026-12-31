@@ -1,6 +1,7 @@
 // frontend/src/components/modals/ImageModelsModal.jsx
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import { formatUiError } from "../../utils/uiError";
+import { inDesktopApp } from "../../utils/mobileApp";
 import {
   Dialog,
   DialogTitle,
@@ -670,7 +671,7 @@ const ImageModelsModal = ({ open, onClose, showMessage, installModelId }) => {
         title={t("models.imageModels.ramWarnTitle", { name: ramWarnTarget?.name || ramWarnTarget?.id || "" })}
         description={
           ramWarnTarget?.wsl_memory_gb
-            ? t("models.imageModels.ramWarnWslSize", { size: ramWarnTarget.wsl_memory_gb })
+            ? t(inDesktopApp() ? "models.imageModels.ramWarnAppSize" : "models.imageModels.ramWarnWslSize", { size: ramWarnTarget.wsl_memory_gb })
             : machine?.wsl ? t("models.imageModels.ramWarnWsl") : t("models.imageModels.ramWarnDescription")
         }
         facts={[

@@ -444,7 +444,7 @@ function create(opts = {}) {
       emit(event('nvidia_driver', 'ok', { detail: `${g.name}, driver ${g.driver}${g.memoryMiB ? `, ${Math.round(g.memoryMiB / 1024)} GB` : ''}` }));
     } else {
       emit(event('nvidia_driver', 'info', {
-        detail: 'No NVIDIA driver found. Guaardvark still runs, but pictures and video need an NVIDIA card with a current Windows driver. Linux needs no driver of its own.',
+        detail: 'No NVIDIA driver found. Guaardvark still runs, but video needs an NVIDIA card with a current Windows driver, and pictures are slow without one. Linux needs no driver of its own.',
       }));
     }
 

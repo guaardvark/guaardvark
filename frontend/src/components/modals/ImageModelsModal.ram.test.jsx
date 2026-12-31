@@ -90,6 +90,20 @@ describe("Manage Image Models: RAM need", () => {
     expect(axios.post).not.toHaveBeenCalled();
   });
 
+  it("points to the app's own menu inside the Windows app", async () => {
+    const agent = vi.spyOn(window.navigator, "userAgent", "get").mockReturnValue("Mozilla/5.0 Chrome/150.0 Electron/45.5.0");
+    const list = { ...LIST, data: { ...LIST.data,
+      models: [{ id: "realistic-vision", name: "Realistic Vision", path: "SG161222/rv", is_downloaded: false,
+        size_gb: 4, ram_gb: 6, vram_mb: 4000, fits_ram: false, recommended: true, wsl_memory_gb: 10 }],
+      machine: { total_ram_gb: 7.8, ram_floor_gb: 0.8, app_ram_gb: 2.3, wsl: true } } };
+    axios.get.mockImplementation(async (url) => ({ data: String(url).endsWith("/models") ? list : IDLE }));
+    await openModal();
+    fireEvent.click(within(rowOf("Realistic Vision")).getByRole("button", { name: "Install" }));
+    expect(screen.getByText(/choose Memory for Guaardvark/)).toBeInTheDocument();
+    expect(screen.queryByText(/wslconfig/)).toBeNull();
+    agent.mockRestore();
+  });
+
   it("asks first when a model needs a graphics card and there is none", async () => {
     const list = { ...LIST, data: { ...LIST.data,
       models: [{ ...LIST.data.models[0], fits_ram: true, needs_missing_card: true }],
