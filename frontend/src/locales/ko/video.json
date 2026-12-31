@@ -102,6 +102,7 @@
       "waiting": "대기 중",
       "failed": "실패",
       "cancelled": "취소됨",
+      "stopped": "중지됨",
       "pending": "시작 전",
       "skipped": "건너뜀"
     },

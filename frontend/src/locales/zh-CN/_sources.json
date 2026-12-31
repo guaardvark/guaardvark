@@ -31314,6 +31314,14 @@
       "en": "0eecbc1f7656",
       "out": "9767b5433980"
     },
+    "page.storyboardsStopped": {
+      "en": "2f5844dd7f40",
+      "out": "905fd5124bd1"
+    },
+    "page.redrawStopped": {
+      "en": "2e1b2472e065",
+      "out": "8a530f444cea"
+    },
     "page.removeConfirm": {
       "en": "e9998033fd43",
       "out": "16a551361b4b"
@@ -31337,6 +31345,14 @@
     "page.subtitle": {
       "en": "cabd319e578d",
       "out": "9ab257d53310"
+    },
+    "page.dropEditsDetails": {
+      "en": "ec0f5275a814",
+      "out": "e91b3fa2bdbc"
+    },
+    "page.rewritingShots": {
+      "en": "8c029fe32ada",
+      "out": "5eff22f2b295"
     },
     "page.dropEditsOpen": {
       "en": "446cdcccd813",
@@ -31810,6 +31826,34 @@
       "en": "77dfd2135f4d",
       "out": "4d0b4688c787"
     },
+    "detail.stopStoryboards": {
+      "en": "3f093cf02f18",
+      "out": "1ca06934e0da"
+    },
+    "detail.songChip": {
+      "en": "5e845273042b",
+      "out": "a89b060a0ed2"
+    },
+    "detail.castChip": {
+      "en": "eb4f2f3c1664",
+      "out": "960076935e0a"
+    },
+    "detail.photosChip": {
+      "en": "2ef509d06916",
+      "out": "db75a3da5d12"
+    },
+    "detail.editDetails": {
+      "en": "0e725d0f77c3",
+      "out": "fc3d54c8f0de"
+    },
+    "detail.detailsTooltip": {
+      "en": "46efe6b3a385",
+      "out": "12c354a45311"
+    },
+    "detail.detailsWait": {
+      "en": "2665ad44cacf",
+      "out": "acc3791c0e76"
+    },
     "detail.savePlanFailed": {
       "en": "9adb3d8b02e7",
       "out": "814b989ec4f4"
@@ -31905,6 +31949,110 @@
     "detail.scheduledName": {
       "en": "694ee61a4c9b",
       "out": "952b67afaddb"
+    },
+    "details.title": {
+      "en": "e3e34f7d9956",
+      "out": "68f9e608cbc9"
+    },
+    "details.song": {
+      "en": "bd1189c35695",
+      "out": "bf52cf70f17b"
+    },
+    "details.songMissing": {
+      "en": "fd9823d5ee5e",
+      "out": "2edc7b35c42a"
+    },
+    "details.pickSong": {
+      "en": "44278032c5f1",
+      "out": "ec8ee28fb397"
+    },
+    "details.keepSong": {
+      "en": "2f3a2d75e3f8",
+      "out": "787a7e79fda4"
+    },
+    "details.keepShots": {
+      "en": "927c1e5c7a10",
+      "out": "d2d24b6a6628"
+    },
+    "details.photos": {
+      "en": "7c2d040364be",
+      "out": "250cc2384483"
+    },
+    "details.photosWin": {
+      "en": "ac0484bdd12e",
+      "out": "a627ffb5727b"
+    },
+    "details.noCast": {
+      "en": "52849beb2687",
+      "out": "4bbec1d5e923"
+    },
+    "details.effectsTitle": {
+      "en": "2f75c24e254a",
+      "out": "12bee698cca6"
+    },
+    "details.songRead": {
+      "en": "fa980b2473f1",
+      "out": "78099a8ee267"
+    },
+    "details.songVoice": {
+      "en": "aeab424ea2ef",
+      "out": "0fc1e05809f4"
+    },
+    "details.songNewShots": {
+      "en": "ef38070a9b43",
+      "out": "2881b8b4ac56"
+    },
+    "details.songSameCuts": {
+      "en": "27443dee6c4c",
+      "out": "26af03346eca"
+    },
+    "details.songShotsLaid": {
+      "en": "c89cae580437",
+      "out": "90876577c227"
+    },
+    "details.allPicturesRedrawn": {
+      "en": "df951a631fe5",
+      "out": "9f6736d2bbae"
+    },
+    "details.allClipsRendered": {
+      "en": "2684e90e11d7",
+      "out": "ef5a3bde415a"
+    },
+    "details.picturesRedrawn": {
+      "en": "fe94e9caf609",
+      "out": "803747dbdf41"
+    },
+    "details.clipsRendered": {
+      "en": "cb9d291cc0d1",
+      "out": "dd1d25d4fff8"
+    },
+    "details.cutLorasDropped": {
+      "en": "d5c5a7559897",
+      "out": "8359d9d496f4"
+    },
+    "details.nothingStale": {
+      "en": "164bac54bb4a",
+      "out": "0b56106e715a"
+    },
+    "details.savedFirst": {
+      "en": "fbbca30588c5",
+      "out": "5926443a3f62"
+    },
+    "details.rewrite": {
+      "en": "4b112c613396",
+      "out": "2483a20244de"
+    },
+    "details.rewriteHint": {
+      "en": "2cb2f46326a6",
+      "out": "73e4697ed3fa"
+    },
+    "details.close": {
+      "en": "bbfa773e5a63",
+      "out": "6c14bd7f6f9e"
+    },
+    "details.apply": {
+      "en": "cfea419c3b4e",
+      "out": "4562024ddec7"
     },
     "duplicate.title": {
       "en": "3be97352f084",
@@ -48876,6 +49024,10 @@
     "progress.state.cancelled": {
       "en": "a1bf92eff40d",
       "out": "a5ffdc95eeb0"
+    },
+    "progress.state.stopped": {
+      "en": "51e9111b8711",
+      "out": "75dddf524e4c"
     },
     "progress.state.pending": {
       "en": "db2c45d55793",

@@ -102,6 +102,7 @@
       "waiting": "等待中",
       "failed": "失败",
       "cancelled": "已取消",
+      "stopped": "已停止",
       "pending": "未开始",
       "skipped": "已跳过"
     },
