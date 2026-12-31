@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **Cancel works while storyboards are drawn.** On the Music Video page the button was grayed out for as long as pictures were being made. It now reads Stop storyboards and ends the picture in progress and the ones after it. Finished pictures stay, and Generate Storyboards draws the rest.
+- **Change a music video after you made it.** The song, cast, photos and LoRAs of any music video can be changed from the video itself. Before anything happens you see which pictures and clips the change makes out of date; only those are made again, and the video as it was is saved under Versions. A new mix of the same song keeps every cut that lands on the same beats.
+
 ## 3.12.2 — Pick MOSS-Image and Ideogram 4 to train a character, and full-body cast pictures
 
 - **Train on MOSS-Image and Ideogram 4 from the Cast page.** Train LoRA on now also offers MOSS-Image and Ideogram 4. They arrived in 3.11 but were missing from that list, and could only be reached through the default in Settings. Both need Linux, an NVIDIA graphics card and a download of about 25 and 48 GB; a computer that cannot train on them, or whose card has too little memory, is told so before anything is downloaded.

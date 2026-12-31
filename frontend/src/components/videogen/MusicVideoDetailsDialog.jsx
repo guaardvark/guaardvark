@@ -60,14 +60,18 @@ function Effects({ video, report }) {
     const pictures = effects.redraw.length + effects.keep_pictures.length;
     const clips = effects.rerender.length + effects.keep_clips.length;
     if (effects.redraw.length) {
-      lines.push(t("musicVideo.details.picturesRedrawn", {
-        number: effects.redraw.length, total: pictures, cuts: cutList(effects.redraw),
-      }));
+      lines.push(effects.redraw.length === pictures
+        ? t("musicVideo.details.allPicturesRedrawn", { total: pictures })
+        : t("musicVideo.details.picturesRedrawn", {
+          number: effects.redraw.length, total: pictures, cuts: cutList(effects.redraw),
+        }));
     }
     if (effects.rerender.length) {
-      lines.push(t("musicVideo.details.clipsRendered", {
-        number: effects.rerender.length, total: clips, cuts: cutList(effects.rerender),
-      }));
+      lines.push(effects.rerender.length === clips
+        ? t("musicVideo.details.allClipsRendered", { total: clips })
+        : t("musicVideo.details.clipsRendered", {
+          number: effects.rerender.length, total: clips, cuts: cutList(effects.rerender),
+        }));
     }
     if (effects.cut_loras_dropped.length) {
       lines.push(t("musicVideo.details.cutLorasDropped", { cuts: cutList(effects.cut_loras_dropped) }));

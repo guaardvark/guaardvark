@@ -325,6 +325,8 @@
     "songNewShots": "The Director writes new shots. Every picture and clip is made again.",
     "songSameCuts": "Both songs are the same length. Cuts that land on the same beats keep their picture and clip; singing cuts render again with the new voice.",
     "songShotsLaid": "The present shots are laid over the new song's cuts. Every picture and clip is made again.",
+    "allPicturesRedrawn": "Every storyboard picture is drawn again ({{total}}).",
+    "allClipsRendered": "Every finished clip renders again ({{total}}).",
     "picturesRedrawn": "Storyboard pictures to draw again: {{number}} of {{total}} ({{cuts}}).",
     "clipsRendered": "Finished clips to render again: {{number}} of {{total}} ({{cuts}}).",
     "cutLorasDropped": "Cuts {{cuts}} lose their own image LoRAs, which do not fit the new cast.",

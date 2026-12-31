@@ -521,9 +521,10 @@
   },
   {
    "name": "music video",
-   "description": "Turns a song into a beat-synced music video: song analysis, per-cut shot prompts, storyboard keyframes, image-to-video and the cut. Singer on camera: singing cuts with lip sync from the vocal stem (music_video_performance, _render_singing_cut). A video is saved as a template file (template_of) and a new one started from a template and another song: the template's prompts are laid over the new song's cuts by section and order, without the Director (map_template_cuts, template_plan, the analyzer's pending_template).",
+   "description": "Turns a song into a beat-synced music video: song analysis, per-cut shot prompts, storyboard keyframes, image-to-video and the cut. Singer on camera: singing cuts with lip sync from the vocal stem (music_video_performance, _render_singing_cut). A video is saved as a template file (template_of) and a new one started from a template and another song: the template's prompts are laid over the new song's cuts by section and order, without the Director (map_template_cuts, template_plan, the analyzer's pending_template). Cancel (MusicVideoService.cancel) stops the storyboard pictures being drawn, or the video. The song, cast, photos and LoRAs of a video already made are changed through its details route (change_details, changed_clips, carry_over_clips; MusicVideoDetailsDialog.jsx), which redoes only what the change reaches.",
    "globs": [
     "backend/services/music_video_*.py",
+    "frontend/src/components/videogen/MusicVideoDetailsDialog*.jsx",
     "backend/api/music_video_api.py",
     "backend/tasks/music_video_tasks.py",
     "backend/tools/video_pipeline_tools.py",
