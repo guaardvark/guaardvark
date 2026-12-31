@@ -242,3 +242,15 @@ def test_dropping_lstm_dropout_leaves_an_eval_model_s_output_unchanged():
         before = lstm(x)[0]
         after = vgk.without_lstm_dropout(model)[0](x)[0]
     assert torch.equal(before, after)
+
+
+@pytest.mark.parametrize("lang, said", [("a", "ɡˈɑɹdvɑɹk"), ("b", "ɡˈɑːdvɑːk")])
+def test_english_pipelines_are_taught_the_product_name(lang, said):
+    golds = {}
+    pipeline = type("P", (), {"g2p": type("G", (), {"lexicon": type("L", (), {"golds": golds})()})()})()
+    vgk.teach_names(pipeline, lang)
+    assert golds["Guaardvark"] == golds["guaardvark"] == said
+
+
+def test_a_language_without_names_is_left_alone():
+    vgk.teach_names(object(), "j")

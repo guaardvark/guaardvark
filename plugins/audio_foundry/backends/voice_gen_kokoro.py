@@ -86,6 +86,19 @@ def fit_to_phoneme_limit(text: str, phoneme_count, limit: int, pack: int) -> lis
     return chunks
 
 
+def teach_names(pipeline: Any, lang_code: str) -> None:
+    """Add the catalog's names to the pipeline's own dictionary.
+
+    A dictionary entry, unlike a respelling, leaves the text as written, so word
+    timings and captions keep the real spelling and the possessive still works.
+    """
+    names = kokoro_voices.spoken_names(lang_code)
+    if names:
+        words = pipeline.g2p.lexicon.golds
+        for name, phonemes in names.items():
+            words[name] = words[name.lower()] = phonemes
+
+
 def without_lstm_dropout(model: Any) -> Any:
     """Set dropout to 0 on every LSTM in a model that only ever runs in eval mode.
 
@@ -209,7 +222,9 @@ class KokoroBackend(AudioBackend):
 
         if self._model is None:
             self._model = self._build_model(device)
-        return KPipeline(lang_code=lang_code, repo_id=kokoro_voices.hf_repo(), model=self._model)
+        pipeline = KPipeline(lang_code=lang_code, repo_id=kokoro_voices.hf_repo(), model=self._model)
+        teach_names(pipeline, lang_code)
+        return pipeline
 
     def _get_or_load_pipeline(self, lang_code: str) -> Any:
         """Return the KPipeline for this lang_code, loading it if needed."""
