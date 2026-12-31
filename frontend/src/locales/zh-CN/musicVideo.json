@@ -292,6 +292,7 @@
     "cancelAnalysis": "取消分析",
     "planReady": "计划已准备好，等待审核。",
     "storyboardsReady": "分镜已生成 — 请在下方查看/重新生成单个分镜，然后点击“批准并生成”完整视频 (i2v)。",
+    "storyboardsDrawing": "正在绘制分镜：已完成 {{done}}/{{total}} 张。",
     "storyboardsFirst": "使用下方计划中的“生成分镜”按钮先创建缩略图进行审核。",
     "estimate": "分镜完成后预计的完整视频时长：<bold>{{time}}</bold>。",
     "onlySomeRender": "仅有 {{total}} 个片段中的 <bold>{{count}}</bold> 将进行渲染：其余片段已使用相同的提示词和设置完成渲染，将予以保留。",

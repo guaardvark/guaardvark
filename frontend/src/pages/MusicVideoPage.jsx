@@ -1208,6 +1208,17 @@ const needsAnalysis = (mv) => !!mv && !hasCutPlan(mv);
 const isAnalysisRunning = (mv) =>
   mv?.current_stage === "analyzing" && !(mv?.status || "").startsWith("failed");
 
+// Where the storyboards of a plan stand, for the line above Approve.
+const storyboardLine = (mv, drawing) => {
+  const row = (mv.progress?.stages || []).find((s) => s.key === "storyboards");
+  const counts = { done: row?.detail?.done ?? 0, total: row?.detail?.total ?? 0 };
+  if (drawing) return translate("musicVideo.detail.storyboardsDrawing", counts);
+  if (row?.state === "stopped") return translate("musicVideo.page.storyboardsStopped", counts);
+  return (mv.clips || []).some((c) => c.storyboard_path)
+    ? translate("musicVideo.detail.storyboardsReady")
+    : translate("musicVideo.detail.storyboardsFirst");
+};
+
 // Working right now (shows the compact meter in the list).
 const isRunning = (mv) =>
   ["analyzing", "generating", "assembling"].includes(mv?.current_stage)
@@ -2194,16 +2205,9 @@ const MusicVideoPage = () => {
       // The request that starts the pictures may still be on its way.
       for (let attempt = 1; ; attempt += 1) {
         try {
-          const updated = await cancelMusicVideo(id, { only: "storyboards" });
-          showDetail(updated);
-          const row = updated.progress?.stages?.find((s) => s.key === "storyboards");
-          setNotice({
-            id,
-            severity: "info",
-            text: row?.state === "stopped"
-              ? t("musicVideo.page.storyboardsStopped", { done: row.detail?.done ?? 0, total: row.detail?.total ?? 0 })
-              : t("musicVideo.page.redrawStopped"),
-          });
+          const redraw = detail.storyboard_redrawing != null;
+          showDetail(await cancelMusicVideo(id, { only: "storyboards" }));
+          if (redraw) setNotice({ id, severity: "info", text: t("musicVideo.page.redrawStopped") });
           return;
         } catch (e) {
           if (e?.response?.status !== 409) throw e;
@@ -3198,9 +3202,7 @@ const MusicVideoPage = () => {
               {detail.current_stage === "awaiting_approval" && hasCutPlan(detail) && detail.estimate && (
                 <Stack spacing={1.5}>
                   <Alert severity="warning">
-                    {t("musicVideo.detail.planReady")}{" "}{(detail.clips || []).some(c => c.storyboard_path)
-                      ? t("musicVideo.detail.storyboardsReady")
-                      : t("musicVideo.detail.storyboardsFirst")}
+                    {t("musicVideo.detail.planReady")}{" "}{storyboardLine(detail, drawing)}
                     <br /><Trans
                       i18nKey="musicVideo.detail.estimate"
                       values={{ time: detail.estimate.estimated_human }}

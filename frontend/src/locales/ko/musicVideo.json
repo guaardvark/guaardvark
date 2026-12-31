@@ -292,6 +292,7 @@
     "cancelAnalysis": "분석 취소",
     "planReady": "검토를 위한 계획이 준비되었습니다.",
     "storyboardsReady": "스토리보드가 생성되었습니다. 아래에서 개별 항목을 검토/재생성한 후, 승인 및 전체 비디오 생성(i2v)을 진행하세요.",
+    "storyboardsDrawing": "스토리보드를 그리는 중입니다. {{total}}장 중 {{done}}장을 그렸습니다.",
     "storyboardsFirst": "검토를 위해 먼저 썸네일을 생성하려면 아래 계획에 있는 '스토리보드 생성' 버튼을 사용하세요.",
     "estimate": "스토리보드 이후 예상 전체 비디오 시간: <bold>{{time}}</bold>.",
     "onlySomeRender": "총 {{total}}개의 컷 중 <bold>{{count}}</bold>개만 렌더링됩니다. 나머지는 동일한 프롬프트와 설정으로 이미 렌더링되어 유지됩니다.",

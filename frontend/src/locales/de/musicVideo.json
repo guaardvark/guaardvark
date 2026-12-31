@@ -292,6 +292,7 @@
     "cancelAnalysis": "Analyse abbrechen",
     "planReady": "Plan ist bereit zur Prüfung.",
     "storyboardsReady": "Storyboards generiert – einzelne unten prüfen/neu generieren, dann Freigabe & Generierung des gesamten Videos (i2v).",
+    "storyboardsDrawing": "Storyboards werden gezeichnet: bisher {{done}} von {{total}}.",
     "storyboardsFirst": "Nutze die Schaltfläche „Storyboards generieren“ im Plan unten, um zuerst Thumbnails zur Überprüfung zu erstellen.",
     "estimate": "Geschätzte Gesamtlänge des Videos nach den Storyboards: <bold>{{time}}</bold>.",
     "onlySomeRender": "Nur <bold>{{count}}</bold> von {{total}} Schnitten werden gerendert: Der Rest wurde bereits mit demselben Prompt und denselben Einstellungen gerendert und wird beibehalten.",

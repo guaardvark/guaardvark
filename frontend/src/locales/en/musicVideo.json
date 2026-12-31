@@ -292,6 +292,7 @@
     "cancelAnalysis": "Cancel Analysis",
     "planReady": "Plan ready for review.",
     "storyboardsReady": "Storyboards generated — review/regen individuals below, then Approve & Generate the full video (i2v).",
+    "storyboardsDrawing": "Storyboards are being drawn: {{done}} of {{total}} so far.",
     "storyboardsFirst": "Use the 'Generate Storyboards' button in the plan below to create thumbnails first for review.",
     "estimate": "Estimated full video time after storyboards: <bold>{{time}}</bold>.",
     "onlySomeRender": "Only <bold>{{count}}</bold> of {{total}} cuts will render: the rest are already rendered with the same prompt and settings and are kept.",

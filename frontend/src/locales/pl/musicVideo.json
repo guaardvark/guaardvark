@@ -292,6 +292,7 @@
     "cancelAnalysis": "Anuluj analizę",
     "planReady": "Plan gotowy do przeglądu.",
     "storyboardsReady": "Storyboardy wygenerowane — przejrzyj/ponownie wygeneruj poszczególne elementy poniżej, a następnie Zatwierdź i Wygeneruj pełny film (i2v).",
+    "storyboardsDrawing": "Trwa rysowanie storyboardów: dotąd {{done}} z {{total}}.",
     "storyboardsFirst": "Użyj przycisku „Wygeneruj storyboardy” w planie poniżej, aby najpierw utworzyć miniatury do przeglądu.",
     "estimate": "Szacowany czas pełnego filmu po storyboardach: <bold>{{time}}</bold>.",
     "onlySomeRender": "Zostaną wyrenderowane tylko <bold>{{count}}</bold> z {{total}} cięć: pozostałe zostały już wyrenderowane z tym samym promptem i ustawieniami i zostaną zachowane.",

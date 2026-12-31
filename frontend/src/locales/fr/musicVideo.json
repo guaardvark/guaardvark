@@ -292,6 +292,7 @@
     "cancelAnalysis": "Annuler l'analyse",
     "planReady": "Plan prêt pour examen.",
     "storyboardsReady": "Storyboards générés — examinez/régénérez les éléments individuels ci-dessous, puis Approuvez & Générez la vidéo complète (i2v).",
+    "storyboardsDrawing": "Les storyboards sont en cours de dessin : {{done}} sur {{total}} pour l'instant.",
     "storyboardsFirst": "Utilisez le bouton « Générer les storyboards » dans le plan ci-dessous pour créer d'abord les vignettes pour examen.",
     "estimate": "Temps estimé pour la vidéo complète après les storyboards : <bold>{{time}}</bold>.",
     "onlySomeRender": "Seuls <bold>{{count}}</bold> des {{total}} plans seront rendus : les autres sont déjà rendus avec le même prompt et les mêmes paramètres et sont conservés.",

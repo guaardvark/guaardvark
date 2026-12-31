@@ -292,6 +292,7 @@
     "cancelAnalysis": "Annulla Analisi",
     "planReady": "Piano pronto per la revisione.",
     "storyboardsReady": "Storyboard generate — revisiona/rigenera i singoli elementi qui sotto, poi Approva e Genera il video completo (i2v).",
+    "storyboardsDrawing": "Gli storyboard sono in fase di disegno: {{done}} di {{total}} finora.",
     "storyboardsFirst": "Usa il pulsante 'Genera Storyboard' nel piano sottostante per creare prima le miniature per la revisione.",
     "estimate": "Tempo stimato per il video completo dopo gli storyboard: <bold>{{time}}</bold>.",
     "onlySomeRender": "Solo <bold>{{count}}</bold> di {{total}} tagli verranno renderizzati: gli altri sono già stati renderizzati con lo stesso prompt e impostazioni e vengono mantenuti.",

@@ -292,6 +292,7 @@
     "cancelAnalysis": "Analyse Annuleren",
     "planReady": "Plan klaar voor beoordeling.",
     "storyboardsReady": "Storyboards gegenereerd — beoordeel/genereer individueel hieronder, en klik daarna op Goedkeuren & Genereer de volledige video (i2v).",
+    "storyboardsDrawing": "Storyboards worden getekend: {{done}} van {{total}} tot nu toe.",
     "storyboardsFirst": "Gebruik de knop 'Storyboards Genereren' in het plan hieronder om eerst thumbnails te maken voor beoordeling.",
     "estimate": "Geschatte tijd voor de volledige video na storyboards: <bold>{{time}}</bold>.",
     "onlySomeRender": "Alleen <bold>{{count}}</bold> van de {{total}} cuts worden gerenderd: de rest is al gerenderd met dezelfde prompt en instellingen en wordt behouden.",
