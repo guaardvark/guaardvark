@@ -127,6 +127,8 @@ def recompose_sheet_prompts(
             bible=bible,
         )
         if (row.image_prompt or "").strip() != new_p:
+            if row.status == "done" and row.rendered_prompt is None:
+                row.rendered_prompt = row.image_prompt
             row.image_prompt = new_p
             n += 1
     if n:

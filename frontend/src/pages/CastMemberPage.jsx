@@ -148,6 +148,10 @@ const isPending = (s) => s.status === 'pending' || s.status === 'generating';
 // Only a sample with an image can be approved (the API refuses the rest too).
 const hasImage = (s) => s.status === 'done' && !!s.image_url;
 
+// The prompt a finished sample's image was made with; for the rest, the one it
+// will be drawn from.
+const promptOf = (s) => (s.status === 'done' && s.rendered_prompt) || s.image_prompt || '';
+
 // Generate Character sheet only: promoted samples already live on Training Data.
 const isOnGenerateSheet = (s) => !s.promoted_to_training;
 
@@ -1588,7 +1592,7 @@ const CastMemberPage = () => {
                     )}
                     <CardContent sx={{ py: 1 }}>
                       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 0.5 }}>
-                        <Tooltip title={s.image_prompt || ''}>
+                        <Tooltip title={promptOf(s)}>
                           <Typography variant="caption" noWrap>{s.angle || t('cast.generate.shot', { number: s.index + 1 })}</Typography>
                         </Tooltip>
                         <StatusChip status={s.status} />
@@ -1887,7 +1891,7 @@ const CastMemberPage = () => {
             </IconButton>
           </DialogContent>
           <DialogActions sx={{ justifyContent: 'space-between', bgcolor: 'grey.900' }}>
-            <Tooltip title={sheetSamples[lightboxIdx].image_prompt || ''}>
+            <Tooltip title={promptOf(sheetSamples[lightboxIdx])}>
               <Typography variant="caption" noWrap sx={{ color: "grey.400", px: 1, maxWidth: '70%' }}>
                 {lightboxIdx + 1}/{sheetSamples.length} · {sheetSamples[lightboxIdx].angle || t('cast.generate.shot', { number: lightboxIdx + 1 })}
                 {sampleTrainStatus(sheetSamples[lightboxIdx], subject)

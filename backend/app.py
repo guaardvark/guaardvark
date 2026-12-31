@@ -1452,6 +1452,8 @@ try:
                 ("subject_samples", "promoted_at", "ALTER TABLE subject_samples ADD COLUMN IF NOT EXISTS promoted_at TIMESTAMP"),
                 # Whether a sample's angle label was read from the image or is unverified.
                 ("subject_samples", "angle_state", "ALTER TABLE subject_samples ADD COLUMN IF NOT EXISTS angle_state VARCHAR(16)"),
+                # The prompt a finished sample's image was made with.
+                ("subject_samples", "rendered_prompt", "ALTER TABLE subject_samples ADD COLUMN IF NOT EXISTS rendered_prompt TEXT"),
                 ("production_shots", "scene_mood", "ALTER TABLE production_shots ADD COLUMN IF NOT EXISTS scene_mood VARCHAR(64)"),
                 ("production_shots", "character_name", "ALTER TABLE production_shots ADD COLUMN IF NOT EXISTS character_name VARCHAR(255)"),
                 # Storyboard curator advice per shot, and who ticked the approval.

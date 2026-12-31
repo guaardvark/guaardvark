@@ -323,6 +323,21 @@ def test_a_photo_scan_keeps_the_class_a_person_set(client, tmp_path):
     assert data["class_choice"] == {"value": "woman", "source": "photos"}
 
 
+def test_a_finished_sample_keeps_the_prompt_it_was_made_with(client):
+    from backend.models import db, Subject, SubjectSample
+    sid = client.post("/api/cast-library/subjects", json={
+        "kind": "character", "name": "Alex", "trigger_word": "alxtok"}).get_json()["id"]
+    db.session.get(Subject, sid).bible = "A woman with red hair."
+    for i, (status, made_with) in enumerate([("done", None), ("done", "typed for this one"), ("planned", None)]):
+        db.session.add(SubjectSample(subject_id=sid, index=i, angle="front", scene="reading", status=status,
+                                     image_prompt="alxtok red hair", rendered_prompt=made_with))
+    db.session.commit()
+    client.patch(f"/api/cast-library/subjects/{sid}", json={"bible": "A woman with honey-blonde hair."})
+    rows = client.get(f"/api/cast-library/subjects/{sid}/samples").get_json()["samples"]
+    assert all("honey-blonde" in r["image_prompt"] for r in rows)
+    assert [r["rendered_prompt"] for r in rows] == ["alxtok red hair", "typed for this one", None]
+
+
 # --- upload-refs ---------------------------------------------------------
 
 def _png_bytes() -> bytes:

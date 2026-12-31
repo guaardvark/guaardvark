@@ -338,6 +338,7 @@ def test_a_redraw_follows_the_switch(client, tmp_path, monkeypatch, pulid, score
 
     assert out.get("error") is None
     kwargs = render.call_args.kwargs
+    assert db.session.get(SubjectSample, row.id).rendered_prompt == kwargs["prompt"]
     if switch:
         assert kwargs["face_photo"] == photos[0]
         assert "A realistic photograph" in kwargs["prompt"]
