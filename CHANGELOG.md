@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Training libraries install again.** On a new install, Install in Settings > Training libraries always failed, because a package Guaardvark had since updated was too new for the pinned set. The set is now Unsloth 2026.12.19, TRL 1.20.0 and Datasets 5.2.0. If something on your computer cannot work with it, the button names it before anything downloads.
+- **Folders in the Home page's File Manager.** Folder and file icons are readable in the small card and can be dragged into the order you want, and a double-click opens the folder. Before, the second click could land on the Delete button that had just appeared under it.
 - **Crop on the Image Edit page.** Draw the area to keep, pick a shape such as 1:1, 4:5 or 16:9, or type an exact size in pixels. The crop is cut from the photo at its full size, needs no model, and is saved beside the original. Edit this result takes it straight into the next edit.
 - **Expand by percent.** Expand takes a percentage of the photo for each side, or for every side at once, as well as pixels. The new size and where the photo will sit show before anything runs. A size the editing model cannot fill is refused there with the reason, instead of coming back with its edges trimmed.
 - **Edited pictures show when outputs live in another folder.** With `GUAARDVARK_OUTPUT_DIR` set, pictures made in chat and on the Image Edit page were saved there but looked for in the default folder.

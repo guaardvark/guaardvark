@@ -37,7 +37,6 @@ import {
   Card,
   CardContent,
   CardActionArea,
-  Grid,
   ToggleButtonGroup,
   ToggleButton,
   Tooltip,
@@ -68,6 +67,7 @@ import {
   DataObject as JsonIcon,
 } from '@mui/icons-material';
 import FreeGrid from '../board/FreeGrid';
+import { ICON_COLS, ICON_ROWS, iconsPerRow, packIcons, savedAfterDrop } from './folderIcons';
 import { useMeasuredWidth } from '../board/useBoard';
 import axios from 'axios';
 import {
@@ -86,10 +86,11 @@ import { useUiTranslation, uiLocale } from '../../i18n';
 
 const FOLDER_LAYOUT_COLS = 48; // More columns for smoother positioning
 const FOLDER_ROW_HEIGHT = 30; // Row height in pixels
-const FOLDER_GRID_WIDTH = 4; // 4 cols × ~36px = ~145px width
-const FOLDER_GRID_HEIGHT = 4; // 4 rows × 30px = 120px height
+const FOLDER_GRID_WIDTH = ICON_COLS;
+const FOLDER_GRID_HEIGHT = ICON_ROWS;
 const FOLDER_LAYOUT_KEY = (path) => `folderLayout:${path || '/'}`;
 const FOLDER_COLORS_KEY = 'folderColors';
+const DOUBLE_CLICK_MS = 500;
 const FOLDER_STATE_ENDPOINT = '/api/state/folders';
 const FOLDER_COLOR_CHOICES = ['#1976d2', '#9c27b0', '#d32f2f', '#f57c00', '#388e3c', '#455a64', '#7b1fa2', '#5d4037'];
 
@@ -263,6 +264,8 @@ const FileManager = () => {
   const contentAreaRef = useRef(null);
   const itemRefs = useRef(new Map()); // Map of "type-id" -> DOM element ref
   const [folderGridRef, folderGridWidth] = useMeasuredWidth(1280);
+  // Counts drops among packed icons: a new key puts the grid back in order.
+  const [folderDrops, setFolderDrops] = useState(0);
   const lastSyncedFoldersRef = useRef(new Map()); // Track last synced folder IDs per path
 
   // Dialogs
@@ -621,6 +624,20 @@ const FileManager = () => {
       void saveFolderState(updated, folderColors);
     }
   }, [folderLayoutKey, currentFolderIds, items.folders, folderStateLoaded, generateDefaultFolderLayout, syncFolderLayout, folderColors, saveFolderState]);
+
+  // The selection bar opens at the bottom and pushes the list up under the
+  // pointer. In a small card it would take the second click of the double-click
+  // that opens a folder, so it waits until that click can no longer come.
+  const hasSelection = selectedItems.size > 0;
+  const [selectionBarShown, setSelectionBarShown] = useState(false);
+  useEffect(() => {
+    if (!hasSelection) {
+      setSelectionBarShown(false);
+      return undefined;
+    }
+    const timer = setTimeout(() => setSelectionBarShown(true), DOUBLE_CLICK_MS);
+    return () => clearTimeout(timer);
+  }, [hasSelection]);
 
   // Clear selection when path changes
   useEffect(() => {
@@ -1579,7 +1596,10 @@ const FileManager = () => {
 
   // Grid View
   const renderGridView = () => {
-    const folderLayout = folderLayouts[folderLayoutKey] || generateDefaultFolderLayout(items.folders);
+    const savedLayout = folderLayouts[folderLayoutKey] || generateDefaultFolderLayout(items.folders);
+    const perRow = iconsPerRow(folderGridWidth);
+    const folderLayout = perRow ? packIcons(savedLayout, perRow) : savedLayout;
+    const saveIcons = (next) => saveFolderLayouts({ ...folderLayouts, [folderLayoutKey]: next });
     const folderItems = items.folders.map(f => ({ ...f, itemType: 'folder' }));
     const fileItems = items.documents.map(d => ({ ...d, itemType: 'file' }));
 
@@ -1594,7 +1614,8 @@ const FileManager = () => {
           position: 'relative',
           minHeight: '400px',
           display: 'flex',
-          justifyContent: 'center',
+          flexDirection: 'column',
+          alignItems: 'center',
           cursor: 'default',
           '& .react-grid-layout': {
             position: 'relative',
@@ -1616,9 +1637,10 @@ const FileManager = () => {
           }}
         >
           <FreeGrid
+            key={`${perRow}-${folderDrops}`}
             gridRef={folderGridRef}
             layout={folderLayout}
-            cols={FOLDER_LAYOUT_COLS}
+            cols={perRow || FOLDER_LAYOUT_COLS}
             rowHeight={FOLDER_ROW_HEIGHT}
             width={folderGridWidth}
             margin={[8, 8]}
@@ -1626,11 +1648,13 @@ const FileManager = () => {
             draggable={!draggedItem && draggedItems.length === 0} // Disable layout dragging when dragging files/folders
             resizable={false}
             dragHandle=".folder-drag-handle"
-            dragCancel="button, input, textarea, select, option, .non-draggable"
-            onLayoutChange={(newLayout) => {
-              const key = FOLDER_LAYOUT_KEY(currentPath);
-              const updated = { ...folderLayouts, [key]: newLayout };
-              saveFolderLayouts(updated);
+            dragThreshold={5}
+            dragCancel="button:not(.folder-drag-handle), input, textarea, select, option, .non-draggable"
+            onLayoutChange={perRow ? undefined : saveIcons}
+            onDragStop={(_layout, before, after) => {
+              if (!perRow || (before.x === after.x && before.y === after.y)) return;
+              saveIcons(savedAfterDrop(savedLayout, after, perRow));
+              setFolderDrops((n) => n + 1);
             }}
             onContextMenu={(e) => {
               // Call with just event to let defaults apply
@@ -1712,7 +1736,7 @@ const FileManager = () => {
                           '&:active': { cursor: 'grabbing' },
                         }}
                       />
-                      <Typography variant="caption" noWrap sx={{ mt: 0.5, px: 0.5, fontSize: '0.75rem' }}>
+                      <Typography variant="caption" noWrap sx={{ display: 'block', mt: 0.5, px: 0.5, fontSize: '0.75rem' }}>
                         {item.name}
                       </Typography>
                     </CardContent>
@@ -1724,12 +1748,13 @@ const FileManager = () => {
           </FreeGrid>
         </Box>
 
-        <Grid
-          container
-          spacing={2}
-          sx={{ width: '100%', p: 2, pt: 3, cursor: 'default' }}
+        <Box
+          sx={{
+            width: '100%', pt: 3, cursor: 'default',
+            display: 'grid', gap: 1, gridTemplateColumns: 'repeat(auto-fill, minmax(100px, 1fr))',
+          }}
           onContextMenu={(e) => {
-            if (e.target === e.currentTarget || e.target.closest('.MuiGrid-root') === e.currentTarget) {
+            if (e.target === e.currentTarget) {
               // Call with just event to let defaults apply
               handleContextMenu(e);
             }
@@ -1739,7 +1764,7 @@ const FileManager = () => {
             const key = getItemKey(item, item.itemType);
             const isSelected = selectedItems.has(key);
             return (
-              <Grid key={key} size={{ xs: 6, sm: 4, md: 3, lg: 2 }}>
+              <Box key={key} sx={{ minWidth: 0 }}>
                 <Card
                   ref={(el) => {
                     if (el) itemRefs.current.set(key, el);
@@ -1750,7 +1775,7 @@ const FileManager = () => {
                   onDragStart={(e) => handleItemDragStart(e, item, item.itemType)}
                   onDragEnd={handleItemDragEnd}
                   sx={{
-                    height: '90px',
+                    minHeight: '90px',
                     cursor: 'grab',
                     border: isSelected ? '2px solid' : '1px solid',
                     borderColor: isSelected ? 'primary.main' : 'divider',
@@ -1791,10 +1816,10 @@ const FileManager = () => {
                   >
                     <CardContent sx={{ textAlign: 'center', position: 'relative', p: 0.5, '&:last-child': { pb: 0.5 } }}>
                       {getFileIcon(item.filename, isSelected, theme)}
-                      <Typography variant="caption" noWrap sx={{ mt: 0.5, fontSize: '0.75rem' }}>
+                      <Typography variant="caption" noWrap sx={{ display: 'block', mt: 0.5, fontSize: '0.75rem' }}>
                         {item.filename}
                       </Typography>
-                      <Typography variant="caption" sx={{ color: "text.secondary", fontSize: '0.65rem' }}>
+                      <Typography variant="caption" sx={{ display: 'block', color: "text.secondary", fontSize: '0.65rem' }}>
                         {formatBytes(item.size)}
                       </Typography>
                       {item.index_status && (
@@ -1812,17 +1837,17 @@ const FileManager = () => {
                     </CardContent>
                   </CardActionArea>
                 </Card>
-              </Grid>
+              </Box>
             );
           })}
           {folderItems.length === 0 && fileItems.length === 0 && (
-            <Grid size={12}>
+            <Box sx={{ gridColumn: '1 / -1' }}>
               <Typography variant="body2" align="center" sx={{ color: "text.secondary", py: 4 }}>
                 {t('files.manager.empty')}
               </Typography>
-            </Grid>
+            </Box>
           )}
-        </Grid>
+        </Box>
       </Box>
     );
   };
@@ -2225,7 +2250,7 @@ const FileManager = () => {
       </Paper>
 
       {/* Selection status bar */}
-      {selectedItems.size > 0 && (
+      {hasSelection && selectionBarShown && (
         <Paper
           sx={{
             p: 1,
