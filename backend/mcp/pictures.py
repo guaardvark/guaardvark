@@ -12,6 +12,7 @@ import base64
 import io
 import logging
 import os
+from pathlib import Path
 from typing import Iterable, List
 
 logger = logging.getLogger(__name__)
@@ -48,24 +49,27 @@ def encode_picture(path) -> str | None:
 
 def batch_pictures(batch_id: str, names: Iterable[str]) -> List[str]:
     """The first MAX_PICTURES of ``names`` (file names in the batch's images
-    folder) as base64 JPEGs. The folder is found the way the image route finds
-    it; a name that is not a direct child of it is skipped."""
+    folder) as base64 JPEGs; a name that is not a direct child of it is skipped.
+
+    The folder is looked up on disk. Asking the image generator for it would
+    build the whole image engine inside the MCP server process."""
     names = [os.path.basename(str(n)) for n in names if n][:MAX_PICTURES]
     if not names:
         return []
     try:
-        from backend.api.batch_image_generation_api import _contained_file, _resolve_batch_output_dir
-        from backend.services.batch_image_generator import get_batch_image_generator
-        output_dir = _resolve_batch_output_dir(get_batch_image_generator(), batch_id)
+        from backend.config import UPLOAD_DIR
+        from backend.services.output_registration import find_batch_dir
+        output_dir = find_batch_dir(Path(UPLOAD_DIR) / "Images", batch_id)
     except Exception as e:  # noqa: BLE001
         logger.warning("Could not find the folder of batch %s: %s", batch_id, e)
         return []
     if not output_dir:
         return []
+    images = (output_dir / "images").resolve()
     pictures = []
     for name in names:
-        path = _contained_file(output_dir / "images", name)
-        if path is None or not path.exists():
+        path = (images / name).resolve()
+        if path.parent != images or not path.is_file():
             continue
         data = encode_picture(path)
         if data:

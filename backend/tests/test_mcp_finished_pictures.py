@@ -3,7 +3,7 @@
 The longer side is at most 1024 px, never upscaled, as JPEG; at most the first
 four of a batch are attached and the rest stay links; generate_image with
 wait_for_result and get_generation_status once the batch is complete; the batch
-folder is found through ``_resolve_batch_output_dir``. The server setting
+folder is found on disk, without the image engine. The server setting
 ``show_pictures`` starts on and switches it off.
 """
 from __future__ import annotations
@@ -76,46 +76,42 @@ def test_an_unreadable_file_gives_nothing_instead_of_raising(tmp_path):
 
 
 # --------------------------------------------------------------------------
-# The batch folder, through _resolve_batch_output_dir
+# The batch folder, found on disk
 # --------------------------------------------------------------------------
 @pytest.fixture
 def batch_dir(tmp_path, monkeypatch):
-    import backend.api.batch_image_generation_api as api
-    import backend.services.batch_image_generator as gen
-    seen = {}
-
-    def _resolve(generator, batch_id):
-        seen["batch_id"] = batch_id
-        return tmp_path / batch_id
-
-    monkeypatch.setattr(api, "_resolve_batch_output_dir", _resolve)
-    monkeypatch.setattr(gen, "get_batch_image_generator", lambda: object())
-    return tmp_path, seen
+    import backend.config as config
+    monkeypatch.setattr(config, "UPLOAD_DIR", str(tmp_path))
+    root = tmp_path / "Images"
+    (root / "B1" / "images").mkdir(parents=True)
+    (root / "B1" / "batch_metadata.json").write_text("{}")
+    return root
 
 
 def test_only_the_first_four_of_a_batch_are_attached(batch_dir):
-    root, seen = batch_dir
     names = [f"img_{i}.png" for i in range(6)]
     for n in names:
-        _png(root / "B1" / "images" / n)
-    got = pictures.batch_pictures("B1", names)
-    assert len(got) == pictures.MAX_PICTURES == 4
-    assert seen["batch_id"] == "B1"
+        _png(batch_dir / "B1" / "images" / n)
+    assert len(pictures.batch_pictures("B1", names)) == pictures.MAX_PICTURES == 4
 
 
 def test_a_name_outside_the_images_folder_is_not_read(batch_dir):
-    root, _ = batch_dir
-    _png(root / "B1" / "secret.png")
-    _png(root / "B1" / "images" / "ok.png")
-    assert len(pictures.batch_pictures("B1", ["../secret.png", "ok.png"])) == 1
+    _png(batch_dir / "B1" / "secret.png")
+    _png(batch_dir / "B1" / "images" / "ok.png")
+    (batch_dir / "B1" / "images" / "link.png").symlink_to(batch_dir / "B1" / "secret.png")
+    assert len(pictures.batch_pictures("B1", ["../secret.png", "link.png", "ok.png"])) == 1
 
 
-def test_an_unknown_batch_attaches_nothing(monkeypatch):
-    import backend.api.batch_image_generation_api as api
-    import backend.services.batch_image_generator as gen
-    monkeypatch.setattr(api, "_resolve_batch_output_dir", lambda g, b: None)
-    monkeypatch.setattr(gen, "get_batch_image_generator", lambda: object())
+def test_an_unknown_batch_attaches_nothing(batch_dir):
     assert pictures.batch_pictures("nope", ["a.png"]) == []
+
+
+def test_the_image_engine_is_not_built_to_find_a_folder(batch_dir, monkeypatch):
+    import sys
+    _png(batch_dir / "B1" / "images" / "ok.png")
+    for name in ("backend.services.batch_image_generator", "backend.api.batch_image_generation_api"):
+        monkeypatch.setitem(sys.modules, name, None)  # importing either now raises
+    assert len(pictures.batch_pictures("B1", ["ok.png"])) == 1
 
 
 # --------------------------------------------------------------------------
@@ -220,7 +216,7 @@ def test_generate_image_waiting_returns_the_picture(monkeypatch):
 
     monkeypatch.setattr(GenerationStatusTool, "execute", _status)
     monkeypatch.setattr(ImageGeneratorTool, "POLL_INTERVAL_S", 0)
-    result = ImageGeneratorTool()._wait_http("B1", "a red lighthouse", {"steps": 4})
+    result = ImageGeneratorTool()._wait_http("B1", "a red bicycle", {"steps": 4})
     assert result.success
     assert result.metadata["image_base64"] == ["PIC0"]
     assert result.metadata["format"] == "jpeg"
