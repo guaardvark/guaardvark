@@ -283,9 +283,10 @@ class SceneContext:
             out.append(times)
         return out
 
-    def place(self, path: Path, *, drift: Optional[Tuple[float, float]] = None, video: bool = False) -> Layer:
+    def place(self, path: Path, *, drift: Optional[Tuple[float, float]] = None,
+              anchor: Tuple[float, float] = (0.5, 0.5), video: bool = False) -> Layer:
         """A file already on disk filling the frame for the whole shot."""
-        layer = Layer(str(path), 0.0, self.duration, "fade", 0.3, "none", z=self._z, drift=drift, video=video)
+        layer = Layer(str(path), 0.0, self.duration, "fade", 0.3, "none", anchor=anchor, z=self._z, drift=drift, video=video)
         self._z += 1
         self.scene.layers.append(layer)
         return layer

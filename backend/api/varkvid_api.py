@@ -187,7 +187,7 @@ def preview_route():
         return error_response("A shot is required.", 400, "NO_SHOT")
     shape = body.get("shape") if body.get("shape") in render.SHAPES else "wide"
     try:
-        image = render.preview(shot, body.get("look"), shape, int(body.get("index") or 0), int(body.get("count") or 1))
+        image = _service().preview(shot, body.get("look"), shape, int(body.get("index") or 0), int(body.get("count") or 1))
     except Overflow as e:
         return error_response(str(e), 422, "TOO_LONG")
     except (KeyError, TypeError, ValueError) as e:

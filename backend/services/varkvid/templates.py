@@ -545,11 +545,14 @@ def _lower_third(ctx: SceneContext, heading: str) -> None:
     f, look, u = ctx.frame, ctx.look, ctx.frame.u
     scrim = ctx.canvas()
     height = int(f.height * 0.5)
-    fade = Image.linear_gradient("L").resize((f.width, height))
-    shade = Image.new("RGBA", (f.width, height), (0, 0, 0, 0))
-    shade.putalpha(fade.point(lambda v: int(v * 0.8)))
-    y_top = int(f.bottom + 150 * u) - height if not f.portrait else int(f.height * 0.72) - height
-    scrim.paste(shade, (0, y_top), shade)
+    darkest = int(f.bottom + 150 * u) if not f.portrait else int(f.height * 0.72)
+    # Past its darkest row the shade holds to the foot of the frame, so it never ends in a line across the picture.
+    fade = Image.new("L", (f.width, height + f.height - darkest), 255)
+    fade.paste(Image.linear_gradient("L").resize((f.width, height)), (0, 0))
+    shade = Image.new("RGBA", fade.size, (0, 0, 0, 0))
+    # Eased at both ends: a straight ramp shows a line where it starts and stops on a white picture.
+    shade.putalpha(fade.point(lambda v: int(204 * (v / 255) ** 2 * (3 - 2 * v / 255))))
+    scrim.paste(shade, (0, darkest - height), shade)
     ctx.add(scrim, "scrim", 0.1, enter="fade", enter_s=0.5)
     block = _block(heading, look.heading, f.box_w * 0.86, f.box_h * 0.4, 112 * u, 54 * u, 4)
     y = f.bottom - block.height
@@ -563,7 +566,8 @@ def still(ctx: SceneContext, shot: Dict) -> None:
         photo = ImageOps.fit(Image.open(shot["image"]).convert("RGB"), (f.width, f.height), Image.LANCZOS)
         path = ctx.assets / f"s{ctx.scene.index:02d}_photo.jpg"
         photo.save(path, quality=93)
-        ctx.place(path, drift=(1.0, 1.07))
+        # The push in leaves the top edge where it is: heads stay whole, and what is lost lies under the heading's shade.
+        ctx.place(path, drift=(1.0, 1.07), anchor=(0.5, 0.0))
     _lower_third(ctx, shot["heading"])
 
 

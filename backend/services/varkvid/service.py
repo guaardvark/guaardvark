@@ -438,7 +438,7 @@ def poster(run_id: str, shape: str) -> Optional[Path]:
     try:
         planned = _with_media(json.loads((folder.parent / "plan.json").read_text(encoding="utf-8")))
         shots = planned["shots"]
-        path.write_bytes(render.preview(shots[0], planned.get("look"), shape, 0, len(shots)))
+        path.write_bytes(preview(shots[0], planned.get("look"), shape, 0, len(shots)))
     except Exception as e:  # noqa: BLE001 - a video with no poster still plays
         logger.info("VarkVid poster not drawn for %s: %s", run_id, e)
         return None
@@ -965,14 +965,24 @@ def add_media(name: str, saver) -> Dict:
     return {"id": media_id, "kind": MEDIA_KINDS[suffix], "url": f"/api/varkvid/media/{media_id}"}
 
 
+def _shot_with_media(shot: Dict) -> Dict:
+    """A picture or clip shot naming its stored file; a file path sent with the shot is never used."""
+    shot = {k: v for k, v in shot.items() if k not in ("image", "video")}
+    if shot["template"] in ("still", "clip"):
+        found = media_path(shot.get("media"))
+        if found:
+            shot["image" if shot["template"] == "still" else "video"] = str(found)
+    return shot
+
+
 def _with_media(planned: Dict) -> Dict:
     """The plan with each picture or clip id turned into its stored file, for the renderer."""
-    shots = []
-    for shot in planned["shots"]:
-        if shot["template"] in ("still", "clip"):
-            shot = {**shot, ("image" if shot["template"] == "still" else "video"): str(media_path(shot["media"]))}
-        shots.append(shot)
-    return {**planned, "shots": shots, "cast": _cast(planned)}
+    return {**planned, "shots": [_shot_with_media(shot) for shot in planned["shots"]], "cast": _cast(planned)}
+
+
+def preview(shot: Dict, look: Optional[str], shape: str, index: int, count: int) -> bytes:
+    """A still of one shot, with its own picture or its clip's first frame behind the words."""
+    return render.preview(_shot_with_media(shot), look, shape, index, count)
 
 
 def add_track(name: str, saver) -> Dict:

@@ -14,7 +14,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
-from PIL import Image
+from PIL import Image, ImageOps
 
 from backend.services.varkvid import captions, design, mlt, music, style, voice
 from backend.services.varkvid.scene import (
@@ -340,6 +340,22 @@ class _Preview(SceneContext):
         return Layer("", 0.0, 1.0)
 
 
+def _media_picture(shot: Dict, width: int, height: int) -> Optional[Image.Image]:
+    """The picture behind a photo or clip shot (a clip's first frame), filling the frame; None when there is none."""
+    if shot["template"] == "still" and shot.get("image"):
+        source = Image.open(shot["image"])
+    elif shot["template"] == "clip" and shot.get("video"):
+        grabbed = subprocess.run(["ffmpeg", "-v", "error", "-i", shot["video"], "-frames:v", "1", "-f", "image2pipe",
+                                  "-c:v", "png", "-"], capture_output=True, timeout=30,
+                                 env={**os.environ, "CUDA_VISIBLE_DEVICES": ""})
+        if grabbed.returncode != 0 or not grabbed.stdout:
+            return None
+        source = Image.open(io.BytesIO(grabbed.stdout))
+    else:
+        return None
+    return ImageOps.fit(source.convert("RGB"), (width, height), Image.LANCZOS)
+
+
 def preview(shot: Dict, look_id: Optional[str], shape: str, index: int, count: int) -> bytes:
     """A small still of a shot as it will look once everything has arrived, as JPEG."""
     full = SHAPES[shape]
@@ -350,6 +366,9 @@ def preview(shot: Dict, look_id: Optional[str], shape: str, index: int, count: i
     ctx = _Preview(scene, frame, look, Path("."), words, 0.4, 7.4, flood=flood)
     BUILDERS[shot["template"]](ctx, dict(shot))
     canvas = style.ground(look, frame.width, frame.height, index).convert("RGBA")
+    behind = _media_picture(shot, frame.width, frame.height)
+    if behind is not None:
+        canvas.paste(behind, (0, 0))
     for picture, box in ctx.pictures:
         if box:
             layer = Image.new("RGBA", canvas.size, (0, 0, 0, 0))

@@ -191,6 +191,55 @@ def test_a_preview_is_a_picture():
     assert image[:2] == b"\xff\xd8"
 
 
+@pytest.mark.parametrize("shape", ["wide", "tall"])
+def test_the_shade_behind_a_photo_heading_runs_to_the_foot_of_the_frame(shape):
+    from backend.services.varkvid import templates
+    frame = SHAPES[shape]
+    drawn = []
+
+    class Kept(SceneContext):
+        dry = True
+
+        def add(self, picture, name, start=0.0, **kwargs):
+            drawn.append((name, picture))
+            return Layer("", start, 1.0)
+
+    ctx = Kept(Scene(0, "still", 0.0, 8.0), frame, design.get_look("midnight"), Path("."), [], 0.4, 7.4)
+    templates.still(ctx, {"template": "still", "heading": "The part"})
+    shade = np.asarray(dict(drawn)["scrim"])[:, frame.width // 2, 3].astype(int)
+    assert shade[-1] == shade.max() > 150
+    assert (np.diff(shade) >= 0).all()
+    assert np.diff(shade).max() <= 4
+
+
+def test_the_push_in_on_a_photo_never_cuts_its_top_edge():
+    frame = SHAPES["wide"]
+    rect, _ = mlt.layer_rect(Layer("x", 0, 4, "fade", 0.3, "none", anchor=(0.5, 0.0), drift=(1.0, 1.07)), frame, 120)
+    tops = [float(key.split("=")[1].split()[1]) for key in rect.split(";")]
+    assert tops == [0.0] * len(tops)
+
+
+def test_a_photo_shot_previews_with_its_photo(tmp_path, monkeypatch):
+    import io
+
+    from PIL import Image
+
+    from backend.services.varkvid import service
+    monkeypatch.setattr(service, "data_root", lambda: tmp_path)
+    (tmp_path / "media").mkdir()
+    Image.new("RGB", (800, 450), (250, 10, 10)).save(tmp_path / "media" / "kept.png")
+    outside = tmp_path / "outside.png"
+    Image.new("RGB", (800, 450), (10, 250, 10)).save(outside)
+    shot = {"template": "still", "heading": "The part", "narration": "This is the part."}
+
+    def top(sent):
+        picture = Image.open(io.BytesIO(service.preview(sent, "midnight", "wide", 1, 3)))
+        return picture.getpixel((picture.width // 2, 20))
+
+    assert top({**shot, "media": "kept.png"})[0] > 200
+    assert top({**shot, "media": "gone.png", "image": str(outside)})[1] < 200
+
+
 def test_a_percent_inside_a_line_becomes_a_counting_figure():
     reply = _reply({"kind": "statement", "show": "Sales rose 40 percent", "say": "Sales went up by 40 percent this year."})
     result = plan.normalise(reply, BRIEF, seconds=30)
