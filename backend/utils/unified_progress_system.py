@@ -109,6 +109,24 @@ def _idle_limit_s(process_type: ProcessType) -> float:
     return _IDLE_LIMIT_S.get(process_type, 2400.0)
 
 
+# How much longer than the job's own process the progress-file check waits, so
+# that process, when it still runs, ends the job first and says why.
+_FILE_CHECK_GRACE_S = 300.0
+
+
+def file_idle_limit_s(metadata: Dict[str, Any]) -> float:
+    """Seconds without an update before the check over the progress files
+    (backend/app.py) takes a job as lost: the limit the job's own timer has,
+    and QUEUED_CEILING_S while it waits in a worker queue, plus the grace."""
+    if metadata.get("queued"):
+        return QUEUED_CEILING_S + _FILE_CHECK_GRACE_S
+    try:
+        process_type = ProcessType(metadata.get("process_type"))
+    except ValueError:
+        process_type = ProcessType.UNKNOWN
+    return _idle_limit_s(process_type) + _FILE_CHECK_GRACE_S
+
+
 class ProgressEvent:
     """Represents a progress event"""
     def __init__(
@@ -501,11 +519,15 @@ class UnifiedProgressSystem:
         waits; the first update from the worker (or from this process) ends
         the wait and the usual timeout applies from there. A job still waiting
         after QUEUED_CEILING_S is marked as an error, so a task the broker
-        lost does not stay open for ever.
+        lost does not stay open for ever. The job's file says so too, for the
+        check that reads it (file_idle_limit_s), also after a restart.
         """
         with self._lock:
-            if process_id in self._active_processes:
-                self._queued_since[process_id] = time.monotonic()
+            event = self._active_processes.get(process_id)
+            if event is None:
+                return
+            self._queued_since[process_id] = time.monotonic()
+        self._mark_file_queued(process_id, event)
 
     def on_cancel(self, process_id: str, callback: Callable[[], None]) -> None:
         """Call `callback` once if `process_id` is cancelled before it is cleaned up."""
@@ -808,6 +830,19 @@ class UnifiedProgressSystem:
             logger.error(f"Failed to load process {process_id} from file: {e}")
             return False
     
+    def _mark_file_queued(self, process_id: str, event: ProgressEvent) -> None:
+        """Note in the job's file that it waits in a queue; its next update ends
+        that. A file a worker has already written since ``event`` is left alone."""
+        if not (self._file_based_enabled and self._output_dir):
+            return
+        try:
+            metadata_file = contained(Path(str(self._output_dir)) / ".progress_jobs", process_id, "metadata.json")
+            metadata = json.loads(metadata_file.read_text(encoding="utf-8"))
+            if metadata.get("last_update_utc") == event.timestamp.isoformat():
+                _atomic_write_json(metadata_file, {**metadata, "queued": True})
+        except Exception as e:
+            logger.warning(f"Could not note {process_id} as queued in its file: {e}")
+
     def _update_file_tracking(self, process_id: str, event: ProgressEvent):
         """Update file-based tracking for a process"""
         if not self._output_dir:
@@ -829,6 +864,7 @@ class UnifiedProgressSystem:
                 "last_update_utc": event.timestamp.isoformat(),
                 "additional_data": event.additional_data
             })
+            metadata.pop("queued", None)
             _atomic_write_json(metadata_file, metadata)
                     
         except Exception as e:

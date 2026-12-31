@@ -552,11 +552,12 @@ def _initialize_app_components(app):
         def poll_celery_progress():
             from datetime import timezone as _tz
 
+            from backend.utils.unified_progress_system import file_idle_limit_s
+
             last_modified_times = {}
             terminal_files = set()  # file_keys we've already classified terminal/reaped
             poll_count = 0
             TERMINAL_STATUSES = {'complete', 'error', 'cancelled', 'end'}
-            STALE_THRESHOLD = 2700  # 45 minutes - indexing can take 15-25 min per doc
             REDIS_LOSS_STALE = 300    # 5 min aggressive when Redis relay is down (loss detection)
             VIDEO_RENDER_STALE_HIGH = 3600  # 60 min at >=95% (long encode still OK)
             VIDEO_RENDER_STALE_MID = 7200   # 120 min mid-render (maxed Wan denoising)
@@ -611,9 +612,10 @@ def _initialize_app_components(app):
                     if progress >= 95:
                         return float(VIDEO_RENDER_STALE_HIGH)
                     return float(VIDEO_RENDER_STALE_MID)
-                if not redis_healthy:
+                # A job no worker has reached cannot report, Redis or not.
+                if not redis_healthy and not metadata.get("queued"):
                     return float(REDIS_LOSS_STALE)
-                return float(STALE_THRESHOLD)
+                return file_idle_limit_s(metadata)
 
             def _stale_error_message(metadata: dict, comfyui_down: bool) -> str:
                 if metadata.get("process_type") == "video_render":
@@ -622,6 +624,8 @@ def _initialize_app_components(app):
                     if int(metadata.get("progress") or 0) >= 95:
                         return "Video encode stalled — ComfyUI did not complete"
                     return "Video generation stalled — worker likely crashed"
+                if metadata.get("queued"):
+                    return "Never started: it waited in the queue too long"
                 return "Timed out — worker likely crashed"
 
             def _cleanup_orphaned_video_job(metadata: dict) -> None:
@@ -668,7 +672,7 @@ def _initialize_app_components(app):
                 # An indexing job past the full timeout leaves its document at
                 # INDEXING, where no catch-up looks; return it to the queue. Not
                 # on the shorter Redis-outage bound, where the task may be alive.
-                if metadata.get("process_type") == "indexing" and threshold >= float(STALE_THRESHOLD):
+                if metadata.get("process_type") == "indexing" and threshold > REDIS_LOSS_STALE:
                     try:
                         with app.app_context():
                             from backend.tasks.index_resume_tasks import release_reaped_indexing_job
@@ -711,7 +715,7 @@ def _initialize_app_components(app):
             # fixed 1s sleep was a per-second stat storm for nothing. So we poll
             # fast (ACTIVE_INTERVAL) only while there is at least one live
             # (non-terminal) job, and back off to IDLE_INTERVAL otherwise. The
-            # idle interval still comfortably beats the 45-min stale threshold,
+            # idle interval still comfortably beats the shortest stale threshold,
             # and the Redis pub/sub relay (below) already delivers live progress
             # promptly, so backing off here costs no responsiveness.
             ACTIVE_INTERVAL = 1     # seconds, while jobs are in flight
@@ -801,7 +805,7 @@ def _initialize_app_components(app):
                     # Adaptive cadence: only stat every second while work is in
                     # flight; otherwise back off so an idle box stays quiet. The
                     # stale reaper still runs every IDLE_INTERVAL, well under the
-                    # 45-min threshold.
+                    # shortest threshold.
                     time.sleep(ACTIVE_INTERVAL if active_jobs > 0 else IDLE_INTERVAL)
                 except Exception as e:
                     app.logger.error(f"Error in Celery progress polling: {e}")

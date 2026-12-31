@@ -13,7 +13,7 @@ from backend.utils.path_guard import PathEscapesRoot, contained, contained_path
 
 try:
     from backend.models import Task, db, TrainingJob
-    from backend.utils.unified_progress_system import get_unified_progress, ProcessType
+    from backend.utils.unified_progress_system import file_idle_limit_s, get_unified_progress, ProcessType
     from backend.celery_app import celery
 except Exception:
     db = Task = TrainingJob = None
@@ -150,7 +150,9 @@ def detect_stuck_jobs(jobs: List[Dict[str, Any]], active_celery_tasks: Dict[str,
                 if last_update.tzinfo is None:
                     last_update = last_update.replace(tzinfo=timezone.utc)
                 time_diff = current_time - last_update
-                is_stale = time_diff > timedelta(hours=1)  # Consider stale after 1 hour
+                # Stale after 1 hour, or once its wait in a worker queue is over.
+                limit_s = file_idle_limit_s(job) if job.get('queued') else 3600
+                is_stale = time_diff > timedelta(seconds=limit_s)
             except ValueError:
                 is_stale = True  # Invalid timestamp = stale
         else:
