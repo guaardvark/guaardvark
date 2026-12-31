@@ -65,6 +65,7 @@
     "textEncoder": "Text encoder",
     "shippedEncoder": "Shipped with the model",
     "encodersHint": "Text encoders you added in Manage models. The shipped one runs unless you pick another.",
+    "noCard": "No graphics card was found, so video cannot be made on this PC. Installing a model will not change that. If the PC has an NVIDIA card, install its current driver and restart Guaardvark.",
     "noModel": "No video model is installed yet — open Manage models first.",
     "steps": "Steps",
     "stepsFixed": "set by the speed profile, {{profile}}; these chips do not change it",

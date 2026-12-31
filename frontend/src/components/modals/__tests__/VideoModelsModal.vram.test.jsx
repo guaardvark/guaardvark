@@ -76,4 +76,25 @@ describe("VideoModelsModal VRAM chip", () => {
     );
     expect(screen.queryByText(/needs a bigger graphics card/)).not.toBeInTheDocument();
   });
+
+  it("says there is no graphics card before anything is downloaded", async () => {
+    const none = {
+      total_vram_mb: 0, no_gpu: true,
+      models: [row({ id: "wan22-5b", name: "Wan 5B", vram_mb: 11000, min_vram_gb: 6, install_size_gb: 17.29, below_card_floor: true })],
+    };
+    axios.get.mockImplementation((url) => Promise.resolve({
+      data: url.endsWith("/download-status")
+        ? { success: true, data: { is_downloading: false, status: "idle" } }
+        : { success: true, data: none },
+    }));
+    render(<VideoModelsModal open onClose={() => {}} showMessage={() => {}} />);
+    expect(await screen.findByText(/No graphics card was found, and every video model needs one/)).toBeInTheDocument();
+    expect(screen.queryByText(/No video model is installed yet/)).not.toBeInTheDocument();
+    expect(screen.getByText("Needs a graphics card; none was found")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /Install/ }));
+    expect(await screen.findByText("Wan 5B needs a graphics card")).toBeInTheDocument();
+    expect(screen.getByText(/17.29 GB download/)).toBeInTheDocument();
+    expect(axios.post).not.toHaveBeenCalled();
+  });
 });

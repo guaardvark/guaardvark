@@ -272,8 +272,9 @@ const ModelLibraryDialog = ({ open, kind: openKind = "all", onClose, showMessage
     }
   };
   const cardGb = Math.round((data?.machine.vram_mb || 0) / 1024);
+  const noGpu = Boolean(data?.machine.no_gpu);
   const requestInstall = (model) => {
-    if (model.below_card_floor && cardGb > 0) setCardWarn(model);
+    if (model.below_card_floor && (cardGb > 0 || noGpu)) setCardWarn(model);
     else if (model.fits_ram === false) setRamWarn(model);
     else install(model);
   };
@@ -474,8 +475,8 @@ const ModelLibraryDialog = ({ open, kind: openKind = "all", onClose, showMessage
       <ConfirmActionDialog
         open={Boolean(cardWarn)}
         reversible
-        title={t("models.videoModels.belowCardTitle", { name: cardWarn?.name || "" })}
-        description={t("models.videoModels.belowCardDescription", {
+        title={t(noGpu ? "models.shared.noCardTitle" : "models.videoModels.belowCardTitle", { name: cardWarn?.name || "" })}
+        description={t(noGpu ? "models.shared.noCardDescription" : "models.videoModels.belowCardDescription", {
           need: cardWarn?.min_vram_gb || 0,
           have: cardGb,
           size: Number(((cardWarn?.download_bytes || 0) / 1e9).toFixed(1)),
@@ -492,9 +493,14 @@ const ModelLibraryDialog = ({ open, kind: openKind = "all", onClose, showMessage
         open={Boolean(ramWarn)}
         reversible
         title={t("models.imageModels.ramWarnTitle", { name: ramWarn?.name || "" })}
-        description={data?.machine.wsl ? t("models.imageModels.ramWarnWsl") : t("models.imageModels.ramWarnDescription")}
+        description={ramWarn?.wsl_memory_gb
+          ? t("models.imageModels.ramWarnWslSize", { size: ramWarn.wsl_memory_gb })
+          : data?.machine.wsl ? t("models.imageModels.ramWarnWsl") : t("models.imageModels.ramWarnDescription")}
         facts={[
           { label: t("models.imageModels.ramWarnNeeds"), value: `${ramWarn?.ram_gb || "?"} GB` },
+          ...(data?.machine.app_ram_gb && ramWarn?.kind === "image"
+            ? [{ label: t("models.imageModels.ramWarnApp"), value: `${data.machine.app_ram_gb} GB` }]
+            : []),
           ...(data?.machine.ram_gb
             ? [{ label: t("models.imageModels.ramWarnHas"), value: `${data.machine.ram_gb} GB` }]
             : []),

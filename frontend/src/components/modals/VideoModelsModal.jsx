@@ -89,6 +89,8 @@ const VideoModelsModal = ({ open, onClose, showMessage, highlightModelId }) => {
   // This machine's card total (MB, 0 when unread) and the model whose Install
   // was clicked although the card is under its floor.
   const [totalVramMb, setTotalVramMb] = useState(0);
+  // True when the machine has no graphics card at all (not one that was unread).
+  const [noGpu, setNoGpu] = useState(false);
   const [totalRamGb, setTotalRamGb] = useState(0);
   const [belowCardTarget, setBelowCardTarget] = useState(null);
 
@@ -108,6 +110,7 @@ const VideoModelsModal = ({ open, onClose, showMessage, highlightModelId }) => {
       if (res.data.success) {
         setModels(res.data.data.models);
         setTotalVramMb(res.data.data.total_vram_mb || 0);
+        setNoGpu(Boolean(res.data.data.no_gpu));
         setTotalRamGb(res.data.data.total_ram_gb || 0);
       } else {
         setError(translate("models.videoModels.failedToLoad"));
@@ -201,8 +204,8 @@ const VideoModelsModal = ({ open, onClose, showMessage, highlightModelId }) => {
     }
   };
 
-  // A card under the model's floor gets a warning first; the download still
-  // goes ahead if the user confirms (they may be moving to a bigger card).
+  // No card, or one under the model's floor, gets a warning first; the download
+  // still goes ahead if the user confirms (they may be moving to a bigger card).
   const requestInstall = (model) => {
     if (model.below_card_floor) {
       setBelowCardTarget(model);
@@ -212,6 +215,7 @@ const VideoModelsModal = ({ open, onClose, showMessage, highlightModelId }) => {
   };
 
   const cardGb = totalVramMb > 0 ? Math.round(totalVramMb / 1024) : 0;
+  const cardNote = noGpu ? t("models.shared.noCardRow") : cardGb ? t("models.videoModels.belowCard", { gb: cardGb }) : "";
 
   const isDownloading = downloadStatus.is_downloading;
   const currentModel = downloadStatus.current_model;
@@ -278,7 +282,7 @@ const VideoModelsModal = ({ open, onClose, showMessage, highlightModelId }) => {
                   <Chip
                     icon={<MemoryIcon />}
                     label={t("models.videoModels.vramFloor", { gb: floorGb })}
-                    title={model.below_card_floor && cardGb ? t("models.videoModels.belowCard", { gb: cardGb }) : undefined}
+                    title={(model.below_card_floor && cardNote) || undefined}
                     size="small"
                     variant="outlined"
                     color={model.below_card_floor ? "warning" : "default"}
@@ -421,9 +425,9 @@ const VideoModelsModal = ({ open, onClose, showMessage, highlightModelId }) => {
                   {model.install_size_gb ? t("models.videoModels.installWithSize", { size: model.install_size_gb }) : t("dialogs.shared.install")}
                 </Button>
               )}
-              {model.below_card_floor && cardGb > 0 && !isCommercialBlocked(model) && (
-                <Typography variant="caption" noWrap sx={{ color: "warning.main" }}>
-                  {t("models.videoModels.belowCard", { gb: cardGb })}
+              {model.below_card_floor && cardNote && !isCommercialBlocked(model) && (
+                <Typography variant="caption" noWrap={!noGpu} sx={{ color: "warning.main" }}>
+                  {cardNote}
                 </Typography>
               )}
               {model.user && (
@@ -494,7 +498,14 @@ const VideoModelsModal = ({ open, onClose, showMessage, highlightModelId }) => {
         {/* First-run discoverability (issue #36): if nothing is installed yet,
             say so up front — video generation can't run without a model, and
             there's no auto-download. */}
-        {!loading && models.length > 0 && !models.some((m) => m.is_ready ?? m.is_downloaded) && (
+        {!loading && noGpu && (
+          <Box sx={{ mb: 2, p: 1.5, border: 1, borderColor: "warning.main", borderRadius: 1 }}>
+            <Typography variant="body2" sx={{ color: "warning.main" }}>
+              {t("models.videoModels.noCard")}
+            </Typography>
+          </Box>
+        )}
+        {!loading && !noGpu && models.length > 0 && !models.some((m) => m.is_ready ?? m.is_downloaded) && (
           <Box sx={{ mb: 2, p: 1.5, border: 1, borderColor: "warning.main", borderRadius: 1 }}>
             <Typography variant="body2" sx={{ color: "warning.main" }}>
               {t("models.videoModels.noneInstalled")}
@@ -557,8 +568,8 @@ const VideoModelsModal = ({ open, onClose, showMessage, highlightModelId }) => {
       <ConfirmActionDialog
         open={Boolean(belowCardTarget)}
         reversible
-        title={t("models.videoModels.belowCardTitle", { name: belowCardTarget?.name || t("models.videoModels.thisModel") })}
-        description={t("models.videoModels.belowCardDescription", {
+        title={t(noGpu ? "models.shared.noCardTitle" : "models.videoModels.belowCardTitle", { name: belowCardTarget?.name || t("models.videoModels.thisModel") })}
+        description={t(noGpu ? "models.shared.noCardDescription" : "models.videoModels.belowCardDescription", {
           need: belowCardTarget?.min_vram_gb || 0,
           have: cardGb,
           size: belowCardTarget?.install_size_gb || belowCardTarget?.size_gb || 0,

@@ -53,7 +53,10 @@
     "noModel": "No image model is installed yet. Install {{model}} for Auto to use.",
     "startOff": "Start is off: {{model}} is not installed.",
     "startOffCast": "Start is off: {{model}}, which this character renders on, is not installed.",
-    "noModelShort": "No image model is installed yet."
+    "noModelShort": "No image model is installed yet.",
+    "noneFitsWsl": "No image model can run yet: Ubuntu has too little RAM. {{model}} needs the least. Write memory={{memory}}GB under [wsl2] in %UserProfile%\\.wslconfig, run wsl --shutdown in PowerShell and start Guaardvark again, then install it. The PC needs more than {{memory}} GB in all.",
+    "noneFits": "No image model can run with this PC's RAM. {{model}} needs the least: {{ram}} GB free beside what Guaardvark uses.",
+    "noneFitsShort": "No image model can run with the RAM here yet; Settings says what to change."
   },
   "dimensions": {
     "square": "Square ({{width}}x{{height}})",

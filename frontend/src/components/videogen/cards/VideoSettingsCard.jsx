@@ -125,6 +125,7 @@ function VideoSettingsCard({
   advancedParams,
   allowedAspectRatios,
   anyModelReady,
+  noGpu,
   applicableAdapters,
   applicableEncoders,
   keyframeImageLoras,
@@ -572,7 +573,8 @@ function VideoSettingsCard({
         )}
         <CommercialBlockNote row={meta} sx={{ mt: -0.5 }} />
         <CommercialBlockChip row={meta} sx={{ alignSelf: "flex-start" }} />
-        {anyModelReady === false && <Hint sx={{ color: "warning.main" }}>{t("videoGenerator.clip.noModel")}</Hint>}
+        {noGpu && <Hint sx={{ color: "warning.main" }}>{t("videoGenerator.clip.noCard")}</Hint>}
+        {!noGpu && anyModelReady === false && <Hint sx={{ color: "warning.main" }}>{t("videoGenerator.clip.noModel")}</Hint>}
         <VideoAdapterChips
           adapters={applicableAdapters}
           selected={advancedParams.adapters || []}

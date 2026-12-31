@@ -1,5 +1,8 @@
 {
   "shared": {
+    "noCardTitle": "{{name}} needs a graphics card",
+    "noCardDescription": "No graphics card was found on this PC, so this model will not run here. If the PC has an NVIDIA card, install its current driver and restart Guaardvark first. Install the model anyway ({{size}} GB download) if you plan to add a card.",
+    "noCardRow": "Needs a graphics card; none was found",
     "filesIncomplete_one": "{{count}} file on disk is incomplete; Install downloads it again",
     "filesIncomplete_other": "{{count}} files on disk are incomplete; Install downloads them again",
     "installed": "Installed",
@@ -144,6 +147,8 @@
     "ramWarnTitle": "{{name}} needs more RAM than this system has",
     "ramWarnDescription": "Image Gen refuses a render whose RAM need plus the safety floor is more than all the RAM this system has, so this model will not run here until the machine has more RAM. You can still download it.",
     "ramWarnWsl": "Under WSL the RAM that counts is what Ubuntu sees, and WSL gives Ubuntu half of the PC's RAM unless memory= is set. To give it more, add memory=<size>GB under [wsl2] in %UserProfile%\\.wslconfig, run wsl --shutdown in PowerShell, then start Guaardvark again. You can still download the model now.",
+    "ramWarnWslSize": "Under WSL the RAM that counts is what Ubuntu sees, and WSL gives Ubuntu half of the PC's RAM unless memory= is set. To run this model, write memory={{size}}GB under [wsl2] in %UserProfile%\\.wslconfig, run wsl --shutdown in PowerShell, then start Guaardvark again. The PC needs more than {{size}} GB in all. You can still download the model now.",
+    "ramWarnApp": "Guaardvark itself uses about",
     "ramWarnNeeds": "Needs",
     "ramWarnNeedsValue": "{{need}} of RAM plus a {{floor}} floor",
     "ramWarnHas": "This system has",
@@ -209,6 +214,7 @@
     "filesMissing_one": "{{count}} file missing",
     "filesMissing_other": "{{count}} files missing",
     "title": "Manage Video Models",
+    "noCard": "No graphics card was found, and every video model needs one, so installing a model will not make video on this PC. If the PC has an NVIDIA card, install its current driver and restart Guaardvark.",
     "noneInstalled": "No video model is installed yet. Install one below to enable video generation — each model shows its download size and the smallest graphics card (VRAM) it runs on, so you can pick what fits your machine.",
     "generation": "Video generation",
     "postProcessing": "Post-processing & dependencies",

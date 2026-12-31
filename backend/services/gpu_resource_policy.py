@@ -844,9 +844,18 @@ def _load_admit_or_busy(slot: str, *, ram_gb: float = 2.0):
         get_load_gate().admit(weight, timeout=0.0)
         return weight
     except LoadGateTimeout as e:
-        from backend.services.job_operation_gate import GpuBusyError
-        from backend.services.job_operation_gate import SystemLoadBusyError
-        raise SystemLoadBusyError(str(e).removeprefix("GlobalLoadGate blocked: "))
+        from backend.services.job_operation_gate import (
+            _RAM_SHORT_PREFIX, SystemLoadBusyError, SystemRamCapacityError,
+        )
+        detail = str(e).removeprefix("GlobalLoadGate blocked: ")
+        if detail.startswith(_RAM_SHORT_PREFIX):
+            # Short of RAM with the chat models unloaded, on a machine where
+            # Guaardvark itself takes what is missing: every retry ends here too.
+            from backend.services.system_load_gate import ram_refusal_beside_app
+            lasting = ram_refusal_beside_app(ram_gb)
+            if lasting:
+                raise SystemRamCapacityError(lasting)
+        raise SystemLoadBusyError(detail)
     except Exception as e:  # noqa: BLE001 - probe unavailable -> fail open, never block gen
         log.warning("GlobalLoadGate admit unavailable (%s); proceeding", e)
         return None

@@ -97,6 +97,7 @@ def bridge(monkeypatch):
     monkeypatch.setattr(plugin_bridge, "ensure_plugins_for_stage", ensure)
     monkeypatch.setattr(vmr, "_comfyui_reachable", lambda: state["up"])
     monkeypatch.setattr(vmr, "is_model_installed", lambda _m: True)
+    monkeypatch.setattr(vmr, "_no_gpu_hardware", lambda: False)
     return plugin_bridge, calls, state
 
 
@@ -105,6 +106,14 @@ def test_prepare_starts_comfyui_and_passes(bridge):
     ok, err = vmr.prepare_video_model("wan22-14b")
     assert ok is True and err == ""
     assert calls == [("video", "generating")]
+
+
+def test_prepare_says_there_is_no_card_before_asking_for_an_install(bridge, monkeypatch):
+    monkeypatch.setattr(vmr, "is_model_installed", lambda _m: False)
+    monkeypatch.setattr(vmr, "_no_gpu_hardware", lambda: True)
+    ready, err = vmr.prepare_video_model("wan22-5b")
+    assert not ready and str(err) == vmr.NO_VIDEO_GPU_MESSAGE
+    assert "not installed" not in err
 
 
 def test_prepare_does_nothing_when_ready(bridge):

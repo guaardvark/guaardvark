@@ -490,6 +490,11 @@ export function imageModelOption(m) {
     recommended: !!m.recommended,
     name: m.name || m.label || m.id,
     sizeGb: m.size_gb || 0,
+    // False when this machine's RAM cannot take a render on it; under WSL,
+    // wslMemoryGb is the memory= it would start under.
+    fitsRam: m.fits_ram !== false,
+    ramGb: m.ram_gb || 0,
+    wslMemoryGb: m.wsl_memory_gb || 0,
     promptStyle: m.prompt_style || null,
   };
 }
@@ -501,8 +506,8 @@ export function imageModelOption(m) {
  * refused. Auto chooses among installed models, so it never blocks; when no
  * listed model is installed it names the recommended one so the page can
  * offer Install (a ComfyUI route may still render without it). The list API
- * moves `recommended` to a model whose RAM need this machine can hold when the
- * catalog's choice can't be admitted here.
+ * moves `recommended` to a model that can run here when the catalog's choice
+ * can't, and to the one that needs the least RAM when none can (`fitsRam` false).
  */
 export function modelInstallNeed(options, value) {
   if (!value || value === 'auto') {

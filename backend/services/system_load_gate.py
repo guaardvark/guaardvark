@@ -45,6 +45,7 @@ block — degrade gracefully rather than refuse all work on a CPU-only host.
 from __future__ import annotations
 
 import logging
+import math
 import os
 import subprocess
 import threading
@@ -218,9 +219,71 @@ WSL_MEMORY_HINT = (
 )
 
 
-def ram_advice(total_gb: Optional[float] = None) -> str:
-    """What to do about a job this system has too little RAM for."""
+# What Guaardvark and the system under it hold with no model loaded, in GB. A job
+# has all the RAM the system sees, less this. Measured 2026-12-30 on 3.12.2, chat
+# models unloaded: 2.35 GB on Windows 11 with WSL (7.75 GB seen, 5.4 free when a
+# picture was refused, 26 minutes and two chats after the start); 1.6 GB in a Linux
+# container without a desktop, six minutes after the start. The higher figure,
+# because it is the one that grows; ram_fits_beside_app lets RAM that is free
+# right now overrule it.
+APP_RAM_GB = 2.3
+
+# What of ``memory=`` in .wslconfig Ubuntu gets to see: 7.75 GB of 8 (WSL 3.0.5,
+# kernel 6.18, 2026-12-30).
+WSL_SEEN_SHARE = 0.965
+
+
+def available_ram_gb() -> Optional[float]:
+    """RAM free for a new job right now, in GB, or None when psutil cannot say."""
+    try:
+        return psutil.virtual_memory().available / (1024 ** 3)
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def ram_fits_beside_app(ram_gb: Optional[float], total_gb: Optional[float] = None,
+                        available_gb: Optional[float] = None) -> Optional[bool]:
+    """Whether a job needing ``ram_gb`` can start here while Guaardvark runs: its
+    need, the hard floor and Guaardvark's own RAM within all the system sees.
+
+    What the model cards, the first-install suggestion and Auto's choice ask.
+    ram_fits_machine leaves the app out, so on 7.75 GB it passed a 6 GB model
+    that admission, which reads the RAM left, then refused every time. True as
+    well when ``available_gb`` (the RAM free now) already takes the job, so a
+    machine leaner than the measured ones keeps what it can start."""
+    fits = ram_fits_machine(ram_gb, total_gb)
+    if fits is not True:
+        return fits
+    if total_gb is None:
+        total_gb = total_ram_gb()
+    need = float(ram_gb) + effective_ram_hard_min_gb(total_gb)
+    if available_gb is not None and need <= available_gb:
+        return True
+    return need + APP_RAM_GB <= total_gb
+
+
+def wsl_memory_for_gb(ram_gb: float) -> int:
+    """The smallest whole ``memory=`` (GB) under which a job needing ``ram_gb``
+    starts beside Guaardvark."""
+    size = math.ceil(float(ram_gb) + APP_RAM_GB)
+    while ram_fits_beside_app(ram_gb, size * WSL_SEEN_SHARE) is not True:
+        size += 1
+    return size
+
+
+def ram_advice(total_gb: Optional[float] = None, ram_gb: Optional[float] = None) -> str:
+    """What to do about a job this system has too little RAM for. With the job's
+    ``ram_gb``, the advice under WSL names the size to set."""
     if running_under_wsl():
+        if ram_gb is not None:
+            if total_gb is None:
+                total_gb = total_ram_gb()
+            seen = f"Ubuntu sees {total_gb:.1f} GB of this PC's RAM. " if total_gb else ""
+            return (
+                f"pick a lighter model, or give Ubuntu more RAM. {seen}Write memory={wsl_memory_for_gb(ram_gb)}GB under [wsl2] in "
+                "%UserProfile%\\.wslconfig, run wsl --shutdown in PowerShell and start Guaardvark "
+                "again"
+            )
         if total_gb is None:
             total_gb = total_ram_gb()
         seen = f"Ubuntu sees {total_gb:.1f} GB. " if total_gb else ""
@@ -232,9 +295,9 @@ def ram_fits_machine(ram_gb: Optional[float], total_gb: Optional[float] = None) 
     """Whether a job needing ``ram_gb`` can ever be admitted on this machine:
     its need plus the hard floor within all the RAM the system sees.
 
-    The one answer the admission refusal, the image model cards, the
-    first-install suggestion and Auto's choice share. None when either number
-    is unknown, which callers treat as fitting (never refuse on a guess)."""
+    What a job is refused on before the GPU is claimed. A model is offered on
+    ram_fits_beside_app, which also counts Guaardvark itself. None when either
+    number is unknown, which callers treat as fitting (never refuse on a guess)."""
     if ram_gb is None:
         return None
     if total_gb is None:
@@ -255,8 +318,27 @@ def ram_capacity_refusal(ram_gb: Optional[float], total_gb: Optional[float] = No
     return (
         f"this job needs {float(ram_gb):.1f} GB of system RAM (not VRAM) plus a "
         f"{floor:.1f} GB floor, and this system has {total_gb:.1f} GB in all, so "
-        f"waiting will not help; {ram_advice(total_gb)}"
+        f"waiting will not help; {ram_advice(total_gb, ram_gb)}"
     )
+
+
+
+def ram_refusal_beside_app(ram_gb: float) -> Optional[str]:
+    """Why a job that was just refused for RAM will be refused again, or None when
+    waiting may help. Asked after admission has read the RAM that is really free
+    (chat models already unloaded), never instead of it."""
+    total_gb = total_ram_gb()
+    if ram_fits_beside_app(ram_gb, total_gb) is not False:
+        return None
+    floor = effective_ram_hard_min_gb(total_gb)
+    free = available_ram_gb()
+    left = f", and {free:.1f} GB of them are free with Guaardvark running" if free is not None else ""
+    return (
+        f"this job needs {float(ram_gb):.1f} GB of free system RAM (not VRAM) plus a {floor:.1f} GB "
+        f"floor. This system has {total_gb:.1f} GB in all{left}, so waiting will not help. "
+        f"To go on, {ram_advice(total_gb, ram_gb)}"
+    )
+
 
 GB = 1024 ** 3
 

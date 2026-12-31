@@ -3975,6 +3975,9 @@ def prepare_video_model(model_id: str, interpolation: int = 1, upscale: bool = F
         sync_user_catalog()
     except Exception as e:  # noqa: BLE001 - the preflight below still names what is missing
         logger.debug("user video catalog not re-read: %s", e)
+    # Before "not installed": installing a model would not let it render here.
+    if _no_gpu_hardware():
+        return False, RenderFailure(RenderErrorKind.CARD_TOO_SMALL, NO_VIDEO_GPU_MESSAGE)
     ready, err = preflight_video_model(model_id)
     if not ready and "ComfyUI" not in (err or ""):
         return ready, err
@@ -4618,11 +4621,8 @@ def _no_gpu_hardware() -> bool:
     Separates a machine that cannot render video from a card that could not be
     read this time; only the second is helped by picking a model by hand.
     """
-    try:
-        from backend.services.gpu_resource_coordinator import get_available_vram
-        return (get_available_vram() or {}).get("reason") == "no_gpu_hardware"
-    except Exception:
-        return False
+    from backend.services.gpu_resource_coordinator import no_gpu_hardware
+    return no_gpu_hardware()
 
 
 def _accept_or_refuse(model_id: str, role: str, comfyui_down_ok: bool = False) -> tuple:

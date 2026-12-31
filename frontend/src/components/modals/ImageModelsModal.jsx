@@ -84,6 +84,7 @@ const ImageModelsModal = ({ open, onClose, showMessage, installModelId }) => {
   // A model whose RAM need this system can never hold, waiting on the
   // person's "Install anyway" (fits_ram from /batch-image/models).
   const [ramWarnTarget, setRamWarnTarget] = useState(null);
+  const [noCardTarget, setNoCardTarget] = useState(null);
   // The RAM this system sees and the admission floor (the list's `machine`).
   const [machine, setMachine] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -172,9 +173,11 @@ const ImageModelsModal = ({ open, onClose, showMessage, installModelId }) => {
     }
   };
 
-  // Install, after a warning when the model needs more RAM than this system has.
+  // Install, after a warning when the model needs a graphics card or more RAM
+  // than this system has.
   const requestInstall = (model) => {
-    if (model.fits_ram === false) setRamWarnTarget(model);
+    if (model.needs_missing_card) setNoCardTarget(model);
+    else if (model.fits_ram === false) setRamWarnTarget(model);
     else handleDownload(model);
   };
 
@@ -432,6 +435,8 @@ const ImageModelsModal = ({ open, onClose, showMessage, installModelId }) => {
                         {model.vram_mb > 0 && (
                           <Chip
                             label={t("models.imageModels.vramChip", { size: gbLabel(model.vram_mb / 1024) })}
+                            title={model.needs_missing_card ? t("models.shared.noCardRow") : undefined}
+                            color={model.needs_missing_card ? "warning" : "default"}
                             size="small"
                             variant="outlined"
                           />
@@ -664,7 +669,9 @@ const ImageModelsModal = ({ open, onClose, showMessage, installModelId }) => {
         reversible
         title={t("models.imageModels.ramWarnTitle", { name: ramWarnTarget?.name || ramWarnTarget?.id || "" })}
         description={
-          machine?.wsl ? t("models.imageModels.ramWarnWsl") : t("models.imageModels.ramWarnDescription")
+          ramWarnTarget?.wsl_memory_gb
+            ? t("models.imageModels.ramWarnWslSize", { size: ramWarnTarget.wsl_memory_gb })
+            : machine?.wsl ? t("models.imageModels.ramWarnWsl") : t("models.imageModels.ramWarnDescription")
         }
         facts={[
           {
@@ -674,6 +681,9 @@ const ImageModelsModal = ({ open, onClose, showMessage, installModelId }) => {
               floor: gbLabel(machine?.ram_floor_gb || 0),
             }),
           },
+          ...(machine?.app_ram_gb
+            ? [{ label: t("models.imageModels.ramWarnApp"), value: gbLabel(machine.app_ram_gb) }]
+            : []),
           ...(machine?.total_ram_gb
             ? [{
                 label: machine.wsl ? t("models.imageModels.ramWarnHasWsl") : t("models.imageModels.ramWarnHas"),
@@ -686,6 +696,19 @@ const ImageModelsModal = ({ open, onClose, showMessage, installModelId }) => {
         onConfirm={() => {
           const target = ramWarnTarget;
           setRamWarnTarget(null);
+          if (target) handleDownload(target);
+        }}
+      />
+      <ConfirmActionDialog
+        open={Boolean(noCardTarget)}
+        reversible
+        title={t("models.shared.noCardTitle", { name: noCardTarget?.name || noCardTarget?.id || "" })}
+        description={t("models.shared.noCardDescription", { size: noCardTarget?.size_gb || "?" })}
+        confirmLabel={t("models.imageModels.installAnyway")}
+        onClose={() => setNoCardTarget(null)}
+        onConfirm={() => {
+          const target = noCardTarget;
+          setNoCardTarget(null);
           if (target) handleDownload(target);
         }}
       />
