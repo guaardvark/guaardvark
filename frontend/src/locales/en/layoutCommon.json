@@ -114,7 +114,7 @@
       "musicVideo": "This machine has no GPU, and music videos need one: every shot is rendered by an image and a video model.",
       "filmCrew": "This machine has no GPU, and Film Crew needs one to render its storyboards and shots.",
       "upscaling": "This machine has no GPU, and upscaling needs one: the upscaling service runs its models on a graphics card.",
-      "works": "Chat, document search, voice and the coding Swarm work without a GPU (docs/HARDWARE.md)."
+      "works": "Chat, document search, voice, the coding Swarm and pictures from the smaller image models work without a GPU (docs/HARDWARE.md)."
     }
   },
   "shortcuts": {
