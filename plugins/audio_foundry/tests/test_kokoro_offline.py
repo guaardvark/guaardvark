@@ -244,7 +244,7 @@ def test_dropping_lstm_dropout_leaves_an_eval_model_s_output_unchanged():
     assert torch.equal(before, after)
 
 
-@pytest.mark.parametrize("lang, said", [("a", "ɡˈɑɹdvɑɹk"), ("b", "ɡˈɑːdvɑːk")])
+@pytest.mark.parametrize("lang, said", [("a", "ɡˈɑɹdvˌɑɹk"), ("b", "ɡˈɑːdvˌɑːk")])
 def test_english_pipelines_are_taught_the_product_name(lang, said):
     golds = {}
     pipeline = type("P", (), {"g2p": type("G", (), {"lexicon": type("L", (), {"golds": golds})()})()})()

@@ -10,7 +10,7 @@
     "package": "en_core_web_sm",
     "wheel": "https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl#sha256=1932429db727d4bff3deed6b34cfc05df17794f4a52eeb26cf8928f7c1a0fb85",
     "names": {
-      "Guaardvark": {"a": "ɡˈɑɹdvɑɹk", "b": "ɡˈɑːdvɑːk"}
+      "Guaardvark": {"a": "ɡˈɑɹdvˌɑɹk", "b": "ɡˈɑːdvˌɑːk"}
     }
   },
   "max_phonemes": 510,
