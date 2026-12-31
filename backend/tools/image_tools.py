@@ -2951,6 +2951,8 @@ class EditImageTool(BaseTool):
             if refusal is None:
                 raise
             return ToolResult(success=False, error=refusal)
+        if (result.metadata or {}).get("stopped"):
+            return ToolResult(success=False, error=_RENDER_STOPPED, metadata={"stopped": True})
         if not result.success or not result.image_path:
             return ToolResult(success=False, error=result.error or "img2img edit failed")
         os.makedirs(os.path.dirname(output_path), exist_ok=True)

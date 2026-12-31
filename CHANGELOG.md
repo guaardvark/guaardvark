@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **Stop ends the picture being made.** Cancel on the Image Gen page only kept the next pictures from starting, and the one on the graphics card ran to its end. It now ends at its next step, with every model, and the pictures already finished stay. The same holds for picture edits, looping animations, the first pictures of a video batch, and cancelling from the job list or a connected agent.
+- **Click a thumbnail, see the picture.** The whole tile in Generated Images opens it; the small eye button is gone.
+- **The picture viewer goes back as well as forward.** After stepping on from a batch that was still rendering or had been stopped, there was no way back into it. The arrows now go through the same batches in both directions.
+
 ## 3.12.2 — Pick MOSS-Image and Ideogram 4 to train a character, and full-body cast pictures
 
 - **Train on MOSS-Image and Ideogram 4 from the Cast page.** Train LoRA on now also offers MOSS-Image and Ideogram 4. They arrived in 3.11 but were missing from that list, and could only be reached through the default in Settings. Both need Linux, an NVIDIA graphics card and a download of about 25 and 48 GB; a computer that cannot train on them, or whose card has too little memory, is told so before anything is downloaded.

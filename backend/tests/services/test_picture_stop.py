@@ -71,6 +71,20 @@ def test_the_offline_step_callback_hears_a_scope():
             callback(None, 1, 900, {})
 
 
+def test_the_check_a_gpu_wait_was_given_goes_on_during_the_render(monkeypatch):
+    """A chat edit hands its Stop to the GPU claim only; the render hears it too."""
+    import contextlib
+    from backend.services.job_types import JobKind
+    monkeypatch.setattr(grp, "gpu_session", lambda *a, **k: contextlib.nullcontext(True))
+    stop = threading.Event()
+    with grp.gpu_session_when_free(JobKind.VIDEO_RENDER, "edit_1", wait_s=1, should_stop=stop.is_set):
+        assert not stop_asked()
+        stop.set()
+        time.sleep(0.55)
+        assert stop_asked()
+    assert not stop_asked()
+
+
 # ── ComfyUI ────────────────────────────────────────────────────────────────
 
 def test_a_stopped_prompt_is_waited_out_of_comfyui_before_the_card_is_given_back(monkeypatch):

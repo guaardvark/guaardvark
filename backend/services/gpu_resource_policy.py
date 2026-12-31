@@ -1243,7 +1243,8 @@ def gpu_session_when_free(
     fit check included, as the batch image loop does.
 
     ``on_wait(reason)`` is called before each retry. ``should_stop()`` is
-    polled while waiting; True ends the wait with ``GpuWaitStopped``.
+    polled while waiting; True ends the wait with ``GpuWaitStopped``. Once the
+    claim is held it goes on stopping the work inside (``stop_scope``).
 
     With job order on, the whole wait is one place in the job arbiter's line,
     and the ticket is kept fresh through backoff sleeps so the job does not
@@ -1321,6 +1322,6 @@ def gpu_session_when_free(
                     backoff = min(15.0, backoff * 1.5)
                 continue
             waiting.close()
-            with stack:
+            with stack, stop_scope(should_stop or (lambda: False), every_s=0.5):
                 yield held
             return
