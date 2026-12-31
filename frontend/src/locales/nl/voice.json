@@ -59,6 +59,7 @@
     "heardText": "\"{{text}}\"",
     "stopListening": "Stoppen met luisteren",
     "startListening": "Begin met luisteren",
+    "turnOn": "Stemchat aanzetten",
     "talkNow": "Nu praten",
     "stopSpeaking": "Stoppen met spreken",
     "wakeToggle": "Wacht op \"Hey {{systemName}}\"",

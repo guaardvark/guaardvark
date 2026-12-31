@@ -269,6 +269,10 @@
     "denied": "Mikrofon zablokowany",
     "error": "Głos nie działa",
     "micOff": "Mikrofon wyłączony",
+    "off": {
+      "title": "Czat głosowy jest wyłączony",
+      "hint": "Kliknij, aby włączyć"
+    },
     "outcomes": {
       "sent": "wysłano",
       "wake": "fraza wybudzania",

@@ -269,6 +269,10 @@
     "denied": "Microphone blocked",
     "error": "Voice is not working",
     "micOff": "Mic off",
+    "off": {
+      "title": "Voice chat is off",
+      "hint": "Click to turn it on"
+    },
     "outcomes": {
       "sent": "sent",
       "wake": "wake phrase",

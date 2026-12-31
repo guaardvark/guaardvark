@@ -23,6 +23,7 @@ import { useVoice } from "../../contexts/VoiceContext";
 import VoiceSubstitutionNotice from "./VoiceSubstitutionNotice";
 import { useVoiceSession, useVoiceSessionState } from "../../contexts/VoiceSessionContext";
 import { useAppStore } from "../../stores/useAppStore";
+import { setVoiceChatEnabled, useVoiceChatSetting } from "../../hooks/useVoiceChatEnabled";
 import { useVoiceSettings } from "../../hooks/useVoiceSettings";
 import {
   ACTIVATION_MODES,
@@ -121,7 +122,8 @@ const VoiceSessionPopover = ({ anchorEl, open, onClose, placement = "below" }) =
       ? t("voice.session.savedVoiceMissing", { engine: engineLabel, voice: effectiveVoiceName })
       : t("voice.session.savedVoiceMissingThisEngine", { voice: effectiveVoiceName });
   }
-  const { title, hint } = describeVoicePhase(state, { systemName, mode });
+  const enabled = useVoiceChatSetting();
+  const { title, hint } = describeVoicePhase(state, { systemName, mode, enabled });
   const running = Boolean(state.session);
   const fixInSettings = state.errorCode === "model" || state.errorCode === "mic-off";
 
@@ -189,6 +191,10 @@ const VoiceSessionPopover = ({ anchorEl, open, onClose, placement = "below" }) =
         {running ? (
           <Button variant="contained" color="error" size="small" onClick={() => voice.stop()}>
             {t("voice.session.stopListening")}
+          </Button>
+        ) : !enabled ? (
+          <Button variant="contained" size="small" onClick={() => setVoiceChatEnabled(true)}>
+            {t("voice.session.turnOn")}
           </Button>
         ) : (
           <Button

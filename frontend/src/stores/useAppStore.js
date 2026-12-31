@@ -66,6 +66,11 @@ const createUISlice = (set, get) => ({
   toggleKeyboardForwarding: () =>
     set((state) => ({ keyboardForwardingEnabled: !state.keyboardForwardingEnabled })),
 
+  // What the open chat's last prompt used of the model's window ({model,
+  // prompt_tokens, num_ctx}), or null; the status bar shows it by the model.
+  chatContextUse: null,
+  setChatContextUse: (use) => set({ chatContextUse: use }),
+
   // Lesson Pearls — transient (not persisted). While activeLessonId is set,
   // thumbs-up feedback carries lesson_id to the backend and the floater
   // renders accumulating pearls via the lesson:pearl_added socket event.

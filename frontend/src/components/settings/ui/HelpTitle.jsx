@@ -10,7 +10,7 @@ import { alpha } from "@mui/material/styles";
 const HelpTitle = ({ help, children }) => {
   if (!help) return children;
   return (
-    <Tooltip title={help} placement="top-start" enterDelay={250} describeChild>
+    <Tooltip title={help} placement="top-start" describeChild>
       <Box
         component="span"
         tabIndex={0}

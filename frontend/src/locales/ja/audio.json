@@ -288,7 +288,14 @@
     "delivery": "強弱 / ペース / 変化",
     "pauses": "ポーズ",
     "model": "モデル",
-    "useVoiceSeed": "このシードを使用"
+    "useVoiceSeed": "このシードを使用",
+    "otherJob": {
+      "music": "曲を作成中です。",
+      "voice": "音声クリップを作成中です。",
+      "fx": "効果音を作成中です。",
+      "other": "オーディオを作成中です。",
+      "progress": "{{current}} / {{total}}（{{percent}}%）"
+    }
   },
   "consent": {
     "fallbackStatement": "この音声を複製する権利があります。これは私自身の声、または話者が音声の複製に同意したものです。",

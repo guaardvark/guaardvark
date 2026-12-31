@@ -288,7 +288,14 @@
     "delivery": "Intensiteit / tempo / variatie",
     "pauses": "Pauzes",
     "model": "Model",
-    "useVoiceSeed": "Gebruik deze seed"
+    "useVoiceSeed": "Gebruik deze seed",
+    "otherJob": {
+      "music": "Er wordt een nummer gemaakt.",
+      "voice": "Er wordt een spraakfragment gemaakt.",
+      "fx": "Er wordt een geluidseffect gemaakt.",
+      "other": "Er wordt audio gemaakt.",
+      "progress": "{{current}} van {{total}} ({{percent}}%)"
+    }
   },
   "consent": {
     "fallbackStatement": "Ik heb het recht om deze Stem te klonen: het is mijn eigen stem, of de spreker heeft ingestemd met het klonen van hun Stem.",

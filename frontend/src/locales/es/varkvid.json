@@ -109,7 +109,39 @@
     "noWords": "Aún no hay palabras en pantalla",
     "noNarration": "Aún no hay narración",
     "previewTooLong": "El texto es demasiado largo para este diseño",
-    "previewIncomplete": "Este diseño necesita más texto antes de poder dibujarse"
+    "previewIncomplete": "Este diseño necesita más texto antes de poder dibujarse",
+    "hold": "Mantener esta toma",
+    "holdHelp": "Tiempo extra después de la voz, para leer o mirar",
+    "holdNone": "Lo que necesite",
+    "tallChoose": "Otro archivo para vertical",
+    "tallChange": "Cambiar el archivo vertical",
+    "tallHelp": "El video vertical muestra este archivo en su lugar.",
+    "holdSeconds_one": "{{count}} segundo más",
+    "holdSeconds_other": "{{count}} segundos más"
+  },
+  "hear": {
+    "voice": "Escuchar {{voice}}",
+    "shot": "Escuchar esta toma",
+    "stop": "Detener",
+    "loading": "Preparando la voz",
+    "sample": "Así sonará tu video con esta voz."
+  },
+  "package": {
+    "open": "Abrir un paquete",
+    "opening": "Abriendo el paquete",
+    "openHelp": "Un paquete de video (.zip) contiene un guion con sus imágenes, clips y música. Puede haberse hecho aquí o por otra persona.",
+    "save": "Guardar como paquete",
+    "saveHelp": "Guarda el guion, las imágenes, los clips y la música en un solo archivo, para compartir o renderizar en otra computadora.",
+    "brief": "Este paquete contiene un prompt y ningún guion. El prompt está abajo: pulsa Escribir un plan."
+  },
+  "whole": {
+    "toggle": "Banner y nombres",
+    "banner_left": "Banner, lado izquierdo",
+    "banner_right": "Banner, lado derecho",
+    "bannerPicture": "El banner es una imagen.",
+    "bannerRemove": "Quitar el banner",
+    "names": "Cómo se pronuncian los nombres",
+    "namesHelp": "Uno por línea: el nombre, un signo igual y cómo suena. Los subtítulos conservan el nombre tal como se escribe."
   },
   "layouts": {
     "title": "Título",
@@ -141,7 +173,11 @@
   "notes": {
     "number_not_in_brief": "Revisa este número: {{value}} no está en tu brief",
     "shorter_than_asked": "Este plan dura unos {{value}}s, menos de lo que pediste.",
-    "planner_fallback": "El planificador no dio un plan utilizable, así que este se construyó con tus propias palabras. Edítalo o vuelve a generar el plan."
+    "planner_fallback": "El planificador no dio un plan utilizable, así que este se construyó con tus propias palabras. Edítalo o vuelve a generar el plan.",
+    "package_style": "Este paquete pide un estilo que no está aquí: {{value}}. Elige uno en Estilo.",
+    "package_voice": "El paquete pide esta voz: {{value}}. Se eligió la más parecida; escúchala en Voz y música.",
+    "package_credits": "Créditos de este paquete: {{value}}",
+    "package_pictures": "Imágenes en este paquete: {{value}}. Añádelas a sus tomas cuando el plan esté escrito."
   },
   "problems": {
     "too_long": "Este texto no cabe en el diseño. Acórtalo.",
@@ -150,7 +186,11 @@
     "no_media": "Elige un archivo para esta toma.",
     "unknown_template": "Elige un diseño.",
     "unknown_part": "Esta toma nombra una pieza, vista o ruta que la máquina 3D no tiene.",
-    "missingFields": "Este diseño necesita: {{fields}}."
+    "missingFields": "Este diseño necesita: {{fields}}.",
+    "banner_missing": "No se pudo leer la imagen del banner.",
+    "banner_empty": "La imagen del banner está vacía.",
+    "banner_covers": "El banner tapa demasiado el video.",
+    "banner_too_long": "El texto del banner no cabe a lo ancho del video."
   },
   "run": {
     "video": "Video",

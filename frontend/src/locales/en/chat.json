@@ -76,10 +76,12 @@
     "stop": "Stop (Esc)",
     "preparingImage": "Preparing image...",
     "analyzeImage": "Analyze image",
+    "clearImages": "Remove the attached pictures",
     "send": "Send message",
     "planModeBadge": "PLAN MODE",
     "planModeToggle": "Plan mode",
     "planModeOff": "Turn plan mode off (/plan)",
+    "lessonBadge": "LESSON",
     "placeholderPlan": "Say what you want done. Nothing changes until you approve the plan."
   },
   "sessions": {
@@ -417,6 +419,12 @@
     "plan": {
       "label": "Plan",
       "hint": "Look into it first, and change nothing until you approve a plan"
+    },
+    "lesson": {
+      "label": "Lesson",
+      "hint": "Teach by example: replies you give a thumbs-up are gathered into a lesson",
+      "labelOn": "End lesson",
+      "hintOn": "End the lesson and turn what was gathered into a summary you can edit"
     }
   },
   "agentUndo": {
@@ -430,7 +438,7 @@
     "keep": "Leave it"
   },
   "camera": {
-    "start": "Camera on: the assistant sees what you show it",
+    "start": "Turn the camera on so the assistant can see what you show it",
     "stop": "Turn the camera off",
     "on": "Camera on",
     "device": "Camera",

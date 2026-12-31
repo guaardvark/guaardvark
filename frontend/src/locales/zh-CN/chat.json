@@ -75,6 +75,7 @@
     "planModeBadge": "计划模式",
     "planModeToggle": "计划模式",
     "planModeOff": "关闭计划模式 (/plan)",
+    "lessonBadge": "课程中",
     "placeholderPlan": "说明您想要完成的任务。在您批准计划之前，不会有任何更改。"
   },
   "sessions": {
@@ -409,6 +410,12 @@
     "plan": {
       "label": "计划",
       "hint": "先查看内容，在您批准计划之前不进行任何更改"
+    },
+    "lesson": {
+      "label": "课程",
+      "hint": "通过示例教学：您点赞的回复会汇集成一节课程",
+      "labelOn": "结束课程",
+      "hintOn": "结束课程，并将汇集的内容整理成可编辑的总结"
     }
   },
   "agentUndo": {
@@ -422,7 +429,7 @@
     "keep": "保留"
   },
   "camera": {
-    "start": "开启摄像头：助手可以看到你展示的内容",
+    "start": "开启摄像头，让助手看到你展示的内容",
     "stop": "关闭摄像头",
     "on": "摄像头已开启",
     "device": "摄像头",

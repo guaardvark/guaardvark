@@ -3,7 +3,7 @@
 // Uses react-image-crop for crop selection, backend Pillow for actual processing.
 
 import React, { useState, useRef, useCallback, useEffect, useMemo } from 'react';
-import ReactCrop from 'react-image-crop';
+import { ReactCrop } from 'react-image-crop';
 import 'react-image-crop/dist/ReactCrop.css';
 import {
   Box,

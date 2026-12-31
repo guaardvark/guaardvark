@@ -134,7 +134,8 @@ def plan_sheet(planned: Dict, shape: str) -> Image.Image:
             tiles.append((None, number, template, f"No layout called {template or '(none)'}."))
             continue
         try:
-            picture = Image.open(io.BytesIO(render.preview(shot, planned.get("look"), shape, index, len(shots))))
+            picture = Image.open(io.BytesIO(render.preview(shot, planned.get("look"), shape, index, len(shots),
+                                                              planned.get("banner"))))
             tiles.append((picture, number, template, ""))
         except Overflow as e:
             tiles.append((None, number, template, f"Text too long to fit: {e}"))

@@ -101,7 +101,7 @@
   },
   "tips": {
     "label": "Tips",
-    "help": "Een korte „Wist je dat”-kaart linksonder, maximaal één per bezoek, over iets wat de interface kan. Opgeslagen in deze browser.",
+    "help": "Een korte „Wist je dat”-kaart linksonder op de startpagina, maximaal één per bezoek, over iets wat de interface kan. Opgeslagen in deze browser.",
     "chip": "Wist je dat tips"
   },
   "ollama": {

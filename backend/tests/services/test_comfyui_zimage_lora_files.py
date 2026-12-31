@@ -183,7 +183,8 @@ def test_deleting_a_user_lora_removes_what_comfyui_was_given(tmp_path, loras, mo
     monkeypatch.setattr(uim, "_CATALOG_PATH_OVERRIDE", tmp_path / "user_image_models.json")
     monkeypatch.setattr(cig, "_comfyui_loras_dir", lambda: loras)
     gen = SimpleNamespace(models_dir=tmp_path / "sd", available_models={"zimage-turbo": "x"},
-                          model_meta={}, hidden_models=set())
+                          model_meta={}, hidden_models=set(),
+                          license_fields=lambda _model_id: {}, commercial_block_reason=lambda _model_id: None)
     mid, _ = uim.add_user_model(gen, role="lora", family="zimage", hf_repo="x/y",
                                 files=[{"src": "style.safetensors"}], name="Style")
     src = _write(gen.models_dir / mid / "style.safetensors", _KOHYA)
@@ -204,7 +205,8 @@ def test_intake_uses_comfyuis_rules_under_the_flag(tmp_path, loras, monkeypatch)
     monkeypatch.setattr(uim, "_CATALOG_PATH_OVERRIDE", tmp_path / "user_image_models.json")
     monkeypatch.setattr(cig, "_comfyui_loras_dir", lambda: loras)
     gen = SimpleNamespace(models_dir=tmp_path / "sd", available_models={"zimage-turbo": "x"},
-                          model_meta={}, hidden_models=set())
+                          model_meta={}, hidden_models=set(),
+                          license_fields=lambda _model_id: {}, commercial_block_reason=lambda _model_id: None)
 
     def add(name, keys):
         mid, _ = uim.add_user_model(gen, role="lora", family="zimage", hf_repo=f"x/{name}",

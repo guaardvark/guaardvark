@@ -119,6 +119,69 @@ def _proxy_post(path: str, json_data: dict, timeout: int):
         return {"error": str(e)}, 500
 
 
+# The page whose plugins plugin_bridge.ROUTE_PLUGIN_MAP names, and the Python
+# environment scripts/start.sh builds from the internet on the first start.
+PLUGIN_ROUTE = "/video-editor"
+_PLUGIN_VENV_PYTHON = Path(__file__).resolve().parents[2] / "plugins" / "video_editor" / "venv" / "bin" / "python"
+
+
+def _service_up() -> bool:
+    try:
+        return requests.get(f"{PLUGIN_URL}/health", timeout=2).status_code == 200
+    except requests.RequestException:
+        return False
+
+
+def _start_failure(error: Any) -> str:
+    """The sentence in a failed start's output: its last "Error:" line, else its first line."""
+    lines = [line.strip() for line in str(error or "").splitlines() if line.strip()]
+    named = [line for line in lines if line.startswith("Error:")]
+    if named:
+        return named[-1][len("Error:"):].strip()
+    return lines[0] if lines else "it did not answer after its start"
+
+
+def _start_for_press():
+    """None when the editor service answers; else the response to return.
+
+    A press that needs the service (Plan, Render, a trim, a rescan) starts it
+    when it is stopped, as opening the page from the menu does. The first
+    start installs the plugin's packages from the internet, so while they are
+    missing and Network Access is below Internet the press gets the Network
+    Access refusal, which the pages turn into a Turn on Network Access button.
+    GUAARDVARK_JOB_SERVICE_START=0 keeps the service stopped. The health,
+    recipe and job routes the pages poll never start it.
+    """
+    if _service_up():
+        return None
+    from backend.services.plugin_bridge import JOB_SERVICE_START_ENV, job_service_start_enabled, start_route_plugins
+    if os.environ.get(JOB_SERVICE_START_ENV, "").strip() and not job_service_start_enabled():
+        return jsonify({"error": f"Video Editor service not running (automatic start is off: {JOB_SERVICE_START_ENV})"}), 503
+    if not _PLUGIN_VENV_PYTHON.exists():
+        from backend.utils import network_access as na
+        try:
+            na.require_mode(na.INTERNET, "video_editor", action="install the Video Editor's packages")
+        except na.NetworkAccessBlocked as refused:
+            return jsonify(refused.to_dict()), 409
+    try:
+        result = start_route_plugins(PLUGIN_ROUTE)
+    except Exception as exc:  # noqa: BLE001 - the press gets the reason, not a 500
+        logger.exception("Video Editor start for a press failed")
+        result = {"error": str(exc)}
+    if _service_up():
+        return None
+    return jsonify({"error": f"The Video Editor service could not be started: {_start_failure(result.get('error'))}"}), 503
+
+
+def _press_post(path: str, json_data: dict, timeout: int):
+    """Forward a person's press, starting the editor service first when it is stopped."""
+    refused = _start_for_press()
+    if refused:
+        return refused
+    body, status_code = _proxy_post(path, json_data, timeout)
+    return jsonify(body), status_code
+
+
 def _resolve_document(doc_id: Any) -> Optional[str]:
     """Resolve a Document row by id to its absolute path. Returns None if missing."""
     if not doc_id:
@@ -202,8 +265,7 @@ def analyze_song_route():
         resolved = _resolve_document(doc_id)
         if resolved:
             payload["audio_path"] = resolved
-    body, status_code = _proxy_post("/analyze", payload, timeout=ANALYZE_TIMEOUT)
-    return jsonify(body), status_code
+    return _press_post("/analyze", payload, timeout=ANALYZE_TIMEOUT)
 
 
 @video_editor_bp.route("/beat-sync/render", methods=["POST"])
@@ -213,8 +275,7 @@ def beat_sync_render():
     if refused:
         return refused
     payload = _expand_paths(payload)
-    body, status_code = _proxy_post("/beat-sync/render", payload, timeout=RENDER_TIMEOUT)
-    return jsonify(body), status_code
+    return _press_post("/beat-sync/render", payload, timeout=RENDER_TIMEOUT)
 
 
 @video_editor_bp.route("/auto-editor/trim", methods=["POST"])
@@ -224,8 +285,7 @@ def auto_editor_trim():
         resolved = _resolve_document(payload.pop("document_id"))
         if resolved:
             payload["input_path"] = resolved
-    body, status_code = _proxy_post("/auto-editor/trim", payload, timeout=RENDER_TIMEOUT)
-    return jsonify(body), status_code
+    return _press_post("/auto-editor/trim", payload, timeout=RENDER_TIMEOUT)
 
 
 @video_editor_bp.route("/shotcut/compose", methods=["POST"])
@@ -234,8 +294,7 @@ def shotcut_compose():
     refused = melt_refusal() if payload.get("render_mp4") else None
     if refused:
         return refused
-    body, status_code = _proxy_post("/shotcut/compose", payload, timeout=QUICK_TIMEOUT)
-    return jsonify(body), status_code
+    return _press_post("/shotcut/compose", payload, timeout=QUICK_TIMEOUT)
 
 
 @video_editor_bp.route("/shotcut/compose-arrangement", methods=["POST"])
@@ -251,8 +310,7 @@ def shotcut_compose_arrangement():
         resolved = _resolve_document(payload.pop("song_document_id"))
         if resolved:
             payload["audio_path"] = resolved
-    body, status_code = _proxy_post("/shotcut/compose-arrangement", payload, timeout=RENDER_TIMEOUT)
-    return jsonify(body), status_code
+    return _press_post("/shotcut/compose-arrangement", payload, timeout=RENDER_TIMEOUT)
 
 
 @video_editor_bp.route("/catalog/filters", methods=["GET"])
@@ -275,8 +333,7 @@ def rescan_clip():
         resolved = _resolve_document(payload.pop("document_id"))
         if resolved:
             payload["source_path"] = resolved
-    body, status_code = _proxy_post("/vision/rescan-clip", payload, timeout=RENDER_TIMEOUT)
-    return jsonify(body), status_code
+    return _press_post("/vision/rescan-clip", payload, timeout=RENDER_TIMEOUT)
 
 
 @video_editor_bp.route("/vision/clip-hash", methods=["POST"])
@@ -367,8 +424,7 @@ def submit_plan():
             "unresolved_song_document_id": unresolved_song_id,
         }), 400
 
-    body, status_code = _proxy_post("/plan", payload, timeout=RENDER_TIMEOUT)
-    return jsonify(body), status_code
+    return _press_post("/plan", payload, timeout=RENDER_TIMEOUT)
 
 
 @video_editor_bp.route("/vision/scan-clips", methods=["POST"])
@@ -378,8 +434,7 @@ def vision_scan_clips():
     if "document_ids" in payload and not payload.get("clip_paths"):
         ids = payload.pop("document_ids") or []
         payload["clip_paths"] = [p for p in (_resolve_document(d) for d in ids) if p]
-    body, status_code = _proxy_post("/vision/scan-clips", payload, timeout=RENDER_TIMEOUT)
-    return jsonify(body), status_code
+    return _press_post("/vision/scan-clips", payload, timeout=RENDER_TIMEOUT)
 
 
 @video_editor_bp.route("/open-in-shotcut", methods=["POST"])

@@ -269,6 +269,10 @@
     "denied": "Microfoon geblokkeerd",
     "error": "Stem werkt niet",
     "micOff": "Mic uit",
+    "off": {
+      "title": "Stemchat staat uit",
+      "hint": "Klik om aan te zetten"
+    },
     "outcomes": {
       "sent": "verzonden",
       "wake": "wekwoord",

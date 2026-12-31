@@ -1,5 +1,13 @@
 import { createTheme as muiCreateTheme } from "@mui/material/styles";
-import { borderRadius } from "./tokens";
+import { borderRadius, spacing } from "./tokens";
+
+// How long the pointer rests on a control before its tooltip opens, so tips stay
+// out of the way of a pointer passing by.
+const TOOLTIP_DELAY_MS = 700;
+
+// The status bar is fixed over the bottom of the window and drawn above
+// tooltips, so a tooltip treats its top edge as the end of the screen.
+const clearOfStatusBar = { padding: { bottom: spacing.footerHeight } };
 
 /**
  * Creates a fully-specified MUI theme from a config object.
@@ -243,6 +251,21 @@ export function createFullTheme(config) {
       MuiTooltip: {
         defaultProps: {
           arrow: true,
+          // Clicks and the pointer pass through to what the tip covers. A tip that
+          // holds a link sets disableInteractive={false}.
+          disableInteractive: true,
+          enterDelay: TOOLTIP_DELAY_MS,
+          enterNextDelay: TOOLTIP_DELAY_MS,
+          slotProps: {
+            popper: {
+              popperOptions: {
+                modifiers: [
+                  { name: "flip", options: clearOfStatusBar },
+                  { name: "preventOverflow", options: clearOfStatusBar },
+                ],
+              },
+            },
+          },
         },
       },
       // MUI 9 narrowed the icon column of a list row to 36px; lists here were
