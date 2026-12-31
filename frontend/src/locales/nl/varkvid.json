@@ -111,6 +111,13 @@
     "previewTooLong": "De tekst is te lang voor deze layout",
     "previewIncomplete": "Deze layout heeft meer tekst nodig voordat deze getekend kan worden"
   },
+  "hear": {
+    "voice": "{{voice}} beluisteren",
+    "shot": "Dit shot beluisteren",
+    "stop": "Stoppen",
+    "loading": "Stem wordt voorbereid",
+    "sample": "Zo klinkt je video met deze stem."
+  },
   "layouts": {
     "title": "Titel",
     "statement": "Grote regel",

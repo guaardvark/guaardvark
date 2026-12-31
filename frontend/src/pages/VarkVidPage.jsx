@@ -59,6 +59,7 @@ import { ConfirmActionDialog } from "../components/settings/ui";
 import ShotCard from "../components/varkvid/ShotCard";
 import VideosCard from "../components/varkvid/VideosCard";
 import VoiceSelect, { isSavedVoice } from "../components/varkvid/VoiceSelect";
+import useHear from "../components/varkvid/useHear";
 import { minutes, stageText } from "../components/varkvid/shared";
 import { useUiTranslation } from "../i18n";
 import { installEditorTool } from "../api/videoEditorService";
@@ -349,7 +350,7 @@ export default function VarkVidPage() {
       if (!offerNetworkAccess(err, () => installMelt(thenRender))) setError(err.videoEditorMessage || err.message);
     }
   };
-  const installVoice = (thenRender) => {
+  const installVoice = (thenRender, after) => {
     setInstalling("voice");
     setError("");
     const id = VOICE_DEFAULTS.voice;
@@ -359,6 +360,7 @@ export default function VarkVidPage() {
         then: () => {
           setInstalling(null);
           if (thenRender) setResume(true);
+          after?.();
         },
         failed: (message) => {
           setInstalling(null);
@@ -367,6 +369,30 @@ export default function VarkVidPage() {
       },
     );
   };
+
+  // Listening to a voice or a shot before rendering. A machine with no voice
+  // installs one from the press, then plays.
+  const { hear, stateOf: hearState } = useHear(setError);
+  const listen = (key, payload) => {
+    if (installing) return;
+    setError("");
+    if (status && !status.engines?.kokoro && !status.engines?.piper) installVoice(false, () => hear(key, payload));
+    else hear(key, payload);
+  };
+  // `speaker` is null for the narrator. The line is the first one that speaker
+  // has in the plan, or a stock one before there is a plan.
+  const hearVoiceOf = (speaker) => (id) => listen(`voice:${speaker || ""}:${id}`, {
+    voice: id || (speaker ? voiceId : "") || null,
+    narrations: (plan?.shots || []).map((shot) => shot.narration || ""),
+    names: Object.keys(plan?.cast || {}),
+    speaker,
+    sample: t("varkvid.hear.sample"),
+  });
+  const hearShotNow = useRef(null);
+  hearShotNow.current = (index) => listen(`shot:${index}`, {
+    voice: voiceId || null, cast: plan?.cast || {}, narration: plan?.shots?.[index]?.narration || "",
+  });
+  const hearShot = useCallback((index) => hearShotNow.current(index), []);
 
   const beginRender = async () => {
     if (startingRef.current || installing) return;
@@ -781,6 +807,8 @@ export default function VarkVidPage() {
         emptyLabel={t("varkvid.plan.voiceAuto")}
         value={voiceId}
         onChange={setVoiceId}
+        onHear={hearVoiceOf(null)}
+        hearState={(id) => hearState(`voice::${id}`)}
         sx={{ flexShrink: 0 }}
       />
       {speakers.length > 0 && (
@@ -794,6 +822,8 @@ export default function VarkVidPage() {
                 emptyLabel={t("varkvid.plan.speakerNarrator")}
                 value={who}
                 onChange={(value) => setPlan({ ...plan, cast: { ...plan.cast, [name]: value } })}
+                onHear={hearVoiceOf(name)}
+                hearState={(id) => hearState(`voice:${name}:${id}`)}
                 sx={{ flex: "1 1 180px" }}
               />
             ))}
@@ -891,6 +921,8 @@ export default function VarkVidPage() {
             onMove={moveShot}
             onRemove={removeShot}
             onError={setError}
+            onHear={hearShot}
+            hearState={hearState(`shot:${index}`)}
             t={t}
           />
         ))}

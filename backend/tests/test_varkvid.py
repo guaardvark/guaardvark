@@ -445,3 +445,75 @@ def test_a_machine_clip_is_written_by_workers_of_its_own(tmp_path):
         pytest.skip("ffmpeg is not installed")
     machine.write(replace(_machine(parts=["ram"]), duration=0.3), tmp_path / "m.mp4", 30)
     assert (tmp_path / "m.mp4").stat().st_size > 1000
+
+
+def test_a_voice_sample_is_the_first_line_that_speaker_has():
+    from backend.services.varkvid import service
+    lines = ["A: Why bake at home? B: It costs less than you think, and it tastes better than anything you can buy. Try it.",
+             "A: What do I need?"]
+    assert service.sample_line(lines, ["A", "B"], "A") == "Why bake at home?"
+    assert service.sample_line(lines, ["A", "B"], "B").startswith("It costs less")
+    assert "Try it" not in service.sample_line(lines, ["A", "B"], "B")
+    assert service.sample_line(lines, ["A", "B"], None) == ""
+    assert service.sample_line(["Good bread starts at home."], [], None) == "Good bread starts at home."
+
+
+def _hear_client(monkeypatch, asked):
+    from flask import Flask
+
+    from backend.api.varkvid_api import varkvid_bp
+    from backend.services.varkvid import service, voice
+
+    def speak(lines, folder, *, voice=None, engine="auto", cast=None, **_):
+        folder.mkdir(parents=True, exist_ok=True)
+        asked.append((lines, voice, engine, cast))
+        row = []
+        for i, (said, who) in enumerate(parts(lines[0], cast)):
+            path = folder / f"{i}.wav"
+            soundfile.write(str(path), np.full((4800, 2), 0.1), 48000)
+            row.append(Spoken(said, str(path), 0.1, voice=who or voice))
+        return [row]
+
+    Spoken, parts = voice.Spoken, voice.parts
+    monkeypatch.setattr(voice, "speak", speak)
+    monkeypatch.setattr(voice, "piper_models", lambda: [])
+    monkeypatch.setattr(service, "_saved_voices", lambda: [])
+    app = Flask(__name__)
+    app.register_blueprint(varkvid_bp)
+    return app.test_client()
+
+
+def test_listening_to_a_shot_reads_it_in_its_voices(monkeypatch):
+    import io
+
+    from backend.services.varkvid.render import SPEAKER_GAP_S
+    asked = []
+    client = _hear_client(monkeypatch, asked)
+    cast = {"A": "af_heart", "B": "am_michael"}
+    reply = client.post("/api/varkvid/hear", json={"voice": "bf_emma", "cast": cast, "narration": "A: Ready? B: Yes."})
+    assert reply.status_code == 200 and reply.mimetype == "audio/wav"
+    assert asked == [(["A: Ready? B: Yes."], "bf_emma", "kokoro", cast)]
+    assert soundfile.info(io.BytesIO(reply.data)).duration == pytest.approx(0.2 + SPEAKER_GAP_S, abs=0.001)
+
+
+def test_listening_to_a_voice_uses_the_plan_then_the_stock_line(monkeypatch):
+    asked = []
+    client = _hear_client(monkeypatch, asked)
+    ask = lambda **body: client.post("/api/varkvid/hear", json=body).status_code  # noqa: E731
+    assert ask(voice="af_heart", narrations=["B: Good bread."], names=["B"], speaker="B", sample="Stock.") == 200
+    assert ask(voice="af_heart", narrations=["B: Good bread."], names=["B"], speaker=None, sample="Stock.") == 200
+    assert [lines[0] for lines, *_ in asked] == ["Good bread.", "Stock."]
+    assert ask(voice="af_heart") == 400
+    assert ask(voice="clone:gone.wav", sample="Stock.") == 400
+
+
+def test_listening_says_why_no_voice_can_read(monkeypatch):
+    from backend.services.varkvid import voice
+    client = _hear_client(monkeypatch, [])
+
+    def refuse(*_, **__):
+        raise voice.VoiceUnavailable("No voice is available.")
+
+    monkeypatch.setattr(voice, "speak", refuse)
+    reply = client.post("/api/varkvid/hear", json={"sample": "Stock."})
+    assert reply.status_code == 503 and "No voice is available." in reply.get_data(as_text=True)

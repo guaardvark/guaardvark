@@ -55,6 +55,19 @@ export const previewShot = async (payload, signal) => {
   return { url: URL.createObjectURL(await response.blob()) };
 };
 
+// A line read as the render would read it, as an object URL. One shot:
+// { voice, cast, narration }. A voice on its own: { voice, narrations, names, speaker, sample }.
+export const hearVoice = async (payload, signal) => {
+  const response = await fetch(`${BASE_URL}/hear`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+    signal,
+  });
+  if (!response.ok) await handleResponse(response);
+  return URL.createObjectURL(await response.blob());
+};
+
 export const addTrack = async (file) => {
   const formData = new FormData();
   formData.append("file", file);

@@ -27,6 +27,7 @@ import {
   WarningAmber as WarningIcon,
 } from "@mui/icons-material";
 import { addMedia, previewShot } from "../../api/varkvidService";
+import ListenButton from "./ListenButton";
 import { LAYOUT_FIELDS, LAYOUTS, MEDIA_LAYOUTS, shotLine } from "./shared";
 
 const PREVIEW_DELAY_MS = 500;
@@ -123,7 +124,7 @@ ShotPreview.propTypes = {
 const iconSx = { p: 0.25, opacity: 0.6, "&:hover": { opacity: 1 } };
 
 const ShotCard = React.memo(function ShotCard({
-  shot, index, count, look, shape, notes, problem, open, onToggle, onChange, onMove, onRemove, onError, t,
+  shot, index, count, look, shape, notes, problem, open, onToggle, onChange, onMove, onRemove, onError, onHear, hearState = "", t,
 }) {
   const fields = LAYOUT_FIELDS[shot.template];
   const set = (name, value) => onChange(index, { ...shot, [name]: value });
@@ -149,6 +150,15 @@ const ShotCard = React.memo(function ShotCard({
 
   const tools = (
     <Stack direction="row" sx={{ alignItems: "center", flexShrink: 0 }} onClick={(e) => e.stopPropagation()}>
+      {onHear && (
+        <ListenButton
+          label={t(shot.narration?.trim() ? "varkvid.hear.shot" : "varkvid.shot.noNarration")}
+          state={hearState}
+          disabled={!shot.narration?.trim()}
+          onClick={() => onHear(index)}
+          sx={{ mr: 0.5 }}
+        />
+      )}
       <Tooltip title={t("varkvid.shot.up")}>
         <span>
           <IconButton size="small" sx={iconSx} disabled={index === 0} onClick={() => onMove(index, -1)}>
@@ -321,6 +331,9 @@ ShotCard.propTypes = {
   onMove: PropTypes.func.isRequired,
   onRemove: PropTypes.func.isRequired,
   onError: PropTypes.func.isRequired,
+  // (index) => reads the shot's narration aloud in the voices chosen now.
+  onHear: PropTypes.func,
+  hearState: PropTypes.string,
   t: PropTypes.func.isRequired,
 };
 

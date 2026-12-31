@@ -108,6 +108,13 @@
     "previewTooLong": "레이아웃에 비해 텍스트가 너무 깁니다",
     "previewIncomplete": "그리기를 위해 더 많은 텍스트가 필요합니다"
   },
+  "hear": {
+    "voice": "{{voice}} 듣기",
+    "shot": "이 샷 듣기",
+    "stop": "중지",
+    "loading": "음성 준비 중",
+    "sample": "이 목소리로 동영상이 이렇게 들립니다."
+  },
   "layouts": {
     "title": "제목",
     "statement": "강조 문구",

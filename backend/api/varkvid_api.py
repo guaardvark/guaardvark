@@ -195,6 +195,42 @@ def preview_route():
     return Response(image, mimetype="image/jpeg")
 
 
+@varkvid_bp.route("/hear", methods=["POST"])
+def hear_route():
+    """Read a line as the render would, for the page's listen buttons; answers with a WAV.
+
+    ``narration`` with the plan's ``cast`` reads one shot. Without it the line is the first
+    one ``speaker`` (null is the narrator) has in ``narrations``, else ``sample``.
+    """
+    from backend.services.varkvid.voice import VoiceUnavailable
+    body = request.get_json(silent=True) or {}
+    service = _service()
+    voice_id = body.get("voice") if isinstance(body.get("voice"), str) and body.get("voice") else None
+    cast = {str(k): v if isinstance(v, str) else "" for k, v in body["cast"].items()} if isinstance(body.get("cast"), dict) else {}
+    text = str(body.get("narration") or "").strip()
+    if not text:
+        narrations = [str(n or "") for n in body.get("narrations") or []] if isinstance(body.get("narrations"), list) else []
+        names = [str(n) for n in body.get("names") or [] if n] if isinstance(body.get("names"), list) else []
+        speaker = str(body["speaker"]) if body.get("speaker") else None
+        text = service.sample_line(narrations, names, speaker) or str(body.get("sample") or "").strip()
+        cast = {}
+    if not text:
+        return error_response("There is nothing to read.", 400, "NO_TEXT")
+    if len(text) > service.HEAR_MAX_CHARS:
+        return error_response("That is too long to read as a sample.", 400, "TOO_LONG")
+    gone = service.missing_saved_voices({"cast": cast}, voice_id)
+    if gone:
+        return error_response("A saved voice is no longer available: " + ", ".join(gone) + ". Choose another voice.",
+                              400, "SAVED_VOICE_GONE", details={"voices": gone})
+    try:
+        sound = service.hear(text, voice_id=voice_id, cast=cast)
+    except VoiceUnavailable as e:
+        return error_response(str(e), 503, "NO_VOICE")
+    except ValueError as e:
+        return error_response(str(e), 400, "NO_TEXT")
+    return Response(sound, mimetype="audio/wav")
+
+
 @varkvid_bp.route("/render", methods=["POST"])
 def render_route():
     body = request.get_json(silent=True) or {}

@@ -114,6 +114,13 @@
     "previewTooLong": "Tekst jest zbyt długi dla tego układu",
     "previewIncomplete": "Ten układ wymaga więcej tekstu, zanim będzie można go narysować"
   },
+  "hear": {
+    "voice": "Posłuchaj: {{voice}}",
+    "shot": "Posłuchaj tego ujęcia",
+    "stop": "Zatrzymaj",
+    "loading": "Przygotowywanie głosu",
+    "sample": "Tak będzie brzmieć Twoje wideo z tym głosem."
+  },
   "layouts": {
     "title": "Tytuł",
     "statement": "Duża linia",

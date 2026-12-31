@@ -108,6 +108,13 @@
     "previewTooLong": "文本太长，无法适配此布局",
     "previewIncomplete": "此布局需要更多文本才能绘制"
   },
+  "hear": {
+    "voice": "试听{{voice}}",
+    "shot": "试听此镜头",
+    "stop": "停止",
+    "loading": "正在准备语音",
+    "sample": "您的视频用这个声音听起来就是这样。"
+  },
   "layouts": {
     "title": "标题",
     "statement": "核心语句",

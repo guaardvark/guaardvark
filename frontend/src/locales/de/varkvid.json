@@ -111,6 +111,13 @@
     "previewTooLong": "Der Text ist zu lang für dieses Layout",
     "previewIncomplete": "Dieses Layout benötigt mehr Text, bevor es gezeichnet werden kann"
   },
+  "hear": {
+    "voice": "{{voice}} anhören",
+    "shot": "Diese Einstellung anhören",
+    "stop": "Stopp",
+    "loading": "Stimme wird vorbereitet",
+    "sample": "So wird dein Video mit dieser Stimme klingen."
+  },
   "layouts": {
     "title": "Titel",
     "statement": "Große Zeile",

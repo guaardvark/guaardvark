@@ -111,6 +111,13 @@
     "previewTooLong": "The text is too long for this layout",
     "previewIncomplete": "This layout needs more text before it can be drawn"
   },
+  "hear": {
+    "voice": "Hear {{voice}}",
+    "shot": "Hear this shot",
+    "stop": "Stop",
+    "loading": "Getting the voice ready",
+    "sample": "This is how your video will sound in this voice."
+  },
   "layouts": {
     "title": "Title",
     "statement": "Big line",

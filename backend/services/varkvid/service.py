@@ -9,6 +9,7 @@ import logging
 import os
 import re
 import shutil
+import tempfile
 import threading
 import time
 import uuid
@@ -16,6 +17,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
+import numpy as np
+import soundfile
 from PIL import Image
 
 from backend.services import footer_jobs, tool_jobs
@@ -27,6 +30,10 @@ logger = logging.getLogger(__name__)
 
 RATE_HISTORY = 6
 SERVED_FILES = ("video.mp4", "captions.srt")
+# A voice sample stops at the end of the sentence that reaches this length.
+SAMPLE_ENOUGH_CHARS = 60
+# The most narration read for one press of a listen button; a shot is far shorter.
+HEAR_MAX_CHARS = 2000
 
 _progress: Dict[str, Dict] = {}
 _progress_lock = threading.Lock()
@@ -986,6 +993,40 @@ def _with_media(planned: Dict) -> Dict:
 def preview(shot: Dict, look: Optional[str], shape: str, index: int, count: int) -> bytes:
     """A still of one shot, with its own picture or its clip's first frame behind the words."""
     return render.preview(_shot_with_media(shot), look, shape, index, count)
+
+
+def sample_line(narrations: Sequence[str], names: Sequence[str], speaker: Optional[str]) -> str:
+    """The first thing ``speaker`` says in the plan (None is the narrator), about a sentence or two, or ""."""
+    for narration in narrations:
+        for said, who in voice.parts(narration, {name: name for name in names}):
+            if who == speaker:
+                line = ""
+                for sentence in voice.sentences(said):
+                    line = f"{line} {sentence}".strip()
+                    if len(line) >= SAMPLE_ENOUGH_CHARS:
+                        break
+                return line
+    return ""
+
+
+def hear(narration: str, *, voice_id: Optional[str], cast: Optional[Dict[str, str]] = None) -> bytes:
+    """A narration read the way a render reads it, as a WAV; nothing is kept.
+
+    Raises ``voice.VoiceUnavailable`` with the reason when it cannot be read.
+    """
+    with tempfile.TemporaryDirectory(prefix="varkvid-voice-") as folder:
+        row = voice.speak([narration], Path(folder), voice=voice_id, engine=engine_for(voice_id), cast=cast)[0]
+        if not row:
+            raise ValueError("There is nothing to read.")
+        pieces: List[np.ndarray] = []
+        for spoken, following in zip(row, [*row[1:], None]):
+            pieces.append(soundfile.read(spoken.path, dtype="int16", always_2d=True)[0])
+            if following is not None:
+                gap = render.SPEAKER_GAP_S if following.voice != spoken.voice else render.SENTENCE_GAP_S
+                pieces.append(np.zeros((int(gap * voice.SAMPLE_RATE), pieces[0].shape[1]), dtype=np.int16))
+        out = io.BytesIO()
+        soundfile.write(out, np.concatenate(pieces), voice.SAMPLE_RATE, format="WAV", subtype="PCM_16")
+    return out.getvalue()
 
 
 def add_track(name: str, saver) -> Dict:

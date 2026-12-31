@@ -26,6 +26,9 @@ Thanks to patmansk and zawarudo-coder, who wrote seven of these changes.
 
 ## 3.12.0 — Guaardvark Chat for computers without a graphics card, real PDF and Word files, and long takes built clip by clip
 
+- **Hear a voice before you render.** On the VarkVid page every voice in the list has a play button, and so do the narrator, each speaker and every shot. They read lines of your own plan in the voice the video will use, so a voice can be chosen without rendering or planning again.
+- **The microphone stays where it is.** Turning voice chat off dims the microphone buttons instead of removing them, and one click on them turns it back on.
+- **Video chat is out for now.** It looked at one still picture for each message. The camera button returns when chat can follow live video.
 - **Full body means full body.** Asking for a full-body, full-length or head-to-toe picture of a trained cast character gave a headshot, because the character's description, mostly face and hair, was placed ahead of your words. For those pictures the framing and your words now come first, and the description is short: hair, eyes and the marks you can see from across a room. The character file is applied a little more gently, which stops small faces from melting, and the default square becomes a portrait so the feet fit. A strength you set yourself is used as it is.
 - **Train on MOSS-Image and Ideogram 4 from the Cast page.** Train LoRA on now lists every base Guaardvark can train. The two arrived in 3.11 but were missing from that list, and could only be reached through the default in Settings.
 - **The model list opens again.** Manage models failed with "'str' object has no attribute 'is_dir'" once a small file such as the one PuLID uses was on the computer.

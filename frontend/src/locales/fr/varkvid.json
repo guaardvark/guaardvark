@@ -111,6 +111,13 @@
     "previewTooLong": "Le texte est trop long pour cette mise en page",
     "previewIncomplete": "Cette mise en page nécessite plus de texte avant de pouvoir être dessinée"
   },
+  "hear": {
+    "voice": "Écouter {{voice}}",
+    "shot": "Écouter ce plan",
+    "stop": "Arrêter",
+    "loading": "Préparation de la voix",
+    "sample": "Voici comment votre vidéo sonnera avec cette voix."
+  },
   "layouts": {
     "title": "Titre",
     "statement": "Grande ligne",

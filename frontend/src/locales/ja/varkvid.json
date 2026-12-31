@@ -108,6 +108,13 @@
     "previewTooLong": "このレイアウトに対してテキストが長すぎます",
     "previewIncomplete": "このレイアウトを描画するには、さらにテキストが必要です"
   },
+  "hear": {
+    "voice": "{{voice}}を聞く",
+    "shot": "このショットを聞く",
+    "stop": "停止",
+    "loading": "音声を準備中",
+    "sample": "この声で動画はこのように聞こえます。"
+  },
   "layouts": {
     "title": "タイトル",
     "statement": "大きな一文",

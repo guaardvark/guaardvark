@@ -111,6 +111,13 @@
     "previewTooLong": "El texto es demasiado largo para este diseño",
     "previewIncomplete": "Este diseño necesita más texto antes de poder dibujarse"
   },
+  "hear": {
+    "voice": "Escuchar {{voice}}",
+    "shot": "Escuchar esta toma",
+    "stop": "Detener",
+    "loading": "Preparando la voz",
+    "sample": "Así sonará tu video con esta voz."
+  },
   "layouts": {
     "title": "Título",
     "statement": "Línea grande",
