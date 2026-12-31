@@ -26,7 +26,7 @@ SECONDS_PER_SHOT = 7.0
 # words to arrive and be read beside the captions, with a glance for each row.
 SHORTEST_SHOT_S = 4.0
 ARRIVE_S = 1.2
-READ_WORDS_PER_SECOND = 2.4
+READ_WORDS_PER_SECOND = 2.8
 ROW_S = 0.45
 MAX_HOLD_S = 20.0
 MAX_WORDS_PER_SHOT = 42
