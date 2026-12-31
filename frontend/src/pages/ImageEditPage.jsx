@@ -1134,7 +1134,7 @@ const ImageEditPage = () => {
     return slots;
   };
 
-  const resultSize = ["crop", "expand"].includes(result?.mode) && result.width && result.height
+  const resultSize = result?.mode === "crop"
     ? t("imageEdit.result.size", { width: result.width, height: result.height }) : null;
   const resultSources = result?.sources?.length ? result.sources : photos.map((p) => p.url);
 
