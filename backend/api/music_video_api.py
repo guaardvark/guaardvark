@@ -20,13 +20,16 @@ from backend.services.music_video_service import (
     clean_settings,
     clip_needs_render,
     default_keyframe_model,
+    end_storyboard_run,
     explicit_lora_problem,
     held_cuts,
     keyframe_model_rows,
     restored_clips,
     snapshot_of,
+    start_storyboard_run,
     stills_keyframe_model,
     stored_keyframe_model,
+    storyboards_rendering,
     template_of,
     template_settings,
     template_settings_problem,
@@ -46,9 +49,6 @@ from backend.services.music_video_director import _is_embedding_model
 
 bp = Blueprint("music_video_api", __name__, url_prefix="/api/music-video")
 log = logging.getLogger(__name__)
-
-# A storyboard_generating flag older than this is treated as left behind by a dead worker.
-STORYBOARD_FLAG_TTL_S = 1800
 
 # Longest cut prompt accepted from an edit. The structured prompts the Director
 # writes for native-audio models run to a few thousand characters.
@@ -531,6 +531,9 @@ def _mv_dict(mv: MusicVideo) -> dict:
     out["updated_at"] = iso_db(mv.updated_at)
     out["progress"] = _progress_for(mv)
     out["storyboard_generating"] = bool(s.get("storyboard_generating"))
+    # The one cut whose picture is being redrawn, or None.
+    run = s.get("storyboard_run") if storyboards_rendering(s) else None
+    out["storyboard_redrawing"] = (run or {}).get("cut")
     if s.get("storyboard_error"):
         out["storyboard_error"] = s.get("storyboard_error")
     return out
@@ -1299,57 +1302,17 @@ def replan(mv_id):
 
 @bp.post("/<int:mv_id>/cancel")
 def cancel_music_video(mv_id):
-    """Cancel a music video that is generating, assembling, or still awaiting approval.
-    Marks it cancelled so the clip generator loop will stop re-queuing further clips.
-    Current clip may finish (i2v is hard to interrupt mid-frame), but no more work after.
-    """
+    """Stop what the video is doing (MusicVideoService.cancel). ``cancelled`` in
+    the answer says what: "storyboards" (the pictures being drawn; the finished
+    ones and the plan stay) or "video"."""
     mv = db.session.get(MusicVideo, mv_id)
     if mv is None:
         return jsonify({"error": "not_found"}), 404
-
-    cancellable = ("generating", "assembling", "awaiting_approval", "analyzing")
-    if mv.current_stage not in cancellable:
+    what = MusicVideoService(db.session).cancel(mv_id)
+    if what is None:
         return jsonify({"error": f"Cannot cancel at stage '{mv.current_stage}'"}), 409
-
-    was_generating = mv.current_stage == "generating"
-
-    mv.status = "cancelled"
-    # Also advance the stage to a terminal "cancelled" value so UI (which keys
-    # heavily on current_stage for progress/labels/active filters) and resume
-    # logic immediately see it as done. The per-clip guards already short-circuit
-    # on status.startswith("cancelled"), but making the stage explicit prevents
-    # "still shows as generating" after cancel and stops resume dispatches.
-    mv.current_stage = "cancelled"
-    # deepcopy so the reassignment is a new object SQLAlchemy detects as dirty —
-    # clips is a plain db.JSON column (not MutableList), so an in-place mutation
-    # of the same list is NOT persisted and would silently revert on commit.
-    import copy
-    clips = copy.deepcopy(mv.clips or [])
-    for c in clips:
-        if c.get("status") == "pending":
-            c["status"] = "cancelled"
-    mv.clips = clips
-    db.session.commit()
-
-    if was_generating:
-        try:
-            from backend.services.comfyui_prompt_owner import job_owner
-            from backend.services.video_generation_router import get_video_router
-            interrupted = get_video_router().interrupt(owner=job_owner("music_video", mv_id))
-            log.info(
-                "Music video %s cancel: ComfyUI interrupt sent (ack=%s)",
-                mv_id,
-                interrupted,
-            )
-        except Exception:
-            log.warning(
-                "Music video %s cancel: ComfyUI interrupt failed",
-                mv_id,
-                exc_info=True,
-            )
-
-    log.info(f"Music video {mv_id} cancelled by user at stage {mv.current_stage}")
-    return jsonify(_mv_dict(mv))
+    db.session.refresh(mv)
+    return jsonify({**_mv_dict(mv), "cancelled": what})
 
 
 @bp.get("/<int:mv_id>/storyboard/<int:idx>")
@@ -1402,29 +1365,21 @@ def generate_storyboards(mv_id):
     blocked = _comfyui_blocked() or _keyframes_blocked(settings)
     if blocked:
         return blocked
-    if settings.get("storyboard_generating"):
-        # A worker that died mid-storyboard never clears the flag; treat a
-        # flag older than the TTL as stale rather than locking the video forever.
-        started = float(settings.get("storyboard_started_at") or 0)
-        if started and (time.time() - started) < STORYBOARD_FLAG_TTL_S:
-            return jsonify({"error": "storyboard generation already in progress"}), 409
-        log.warning("music_video %s: stale storyboard_generating flag ignored", mv_id)
+    if storyboards_rendering(settings):
+        return jsonify({"error": "storyboard generation already in progress"}), 409
 
-    settings["storyboard_generating"] = True
-    settings["storyboard_started_at"] = time.time()
-    settings.pop("storyboard_error", None)
+    run_id = start_storyboard_run(settings)
     mv.settings_json = settings
     db.session.commit()
 
     from backend.celery_app import celery
     from backend.celery_dispatch import TaskNotStarted
     try:
-        task = celery.send_task("music_video.run_storyboard_generator", args=[mv_id, force])
+        task = celery.send_task("music_video.run_storyboard_generator", args=[mv_id, force, run_id])
     except TaskNotStarted as e:
-        # Nothing will clear the flag, which would lock the button for the TTL.
+        # Nothing will close the run, which would lock the button for the TTL.
         settings = dict(mv.settings_json or {})
-        settings["storyboard_generating"] = False
-        settings["storyboard_error"] = str(e)
+        end_storyboard_run(settings, error=str(e))
         mv.settings_json = settings
         db.session.commit()
         raise
@@ -1444,6 +1399,8 @@ def regen_mv_storyboard(mv_id, idx):
     mv = db.session.get(MusicVideo, mv_id)
     if mv is None or mv.current_stage != "awaiting_approval":
         return jsonify({"error": "only allowed during plan/storyboard review"}), 409
+    if storyboards_rendering(mv.settings_json):
+        return jsonify({"error": "storyboard pictures of this video are already being drawn"}), 409
     blocked = _comfyui_blocked() or _keyframes_blocked(mv.settings_json)
     if blocked:
         return blocked
@@ -1465,8 +1422,11 @@ def regen_mv_storyboard(mv_id, idx):
     from backend.services.comfyui_image_generator import ComfyUIImageGenerator
     from backend.tasks.music_video_tasks import (
         _clip_dir, _keyframe_cast_context, _keyframe_lora_strength, _keyframe_vram_mb,
-        _render_stills_keyframe, _storyboard_gpu_wait_s, _zimage_keyframes,
+        _finish_storyboard_run, _render_stills_keyframe, _save_storyboard, _storyboard_gpu_wait_s,
+        _storyboard_job_opened, _zimage_keyframes,
     )
+    from backend.services import footer_jobs
+    from backend.services.gpu_resource_policy import GpuWaitStopped, RenderStopped
     import copy
 
     clips = copy.deepcopy(mv.clips or [])
@@ -1504,8 +1464,13 @@ def regen_mv_storyboard(mv_id, idx):
     except ValueError as e:
         return jsonify({"error": str(e)}), 400
 
-    still_path = str(out_dir / f"storyboard_{idx}.png")
-    try:
+    still_path = str(out_dir / f"storyboard_{idx}.drawing.png")
+    settings = dict(mv.settings_json or {})
+    run_id = start_storyboard_run(settings, cut=int(idx))
+    mv.settings_json = settings
+    db.session.commit()
+
+    def draw():
         # A redraw answers an open request, so it waits for the GPU only briefly
         # before the busy answer below.
         with gpu_session_when_free(
@@ -1535,6 +1500,8 @@ def regen_mv_storyboard(mv_id, idx):
                     keep_pipeline=False,
                     extra_loras=kf_extras or None,
                 )
+                if (still.metadata or {}).get("stopped"):
+                    raise RenderStopped(still.error or "stopped")
                 if not still.success:
                     raise RuntimeError(still.error or "storyboard regen failed")
             elif stills_keyframe_model(s.get("keyframe_model")):
@@ -1561,39 +1528,41 @@ def regen_mv_storyboard(mv_id, idx):
             # Free ComfyUI VRAM after the still so any follow-up video work
             # (or other users) gets a clean card.
             free_comfyui_vram()
-            target["storyboard_path"] = still_path
-            # Optionally record the variation used for this cut (for transparency / future re-renders)
-            target["storyboard_variation"] = variation
-    except GpuBusyError as e:
-        return jsonify({"error": f"GPU busy, cannot regenerate storyboard right now: {e}"}), 503
-    except RuntimeError as e:
-        # ComfyUI accepted the job but produced no usable image (workflow error,
-        # missing model, node failure, etc.). Return a clean error with the
-        # prompt_id so the operator can inspect it directly in the ComfyUI UI
-        # (http://127.0.0.1:8188 or the comfyui plugin port) under the prompt history.
-        log.error("regen-storyboard ComfyUI failure for mv %s cut %s: %s", mv_id, idx, e)
-        # Try to surface any ComfyUI-side error details if the prompt_id is in the message.
-        return jsonify({
-            "error": "ComfyUI failed to produce a storyboard image for this cut",
-            "details": str(e),
-            "cut": idx,
-            "suggestion": "Open the ComfyUI interface, look up the prompt_id in the queue/history, and check the node that errored. Common causes: workflow expects different models, custom nodes not loaded, or VRAM pressure after plugin toggle."
-        }), 422
-    except Exception as e:
-        log.exception("Unexpected error in regen-storyboard for mv %s cut %s", mv_id, idx)
-        return jsonify({"error": f"Storyboard regen failed: {e}"}), 500
 
-    # Only this cut's storyboard goes onto the clips as they are now: the render
-    # took a while, and edits made meanwhile (autosave, another tab) are kept.
+    stopped, refusal = False, None
+    # The entry is what a cancel stops; opened here so it also ends the wait for the card.
+    with footer_jobs.ensure("image_generation", "Storyboard pictures", fallback=True) as entry:
+        try:
+            if not _storyboard_job_opened(mv_id, run_id, entry):
+                raise GpuWaitStopped("cancelled before the picture was started")
+            draw()
+            # Only this cut's picture is written, onto the clips as they are now.
+            stopped = not _save_storyboard(mv_id, run_id, int(idx), still_path, variation=variation)
+        except (GpuWaitStopped, RenderStopped):
+            stopped = True
+        except GpuBusyError as e:
+            refusal = {"error": f"GPU busy, cannot regenerate storyboard right now: {e}"}, 503
+        except RuntimeError as e:
+            # ComfyUI accepted the job but produced no usable image (workflow error,
+            # missing model, node failure). The message carries the prompt_id, which
+            # the ComfyUI page lists under its prompt history.
+            log.error("regen-storyboard ComfyUI failure for mv %s cut %s: %s", mv_id, idx, e)
+            refusal = {
+                "error": "ComfyUI failed to produce a storyboard image for this cut",
+                "details": str(e),
+                "cut": idx,
+                "suggestion": "Open the ComfyUI interface, look up the prompt_id in the queue/history, and check the node that errored. Common causes: workflow expects different models, custom nodes not loaded, or VRAM pressure after plugin toggle."
+            }, 422
+        except Exception as e:
+            log.exception("Unexpected error in regen-storyboard for mv %s cut %s", mv_id, idx)
+            refusal = {"error": f"Storyboard regen failed: {e}"}, 500
+        if entry is not None and (stopped or refusal):
+            entry.fail(refusal[0]["error"] if refusal else "Storyboard pictures: stopped")
+    _finish_storyboard_run(mv_id, run_id, stopped=stopped)
+    if refusal:
+        return jsonify(refusal[0]), refusal[1]
     db.session.refresh(mv)
-    fresh = copy.deepcopy(mv.clips or [])
-    for c in fresh:
-        if c.get("index") == idx:
-            c["storyboard_path"] = target.get("storyboard_path")
-            c["storyboard_variation"] = target.get("storyboard_variation")
-    mv.clips = fresh
-    db.session.commit()
-    return jsonify(_mv_dict(mv))
+    return jsonify({**_mv_dict(mv), "stopped": stopped})
 
 
 def _settings_for_mv(mv):
@@ -1663,14 +1632,6 @@ def get_progress(mv_id):
 # --- Saving and editing a music video as a project ------------------------------
 
 _BUSY_STAGES = ("analyzing", "generating", "assembling")
-
-
-def _storyboards_rendering(mv: MusicVideo) -> bool:
-    s = mv.settings_json or {}
-    if not s.get("storyboard_generating"):
-        return False
-    started = float(s.get("storyboard_started_at") or 0)
-    return bool(started) and (time.time() - started) < STORYBOARD_FLAG_TTL_S
 
 
 def _is_busy(mv: MusicVideo) -> bool:
@@ -1948,7 +1909,7 @@ def split_sung_cuts(mv_id):
     s = mv.settings_json or {}
     if not s.get("performance_enabled") or not (s.get("vocal_stem") or {}).get("path") or not s.get("vocal_spans"):
         return jsonify({"error": "this video was made without Singer on camera, so no cut can sing"}), 409
-    if _storyboards_rendering(mv):
+    if storyboards_rendering(mv.settings_json):
         return jsonify({"error": "storyboards are rendering; split the cuts when they are done"}), 409
     share = (request.get_json(silent=True) or {}).get("share")
     if share is not None and share not in PERFORMANCE_SHARES:
@@ -2167,7 +2128,7 @@ def restore_revision(mv_id, rev_id):
         return jsonify({"error": "not_found"}), 404
     if _is_busy(mv):
         return jsonify({"error": f"cannot restore while '{mv.current_stage}' is running; cancel it first"}), 409
-    if _storyboards_rendering(mv):
+    if storyboards_rendering(mv.settings_json):
         return jsonify({"error": "storyboards are being generated; restore once they finish"}), 409
     snap = rev.snapshot or {}
     if not snap.get("cut_plan"):

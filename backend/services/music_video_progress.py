@@ -231,6 +231,11 @@ def compute_progress(
                     row["state"] = "queued"
                     row["message"] = "Waiting for the GPU (another job holds it)"
                     row["detail"]["waiting"] = str(sb["waiting"])
+            elif sb.get("stopped") and stage == "awaiting_approval":
+                tot = int(sb.get("total") or 0)
+                row["state"] = "stopped"
+                row["pct"] = round(100.0 * int(sb.get("done") or 0) / tot, 1) if tot else 0.0
+                row["detail"] = {"done": int(sb.get("done") or 0), "total": tot}
             elif sb_ran:
                 row["state"] = "done"
                 row["pct"] = 100.0

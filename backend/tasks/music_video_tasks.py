@@ -23,6 +23,7 @@ from typing import Optional
 import requests
 from celery import Celery
 from flask import current_app
+from sqlalchemy.exc import InvalidRequestError
 
 from backend.models import db, MusicVideo, Document
 from backend.services.music_video_service import (
@@ -44,6 +45,9 @@ from backend.services.music_video_service import (
     stills_keyframe_model,
     stored_keyframe_model,
     template_plan,
+    end_storyboard_run,
+    start_storyboard_run,
+    storyboard_file_name,
 )
 from backend.services.music_video_performance import keyframe_prompt as perf_keyframe_prompt
 from backend.services import music_video_photos as mv_photos
@@ -1553,11 +1557,11 @@ def _photo_keyframe_batch(mv: MusicVideo, pending: list) -> int:
             idx = c["index"]
             _set_progress(mv.id, "generating", clip_index=idx, substage="keyframe", clip_started_at=time.time())
             seed = int(c["seed"]) if isinstance(c.get("seed"), int) else 1000 + idx
-            path = mv_photos.keyframe(
-                s, c, c.get("prompt") or mv.style_prompt, str(out_dir / f"storyboard_{idx}.png"), seed=seed,
+            drawn = mv_photos.keyframe(
+                s, c, c.get("prompt") or mv.style_prompt, str(out_dir / f"storyboard_{idx}.drawing.png"), seed=seed,
                 width=s["still_width"], height=s["still_height"],
             )
-            _update_clip(mv, idx, storyboard_path=path, storyboard_variation=None)
+            _update_clip(mv, idx, storyboard_path=_place_storyboard(mv, idx, drawn), storyboard_variation=None)
             log.info("music_video %s: keyframe %d/%d from the photo (cut %s)", mv.id, n + 1, len(todo), idx)
         _comfyui_free_vram()
     return len(todo)
@@ -2233,18 +2237,79 @@ def _assemble(mv_id: int, mv: MusicVideo, stage_job: "_StageProcess"):
 
 # --- Storyboard generator (async, pre-approval review thumbnails) ------------
 
-def _set_storyboard_generating(mv_id: int, *, generating: bool, error: str | None = None) -> None:
-    mv = db.session.get(MusicVideo, mv_id)
-    if not mv:
-        return
-    s = dict(mv.settings_json or {})
-    s["storyboard_generating"] = generating
-    if error:
-        s["storyboard_error"] = error
-    elif not generating:
-        s.pop("storyboard_error", None)
-    mv.settings_json = s
+def _with_storyboard_run(mv_id: int, run_id: str, change=None) -> bool:
+    """Whether storyboard run ``run_id`` is still this video's (it is not once it
+    was cancelled, replaced or the video deleted), and with ``change(mv,
+    settings)`` the write that depends on it. The row is locked for both, so a
+    cancel is never written over."""
+    try:
+        db.session.commit()
+        mv = db.session.get(MusicVideo, mv_id)
+        if mv is None:
+            return False
+        db.session.refresh(mv, with_for_update=True)
+    except InvalidRequestError:  # deleted meanwhile
+        db.session.rollback()
+        return False
+    settings = dict(mv.settings_json or {})
+    current = (settings.get("storyboard_run") or {}).get("id") == run_id
+    if current and change is not None:
+        change(mv, settings)
+        mv.settings_json = settings
     db.session.commit()
+    return current
+
+
+def _storyboard_job_opened(mv_id: int, run_id: str, entry) -> bool:
+    """Record the footer entry a cancel stops; False when the run is over already."""
+    def change(_mv, settings):
+        settings["storyboard_run"] = {**settings["storyboard_run"], "job": entry.process_id if entry else None}
+    return _with_storyboard_run(mv_id, run_id, change)
+
+
+def _finish_storyboard_run(mv_id: int, run_id: str, *, error: str | None = None, stopped: bool = False) -> None:
+    _with_storyboard_run(mv_id, run_id, lambda _mv, s: end_storyboard_run(s, error=error, stopped=stopped))
+
+
+def _storyboards_in_use(mv: MusicVideo, idx: int) -> set:
+    """Storyboard files the saved versions and the other cuts of ``mv`` show."""
+    from backend.models import MusicVideoRevision
+    paths = {c.get("storyboard_path") for c in (mv.clips or []) if c.get("index") != idx}
+    for rev in MusicVideoRevision.query.filter_by(music_video_id=mv.id).all():
+        paths.update(c.get("storyboard_path") for c in ((rev.snapshot or {}).get("clips") or []))
+    return paths - {None}
+
+
+def _place_storyboard(mv: MusicVideo, idx: int, drawn: str) -> str:
+    """Move a finished picture to the cut's own file and return its path. A file
+    a saved version shows is left alone, so restoring the version brings its
+    picture back."""
+    path = str(Path(drawn).with_name(storyboard_file_name(idx, _storyboards_in_use(mv, idx))))
+    os.replace(drawn, path)
+    return path
+
+
+def _save_storyboard(mv_id: int, run_id: str, idx: int, drawn: str, *, variation=None) -> bool:
+    """Put a picture run ``run_id`` finished on its cut, in the clips as they are
+    now: prompts edited while it was drawn are kept. False, and the picture
+    dropped, when the run is over."""
+    import copy
+
+    def change(mv, _settings_now):
+        clips = copy.deepcopy(mv.clips or [])
+        for c in clips:
+            if c.get("index") == idx:
+                c["storyboard_path"] = _place_storyboard(mv, idx, drawn)
+                c["storyboard_variation"] = variation
+        mv.clips = clips
+
+    if _with_storyboard_run(mv_id, run_id, change):
+        return True
+    try:
+        os.remove(drawn)
+    except OSError:
+        pass
+    return False
 
 
 STORYBOARD_GPU_WAIT_ENV = "GUAARDVARK_STORYBOARD_GPU_WAIT_S"
@@ -2260,21 +2325,15 @@ def _storyboard_gpu_wait_s() -> float:
         return STORYBOARD_GPU_WAIT_DEFAULT_S
 
 
-def _set_storyboard_progress(mv_id: int, done: int, total: int, waiting: str | None = None) -> None:
+def _set_storyboard_progress(mv_id: int, run_id: str, done: int, total: int, waiting: str | None = None) -> None:
     """settings_json["storyboard_progress"] for the progress meter; ``waiting``
     is why the run has not started yet (the GPU is held). Never raises."""
-    try:
-        db.session.commit()
-        mv = db.session.get(MusicVideo, mv_id)
-        if mv is None:
-            return
-        db.session.refresh(mv, ["settings_json"])
-        s = dict(mv.settings_json or {})
-        s["storyboard_progress"] = {"done": int(done), "total": int(total)}
+    def change(_mv, settings):
+        settings["storyboard_progress"] = {"done": int(done), "total": int(total), "at": time.time()}
         if waiting:
-            s["storyboard_progress"]["waiting"] = str(waiting)[:300]
-        mv.settings_json = s
-        db.session.commit()
+            settings["storyboard_progress"]["waiting"] = str(waiting)[:300]
+    try:
+        _with_storyboard_run(mv_id, run_id, change)
     except Exception as e:  # noqa: BLE001
         log.debug("music_video %s: storyboard progress write skipped: %s", mv_id, e)
         try:
@@ -2283,23 +2342,97 @@ def _set_storyboard_progress(mv_id: int, done: int, total: int, waiting: str | N
             pass
 
 
-def run_storyboard_generator(mv_id: int, force: bool = False):
-    """Generate storyboard keyframes for all cuts (Celery worker entry point)."""
+def _draw_storyboard(mv: MusicVideo, s: dict, c: dict, still_path: str, kf_lora_strength: float) -> None:
+    """Draw one cut's storyboard picture into ``still_path``, inside the batch's
+    GPU session. Raises RenderStopped when a person stopped it, any other
+    exception when it failed."""
+    from backend.services.comfyui_image_generator import ComfyUIImageGenerator
+    from backend.services.gpu_resource_policy import RenderStopped
+
+    idx = c["index"]
+    prompt = c.get("prompt") or mv.style_prompt
+    kf_loras, kf_sids, kf_prompt = _keyframe_cast_context(mv, s, prompt, cut=c)
+    kf_prompt = perf_keyframe_prompt(kf_prompt, c, s)
+    kf_extras, kf_prompt = _keyframe_image_loras(s, c, kf_loras, kf_prompt)
+    if mv_photos.source_photos(s):
+        mv_photos.keyframe(
+            s, c, prompt, still_path, seed=2000 + idx,
+            width=s.get("still_width", 1024), height=s.get("still_height", 576),
+        )
+    elif kf_loras or kf_extras or _zimage_keyframes(s):
+        from backend.services.character_still_pipeline import render_character_still
+        still = render_character_still(
+            kf_prompt,
+            subject_ids=kf_sids or None,
+            lora_paths=kf_loras or None,
+            include_bible=True,
+            source="musicvideo",
+            **{"width": s.get("still_width", 1024), "height": s.get("still_height", 576),
+               **_image_lora_still_size(mv, s, kf_loras, kf_extras)},
+            steps=(s.get("keyframe_steps") or 20) if kf_loras else s.get("keyframe_steps"),
+            seed=2000 + idx,
+            output_path=still_path,
+            lora_strength=s.get("keyframe_lora_strength"),  # unset: shared out when stacked
+            keep_pipeline=True,
+            extra_loras=kf_extras or None,
+        )
+        if (still.metadata or {}).get("stopped"):
+            raise RenderStopped(still.error or "stopped")
+        if not still.success:
+            raise RuntimeError(still.error or "storyboard still failed")
+    elif stills_keyframe_model(s.get("keyframe_model")):
+        _render_stills_keyframe(mv, s, kf_prompt, output_path=still_path, seed=2000 + idx)
+    else:
+        ComfyUIImageGenerator(
+            lora_strength=kf_lora_strength,
+            flux_unet=s.get("flux_unet"),
+            flux_t5=s.get("flux_t5"),
+            flux_clip=s.get("flux_clip"),
+            flux_vae=s.get("flux_vae"),
+        ).generate_image(
+            prompt=kf_prompt,
+            loras=kf_loras,
+            output_path=still_path,
+            width=s.get("still_width", 1024),
+            height=s.get("still_height", 576),
+            seed=2000 + idx,
+            steps=s.get("keyframe_steps") or 20,
+            model=s.get("keyframe_model"),
+        )
+
+
+def run_storyboard_generator(mv_id: int, force: bool = False, run_id: str | None = None):
+    """Generate storyboard keyframes for all cuts (Celery worker entry point).
+
+    ``run_id`` names the run the request recorded; one that was cancelled while
+    the task waited in the queue draws nothing. Each picture is saved on its cut
+    as it is finished, so what was drawn before a cancel is kept."""
     mv = db.session.get(MusicVideo, mv_id)
     if not mv:
         log.warning("run_storyboard_generator: mv %s not found", mv_id)
         return
+    if run_id is None:
+        # Sent by hand, or queued before runs were recorded.
+        settings = dict(mv.settings_json or {})
+        run_id = (settings.get("storyboard_run") or {}).get("id")
+        if not run_id:
+            run_id = start_storyboard_run(settings)
+            mv.settings_json = settings
+            db.session.commit()
+    if not _with_storyboard_run(mv_id, run_id):
+        log.info("music_video %s: storyboard run %s was cancelled before it started", mv_id, run_id)
+        return
     if mv.current_stage != "awaiting_approval":
-        _set_storyboard_generating(
-            mv_id, generating=False,
-            error=f"storyboard generation only from awaiting_approval, current={mv.current_stage}",
-        )
+        _finish_storyboard_run(
+            mv_id, run_id, error=f"storyboard generation only from awaiting_approval, current={mv.current_stage}")
         return
 
+    from backend.services import footer_jobs
     from backend.services.plugin_bridge import ensure_plugins_for_stage, prepare_plugins_for_route
-    from backend.services.comfyui_image_generator import ComfyUIImageGenerator
     from backend.services.comfyui_video_generator import get_video_generator
-    from backend.services.gpu_resource_policy import gpu_session_when_free, free_comfyui_vram
+    from backend.services.gpu_resource_policy import (
+        GpuWaitStopped, RenderStopped, free_comfyui_vram, gpu_session_when_free,
+    )
     from backend.services.job_types import JobKind
     from backend.services.job_operation_gate import GpuBusyError
     import copy
@@ -2309,7 +2442,7 @@ def run_storyboard_generator(mv_id: int, force: bool = False):
     from backend.services import music_video_service
     keyframe_problem = music_video_service.keyframe_install_problem(mv.settings_json)
     if keyframe_problem:
-        _set_storyboard_generating(mv_id, generating=False, error=keyframe_problem["error"])
+        _finish_storyboard_run(mv_id, run_id, error=keyframe_problem["error"])
         return
 
     ensure_plugins_for_stage("music-video", "storyboard")
@@ -2334,121 +2467,75 @@ def run_storyboard_generator(mv_id: int, force: bool = False):
         c for c in clips
         if force or not (c.get("storyboard_path") and os.path.exists(c.get("storyboard_path")))
     ]
-    sb_done = 0
-    done_indices: set = set()
-    _set_storyboard_progress(mv_id, 0, len(todo))
+    tried = made = 0
+    _set_storyboard_progress(mv_id, run_id, 0, len(todo))
 
     error_msg = None
     last_still_error = None
-    try:
-        # Waits its turn (bounded) when another job or process holds the GPU,
-        # with the reason on the progress record the page polls.
-        with gpu_session_when_free(
-                JobKind.VIDEO_RENDER, f"mv_storyboards_{mv_id}",
-                wait_s=_storyboard_gpu_wait_s(),
-                on_wait=lambda reason: _set_storyboard_progress(mv_id, 0, len(todo), waiting=reason),
-                evict_ollama=True, free_comfyui=True,
-                vram_estimate_mb=_keyframe_vram_mb(s, 10000),
-                require_fit=True, cross_process=True):
-            _set_storyboard_progress(mv_id, 0, len(todo))
-            for c in clips:
-                has_existing = bool(c.get("storyboard_path") and os.path.exists(c.get("storyboard_path")))
-                if has_existing and not force:
-                    continue
-                prompt = c.get("prompt") or mv.style_prompt
-                idx = c["index"]
-                still_path = str(out_dir / f"storyboard_{idx}.png")
-                try:
-                    kf_loras, kf_sids, kf_prompt = _keyframe_cast_context(mv, s, prompt, cut=c)
-                    kf_prompt = perf_keyframe_prompt(kf_prompt, c, s)
+    stopped = False
+    # The entry is opened here, not by the GPU claim, so a cancel also ends the
+    # wait for the card.
+    with footer_jobs.ensure("image_generation", "Storyboard pictures", fallback=True) as entry:
+        try:
+            if not _storyboard_job_opened(mv_id, run_id, entry):
+                raise GpuWaitStopped("cancelled before the storyboards started")
+            # Waits its turn (bounded) when another job or process holds the GPU,
+            # with the reason on the progress record the page polls.
+            with gpu_session_when_free(
+                    JobKind.VIDEO_RENDER, f"mv_storyboards_{mv_id}",
+                    wait_s=_storyboard_gpu_wait_s(),
+                    on_wait=lambda reason: _set_storyboard_progress(mv_id, run_id, 0, len(todo), waiting=reason),
+                    evict_ollama=True, free_comfyui=True,
+                    vram_estimate_mb=_keyframe_vram_mb(s, 10000),
+                    require_fit=True, cross_process=True):
+                _set_storyboard_progress(mv_id, run_id, 0, len(todo))
+                for c in todo:
+                    idx = c["index"]
+                    if not _with_storyboard_run(mv_id, run_id):
+                        stopped = True
+                        break
+                    drawing = str(out_dir / f"storyboard_{idx}.drawing.png")
                     try:
-                        kf_extras, kf_prompt = _keyframe_image_loras(s, c, kf_loras, kf_prompt)
-                    except ValueError as e:
-                        raise RuntimeError(str(e)) from e
-                    if mv_photos.source_photos(s):
-                        mv_photos.keyframe(
-                            s, c, prompt, still_path, seed=2000 + idx,
-                            width=s.get("still_width", 1024), height=s.get("still_height", 576),
-                        )
-                    elif kf_loras or kf_extras or _zimage_keyframes(s):
-                        from backend.services.character_still_pipeline import render_character_still
-                        still = render_character_still(
-                            kf_prompt,
-                            subject_ids=kf_sids or None,
-                            lora_paths=kf_loras or None,
-                            include_bible=True,
-                            source="musicvideo",
-                            **{"width": s.get("still_width", 1024), "height": s.get("still_height", 576),
-                               **_image_lora_still_size(mv, s, kf_loras, kf_extras)},
-                            steps=(s.get("keyframe_steps") or 20) if kf_loras else s.get("keyframe_steps"),
-                            seed=2000 + idx,
-                            output_path=still_path,
-                            lora_strength=s.get("keyframe_lora_strength"),  # unset: shared out when stacked
-                            keep_pipeline=True,
-                            extra_loras=kf_extras or None,
-                        )
-                        if not still.success:
-                            raise RuntimeError(still.error or "storyboard still failed")
-                    elif stills_keyframe_model(s.get("keyframe_model")):
-                        _render_stills_keyframe(mv, s, kf_prompt, output_path=still_path, seed=2000 + idx)
-                    else:
-                        gen = ComfyUIImageGenerator(
-                            lora_strength=kf_lora_strength,
-                            flux_unet=s.get("flux_unet"),
-                            flux_t5=s.get("flux_t5"),
-                            flux_clip=s.get("flux_clip"),
-                            flux_vae=s.get("flux_vae"),
-                        )
-                        gen.generate_image(
-                            prompt=kf_prompt,
-                            loras=kf_loras,
-                            output_path=still_path,
-                            width=s.get("still_width", 1024),
-                            height=s.get("still_height", 576),
-                            seed=2000 + idx,
-                            steps=s.get("keyframe_steps") or 20,
-                            model=s.get("keyframe_model"),
-                        )
-                    c["storyboard_path"] = still_path
-                    c["storyboard_variation"] = None
-                    done_indices.add(idx)
-                except RuntimeError as e:
-                    last_still_error = str(e)
-                    log.error("run_storyboard_generator ComfyUI failure for mv %s cut %s: %s", mv_id, idx, e)
-                except Exception as e:
-                    last_still_error = str(e)
-                    log.warning("storyboard still failed for mv %s cut %s: %s", mv_id, idx, e)
-                sb_done += 1
-                _set_storyboard_progress(mv_id, sb_done, len(todo))
-            free_comfyui_vram()
-            if _zimage_keyframes(s):
-                # The batch kept the offline pipeline loaded between stills; the render needs the card.
-                from backend.services.offline_image_generator import get_image_generator
-                get_image_generator().release_kept_pipeline()
-    except GpuBusyError as e:
-        error_msg = f"GPU busy, cannot generate storyboards right now: {e}"
-    except Exception as e:
-        log.exception("run_storyboard_generator failed for mv %s", mv_id)
-        error_msg = str(e)
-    else:
-        # Only the storyboards this run made go onto the clips as they are now:
-        # prompts edited or a version restored while it ran are kept.
-        made = {c["index"]: (c.get("storyboard_path"), c.get("storyboard_variation"))
-                for c in clips if c.get("index") in done_indices}
-        mv = db.session.get(MusicVideo, mv_id)
-        if mv and made:
-            db.session.refresh(mv)
-            fresh = copy.deepcopy(mv.clips or [])
-            for c in fresh:
-                if c.get("index") in made:
-                    c["storyboard_path"], c["storyboard_variation"] = made[c["index"]]
-            mv.clips = fresh
-            db.session.commit()
-        if todo and not done_indices and last_still_error:
-            # Every still failed: say why instead of ending with no pictures and no reason.
-            error_msg = f"No storyboard picture could be made: {last_still_error}"
+                        _draw_storyboard(mv, s, c, drawing, kf_lora_strength)
+                        if not _save_storyboard(mv_id, run_id, idx, drawing):
+                            stopped = True
+                            break
+                        made += 1
+                    except RenderStopped:
+                        stopped = True
+                        break
+                    except RuntimeError as e:
+                        last_still_error = str(e)
+                        log.error("run_storyboard_generator ComfyUI failure for mv %s cut %s: %s", mv_id, idx, e)
+                    except Exception as e:
+                        last_still_error = str(e)
+                        log.warning("storyboard still failed for mv %s cut %s: %s", mv_id, idx, e)
+                    tried += 1
+                    _set_storyboard_progress(mv_id, run_id, tried, len(todo))
+                free_comfyui_vram()
+                if _zimage_keyframes(s):
+                    # The batch kept the offline pipeline loaded between stills; the render needs the card.
+                    from backend.services.offline_image_generator import get_image_generator
+                    get_image_generator().release_kept_pipeline()
+        except GpuWaitStopped:
+            stopped = True
+        except GpuBusyError as e:
+            error_msg = f"GPU busy, cannot generate storyboards right now: {e}"
+        except Exception as e:
+            log.exception("run_storyboard_generator failed for mv %s", mv_id)
+            error_msg = str(e)
+        else:
+            if todo and not stopped and not made and last_still_error:
+                # Every still failed: say why instead of ending with no pictures and no reason.
+                error_msg = f"No storyboard picture could be made: {last_still_error}"
+        if stopped:
+            log.info("music_video %s: storyboards stopped, %d of %d drawn", mv_id, made, len(todo))
+        if entry is not None and (stopped or error_msg):
+            entry.fail(error_msg or "Storyboard pictures: stopped")
 
-    _set_storyboard_generating(mv_id, generating=False, error=error_msg)
+    # A cancel from the page closed the run already; a stop from the progress
+    # footer is closed here, the same way.
+    _finish_storyboard_run(mv_id, run_id, error=error_msg, stopped=stopped)
 
 
 # --- Celery factory ----------------------------------------------------------
@@ -2470,9 +2557,9 @@ def create_music_video_tasks(celery_app: Celery):
             run_assembler(mv_id)
 
     @celery_app.task(name="music_video.run_storyboard_generator")
-    def run_storyboard_generator_task(mv_id: int, force: bool = False):
+    def run_storyboard_generator_task(mv_id: int, force: bool = False, run_id: Optional[str] = None):
         with current_app.app_context():
-            run_storyboard_generator(mv_id, force=force)
+            run_storyboard_generator(mv_id, force=force, run_id=run_id)
 
     return {
         "run_analyzer": run_analyzer_task,

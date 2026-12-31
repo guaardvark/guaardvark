@@ -14,10 +14,13 @@ no I/O, no GPU — so it unit-tests in isolation.
 """
 from __future__ import annotations
 
+import logging
 import math
 import os
 import re
 import subprocess
+import time
+import uuid
 from fractions import Fraction
 from math import gcd
 from pathlib import Path
@@ -30,6 +33,8 @@ from backend.services.pipeline_service import (
     TERMINAL_STATUSES,  # noqa: F401  re-exported for back-compat
     _coerce_error,      # noqa: F401  re-exported for back-compat
 )
+
+log = logging.getLogger(__name__)
 
 
 VALID_TRANSITIONS: dict[str, str] = {
@@ -776,7 +781,8 @@ CLIP_RENDER_SETTING_KEYS = (
 # Run-time bookkeeping that never travels into a copy or a saved version.
 TRANSIENT_SETTING_KEYS = (
     "stage_timings", "progress", "storyboard_generating", "storyboard_error",
-    "storyboard_progress", "storyboard_generating_since",
+    "storyboard_progress", "storyboard_generating_since", "storyboard_started_at",
+    "storyboard_run",
 )
 
 MAX_REVISIONS_PER_VIDEO = 50
@@ -946,6 +952,65 @@ def prune_unused_clip_files(clip_dir, idx: int, keep_paths) -> list[str]:
         except OSError:
             pass
     return removed
+
+
+# --- Storyboard runs -----------------------------------------------------------
+# While storyboard pictures are drawn, settings_json["storyboard_run"] names the
+# run: ``{"id", "job", "cut"}``. ``job`` is its progress footer entry, which is
+# what a cancel stops (footer_jobs.request_stop); ``cut`` is set when one picture
+# is redrawn instead of the batch. A run whose id is no longer there was
+# cancelled or replaced: it draws nothing more and keeps nothing it had not saved.
+
+# A run with no sign of life for this long was left behind by a dead worker.
+STORYBOARD_FLAG_TTL_S = 1800
+
+
+def storyboards_rendering(settings: dict | None) -> bool:
+    """Whether storyboard pictures of this video are being drawn, or wait to be."""
+    s = settings or {}
+    if not (s.get("storyboard_generating") or s.get("storyboard_run")):
+        return False
+    seen = max(float(s.get("storyboard_started_at") or 0),
+               float((s.get("storyboard_progress") or {}).get("at") or 0))
+    return seen > 0 and (time.time() - seen) < STORYBOARD_FLAG_TTL_S
+
+
+def start_storyboard_run(settings: dict, cut: int | None = None) -> str:
+    """Record a new run in ``settings`` and return its id."""
+    run_id = uuid.uuid4().hex
+    settings["storyboard_run"] = {"id": run_id, "job": None, "cut": cut}
+    settings["storyboard_started_at"] = time.time()
+    settings["storyboard_generating"] = cut is None
+    settings.pop("storyboard_error", None)
+    if cut is None:
+        settings.pop("storyboard_progress", None)
+    return run_id
+
+
+def end_storyboard_run(settings: dict, *, error: str | None = None, stopped: bool = False) -> None:
+    """Close the run recorded in ``settings``. ``stopped``: a person ended it."""
+    run = settings.pop("storyboard_run", None) or {}
+    settings["storyboard_generating"] = False
+    if error:
+        settings["storyboard_error"] = error
+    else:
+        settings.pop("storyboard_error", None)
+    if stopped and run.get("cut") is None and settings.get("storyboard_progress"):
+        progress = {k: v for k, v in settings["storyboard_progress"].items() if k != "waiting"}
+        settings["storyboard_progress"] = {**progress, "stopped": True}
+
+
+def storyboard_file_name(idx: int, in_use) -> str:
+    """The file a new storyboard picture of cut ``idx`` is kept in: the first of
+    storyboard_3.png, storyboard_3_v2.png, ... that nothing in ``in_use`` (what
+    the saved versions and the other cuts show) names."""
+    import os as _os
+    taken = {_os.path.basename(str(p)) for p in in_use if p}
+    name, n = f"storyboard_{int(idx)}.png", 1
+    while name in taken:
+        n += 1
+        name = f"storyboard_{int(idx)}_v{n}.png"
+    return name
 
 
 def clean_settings(settings: dict | None) -> dict:
@@ -1301,6 +1366,64 @@ class MusicVideoService(PipelineService):
     # dispatch_agent runs the stage prep for stage_context + current_stage when
     # GUAARDVARK_PIPELINE_STAGE_PREP is on (e.g. ollama for analyzing, comfyui
     # for generating).
+
+    # --- Cancel --------------------------------------------------------------
+
+    CANCELLABLE_STAGES = ("analyzing", "awaiting_approval", "generating", "assembling")
+
+    def cancel(self, mv_id: int) -> str | None:
+        """Stop what this video is doing; the one cancel behind the page, the
+        Activity page, chat and the CLI.
+
+        Storyboard pictures being drawn are what is stopped while there are
+        any: the one in progress and those waiting end, the finished ones stay
+        on their cuts and the video stays at the approval gate. Otherwise the
+        video itself is cancelled. Returns "storyboards", "video", or None
+        when there is nothing to cancel at its stage.
+        """
+        import copy
+
+        mv = self.s.get(self.model_cls, mv_id)
+        if mv is None:
+            return None
+        self.s.refresh(mv, with_for_update=True)
+        if mv.current_stage not in self.CANCELLABLE_STAGES:
+            self.s.rollback()
+            return None
+
+        settings = dict(mv.settings_json or {})
+        if mv.current_stage == "awaiting_approval" and (
+                settings.get("storyboard_run") or settings.get("storyboard_generating")):
+            job = (settings.get("storyboard_run") or {}).get("job")
+            end_storyboard_run(settings, stopped=True)
+            mv.settings_json = settings
+            self.s.commit()
+            if job:
+                from backend.services import footer_jobs
+                footer_jobs.request_stop(job)
+            log.info("music_video %s: storyboards stopped", mv_id)
+            return "storyboards"
+
+        stage = mv.current_stage
+        # The stage moves with the status: the page and resume_all read the stage.
+        mv.status = "cancelled"
+        mv.current_stage = "cancelled"
+        clips = copy.deepcopy(mv.clips or [])
+        for c in clips:
+            if c.get("status") == "pending":
+                c["status"] = "cancelled"
+        mv.clips = clips
+        self.s.commit()
+        if stage == "generating":
+            try:
+                from backend.services.comfyui_prompt_owner import job_owner
+                from backend.services.video_generation_router import get_video_router
+                acked = get_video_router().interrupt(owner=job_owner("music_video", mv_id))
+                log.info("music_video %s cancel: ComfyUI interrupt sent (ack=%s)", mv_id, acked)
+            except Exception:  # noqa: BLE001 - the row already says cancelled
+                log.warning("music_video %s cancel: ComfyUI interrupt failed", mv_id, exc_info=True)
+        log.info("music_video %s cancelled at stage %s", mv_id, stage)
+        return "video"
 
     # --- Plan / Director helpers (pre-approval editing & re-planning) --------
 

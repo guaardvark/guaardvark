@@ -124,6 +124,7 @@ def test_the_router_passes_the_owner_through():
 
 def test_the_job_cancel_for_a_music_video_is_scoped(monkeypatch):
     from backend.services import job_cancel
+    import backend.services.music_video_service  # noqa: F401 - bound to the real models before they are replaced
 
     mv = MagicMock(current_stage="generating", clips=[])
     session = MagicMock()
