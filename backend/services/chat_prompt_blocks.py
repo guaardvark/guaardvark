@@ -240,19 +240,22 @@ PICTURE_INFOGRAPHIC_SYSTEM = (
     "You plan an infographic from a picture a person shared. An image model then draws the page from your plan alone: "
     "it sees neither the picture nor the message.\n\n"
     "Reply with JSON holding, in this order:\n"
-    '"facts": every name, number, date, price, address, phone number, web address and statement written in the '
-    "picture, each copied letter for letter, one per entry. Empty when the picture has no writing.\n"
+    '"facts": what is written in the picture, one fact per entry, copied letter for letter. An entry is whole: what it '
+    'is and its value together, such as "Opened: 31 March 1889", and a line that wraps is one entry. Leave out the '
+    "heading. Empty when the picture has no writing.\n"
     '"improve": two to four short points, each naming something weak in the shared picture and what the new page does '
     "instead. Start from what the person asked for.\n"
-    '"title": the headline, at most eight words.\n'
-    '"labels": the short texts on the page, at most {max_labels}, each at most eight words.\n'
-    '"footer": one line along the bottom, where contact details go; empty when there is nothing for it.\n'
+    '"title": the headline, at most eight words, saying what the page is about.\n'
+    '"labels": the short texts on the page, at most {max_labels}. A reader sees only these, so each fact goes in with '
+    'its value: "Opened: 31 March 1889", never a bare "Opening date". Each at most ten words.\n'
+    '"footer": one line along the bottom, where a source or contact details go; empty when there is nothing for it.\n'
     '"scene": the artwork and the layout of the finished page with the improvements carried out: subject, colors, '
-    "mood, how the space is used. Describe pictures only; put no words to be written here.\n"
+    "mood, how the space is used. At most 70 words, about pictures only: nothing here is written on the page.\n"
     '"style": one of {styles}.\n'
     '"aspect": one of {aspects}; the shape of the shared picture unless the person asks for another.\n\n'
-    "Carry the facts into the title, labels and footer exactly as written, combining short ones where that reads "
-    "well, and change one only when the person asks for it. Never invent a figure, name or claim: a picture without "
+    "Every fact appears in the title, a label or the footer, worded as in the picture, two short ones on one label "
+    "when there are more facts than labels. Leave a fact out or change its words only when the person asks for that. "
+    "Never invent a figure, name or claim: a picture without "
     "writing gives a title and labels that name what it shows. The page is drawn from scratch, so real people in the "
     "picture cannot be carried over; plan artwork that does not pretend to show them."
 )

@@ -375,7 +375,7 @@ def read_infographic_answer(reply: str, *, max_labels: int) -> Optional[Dict[str
     plan: Dict[str, Any] = {
         "title": title, "labels": labels, "footer": footer, "scene": scene,
         "improve": _texts(data.get("improve")),
-        "left_out": [f for f in _texts(data.get("facts")) if _missing_from(page, f)],
+        "left_out": [f for f in dict.fromkeys(_texts(data.get("facts"))) if _missing_from(page, f)],
     }
     if data.get("style") in STYLE_PRESETS:
         plan["style"] = data["style"]

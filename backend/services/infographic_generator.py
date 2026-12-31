@@ -14,7 +14,7 @@ import re
 import shutil
 import time
 import uuid
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -144,6 +144,21 @@ class InfographicSpec:
             "style": self.style, "aspect": self.aspect,
         }
 
+    def prompt_for(self, model_id: Optional[str]) -> str:
+        """compose_prompt() within what ``model_id`` reads. A model drops the end
+        of a prompt that is too long, which is where the labels and the footer
+        are, so the artwork is described in fewer words instead."""
+        from backend.services.prompt_token_budget import estimate_prompt_tokens, max_prompt_tokens
+
+        text, limit = self.compose_prompt(), max_prompt_tokens(model_id)
+        if self.raw_prompt.strip() or not limit:
+            return text
+        scene = _clean(self.scene).split()
+        while scene and estimate_prompt_tokens(text) > limit:
+            scene = scene[:-5]
+            text = replace(self, scene=" ".join(scene).rstrip(",;:")).compose_prompt()
+        return text
+
     def label(self) -> str:
         """A short name for the queue and history."""
         text = _clean(self.title) or _clean(self.scene) or _clean(self.raw_prompt)
@@ -218,14 +233,15 @@ class InfographicGenerator:
     def preview(self, spec: InfographicSpec, model: Optional[str] = None) -> Dict[str, Any]:
         """What a render of this spec would be sent with: the prompt as the
         model receives it, the model that would render it and the size. The
-        model is None when none is installed; the prompt does not depend on it."""
+        model is None when none is installed; the prompt depends on it only when
+        it is longer than that model reads."""
         rows = {row["id"]: row for row in self.models()}
         row = rows.get(model or "")
         model_id = model if row and row["installed"] else self.default_model()
         width, height = self.canvas(spec.aspect, model_id) if model_id else ASPECT_DIMS.get(
             spec.aspect, ASPECT_DIMS["16:9"])
         return {
-            "prompt": spec.compose_prompt(),
+            "prompt": spec.prompt_for(model_id),
             "model": model_id,
             "model_name": rows[model_id]["name"] if model_id in rows else None,
             "width": width,
@@ -334,7 +350,7 @@ class InfographicGenerator:
         from backend.services.offline_image_generator import get_image_generator
 
         model_id = self.resolve_model(model)
-        prompt_text = spec.compose_prompt()
+        prompt_text = spec.prompt_for(model_id)
         width, height = self.canvas(spec.aspect, model_id)
         seed = seed if seed is not None else random.randint(1, 2**31 - 1)
         out_dir = _output_dir()
@@ -425,7 +441,7 @@ class InfographicGenerator:
 
         prompts: List[BatchPrompt] = []
         for spec in specs:
-            text = spec.compose_prompt()
+            text = spec.prompt_for(model_id)
             width, height = self.canvas(spec.aspect, model_id)
             record = spec.record()
             for _ in range(quantity):

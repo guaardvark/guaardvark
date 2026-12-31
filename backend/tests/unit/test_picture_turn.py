@@ -1,0 +1,203 @@
+"""A shared picture in chat: the chat model's answer decides what runs, and the tool gets the
+request the model wrote, never the person's sentence. The model and the tools are stubbed."""
+import json
+
+import pytest
+
+from backend.services import chat_decisions as cd
+from backend.services import unified_chat_engine as uce
+from backend.services.agent_tools import ToolResult
+from backend.services.infographic_generator import InfographicSpec
+from backend.services.prompt_token_budget import estimate_prompt_tokens
+
+ALL = list(cd.PICTURE_ACTION_TOOLS)
+PNG = "iVBORw0KGgo="
+FACTS = ["Launch: July 16, 1969", "Saturn V height: 363 feet"]
+PLAN = {
+    "facts": FACTS, "improve": ["The grey text is hard to read; the new page uses white on navy."],
+    "title": "Apollo 11", "labels": FACTS, "footer": "", "scene": "A rocket over the Moon, navy sky.",
+    "style": "flat_vector", "aspect": "4:5",
+}
+
+
+class _LLM:
+    model = "sees:4b"
+
+
+class _Registry:
+    def __init__(self, missing=()):
+        self.missing, self.ran = set(missing), []
+
+    def execute_tool(self, name, **params):
+        self.ran.append((name, params))
+        return ToolResult(success=True, output="made")
+
+    def get_tool(self, name):
+        return None if name in self.missing else object()
+
+    def list_tools(self):
+        return [t for t in cd.PICTURE_ACTION_TOOLS.values() if t and t not in self.missing]
+
+
+@pytest.fixture
+def chat(monkeypatch, tmp_path):
+    """An engine whose model answers from ``replies`` and whose tools record their calls."""
+    picture = tmp_path / "shared.png"
+    picture.write_bytes(b"png")
+    sees = {"yes": True}
+    engine = object.__new__(uce.UnifiedChatEngine)
+    engine.registry, engine.llm, engine._prov = _Registry(), _LLM(), {}
+    engine.replies, engine.asked, engine.ran, engine.sees = [], [], engine.registry.ran, sees
+
+    def ask(messages, schema, session_id, emit_fn, max_tokens):
+        engine.asked.append(messages)
+        return engine.replies.pop(0)
+
+    def run(tool, params, session_id, emit_fn, request_id, message, options=None):
+        engine.ran.append((tool, params))
+        return {"response": "made"}
+
+    class Generator:
+        limit = None
+
+        def resolve_model(self, requested):
+            return "krea2-turbo"
+
+        def label_limit(self, model_id):
+            return self.limit
+
+    monkeypatch.setattr(engine, "_ask_about_picture", ask, raising=False)
+    monkeypatch.setattr(engine, "_save_message", lambda *a, **k: None, raising=False)
+    monkeypatch.setattr(engine, "_run_direct_tool_execution", run, raising=False)
+    monkeypatch.setattr(engine, "_materialize_attached_image",
+                        lambda: str(picture) if engine._image_data else None, raising=False)
+    monkeypatch.setattr(engine, "_use_render_time_model", lambda emit: None, raising=False)
+    monkeypatch.setattr(engine, "_chat_model_blocker", lambda emit: None, raising=False)
+    monkeypatch.setattr(engine, "_load_history", lambda *a, **k: [], raising=False)
+    monkeypatch.setattr(engine, "_describe_attached_images",
+                        lambda images, message, session_id: ["A poster about Apollo 11."], raising=False)
+    monkeypatch.setattr("backend.utils.chat_utils.is_vision_model", lambda model: sees["yes"])
+    monkeypatch.setattr("backend.utils.chat_utils.vision_model_need", lambda: None)
+    monkeypatch.setattr("backend.services.infographic_generator.get_infographic_generator", lambda: Generator())
+    monkeypatch.setattr("backend.services.media_director.verbatim_prompts_enabled", lambda: False)
+    monkeypatch.setattr(uce, "_media_requires_explicit_command", lambda: False)
+    monkeypatch.setattr(uce, "resolve_chat_image_model", lambda: "auto")
+    monkeypatch.setattr(uce, "_SESSION_PICTURE_TALK", {})
+    monkeypatch.setattr(uce, "_SESSION_LAST_EDIT", {})
+    monkeypatch.setattr(uce, "_SESSION_IMAGE_FOCUS", set())
+    monkeypatch.delenv("GUAARDVARK_INSTALL_SET", raising=False)
+
+    def say(message, *replies, picture=True, **options):
+        engine._image_data, engine._image_url = (PNG if picture else None), None
+        engine._picture_action = engine._picture_descriptions = None
+        engine.replies = [r if isinstance(r, str) else json.dumps(r) for r in replies]
+        engine.ran.clear()
+        engine.asked.clear()
+        return engine._run_shortcut(message, "s1", options, lambda *a, **k: None, "r1")
+
+    engine.say, engine.picture = say, str(picture)
+    return engine
+
+
+def _decided(action, request=""):
+    return {"why": "because", "action": action, "request": request}
+
+
+@pytest.mark.parametrize("message, action, request_text, tool, expected", [
+    ("make the sky purple", "edit", "Recolor the sky purple; keep the tower.", "edit_image",
+     {"instruction": "Recolor the sky purple; keep the tower."}),
+    ("turn this into a video", "video", "A rocket on its pad, slow push in.", "generate_video",
+     {"prompt": "A rocket on its pad, slow push in."}),
+    ("make a 3D model of this", "model_3d", "", "generate_3d_model", {}),
+    ("one like this, but a teapot", "new_picture", "A white teapot on a wooden table.", "generate_image",
+     {"prompt": "A white teapot on a wooden table."}),
+    ("just the cup", "cut_out", "", "remove_background", {}),
+])
+def test_the_decided_action_runs_with_the_written_request(chat, message, action, request_text, tool, expected):
+    assert chat.say(message, _decided(action, request_text))["response"]
+    (ran, params), = chat.ran
+    assert ran == tool
+    assert {k: params.get(k) for k in expected} == expected
+    assert message not in params.values()
+    assert chat._prov["picture_turn"]["why"] == "because"
+
+
+def test_a_better_infographic_carries_the_facts(chat):
+    chat.say("make a better infographic than this", _decided("infographic", "A clearer Apollo 11 page."), PLAN)
+    (tool, params), = chat.ran
+    assert tool == "generate_infographic"
+    assert params["labels"] == FACTS and params["improve"] and params["left_out"] == []
+    assert "make a better infographic than this" not in json.dumps(params)
+    assert all(m[-1]["images"] == [PNG] for m in chat.asked)
+
+
+def test_no_plan_leaves_the_turn_to_the_chat_model(chat):
+    assert chat.say("make a better infographic than this", _decided("infographic", "x"), "not json") is None
+    assert chat.ran == []
+
+
+@pytest.mark.parametrize("reply", [_decided("answer"), "", "{}", _decided("edit"), _decided("dance", "x")])
+def test_a_question_or_no_usable_answer_goes_to_the_chat_model(chat, reply):
+    assert chat.say("make sense of the blue part for me", reply) is None
+    assert chat.ran == []
+
+
+def test_a_message_about_something_else_is_not_taken_for_an_edit(chat):
+    assert chat.say("add 15 and 20", _decided("other")) is None
+    assert chat.ran == []
+
+
+def test_the_next_message_is_decided_with_the_same_picture(chat):
+    chat.say("nice", _decided("answer"))
+    chat.say("make it warmer", _decided("edit", "Warm the light."), picture=False)
+    assert chat.ran == [("edit_image", {**chat.ran[0][1], "instruction": "Warm the light."})]
+    assert chat.ran[0][1]["image"] == chat.picture
+
+
+def test_the_talk_ends_when_the_message_moves_on(chat):
+    chat.say("nice", _decided("answer"))
+    chat.say("what is 15% of 80", _decided("other"), picture=False)
+    chat.say("and of 90", picture=False)
+    assert chat.asked == []
+
+
+def test_a_message_without_a_picture_asks_nothing(chat):
+    chat.say("what is the capital of Australia?", picture=False)
+    assert chat.asked == []
+
+
+def test_a_command_and_a_wordless_picture_ask_nothing(chat):
+    chat.say("Describe this image.")
+    chat.say("/vision what is this")
+    assert chat.asked == []
+
+
+def test_a_model_that_cannot_see_reads_a_description(chat):
+    chat.sees["yes"] = False
+    chat.say("make a better infographic than this", _decided("infographic", "x"), PLAN)
+    for messages in chat.asked:
+        assert "images" not in messages[-1]
+        assert "A poster about Apollo 11." in messages[-1]["content"]
+    assert chat.ran[0][0] == "generate_infographic"
+
+
+def test_only_what_can_run_is_offered():
+    registry = _Registry(missing=["generate_3d_model"])
+    assert "model_3d" not in cd.picture_actions(registry.get_tool)
+    kept = cd.picture_actions(registry.get_tool, commands_only=True)
+    assert set(kept) == {"answer", "other", "edit", "cut_out", "extend"}
+
+
+def test_facts_that_reach_no_text_are_named():
+    plan = cd.read_infographic_answer(json.dumps({**PLAN, "labels": ["Launch Date"], "facts": FACTS + FACTS}),
+                                      max_labels=8)
+    assert plan["left_out"] == FACTS
+
+
+def test_a_long_scene_gives_way_to_the_words_on_the_page():
+    spec = InfographicSpec(title="Apollo 11", scene="a wide navy sky " * 200, callouts=FACTS, footer="nasa.gov")
+    text = spec.prompt_for("krea2-turbo")
+    assert estimate_prompt_tokens(text) <= 512
+    assert all(words in text for words in [*FACTS, "nasa.gov", "Apollo 11"])
+    short = InfographicSpec(title="Apollo 11", scene="A rocket.")
+    assert short.prompt_for("krea2-turbo") == short.compose_prompt()
