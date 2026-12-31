@@ -178,6 +178,31 @@ def test_the_routes_open_keep_and_save(home):
     assert refused.status_code == 400 and "not a zip" in refused.get_data(as_text=True)
 
 
+def test_music_is_kept_under_the_videos_name(home):
+    import numpy as np
+    import soundfile
+    sounds = []
+    for level in (0.1, 0.2):
+        out = io.BytesIO()
+        soundfile.write(out, np.full(4800, level), 48000, format="WAV")
+        sounds.append(out.getvalue())
+    files = {"assets/a.jpg": _picture(), "assets/b.jpg": _picture()}
+    tracks = [service.open_package(_zip(_doc(music="assets/music.wav"), {**files, "assets/music.wav": s}))["track"]
+              for s in (sounds[0], sounds[0], sounds[1])]
+    assert tracks == ["own:Sharpen the blade.wav", "own:Sharpen the blade.wav", "own:Sharpen the blade 2.wav"]
+
+
+def test_a_heading_of_several_sentences_breaks_between_them():
+    from backend.services.varkvid import design, templates
+    font = design.get_look("badass").heading
+    text = "Side guards. Fan guards. Steps."
+    block = templates._block(text, font, 860, 700, 112, 54)
+    broken = templates._by_sentence(text, block, 860, 700, 54)
+    assert all(line.endswith(".") for line in broken.lines) and " ".join(broken.lines) == text.upper()
+    single = templates._block("Shipping is included", font, 860, 700, 112, 54)
+    assert templates._by_sentence("Shipping is included", single, 860, 700, 54) is single
+
+
 # ---------------------------------------------------------------- pace
 
 

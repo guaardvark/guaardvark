@@ -9,6 +9,7 @@ render will, so a shot that would overflow is caught while it can still be fixed
 from __future__ import annotations
 
 import os
+import re
 import subprocess
 from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
@@ -541,6 +542,32 @@ def chart(ctx: SceneContext, shot: Dict) -> None:
 # ---------------------------------------------------------------- still and clip
 
 
+def _by_sentence(text: str, block: TextBlock, width: float, height: float, min_size: float,
+                 max_lines: int = 4) -> TextBlock:
+    """``block`` with its lines broken between sentences, where that costs little size: "Side guards. Fan guards."
+    reads as two things, and a line ending in "Fan" does not."""
+    font = block.font
+    said = [s for s in re.split(r"(?<=[.!?])\s+", " ".join(text.split())) if s]
+    if len(said) < 2:
+        return block
+    if font.upper:
+        said = [s.upper() for s in said]
+    for size in range(block.size, int(max(min_size, block.size * 0.6)) - 1, -2):
+        drawn = design.face(font, size, " ".join(said))
+        rows: List[str] = []
+        for sentence in said:
+            joined = f"{rows[-1]} {sentence}" if rows else sentence
+            if rows and drawn.getlength(joined) + len(joined) * size * font.tracking / 1000 <= width:
+                rows[-1] = joined
+            else:
+                rows.append(sentence)
+        leading = int(round(size * font.leading))
+        if (len(rows) <= max_lines and leading * len(rows) <= height
+                and all(drawn.getlength(r) + len(r) * size * font.tracking / 1000 <= width for r in rows)):
+            return TextBlock(rows, size, font, leading)
+    return block
+
+
 def _lower_third(ctx: SceneContext, heading: str) -> None:
     """Words low in the frame over a soft shade, so they read on any picture."""
     f, look, u = ctx.frame, ctx.look, ctx.frame.u
@@ -556,6 +583,7 @@ def _lower_third(ctx: SceneContext, heading: str) -> None:
     scrim.paste(shade, (0, darkest - height), shade)
     ctx.add(scrim, "scrim", 0.1, enter="fade", enter_s=0.5)
     block = _block(heading, look.heading, f.box_w * 0.86, f.box_h * 0.4, 112 * u, 54 * u, 4)
+    block = _by_sentence(heading, block, f.box_w * 0.86, f.box_h * 0.4, 54 * u)
     y = f.bottom - block.height
     ctx.arrive(_text_layer(ctx, block, f.left, y, f.box_w, rgba("#ffffff")), "line", 0.3)
 

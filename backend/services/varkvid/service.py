@@ -1143,7 +1143,7 @@ def open_package(source) -> Dict:
         if doc.get("music") == "none":
             asked["track"] = "none"
         elif doc.get("music") not in (None, "auto"):
-            asked["track"] = _keep_track(folder / doc["music"])
+            asked["track"] = _keep_track(folder / doc["music"], doc["title"])
     mood = next((m for m, (style_id, _music) in plan_module.MOODS.items() if style_id == look), next(iter(plan_module.MOODS)))
     if doc.get("cast"):
         chosen = {name: _voice_like(who)[0] for name, who in doc["cast"].items()}
@@ -1155,13 +1155,14 @@ def open_package(source) -> Dict:
             "problems": review(planned, shapes)}
 
 
-def _keep_track(path: Path) -> str:
-    """Keep a package's music as the person's own track, never over one of theirs with the same name."""
+def _keep_track(path: Path, title: str) -> str:
+    """Keep a package's music among the person's own tracks, named for the video and never over one of theirs."""
     folder = data_root() / "music" / "own"
-    name, n = path.name, 1
+    stem = re.sub(r"[^\w\- ]", "", title).strip()[:60] or path.stem
+    name, n = f"{stem}{path.suffix.lower()}", 1
     while (folder / name).exists() and (folder / name).read_bytes() != path.read_bytes():
         n += 1
-        name = f"{path.stem} {n}{path.suffix}"
+        name = f"{stem} {n}{path.suffix.lower()}"
     return add_track(name, lambda to: shutil.copyfile(path, to))["id"]
 
 
