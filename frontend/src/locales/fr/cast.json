@@ -59,7 +59,10 @@
     "bibleNotSynced": "Pas encore synchronisé depuis les photos",
     "save": "Enregistrer les modifications",
     "scanning": "Analyse des photos…",
-    "sync": "Synchroniser l'identité depuis les photos"
+    "sync": "Synchroniser l'identité depuis les photos",
+    "bibleCount": "{{chars}} caractères sur {{limit}}.",
+    "bibleOver": "Le texte entier est conservé, mais une image faite avec le LoRA entraîné ne lit que les {{limit}} premiers, jusqu’à « … {{words}} ». Mettez le plus important au début ou raccourcissez-le.",
+    "bibleFullBody": "Une image en pied en lit au plus {{limit}}."
   },
   "generate": {
     "replanConfirm_one": "Le re-planifier rejettera la feuille actuelle, y compris votre {{count}} échantillon approuvé. Pour en AJOUTER sans perdre ceux-ci, utilisez « Générer des supplémentaires » à la place.\n\nRe-planifier à partir de zéro quand même ?",

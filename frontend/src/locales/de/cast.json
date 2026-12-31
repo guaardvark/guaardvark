@@ -59,7 +59,10 @@
     "bibleNotSynced": "Noch nicht aus Fotos synchronisiert",
     "save": "Änderungen speichern",
     "scanning": "Fotos werden gescannt…",
-    "sync": "Identität aus Fotos synchronisieren"
+    "sync": "Identität aus Fotos synchronisieren",
+    "bibleCount": "{{chars}} von {{limit}} Zeichen.",
+    "bibleOver": "Der ganze Text bleibt gespeichert, aber ein Bild mit dem trainierten LoRA liest nur die ersten {{limit}}, bis „… {{words}}“. Schreib das Wichtigste an den Anfang oder kürze den Text.",
+    "bibleFullBody": "Ein Ganzkörperbild liest davon höchstens {{limit}}."
   },
   "generate": {
     "replanConfirm_one": "Das Re-Planning verwirft das aktuelle Blatt, einschließlich deines {{count}} genehmigten Musters. Um mehr hinzuzufügen, ohne diese zu verlieren, verwende stattdessen „Zusätzlich generieren“.\n\nTrotzdem von Grund auf neu planen?",

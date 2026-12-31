@@ -59,7 +59,10 @@
     "bibleNotSynced": "Nie zsynchronizowano jeszcze z zdjęciami",
     "save": "Zapisz zmiany",
     "scanning": "Skanowanie zdjęć…",
-    "sync": "Zsynchronizuj tożsamość ze zdjęć"
+    "sync": "Zsynchronizuj tożsamość ze zdjęć",
+    "bibleCount": "{{chars}} z {{limit}} znaków.",
+    "bibleOver": "Cały tekst zostaje zapisany, ale obraz tworzony z wytrenowaną LoRA czyta tylko pierwsze {{limit}}, do „… {{words}}”. Umieść najważniejsze na początku albo skróć tekst.",
+    "bibleFullBody": "Obraz całej postaci czyta najwyżej {{limit}} z nich."
   },
   "generate": {
     "replanConfirm_one": "Ponowne planowanie odrzuci obecną arkusz, w tym Twoją {{count}} zatwierdzoną próbkę. Aby DODAĆ więcej bez utraty tej, użyj zamiast tego \"Wygeneruj dodatkowe\".\n\nPonownie zaplanować od zera?",

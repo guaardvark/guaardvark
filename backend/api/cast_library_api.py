@@ -17,6 +17,7 @@ from backend.utils.clock import iso_utc
 from backend.celery_dispatch import TaskNotStarted, mark_progress_not_started
 from backend.models import db, Subject, SubjectSample
 from backend.services import cast_ref_processing
+from backend.services.cast_lock import DEFAULT_BIBLE_LOCK_MAX_CHARS, FULL_BODY_BIBLE_MAX_CHARS
 from backend.services.cast_lora_selection import (
     CastLoraRefusal,
     record_subject_lora,
@@ -218,6 +219,9 @@ def _serialize(s: Subject) -> dict:
         "class_token": (
             (getattr(s, "training_settings_json", None) or {}).get("class_token") or None
         ),
+        # How much of the bible a picture drawn with the member's LoRA reads
+        # (cast_lock.bible_for_lock). The stored text is never shortened.
+        "bible_limits": {"picture": DEFAULT_BIBLE_LOCK_MAX_CHARS, "full_body": FULL_BODY_BIBLE_MAX_CHARS},
         # Captioning of uploaded photos in the background (None if never uploaded).
         "ref_processing": cast_ref_processing.read_status(s.id),
         # Whether Generate keeps the reference photos' face (PuLID) (#533).

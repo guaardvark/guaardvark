@@ -246,6 +246,18 @@ def test_an_edit_reaches_the_planned_sheet_and_the_training_captions(client):
     assert caption_without_identity(caption, db.session.get(Subject, sid)) == "a photo of alxtok, woman, close-up, reading"
 
 
+def test_a_long_bible_is_kept_whole_and_the_limits_are_told(client):
+    from backend.models import db, Subject
+    from backend.services.cast_lock import bible_for_lock
+    bible = " ".join(["freckles"] * 80)
+    sid = client.post("/api/cast-library/subjects", json={"kind": "character", "name": "Alex"}).get_json()["id"]
+    data = client.patch(f"/api/cast-library/subjects/{sid}", json={"bible": bible}).get_json()
+    assert data["bible"] == bible
+    assert data["bible_limits"] == {"picture": 480, "full_body": 280}
+    s = db.session.get(Subject, sid)
+    assert len(bible_for_lock(s)) <= 480 and len(bible_for_lock(s, full_body=True)) <= 280
+
+
 # --- upload-refs ---------------------------------------------------------
 
 def _png_bytes() -> bytes:

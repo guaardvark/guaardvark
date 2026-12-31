@@ -59,7 +59,10 @@
     "bibleNotSynced": "Not yet synced from photos",
     "save": "Save changes",
     "scanning": "Scanning photos…",
-    "sync": "Sync identity from photos"
+    "sync": "Sync identity from photos",
+    "bibleCount": "{{chars}} of {{limit}} characters.",
+    "bibleOver": "The whole text is kept, but a picture drawn with the trained LoRA reads only the first {{limit}}, up to “… {{words}}”. Put what matters most first, or shorten it.",
+    "bibleFullBody": "A head-to-toe picture reads up to {{limit}} of them."
   },
   "generate": {
     "replanConfirm_one": "Re-plan will discard the current sheet, including your {{count}} approved sample. To ADD more without losing these, use \"Generate additional\" instead.\n\nRe-plan from scratch anyway?",

@@ -59,7 +59,10 @@
     "bibleNotSynced": "Non ancora sincronizzato dalle foto",
     "save": "Salva modifiche",
     "scanning": "Scansione foto in corso…",
-    "sync": "Sincronizza identità dalle foto"
+    "sync": "Sincronizza identità dalle foto",
+    "bibleCount": "{{chars}} di {{limit}} caratteri.",
+    "bibleOver": "Il testo intero resta salvato, ma un'immagine fatta con il LoRA addestrato legge solo i primi {{limit}}, fino a «… {{words}}». Metti prima ciò che conta di più o accorcialo.",
+    "bibleFullBody": "Un'immagine a figura intera ne legge al massimo {{limit}}."
   },
   "generate": {
     "replanConfirm_one": "La riprogrammazione scarterà il foglio attuale, incluso il tuo {{count}} campione approvato. Per aggiungerne altri senza perdere questi, usa \"Genera aggiuntivi\" invece.\n\nRiprogrammare comunque da zero?",

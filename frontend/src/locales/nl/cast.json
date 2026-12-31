@@ -59,7 +59,10 @@
     "bibleNotSynced": "Nog niet gesynchroniseerd uit foto's",
     "save": "Wijzigingen opslaan",
     "scanning": "Foto's scannen…",
-    "sync": "Identiteit synchroniseren uit foto's"
+    "sync": "Identiteit synchroniseren uit foto's",
+    "bibleCount": "{{chars}} van {{limit}} tekens.",
+    "bibleOver": "De hele tekst blijft bewaard, maar een afbeelding met de getrainde LoRA leest alleen de eerste {{limit}}, tot en met “… {{words}}”. Zet het belangrijkste vooraan of maak de tekst korter.",
+    "bibleFullBody": "Een afbeelding van top tot teen leest er hoogstens {{limit}}."
   },
   "generate": {
     "replanConfirm_one": "Herplannen gooit het huidige blad weg, inclusief je {{count}} goedgekeurde voorbeeld. Om er meer TOE te voegen zonder deze te verliezen, gebruik dan \"Genereer extra\".\n\nToch vanaf nul herplannen?",

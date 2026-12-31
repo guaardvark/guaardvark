@@ -24,6 +24,7 @@ import {
   deleteSample, trainSubject, cancelTrainSubject, importSubjectLora, makeDefaultSubjectLora,
   setSubjectCover,
 } from '../api/productionService';
+import { bibleReach } from '../utils/bibleLimit';
 import { getMediaModels } from '../api/settingsService';
 import { SubjectThumb } from '../components/filmcrew/CastLibraryView';
 import DragDropImageUpload from '../components/filmcrew/DragDropImageUpload';
@@ -948,6 +949,7 @@ const CastMemberPage = () => {
   }
 
   // Emptied before any training, the description comes from the photos again.
+  const reach = bibleReach(form.bible, form.name, subject.bible_limits?.picture);
   const ownDescription = subject.bible_manual_override && Boolean(subject.bible || subject.lora_path);
 
   // Generate Character sheet excludes samples already promoted into Training Data
@@ -1104,6 +1106,15 @@ const CastMemberPage = () => {
                       : t('cast.overview.bibleNotSynced')
                 }
               />
+              {subject.bible_limits && reach.count > 0 && (
+                <Typography variant="caption" data-testid="bible-reach"
+                            sx={{ color: reach.over ? 'warning.main' : 'text.secondary', display: 'block', mt: -1 }}>
+                  {t('cast.overview.bibleCount', { chars: reach.count, limit: subject.bible_limits.picture })}{' '}
+                  {reach.over
+                    ? t('cast.overview.bibleOver', { limit: subject.bible_limits.picture, words: reach.lastWords })
+                    : t('cast.overview.bibleFullBody', { limit: subject.bible_limits.full_body })}
+                </Typography>
+              )}
               <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', alignItems: 'center' }}>
                 <Button variant="contained" onClick={handleSave}
                         disabled={saving || !form.name || !overview.isDirty}>
