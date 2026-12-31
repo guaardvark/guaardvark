@@ -212,7 +212,7 @@ const DemoRow = ({ demo, expanded, onToggle, onDelete, onAttempt, onSchedule, dr
               </Tooltip>
             )}
             <Tooltip title={t("training.demos.delete")}>
-              <IconButton size="small" onClick={(e) => { e.stopPropagation(); onDelete(demo); }} color="error">
+              <IconButton size="small" onClick={(e) => { e.stopPropagation(); onDelete(demo); }}>
                 <CloseIcon fontSize="small" />
               </IconButton>
             </Tooltip>
@@ -763,13 +763,13 @@ const TrainingPage = () => {
     if (kind === "dataset") {
       return [
         { label: t("training.common.edit"), icon: <EditIcon fontSize="small" />, onClick: () => handleOpenEditModal(item) },
-        { label: t("training.common.delete"), icon: <CloseIcon fontSize="small" />, onClick: () => handleDeleteDataset(item), color: "error.main", dividerBefore: true },
+        { label: t("training.common.delete"), icon: <CloseIcon fontSize="small" />, onClick: () => handleDeleteDataset(item), dividerBefore: true },
       ];
     }
     if (kind === "profile") {
       return [
         { label: t("training.common.edit"), icon: <EditIcon fontSize="small" />, onClick: () => handleOpenDeviceModal(item) },
-        { label: t("training.common.delete"), icon: <CloseIcon fontSize="small" />, onClick: () => handleDeleteDeviceProfile(item.id), color: "error.main", dividerBefore: true },
+        { label: t("training.common.delete"), icon: <CloseIcon fontSize="small" />, onClick: () => handleDeleteDeviceProfile(item.id), dividerBefore: true },
       ];
     }
     if (kind === "job") {
@@ -793,7 +793,7 @@ const TrainingPage = () => {
         isDatasetJob(job) && job.status === "completed" && job.config?.pairs_count > 0 && {
           label: t("training.jobs.addAsDataset"), icon: <AddIcon fontSize="small" />, onClick: () => handleAddParsedDataset(job),
         },
-        { label: t("training.common.delete"), icon: <CloseIcon fontSize="small" />, onClick: () => handleDeleteJob(job.id), color: "error.main", dividerBefore: true },
+        { label: t("training.common.delete"), icon: <CloseIcon fontSize="small" />, onClick: () => handleDeleteJob(job.id), dividerBefore: true },
       ];
     }
     return [];
@@ -1030,7 +1030,6 @@ const TrainingPage = () => {
                                 <IconButton
                                   size="small"
                                   onClick={() => handleDeleteDataset(ds)}
-                                  color="error"
                                 >
                                   <CloseIcon fontSize="small" />
                                 </IconButton>

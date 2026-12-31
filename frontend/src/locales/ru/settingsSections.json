@@ -137,6 +137,7 @@
     "locked": "Профиль задан через <code>GUAARDVARK_PROFILE</code> в <code>.env</code>, который этот сервер не может изменить. Отредактируйте файл или запустите с параметром <code>./start.sh --profile NAME</code>.",
     "restartNeeded": "Перезапустите Guaardvark, чтобы применить новый профиль. Сейчас запущен: {{name}}."
   },
+  "gettingLibraries": "Сначала загружаются нужные библиотеки; это может занять несколько минут.",
   "reranker": {
     "installStartFailed": "Не удалось запустить установку: {{error}}",
     "size": "{{size}} ГБ",
@@ -350,6 +351,13 @@
     "microphone": "Микрофон",
     "narrateButtons": "Озвучить кнопки",
     "voiceNotInstalled": "{{name}} (не установлена)",
+    "pressToInstallVoice": "Нажмите, чтобы установить {{name}}, затем общайтесь с ним.",
+    "voiceInstalling": "{{name}} (установка {{percent}}%)",
+    "voiceInstallFailed": "Не удалось установить {{name}}: {{error}}",
+    "voiceInstallNotReady": "{{name}} был загружен, но еще не готов к использованию. Открыть Управление моделями голоса, чтобы проверить статус.",
+    "pressToStartAudioFoundry": "Нажмите, чтобы запустить Audio Foundry, затем общайтесь с этим голосом.",
+    "audioFoundryStarting": "{{name}} (запуск Audio Foundry)",
+    "audioFoundryStartFailed": "Не удалось запустить Audio Foundry для {{name}}: {{error}}",
     "test": "Тест",
     "quality": "Качество",
     "low": "Низкое",

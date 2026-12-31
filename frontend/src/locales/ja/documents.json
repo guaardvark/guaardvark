@@ -147,6 +147,14 @@
     "folderNameTooLong": "フォルダ名が長すぎます。最大長は{{max}}文字です。",
     "fileNameTooLong": "ファイル名が長すぎます。最大長は{{max}}文字です。"
   },
+  "vision": {
+    "needed_other": "{{count}} 個の画像は名前のみでインデックスされています：インストールされているモデルで画像を読み取ることができません。{{model}} をインストールすると、画像が読み取られインデックスされます。",
+    "install": "{{model}} をインストール",
+    "installing": "{{model}} をインストール中。完了すると画像がインデックスされます。",
+    "indexing_other": "{{model}} がインストールされました。{{count}} 個の画像をインデックスしています。",
+    "installFailed": "{{model}} がインストールされませんでした：{{error}}",
+    "noReason": "理由は提供されませんでした"
+  },
   "indexing": {
     "nothing": "インデックスする項目はありません",
     "alreadyIndexedOne": "すでにインデックス済み。ファイルに変更はありません",

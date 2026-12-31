@@ -66,6 +66,7 @@
     "placeholderAgent": "描述屏幕操作 —— 在智能体模式下，每条消息都是一个任务",
     "placeholderImage": "询问关于此图片的内容...",
     "placeholder": "输入消息、粘贴图片或使用语音...",
+    "placeholderNoVoice": "输入消息或粘贴图片...",
     "sendNote": "向智能体发送备注（它将继续工作）",
     "stop": "停止 (Esc)",
     "preparingImage": "正在准备图片...",
@@ -163,6 +164,20 @@
     "stopping": "给智能体的备注 — 停止运行",
     "late": "智能体已完成任务，未看到此消息。如仍需要，请重新发送。",
     "failed": "消息未送达智能体"
+  },
+  "recovery": {
+    "modelMissing": "对话模型 {{model}} 尚未安装。安装完成后，您的消息将被回答。",
+    "visionMissing": "没有可用的模型支持图片读取。请安装 {{model}}，图片将在模型加载后可正常读取。",
+    "install": "安装 {{model}}",
+    "installing": "正在安装 {{model}}。安装完成后，您的消息将被回答。",
+    "installFailed": "{{model}} 安装失败：{{error}}",
+    "progress": "{{progress}}%",
+    "ollamaDown": "Ollama 未运行。请启动它，您的消息将被回答。",
+    "start": "启动 Ollama",
+    "starting": "正在启动 Ollama。启动完成后，您的消息将被回答。",
+    "startFailed": "Ollama 启动失败：{{error}}",
+    "sendAgain": "重新发送",
+    "noReason": "未提供原因"
   },
   "floating": {
     "openShortcut": "打开对话 (Ctrl+Shift+C)",
@@ -438,6 +453,20 @@
       "project": "项目",
       "client": "客户端",
       "other": "项目"
+    },
+    "passages": {
+      "label": "来自您的文件：",
+      "chip_other": "{{name}} · {{count}} 段内容",
+      "show": "显示回复来源自 {{name}}",
+      "hide": "隐藏来自 {{name}} 的内容",
+      "page": "第 {{page}} 页",
+      "relevance": "相关度 {{score}}",
+      "similarity": "相似度 {{score}}",
+      "legs": {
+        "both": "通过语义和关键词找到",
+        "meaning": "通过语义找到",
+        "keyword": "通过关键词找到"
+      }
     }
   }
 }

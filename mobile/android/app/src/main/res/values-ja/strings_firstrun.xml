@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="get_title">Guaardvarkを入手</string>
+    <string name="get_body">デモではサンプルを表示します。実際にチャットや生成を行うには、お使いのコンピューターにGuaardvarkをインストールしてください。無料のオープンソースです。</string>
+    <string name="get_needs">NVIDIA製グラフィックカード（8 GB以上）を搭載したLinuxまたはWindows 11のPC、またはAppleシリコン搭載のMacで動作します。</string>
+    <string name="get_send">リンクをコンピューターに送る</string>
+    <string name="get_share_text">このコンピューターにGuaardvarkをインストール: %1$s</string>
+    <string name="connected_message">接続しました。ここで始めた作業はコンピューターで実行されます。</string>
+    <string name="need_computer">先にコンピューターを追加するか、デモをお試しください。</string>
+    <string name="home_start_chat">チャットを始める</string>
+    <string name="home_make_picture">画像を作る</string>
+    <string name="demo_sample_note">これはサンプルです。お使いのコンピューターでは、入力した内容をGuaardvarkが作成します。</string>
+    <string name="tell_me">完了したら知らせる</string>
+    <string name="tell_me_on">完了すると通知が届きます。</string>
+    <string name="tell_me_later">このジョブはまだコンピューターの一覧にありません。少し待ってからもう一度お試しください。</string>
+    <string name="tell_me_refused">このアプリの通知はオフです。完了はアクティビティで確認できます。</string>
+    <string name="rate_body">Guaardvarkがお役に立っていたら、Google Playでの評価がほかの方に見つけてもらう助けになります。</string>
+    <string name="rate_not_now">今はしない</string>
+</resources>

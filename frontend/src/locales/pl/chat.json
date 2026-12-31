@@ -76,6 +76,7 @@
     "placeholderAgent": "Opisz akcję na ekranie — każda wiadomość to zadanie w trybie agenta",
     "placeholderImage": "Zapytaj o ten obraz...",
     "placeholder": "Wpisz wiadomość, wklej obraz lub użyj Głosu...",
+    "placeholderNoVoice": "Wpisz wiadomość lub wklej obraz...",
     "sendNote": "Wyślij notatkę do agenta (będzie kontynuował pracę)",
     "stop": "Zatrzymaj (Esc)",
     "preparingImage": "Przygotowywanie obrazu...",
@@ -177,6 +178,20 @@
     "stopping": "Notatka do agenta — zatrzymywanie działania",
     "late": "Agent już zakończył pracę, więc nie widział tej notatki. Wyślij ją ponownie, jeśli nadal chcesz, aby została uwzględniona.",
     "failed": "Notatka nie została dostarczona do agenta"
+  },
+  "recovery": {
+    "modelMissing": "Model Czat {{model}} nie jest jeszcze zainstalowany. Zainstaluj go, a Twoja wiadomość zostanie odpowiedzana po jego uruchomieniu.",
+    "visionMissing": "Żaden zainstalowany model nie może odczytywać obrazów. Zainstaluj {{model}}, a Twoje zdjęcie zostanie odczytane po jego dodaniu.",
+    "install": "Zainstaluj {{model}}",
+    "installing": "Instalowanie {{model}}. Twoja wiadomość zostanie odpowiedzana po zakończeniu instalacji.",
+    "installFailed": "{{model}} nie został zainstalowany: {{error}}",
+    "progress": "{{progress}}%",
+    "ollamaDown": "Ollama nie jest uruchomiona. Uruchom ją, aby Twoja wiadomość została odpowiedzana.",
+    "start": "Uruchom Ollama",
+    "starting": "Uruchamianie Ollamy. Twoja wiadomość zostanie odpowiedzana po jej uruchomieniu.",
+    "startFailed": "Ollama nie została uruchomiona: {{error}}",
+    "sendAgain": "Wyślij ponownie",
+    "noReason": "nie podano powodu"
   },
   "floating": {
     "openShortcut": "Otwórz Czat (Ctrl+Shift+C)",
@@ -454,6 +469,22 @@
       "project": "Projekt",
       "client": "Klient",
       "other": "Element"
+    },
+    "passages": {
+      "label": "Z Twoich plików:",
+      "chip_one": "{{name}} · {{count}} fragment",
+      "chip_few": "{{name}} · {{count}} fragmentów",
+      "chip_many": "{{name}} · {{count}} fragmentów",
+      "show": "Pokaż, z czego pochodzi odpowiedź z {{name}}",
+      "hide": "Ukryj fragmenty z {{name}}",
+      "page": "strona {{page}}",
+      "relevance": "relewantność {{score}}",
+      "similarity": "podobieństwo {{score}}",
+      "legs": {
+        "both": "Znalezione po znaczeniu i słowie kluczowym.",
+        "meaning": "Znalezione po znaczeniu.",
+        "keyword": "Znalezione po słowie kluczowym."
+      }
     }
   }
 }

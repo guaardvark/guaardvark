@@ -2,6 +2,8 @@ package com.guaardvark.mobile.ui.create
 
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -90,6 +92,15 @@ class CreateScreensTest {
         rule.onNodeWithTag("createGenerate").performClick()
         assertEquals(1, cameraTaps)
         assertEquals(1, generated)
+    }
+
+    @Test fun aChosenPhotoSaysThatItsXRemovesIt() {
+        val photo = StartImage("roadster.jpg", 1, false)
+        val s = VideoCreateState(models = videoModels.models, activeT2v = videoModels.activeT2v, activeI2v = videoModels.activeI2v, startImages = listOf(photo))
+        val removed = mutableListOf<StartImage>()
+        rule.setContent { WithWebStrings { VideoCreateContent(CreateCommon(prompt = "x"), s, CommonActions(), {}, {}, {}, { removed += it }, CreateNav()) } }
+        rule.onNode(hasText("roadster.jpg") and hasContentDescription("Remove")).performClick()
+        assertEquals(listOf(photo), removed)
     }
 
     @Test fun refusalOffersStartAndShowsTheBackendText() {

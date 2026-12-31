@@ -52,7 +52,7 @@ class LongJobService : Service() {
         }
         val machineId = intent?.getStringExtra(EXTRA_MACHINE) ?: return START_NOT_STICKY.also { stopSelf() }
         val jobId = intent.getStringExtra(EXTRA_JOB) ?: return START_NOT_STICKY.also { stopSelf() }
-        val label = Notifier.kindName(this, intent.getStringExtra(EXTRA_KIND).orEmpty())
+        val label = intent.getStringExtra(EXTRA_NAME) ?: Notifier.kindName(this, intent.getStringExtra(EXTRA_KIND).orEmpty())
         ServiceCompat.startForeground(
             this, ONGOING_ID, ongoing(label, null, machineId),
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC else 0,
@@ -136,12 +136,14 @@ class LongJobService : Service() {
         private const val EXTRA_MACHINE = "machine_id"
         private const val EXTRA_JOB = "job_id"
         private const val EXTRA_KIND = "kind"
+        private const val EXTRA_NAME = "name"
         private const val ACTION_STOP = "com.guaardvark.mobile.STOP_FOLLOWING"
 
-        /** Starts following [job] on [machine]; the extras are ids and a kind, never a secret. */
+        /** Starts following [job] on [machine]; the extras are ids, a kind and the name the finished notification shows too, never a secret. */
         fun follow(context: Context, machine: SavedMachine, job: JobDto) {
             val i = Intent(context, LongJobService::class.java)
                 .putExtra(EXTRA_MACHINE, machine.id).putExtra(EXTRA_JOB, job.id).putExtra(EXTRA_KIND, job.kind)
+                .putExtra(EXTRA_NAME, job.name.takeIf { it != job.id }?.take(120))
             ContextCompat.startForegroundService(context, i)
         }
     }

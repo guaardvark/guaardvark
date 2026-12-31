@@ -20,4 +20,12 @@ class ChatItemsTest {
         assertEquals("/api/tools/screenshots/agent/s.png?sig=abc", images.single().url)
         assertEquals("p1", (items[2] as ChatItem.Assistant).turn.plan!!.id)
     }
+
+    @Test fun aFileTheChatCannotTakeIsRefusedInPlainWords() {
+        val zip = com.guaardvark.mobile.data.ChatDocuments.refusal("photos.zip", 10, "application/zip")!!
+        val big = com.guaardvark.mobile.data.ChatDocuments.refusal("scan.pdf", 150L * 1024 * 1024, "application/pdf")!!
+        org.junit.Assert.assertTrue(zip.startsWith("photos.zip") && big.contains("150.0 MB"))
+        org.junit.Assert.assertFalse((zip + big).contains("*"))
+        org.junit.Assert.assertNull(com.guaardvark.mobile.data.ChatDocuments.refusal("notes.txt", 10, null))
+    }
 }

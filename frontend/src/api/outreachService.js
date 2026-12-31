@@ -29,6 +29,20 @@ export function fetchStatus() {
   return request("/status");
 }
 
+export async function fetchDraftPage(path, page) {
+  const data = await request('/' + path + '?page=' + page);
+  // Older servers only return a single page.
+  return Array.isArray(data) ? { items: data, total: data.length, page_size: Math.max(1, data.length) } : data;
+}
+
+export function previewRejection() {
+  return request("/rejection-preview");
+}
+
+export function rejectConfirmed(revision) {
+  return request("/reject-confirmed", { method: "POST", body: JSON.stringify({ revision }) });
+}
+
 export function fetchQueue() {
   return request("/queue");
 }
@@ -85,8 +99,12 @@ export function resumePosting() {
   return request("/resume-posting", { method: "POST" });
 }
 
-export function approveDraft(id, draftText) {
-  const body = {};
+export function regradeDraft(id, revision) {
+  return request(`/drafts/${id}/regrade`, { method: "POST", body: JSON.stringify({ revision }) });
+}
+
+export function approveDraft(id, draftText, revision) {
+  const body = { revision };
   if (draftText != null) body.draft_text = draftText;
   return request(`/approve/${id}`, {
     method: "POST",
@@ -277,8 +295,11 @@ export default {
   stopAllPosting,
   resumePosting,
   approveDraft,
+  regradeDraft,
   rejectDraft,
   rejectAllDrafts,
+  previewRejection,
+  rejectConfirmed,
   clearHistory,
   fetchWatchedPost,
   postNow,
@@ -294,3 +315,18 @@ export default {
   runPass,
   executeIntent,
 };
+
+export function fetchOpportunities(taskId) {
+  return request(taskId ? `/opportunities?task_id=${taskId}` : "/opportunities");
+}
+
+export function updateOpportunity(item, action) {
+  return request(`/opportunities/${item.id}/${action}`, {
+    method: "POST",
+    body: JSON.stringify({ revision: item.revision }),
+  });
+}
+
+export function unmuteCommunity(entry) {
+  return request("/opportunities/unmute", { method: "POST", body: JSON.stringify(entry) });
+}

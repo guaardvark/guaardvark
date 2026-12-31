@@ -75,7 +75,9 @@
     "needSongDescription": "곡을 설명하거나 장르, 무드 또는 악기를 선택해 주세요.",
     "noCaption": "플래너가 캡션을 반환하지 않았습니다.",
     "arrangeFailed": "편곡 실패. Audio Foundry가 ACE-Step 1.5를 로드한 상태로 실행 중이어야 합니다.",
+    "arrangeNotStarted": "Arrange를 실행하려면 Audio Foundry가 필요하지만 시작되지 않았습니다: {{error}}",
     "arrangeFirst": "먼저 곡을 편곡한 후 작곡을 진행해 주세요.",
+    "polishFirst": "먼저 \"다듬기 및 미리보기\"를 눌러 음악 모델에 입력될 내용을 확인하세요.",
     "badTempo": "템포는 30에서 300 bpm 사이의 정수여야 합니다.",
     "badSeed": "시드는 0에서 4294967295 사이의 정수여야 합니다.",
     "polishSongFailed": "다듬기 실패. 입력한 그대로 전송하려면 고급 설정에서 AI로 다듬기 기능을 꺼주세요.",
@@ -157,18 +159,20 @@
     "lyricsLabel": "가사",
     "lyricsEmptyInstrumental": "연주곡으로 만들려면 비워두세요. [Verse] 및 [Chorus]와 같은 섹션 태그가 곡의 구성을 형성합니다.",
     "lyricsEmptyPlanner": "비워두면 플래너가 가사를 작성합니다.",
-    "polishHelpAce15": "템포, 키, 박자, 언어 및 길이를 채우고, 긴 섹션 태그를 줄이며 타이밍을 구성합니다. 스타일과 가사는 입력한 그대로 모델에 전달됩니다.",
+    "polishHelpAce15": "템포, 키, 박자, 언어 및 길이를 채우고, 긴 섹션 태그를 단축하며 타이밍을 스케치합니다. 소리를 묘사하는 스타일은 입력한 그대로 모델에 전달됩니다. 노래, 영화, 아티스트 이름을 언급하거나 요청하는 스타일은 해당 소리로 변환되며, 작곡 전에 이를 확인하고 편집할 수 있습니다.",
     "polishHelpTags": "사용자의 스타일을 ACE-Step v1이 읽을 수 있는 태그로 변환합니다.",
     "plannerRewrite": "ACE-Step 플래너로 다시 쓰기",
     "plannerRewriteHelp": "비워둘 경우 플래너가 캡션, 템포, 키, 가사를 직접 작성합니다. 동일한 텍스트라도 매번 다르게 생성될 수 있습니다.",
     "polishedSettings": "다듬어진 설정",
     "polishedKeepsWords": "스타일과 가사가 변경되지 않음",
+    "polishedCaptionLabel": "음악 모델에 전달될 스타일",
+    "polishedCaptionHelp": "음악 모델은 이름이나 요청이 아닌 소리를 인식하므로, 입력하신 스타일이 요청하신 소리로 변환되었습니다. 여기서 편집하거나 비워두면 입력한 그대로 전달됩니다. 결과물은 해당 소리가 담긴 음악이며, 녹음본의 복제품이 아닙니다.",
     "polishedTags": "섹션 태그 단축됨",
     "polishedYours": "사용자 입력",
     "polishedNoModel": "채팅 모델이 응답하지 않아 길이와 타이밍 구성만 설정되었습니다. 플러그인에서 기능을 켜거나 나머지를 직접 설정하세요.",
     "polishedTooLong": "이 가사는 현재 템포에서 4분 이상 소요되므로 일부 줄이 생략될 수 있습니다. 가사를 줄이거나 템포를 높여주세요.",
     "sketchOn": "타이밍 구성 활성화",
-    "directHint": "입력한 내용이 모델에 그대로 전달됩니다. 아무것도 수정되지 않으며, 동일한 시드는 동일한 곡을 생성합니다.",
+    "directHint": "소리를 묘사하거나 원하는 대상(노래, 영화, 아티스트, 상황 등)을 입력하세요. Polish를 켜면 이름이나 요청이 작곡 전에 확인할 수 있는 소리 묘사로 변환되며, 묘사 문구는 입력한 그대로 모델에 전달됩니다.",
     "directFields": "텍스트와 함께 전송",
     "directFieldsHint": "비어 있는 BPM, Key 또는 Meter는 모델에 N/A로 전달됩니다.",
     "seed": "시드",
@@ -284,7 +288,14 @@
     "delivery": "강도 / 속도 / 변화",
     "pauses": "휴지기",
     "model": "모델",
-    "useVoiceSeed": "이 시드 사용"
+    "useVoiceSeed": "이 시드 사용",
+    "otherJob": {
+      "music": "노래를 만드는 중입니다.",
+      "voice": "음성 클립을 만드는 중입니다.",
+      "fx": "효과음을 만드는 중입니다.",
+      "other": "오디오를 만드는 중입니다.",
+      "progress": "{{current}} / {{total}} ({{percent}}%)"
+    }
   },
   "consent": {
     "fallbackStatement": "이 음성을 복제할 권한이 있습니다: 본인의 음성이거나, 말하는 사람이 음성 복제에 동의했습니다.",
@@ -514,5 +525,20 @@
     "cancel": "취소",
     "again": "다시 커버",
     "start": "커버"
+  },
+  "tracks": {
+    "title": "트랙",
+    "loading": "트랙 불러오는 중",
+    "loadFailed": "트랙을 불러오지 못했습니다.",
+    "loadFailedReason": "트랙을 불러오지 못했습니다: {{reason}}",
+    "retry": "다시 시도",
+    "adjust": "조정",
+    "adjustHelp": "이 트랙을 만든 설정으로 이 탭을 채워 바꾸고 다시 만듭니다.",
+    "ageAndLength": "{{age}} · {{length}}",
+    "empty": {
+      "voice": "만든 음성이 여기에 표시됩니다.",
+      "music": "만든 노래가 여기에 표시됩니다.",
+      "fx": "만든 사운드가 여기에 표시됩니다."
+    }
   }
 }

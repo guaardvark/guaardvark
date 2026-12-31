@@ -57,8 +57,28 @@ def adapt_task(row, *, started_at: datetime | None = None) -> Job:
             "celery_task_id": getattr(row, "job_id", None),  # Task.job_id is the Celery task UUID
             **_waiting_metadata(row),
             **_pause_metadata(row),
+            **_followed_metadata(row),
         },
     )
+
+
+# What a handed-off Task follows (job_handoff.HANDOFFS) -> the kind that lists the same work.
+_FOLLOWED_KINDS = {
+    "video_batch": JobKind.VIDEO_GEN, "image_batch": JobKind.IMAGE_BATCH, "infographic": JobKind.IMAGE_BATCH,
+    "music": JobKind.AUDIO, "upscale": JobKind.UPSCALE, "film_crew": JobKind.PRODUCTION,
+    "cast_lora": JobKind.LORA_TRAIN, "model_training": JobKind.TRAINING, "music_video": JobKind.MUSIC_VIDEO,
+}
+
+
+def _followed_metadata(row) -> dict:
+    """The id of the job a handed-off Task row follows, which is the same work."""
+    config = getattr(row, "handler_config", None)
+    if not config:
+        return {}
+    from backend.services.job_handoff import _ref
+    ref = _ref(config)
+    kind = _FOLLOWED_KINDS.get((ref or {}).get("kind"))
+    return {"follows": f"{kind.value}:{ref['batch_id']}"} if kind else {}
 
 
 def _pause_metadata(row) -> dict:
@@ -729,6 +749,7 @@ def adapt_video_render(event: dict[str, Any], *, outcome: str | None = None) -> 
         "updated_at": wire_time(updated),
         "batch_id": additional.get("batch_id") or None,
         "fallback": fallback,
+        "additional_data": additional,
     }
     if reconciled:
         metadata["closed_by"] = f"video_gen:{additional.get('batch_id')}"
@@ -1094,7 +1115,7 @@ def adapt_swarm(row: dict) -> Job:
     return _epoch_job(
         JobKind.SWARM, str(row["swarm_id"]), status, plan or str(row["swarm_id"]),
         row.get("started_at"), row.get("completed_at"), error_message=row.get("error"),
-        metadata={"tasks": len(tasks)},
+        cancellable=status.is_active, metadata={"tasks": len(tasks)},
     )
 
 

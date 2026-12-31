@@ -50,11 +50,13 @@ def create_long_shot_tasks(celery_app: Celery):
                 long_shot.run_clips(project_id, only=only, redo=redo)
 
     @celery_app.task(bind=True, name="long_shot.finish")
-    def finish_task(self, project_id: str):
-        # A stitch of stored clips on the CPU; it claims no stage, so it runs beside a render.
+    def finish_task(self, project_id: str, gpu: bool = True, asked: bool = False):
+        # A stitch of stored clips; it claims no stage. long_shot.start_finish chooses the worker: the
+        # render worker when it may paint mouths or smooth (GPU, each under its own lease), the main
+        # worker with gpu=False beside the take's own clip run. asked: a person pressed Finish.
         with current_app.app_context():
             try:
-                long_shot.finish_clips(project_id)
+                long_shot.finish_clips(project_id, gpu=gpu, asked=asked)
             except long_shot.LongShotError as e:
                 logger.info("long shot %s: nothing stitched: %s", project_id, e)
 

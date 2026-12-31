@@ -66,8 +66,11 @@ What works, and how the system adapts:
 - **Image generation** is realistic with SD (~4 GB working estimate) and
   SDXL-class models: ~8 GB loaded whole on 10 GB cards and up, ~5.7 GB below
   that, where SDXL runs with model offload (measured on an 8 GB GTX 1080).
-  The heavier paths (FLUX, Z-Image) budget 11–12 GB — tight-to-refused on a
-  12 GB card, refused on 8 GB.
+  Z-Image is booked at ~6.4 GB for a 1024×1024 picture on cards up to 18 GB,
+  where its weights pass through the card in groups: it fits a 12 GB card, and
+  on 8 GB it starts only when almost nothing else is using the card. It also
+  needs ~21 GB of system RAM. FLUX.1 is booked at 12 GB, which a 12 GB card
+  cannot give it beside the desktop.
 - **Upscaling** runs fine (~1.5 GB, tiled to avoid OOM).
 - **Music generation** (ACE-Step, ~10 GB, runs exclusively) fits on 12 GB —
   the orchestrator evicts everything else first — but not on 8 GB. FX
@@ -94,7 +97,7 @@ One 16 GB card runs the whole studio ("the 16 GB ceiling is the design target" �
 
 - Every image model: Z-Image Turbo, FLUX.1, FLUX 3 Klein, Krea 2, Qwen-Image 2.1,
   MOSS-Image and SDXL, and the Qwen-Image-Edit, FLUX Kontext and MOSS-Image
-  editors, each needing 8–14 GB, and MiniMax H3 Stills, which renders from the
+  editors, each needing 6–14 GB, and MiniMax H3 Stills, which renders from the
   H3 video model's files and needs a 16 GB card (`video_model_registry.py`,
   `media_model_registry.py`).
 - Every video model except the two larger MiniMax H3 builds (Int8 unpruned for
@@ -115,8 +118,9 @@ Everything Guaardvark does runs on that one card: Video Generation, Image Genera
 ## Tier D — headroom (20–24 GB+)
 
 - **≥ 20 GB:** Ollama serves 2 parallel requests and keeps 2 models loaded
-  (below this, 1 and 1); the heavier Krea2 model becomes the preferred
-  automatic image model; Wan's text encoders stay on the GPU.
+  (16 GB cards serve 1 and keep 2, smaller ones 1 and 1); the heavier Krea2
+  model becomes the preferred automatic image model; Wan's text encoders stay
+  on the GPU.
 - **> 24 GB:** agent tasks get a 30-step budget (vs 20 at 16 GB); LoRA
   training runs at its top configuration (batch 4, 4096 sequence length, no
   CPU offload — the 24 GB-class ladder in

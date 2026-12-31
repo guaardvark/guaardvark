@@ -19,7 +19,6 @@ import {
   Assessment as AnalysisIcon,
   Memory as ContextIcon,
   School as TrainingIcon,
-  Delete as TrashIcon,
 } from "@mui/icons-material";
 
 const folderIconMap = {
@@ -36,7 +35,7 @@ const folderIconMap = {
   Analysis: { Icon: AnalysisIcon, color: "#3F51B5" },
   Context: { Icon: ContextIcon, color: "#00897B" },
   Training: { Icon: TrainingIcon, color: "#FFC107" },
-  Trash: { Icon: TrashIcon, color: "#F44336" },
+  Trash: { Icon: FolderIcon, color: "#607D8B" },
 };
 
 const FolderIconComponent = ({ 

@@ -71,6 +71,7 @@
     "placeholderAgent": "Descreva uma ação de tela — cada mensagem é uma tarefa enquanto estiver no modo agente",
     "placeholderImage": "Pergunte sobre esta imagem...",
     "placeholder": "Digite sua mensagem, cole uma imagem ou use a Voz...",
+    "placeholderNoVoice": "Digite sua mensagem ou cole uma imagem...",
     "sendNote": "Enviar nota ao agente (ele continuará trabalhando)",
     "stop": "Parar (Esc)",
     "preparingImage": "Preparando imagem...",
@@ -170,6 +171,20 @@
     "stopping": "Nota para o agente — interrompendo a execução",
     "late": "O agente já havia terminado, então não viu isso. Envie novamente se ainda quiser.",
     "failed": "Nota não entregue ao agente"
+  },
+  "recovery": {
+    "modelMissing": "O modelo de chat {{model}} ainda não está instalado. Instale-o e sua mensagem será respondida quando ele estiver pronto.",
+    "visionMissing": "Nenhum modelo instalado pode ler imagens. Instale {{model}} e sua imagem será lida quando estiver disponível.",
+    "install": "Instalar {{model}}",
+    "installing": "Instalando {{model}}. Sua mensagem será respondida quando ele estiver pronto.",
+    "installFailed": "{{model}} não foi instalado: {{error}}",
+    "progress": "{{progress}}%",
+    "ollamaDown": "Ollama não está em execução. Inicie-o e sua mensagem será respondida.",
+    "start": "Iniciar Ollama",
+    "starting": "Iniciando Ollama. Sua mensagem será respondida quando ele estiver ativo.",
+    "startFailed": "Ollama não iniciou: {{error}}",
+    "sendAgain": "Enviar novamente",
+    "noReason": "nenhum motivo foi fornecido"
   },
   "floating": {
     "openShortcut": "Abrir chat (Ctrl+Shift+C)",
@@ -446,6 +461,21 @@
       "project": "Projeto",
       "client": "Cliente",
       "other": "Item"
+    },
+    "passages": {
+      "label": "Dos seus Arquivos:",
+      "chip_one": "{{name}} · {{count}} trecho",
+      "chip_other": "{{name}} · {{count}} trechos",
+      "show": "Mostrar de onde veio a resposta em {{name}}",
+      "hide": "Ocultar os trechos de {{name}}",
+      "page": "página {{page}}",
+      "relevance": "relevância {{score}}",
+      "similarity": "similaridade {{score}}",
+      "legs": {
+        "both": "Encontrado por significado e por palavra-chave.",
+        "meaning": "Encontrado por significado.",
+        "keyword": "Encontrado por palavra-chave."
+      }
     }
   }
 }

@@ -18,7 +18,7 @@ import {
   LinearProgress,
 } from "@mui/material";
 import QualityFlagsPill from "../QualityFlagsPill";
-import LipSyncPill from "../LipSyncPill";
+import LipSyncPill, { BetterRenderButtons, CinemaNote } from "../LipSyncPill";
 import VlmReviewPill from "../VlmReviewPill";
 import ColourMatchPill from "../ColourMatchPill";
 import KeyframeMatchPill from "../KeyframeMatchPill";
@@ -355,7 +355,6 @@ function VideoQueueCard({
               <Button
                 startIcon={<CloseIcon />}
                 variant="outlined"
-                color="error"
                 sx={{ flex: '1 1 auto' }}
                 onClick={() => setConfirmAction({
                   title: t("videoGenerator.confirm.deleteBatchTitle", { name: batchStatus.display_name || batchStatus.batch_id.slice(0, 8) }),
@@ -448,6 +447,7 @@ function VideoQueueCard({
                       <ColourMatchPill quality={res.metadata?.quality} />
                       <QualityFlagsPill quality={res.metadata?.quality} />
                       <LipSyncPill record={res.metadata?.lip_sync} />
+                      <CinemaNote cinema={res.metadata?.cinema} />
                     </Stack>
                     {!res.success && <RenderFailureNote failure={res.failure} error={res.error} />}
                     {!res.success && ["pending", "queued", "running"].includes(batchStatus?.status) && (
@@ -474,6 +474,7 @@ function VideoQueueCard({
                         {t("videoGenerator.menu.play")}
                       </Button>
                     )}
+                    <BetterRenderButtons result={res} onRender={(better) => handleRerenderClip(batchStatus.batch_id, res.item_id, { better })} />
                     {videoUrl && (
                       <Tooltip title={t("videoGenerator.menu.openInNewTab")}>
                         <IconButton size="small" onClick={() => window.open(videoUrl, "_blank")}>

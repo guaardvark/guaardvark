@@ -11,8 +11,8 @@ def _gen():
 
 
 def test_lightning_loras_are_optional_pairs_per_expert():
-    # The T2V high-noise LoRA is also the S2V singer's Lightning LoRA.
-    for mid, bases in (("wan22-t2v-lightx2v-high", ["wan22-14b", "wan22-s2v-14b"]),
+    # The T2V high-noise LoRA is also the Lightning LoRA of both S2V singer builds.
+    for mid, bases in (("wan22-t2v-lightx2v-high", ["wan22-14b", "wan22-s2v-14b", "wan22-s2v-14b-q4"]),
                        ("wan22-i2v-lightx2v-low", ["wan22-14b-i2v"])):
         entry = vmr.VIDEO_MODEL_REGISTRY[mid]
         assert entry["type"] == "lora" and entry["local_subdir"] == "loras" and entry["size_gb"] == 1.14

@@ -319,6 +319,12 @@ def get_ollama_base_url() -> str:
 _MISSING_MODEL_RE = re.compile(r"model ['\"]([^'\"]+)['\"] not found")
 
 
+def missing_model_name(error_str: str) -> Optional[str]:
+    """The model Ollama says is not installed ("model 'NAME' not found"), else None."""
+    match = _MISSING_MODEL_RE.search(error_str or "")
+    return match.group(1) if match else None
+
+
 def missing_model_user_message(error_str: str) -> Optional[str]:
     """Plain-language reply when Ollama says a model is not installed, else None.
 
@@ -326,15 +332,71 @@ def missing_model_user_message(error_str: str) -> Optional[str]:
     "model 'NAME' not found (status code: 404)". Passed through as is, that
     reads like a crash, and nothing says how to get the model.
     """
-    match = _MISSING_MODEL_RE.search(error_str or "")
-    if not match:
+    name = missing_model_name(error_str)
+    if not name:
         return None
-    name = match.group(1)
     if os.environ.get("GUAARDVARK_DOCKER") == "1":
         how = f"Run: docker compose exec ollama ollama pull {name}"
     else:
         how = f"Run ./start.sh again to download the models this machine needs, or run: ollama pull {name}"
     return f"The model {name} is not installed in Ollama yet, so this can't be answered. {how}"
+
+
+def ollama_tags_if_up(timeout: float = 5.0) -> Optional[list]:
+    """Ollama's /api/tags "models" entries, or None when Ollama does not answer.
+
+    One request tells a caller both things a chat turn needs before it starts:
+    whether Ollama is there, and which models it has.
+    """
+    try:
+        resp = requests.get(f"{get_ollama_base_url()}/api/tags", timeout=timeout)
+        if resp.ok:
+            return list(resp.json().get("models") or [])
+    except Exception as e:  # noqa: BLE001 - down is a state, not an error
+        logger.debug("Could not list Ollama models: %s", e)
+    return None
+
+
+def chat_client_has_model(model_name: str, timeout: float = 5.0) -> Optional[bool]:
+    """What the client a chat turn talks through says about ``model_name``.
+
+    True: Ollama has it. False: Ollama answered that it does not. None: no
+    answer. The turn streams through the ``ollama`` package, which reads
+    OLLAMA_HOST, while /api/tags is read at OLLAMA_BASE_URL; and Ollama answers
+    to names it does not list (``library/NAME``, the registry-qualified form).
+    So this, not the list, is the last word before a turn is refused.
+    """
+    try:
+        import ollama
+    except ImportError:
+        return None
+    try:
+        ollama.Client(timeout=timeout).show(model_name)
+        return True
+    except ollama.ResponseError as e:
+        return False if getattr(e, "status_code", None) == 404 else None
+    except Exception as e:  # noqa: BLE001 - no answer is a state, not an error
+        logger.debug("Could not ask Ollama about %s: %s", model_name, e)
+        return None
+
+
+def ollama_down_user_message(why: str = "", *, external: bool = False) -> str:
+    """Plain-language reply when Ollama does not answer and could not be started.
+
+    ``why`` is what the start attempt reported. ``external`` is an Ollama the
+    person runs themselves (their own service or, under Docker, its own
+    container), which Guaardvark never starts.
+    """
+    if os.environ.get("GUAARDVARK_DOCKER") == "1":
+        how = "Start it with: docker compose up -d ollama"
+    elif external:
+        how = "Start your Ollama, then send the message again"
+    else:
+        how = "Start Ollama on the Plugins page, then send the message again"
+    text = "Ollama is not running, so this can't be answered."
+    if why and not external:
+        text += f" Guaardvark could not start it: {why.rstrip('.')}."
+    return f"{text} {how}."
 
 
 def is_vision_model(model_name: str) -> bool:
@@ -777,13 +839,7 @@ def _full_model_name(model_name: str) -> str:
 
 def _ollama_tags() -> list:
     """Ollama's /api/tags "models" entries; [] when it cannot be read."""
-    try:
-        resp = requests.get(f"{get_ollama_base_url()}/api/tags", timeout=5)
-        if resp.ok:
-            return list(resp.json().get("models") or [])
-    except Exception as e:  # noqa: BLE001
-        logger.debug("Could not list Ollama models: %s", e)
-    return []
+    return ollama_tags_if_up() or []
 
 
 def model_digests(model_name: str, tags: Optional[list] = None) -> frozenset:
@@ -1309,6 +1365,19 @@ def _gpu_loaded_window(entry: Optional[dict], model_info: dict) -> int:
     return min(loaded_ctx, ceiling)
 
 
+def chat_window_ceiling() -> int:
+    """CHAT_WINDOW_CEILING, or the lower one a profile sets in GUAARDVARK_CHAT_WINDOW_MAX.
+
+    Without a graphics card a long window holds more than the processor can read again in a wait anyone would
+    accept: qwen3.5:4b on six cores reads 16,384 tokens in about 7 minutes and 131,072 in about 53, and at
+    131,072 it takes 8.1 GB of memory (measured 2026-12-28)."""
+    try:
+        limit = int(os.environ.get("GUAARDVARK_CHAT_WINDOW_MAX", "") or 0)
+    except ValueError:
+        limit = 0
+    return min(CHAT_WINDOW_CEILING, limit) if limit >= MIN_NUM_CTX else CHAT_WINDOW_CEILING
+
+
 def _own_ram_mb(entry: Optional[dict]) -> float:
     """RAM (MB) a loaded model holds outside the GPU, from its /api/ps entry."""
     if not entry:
@@ -1449,7 +1518,7 @@ def _size_num_ctx(model_name: str, model_info: dict, resources: Dict[str, float]
         return floor
 
     cost = kv_cost(model_name, model_info)
-    ceiling = min(native_ctx, CHAT_WINDOW_CEILING) if native_ctx > 0 else CHAT_WINDOW_CEILING
+    ceiling = min(native_ctx, chat_window_ceiling()) if native_ctx > 0 else chat_window_ceiling()
 
     def in_ram(num_ctx: int) -> float:
         return max(0.0, weights_mb - max(0.0, gpu_budget_mb - cost.at(num_ctx)))

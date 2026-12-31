@@ -1,4 +1,41 @@
 {
+  "inbox": {
+    "title": "互动机会",
+    "conversation": "对话",
+    "help": "先查找并查看对话，再撰写草稿。搜索会使用推广资料和已保存的目标。",
+    "platform": "平台",
+    "topic": "主题（可选）",
+    "find": "查找对话",
+    "task": "在任务中查看搜索 #{{id}}",
+    "filter": "按主题、作者或社区筛选",
+    "all": "全部",
+    "saved": "已保存",
+    "muted": "已静音（{{count}}）",
+    "unmute": "取消静音",
+    "empty": "暂无对话。在上方开始搜索，结果将在这里显示。",
+    "noMatches": "没有匹配的对话。",
+    "held": "已阻止",
+    "select": "选择对话，阅读原文后决定是否回复。",
+    "score": "机会评分 {{score}}/100",
+    "found": "发现于{{age}}",
+    "open": "打开原始对话",
+    "why": "排名依据",
+    "fit": "相关性 {{n}}/70",
+    "unchecked": "相关性未检查",
+    "age": "时效性 {{n}}/15",
+    "unknown": "发帖日期未知",
+    "question": "提问 {{n}}/15",
+    "feature": "匹配的主题 · {{feature}}",
+    "replyTip": "针对观众的具体评论进行回复，并指出视频中的相关片段。",
+    "answerTip": "先回答问题。如果推荐自己的产品，请说明你和产品的关系。",
+    "discussTip": "举一个具体的例子或提出有帮助的后续问题。如果问题已经解决，可以跳过。",
+    "auto": "定时任务可能会起草回复。保存此对话以便手动审核。",
+    "draft": "起草回复",
+    "save": "保存",
+    "unsave": "取消保存",
+    "dismiss": "忽略",
+    "mute": "在收件箱中将社区静音"
+  },
   "limits": {
     "reddit": "Reddit 评论",
     "redditShare": "Reddit 标题",
@@ -101,6 +138,8 @@
     "empty": "暂无推广内容。在您添加名称和推介词之前，草稿、自发和片段将保持为空。"
   },
   "queue": {
+    "changed": "此草稿已在别处修改。重新加载将丢弃未保存的更改。",
+    "loadMore": "加载更多草稿",
     "title": "队列 ({{count}})",
     "newTooltip": "从头开始创建一个新草稿",
     "new": "新建",
@@ -122,7 +161,7 @@
     "emptyDraft": "（空草稿）",
     "rejectAll": "全部拒绝 ({{count}})",
     "rejectAllTooltip": "拒绝此处所有的草稿（无论是等待中还是已审批），使其均不发布",
-    "approvedEditNote": "已批准并进入发布队列。在发布开始前，仍可在此重写；保存修改将保留其在队列中的位置。",
+    "approvedEditNote": "保存前，已批准的版本仍可能发布。保存更改后需要重新批准。",
     "postTo": "发布到 {{account}}",
     "newDraft": "回复或分享草稿",
     "newPost": "发布到账户"
@@ -162,6 +201,7 @@
     "insert": "插入引用"
   },
   "preflight": {
+    "ungraded": "未评分",
     "title": "预检",
     "draftPresent": "草稿已存在",
     "lengthOk": "长度符合要求",
@@ -169,10 +209,13 @@
     "noCap": "(无平台限制)",
     "linksOk": "链接格式正确",
     "none": "(无)",
-    "gradeOk": "自评 ≥ 0.7",
+    "gradeOk": "评分 ≥ 0.7",
     "noDraftSelected": "(未选择草稿)"
   },
   "action": {
+    "saveForReview": "保存以供审核",
+    "regrade": "为已保存的草稿重新评分",
+    "reload": "重新加载草稿",
     "title": "操作",
     "approve": "批准发布",
     "fixWarnings": "在批准前修复预检警告（长度 / 评分 / 空草稿）。",

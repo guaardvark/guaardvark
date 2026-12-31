@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -56,6 +55,7 @@ import com.guaardvark.mobile.agent.LearningEvent
 import com.guaardvark.mobile.i18n.tr
 import com.guaardvark.mobile.net.DemonstrationDto
 import com.guaardvark.mobile.net.GxError
+import com.guaardvark.mobile.ui.code.Pill
 import com.guaardvark.mobile.ui.common.RefusalNotice
 import com.guaardvark.mobile.ui.common.errorText
 
@@ -173,13 +173,11 @@ private fun QuestionCard(q: LearningEvent.Question, actions: AgentActions) {
     var text by remember(q.questionId) { mutableStateOf("") }
     Card(Modifier.fillMaxWidth().testTag("learningQuestion"), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            AssistChip(onClick = {}, label = {
-                Text(when (q.questionType) {
-                    "A" -> tr("agents.trainer.question.clarification")
-                    "B" -> tr("agents.trainer.question.generalization")
-                    "C" -> tr("agents.trainer.question.confirmation")
-                    else -> tr("agents.trainer.question.generic")
-                })
+            Pill(when (q.questionType) {
+                "A" -> tr("agents.trainer.question.clarification")
+                "B" -> tr("agents.trainer.question.generalization")
+                "C" -> tr("agents.trainer.question.confirmation")
+                else -> tr("agents.trainer.question.generic")
             })
             Text(q.text)
             val options = q.options
@@ -202,7 +200,7 @@ private fun AttemptCard(a: AttemptState, actions: AgentActions) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(a.demoName, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                a.level?.let { AssistChip(onClick = {}, label = { Text(tr("agents.trainer.level.$it")) }) }
+                a.level?.let { Pill(tr("agents.trainer.level.$it")) }
             }
             if (a.complete) {
                 Text(if (a.success) tr("agents.trainer.success") else tr("agents.trainer.failed"),

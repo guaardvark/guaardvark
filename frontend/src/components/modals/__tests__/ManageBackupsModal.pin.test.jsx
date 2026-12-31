@@ -25,7 +25,7 @@ describe("ManageBackupsModal pins", () => {
     fireEvent.click(unpinned[0]);
     expect(onPin).toHaveBeenCalledWith("auto_daily_20261025_230540.zip", true);
 
-    const deleteButtons = screen.getAllByTestId("DeleteIcon").map((i) => i.closest("button"));
+    const deleteButtons = screen.getAllByTestId("CloseIcon").map((i) => i.closest("button"));
     expect(deleteButtons[0]).toBeDisabled();
     expect(deleteButtons[1]).not.toBeDisabled();
   });

@@ -46,6 +46,9 @@ import com.guaardvark.mobile.net.nearestVideoAspect
 import com.guaardvark.mobile.net.videoRequest
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -154,6 +157,16 @@ abstract class CreateViewModelBase(
     }
 
     fun client(): GxClient? = common.value.machine?.let { connections.client(it) }
+
+    /** The machine's job behind the batch [batchId] this screen started, for following it in the background. */
+    suspend fun jobOf(batchId: String): com.guaardvark.mobile.net.JobDto? {
+        val c = client() ?: return null
+        return try {
+            c.on(c.ops, "/api/jobs/") { jobs(limit = 50) }.jobs.firstOrNull { it.id == batchId || it.id.endsWith(":$batchId") }
+        } catch (_: GxError) {
+            null
+        }
+    }
 
     protected abstract suspend fun loadOptions()
 
@@ -425,9 +438,12 @@ class VideoCreateViewModel @Inject constructor(
      * folder is the page's; a machine without it takes the photo at the root.
      */
     fun addPhoto(uri: Uri) = viewModelScope.launch {
-        val f = runCatching { describe(context, uri) }.getOrNull() ?: return@launch
+        // A picked photo may live in the cloud, so its name and size are read off the main thread.
+        val (f, size) = withContext(Dispatchers.IO) { runCatching { describe(context, uri) }.getOrNull()?.let { it to pictureSize(uri) } } ?: return@launch
         val key = uri.toString()
-        val (w, h) = pictureSize(uri)
+        val (w, h) = size
+        // Back from the camera the screen may have been rebuilt, and its machine is still being read.
+        withTimeoutOrNull(MACHINE_WAIT_MS) { common.first { it.machine != null } }
         _state.update { it.copy(startImages = it.startImages + StartImage(f.name, localUri = uri, width = w, height = h)) }
         val doc = guarded { c ->
             val open = { context.contentResolver.openInputStream(uri) ?: error("cannot read ${f.name}") }
@@ -652,3 +668,6 @@ class SoundCreateViewModel @Inject constructor(
 
     fun cancel(id: String) = viewModelScope.launch { guarded { c -> c.on(c.create, "/api/audio-foundry/jobs/cancel") { cancelAudioJob(id) } } }
 }
+
+/** How long an added photo waits for the saved machine to be read. */
+private const val MACHINE_WAIT_MS = 5_000L

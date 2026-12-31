@@ -5,6 +5,7 @@
 import logging
 import io
 import os
+import re
 import tempfile
 from typing import Dict, List, Optional, Union, Any, Tuple
 from pathlib import Path
@@ -68,6 +69,8 @@ def failure_reason(file_path: str, error: BaseException) -> str:
         kind = "other"
     if kind == "empty":
         return "the file is empty (0 bytes)"
+    if isinstance(error, FileProcessingError):
+        return text
 
     if suffix == ".pdf":
         if name == "FileNotDecryptedError" or "not been decrypted" in text:
@@ -85,6 +88,18 @@ def failure_reason(file_path: str, error: BaseException) -> str:
         if kind != "zip" or name in ("BadZipFile", "PackageNotFoundError", "KeyError"):
             # The reader's own message names the file's full path, so it is not repeated.
             return "the file is not a readable .docx document; it is damaged or another format"
+
+    if suffix in (".pptx", ".pptm", ".ppt", ".epub"):
+        if kind == "ole":
+            if is_encrypted_office_file(file_path):
+                return "the presentation is password-protected; save a copy without the password to read it"
+            return "this is an old-format PowerPoint file (.ppt); only .pptx is read, so save it as .pptx"
+        if kind != "zip" or name in ("BadZipFile", "PackageNotFoundError", "KeyError"):
+            return f"the file is not a readable {'.epub book' if suffix == '.epub' else '.pptx presentation'}; it is damaged or another format"
+    if suffix == ".hwp" and kind != "ole":
+        return "the file is not a readable .hwp document (version 5); it is damaged or another format"
+    if suffix == ".ipynb" and isinstance(error, (ValueError, AttributeError)):
+        return "the file is not a readable Jupyter notebook; it is damaged or another format"
 
     if suffix == ".xml" and name == "ParseError":
         return f"the XML is not well-formed ({text})"
@@ -123,6 +138,11 @@ class FileFormat(Enum):
     XLS = "xls"
     XLSM = "xlsm"
     XLSB = "xlsb"
+    PPTX = "pptx"
+    EPUB = "epub"
+    MBOX = "mbox"
+    IPYNB = "ipynb"
+    HWP = "hwp"
 
 @dataclass
 class FileMetadata:
@@ -157,6 +177,9 @@ class ProcessedContent:
     # PDF only: the text of each page in order (index 0 is page 1), for callers
     # that need to say which page a passage is on. text_content is these joined.
     page_texts: Optional[List[str]] = None
+    # Documents made of slides, chapters, messages or cells: the text of each in
+    # order. Indexing makes one document of each part.
+    parts: Optional[List[str]] = None
 
 class FileProcessor(ABC):
     """Abstract base class for file processors"""
@@ -250,6 +273,111 @@ class CSVProcessor(FileProcessor):
             logger.error(f"Error generating CSV file {output_path}: {e}")
             return False
 
+_BLOCKS = (
+    ("heading", re.compile(r"^(#{1,6})\s+(.+?)\s*#*$")),
+    ("check", re.compile(r"^\s*(?:[-*+]\s+)?\[([ xX])\]\s+(.+)$")),
+    ("bullet", re.compile(r"^(\s*)[-*+\u2022]\s+(.+)$")),
+    ("number", re.compile(r"^\s*(\d{1,3})[.)]\s+(.+)$")),
+)
+
+
+_TABLE_ROW = re.compile(r"\s*\|.*\|\s*")
+_TABLE_RULE = re.compile(r"\s*\|?(?:\s*:?-{2,}:?\s*\|)*\s*:?-{2,}:?\s*\|?\s*")
+
+
+def _text_blocks(content: str) -> List[Tuple[str, str, Any]]:
+    """Text with Markdown marks as (kind, mark, words), one per line. Kinds: heading (mark is its level), check
+    (x or a space), bullet, number (the number), rule, text, and table, whose words are its rows of cells."""
+    blocks = []
+    for line in content.split("\n"):
+        if not line.strip():
+            blocks.append(("", "", ""))
+            continue
+        if _TABLE_ROW.fullmatch(line):
+            if blocks and blocks[-1][0] == "table":
+                if not _TABLE_RULE.fullmatch(line):
+                    blocks[-1][2].append(_cells(line))
+            else:
+                blocks.append(("table", "", [_cells(line)]))
+            continue
+        if re.fullmatch(r"\s*([-*_])(?:\s*\1){2,}\s*", line):
+            blocks.append(("rule", "", ""))
+            continue
+        for kind, pattern in _BLOCKS:
+            m = pattern.match(line)
+            if m:
+                mark = str(len(m.group(1))) if kind == "heading" else m.group(1)
+                blocks.append((kind, mark, m.group(2)))
+                break
+        else:
+            blocks.append(("text", "", line.strip()))
+    return [block for block in blocks if block[0]]
+
+
+def _cells(line: str) -> List[str]:
+    return [cell.strip().replace("\\|", "|") for cell in re.split(r"(?<!\\)\|", line.strip()[1:-1])]
+
+
+def _link_words(m) -> str:
+    """A link as its words and address, a picture as its description."""
+    shown, address = m.group(2), m.group(3)
+    return shown if m.group(1) or not shown or shown in address else f"{shown} ({address})"
+
+
+def _bold_runs(words: str) -> List[Tuple[str, bool]]:
+    """(text, bold) pieces of a line; links keep their address and the other inline marks are left out."""
+    words = re.sub(r"(!?)\[([^\]]*)\]\(([^)\s]+)[^)]*\)", _link_words, words)
+    runs = []
+    for i, piece in enumerate(re.split(r"\*\*(.+?)\*\*", words)):
+        piece = re.sub(r"`([^`]*)`", r"\1", piece)
+        piece = re.sub(r"(?<![\w*])\*(?=\S)([^*]+?)(?<=\S)\*(?![\w*])", r"\1", piece)
+        piece = re.sub(r"(?<!\w)_(?=\S)([^_]+?)(?<=\S)_(?!\w)", r"\1", piece)
+        if piece:
+            runs.append((piece, i % 2 == 1))
+    return runs
+
+
+def _letter_paper() -> bool:
+    """Whether this computer's region prints on US Letter; the rest of the world prints on A4."""
+    region = next((os.environ[k] for k in ("LC_ALL", "LC_PAPER", "LANG") if os.environ.get(k)), "")
+    return region.split(".")[0].rpartition("_")[2] in {"US", "CA", "MX", "PH", "CL", "CO", "VE", "GT", "PR"}
+
+
+# (regular, bold) fonts with the letters of most alphabets, by where Linux, macOS and Windows keep them.
+_PDF_FONTS = (
+    ("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"),
+    ("/usr/share/fonts/dejavu-sans-fonts/DejaVuSans.ttf", "/usr/share/fonts/dejavu-sans-fonts/DejaVuSans-Bold.ttf"),
+    ("/usr/share/fonts/TTF/DejaVuSans.ttf", "/usr/share/fonts/TTF/DejaVuSans-Bold.ttf"),
+    ("/System/Library/Fonts/Supplemental/Arial.ttf", "/System/Library/Fonts/Supplemental/Arial Bold.ttf"),
+    ("C:/Windows/Fonts/arial.ttf", "C:/Windows/Fonts/arialbd.ttf"),
+    ("Vera.ttf", "VeraBd.ttf"),  # comes with reportlab: Western European letters only
+)
+# Fonts every PDF reader supplies itself, by the letters that call for them.
+_PDF_READER_FONTS = (("[\uac00-\ud7af]", "HYGothic-Medium"), ("[\u3040-\u30ff]", "HeiseiKakuGo-W5"),
+                     ("[\u4e00-\u9fff]", "STSong-Light"))
+
+
+def _pdf_fonts(content: str):
+    """(regular font, bold font, whether the regular one has a character) for a document's text."""
+    from reportlab.pdfbase import pdfmetrics
+    from reportlab.pdfbase.cidfonts import UnicodeCIDFont
+    from reportlab.pdfbase.ttfonts import TTFError, TTFont
+
+    for letters, name in _PDF_READER_FONTS:
+        if re.search(letters, content):
+            pdfmetrics.registerFont(UnicodeCIDFont(name))
+            return name, name, lambda char: ord(char) < 0x10000 and char not in "\u2610\u2611"
+    for regular, bold in _PDF_FONTS:
+        try:
+            font = TTFont("Guaardvark-Text", regular)
+            pdfmetrics.registerFont(font)
+            pdfmetrics.registerFont(TTFont("Guaardvark-Text-Bold", bold))
+        except (TTFError, OSError):
+            continue
+        return "Guaardvark-Text", "Guaardvark-Text-Bold", lambda char: ord(char) in font.face.charToGlyph
+    return "Helvetica", "Helvetica-Bold", lambda char: ord(char) < 256
+
+
 class PDFProcessor(FileProcessor):
     """Enhanced PDF processor with extraction capabilities"""
     
@@ -258,9 +386,6 @@ class PDFProcessor(FileProcessor):
     
     def process(self, file_path: str) -> ProcessedContent:
         try:
-            # Try pypdf first, then fallback to LlamaIndex. (Was PyPDF2 — that package
-            # was renamed to pypdf and isn't installed, so this primary path silently
-            # never ran; pypdf is API-identical and pinned in requirements.)
             import pypdf
 
             with open(file_path, 'rb') as file:
@@ -292,46 +417,70 @@ class PDFProcessor(FileProcessor):
                 )
                 
         except ImportError:
-            logger.warning("pypdf not available, falling back to LlamaIndex PDF reader")
-            return self._process_with_llamaindex(file_path)
+            logger.error("pypdf library not available for PDF processing")
+            raise ImportError("pypdf library required for PDF processing")
         except Exception as e:
             logger.error(f"Error processing PDF file {file_path}: {e}")
             raise
     
-    def _process_with_llamaindex(self, file_path: str) -> ProcessedContent:
-        """Fallback PDF processing using LlamaIndex"""
-        try:
-            from llama_index.readers.file import PDFReader
-            
-            pdf_reader = PDFReader()
-            documents = pdf_reader.load_data(file=Path(file_path))
-            
-            text_content = "\n\n".join([doc.text for doc in documents])
-            
-            metadata = FileMetadata(
-                format=FileFormat.PDF,
-                size_bytes=os.path.getsize(file_path),
-                page_count=len(documents),
-                word_count=len(text_content.split()),
-                mime_type="application/pdf"
-            )
-            
-            return ProcessedContent(
-                text_content=text_content,
-                metadata=metadata
-            )
-            
-        except Exception as e:
-            logger.error(f"LlamaIndex PDF processing failed for {file_path}: {e}")
-            raise
-    
     def generate(self, content: str, output_path: str, **kwargs) -> bool:
-        """Generate PDF file (requires additional libraries)"""
+        """Write text with Markdown marks as a PDF: headings, lists, check boxes, tables, bold and paragraphs."""
         try:
-            # For now, return False - PDF generation requires reportlab or similar
-            logger.warning("PDF generation not implemented - requires additional libraries")
+            from xml.sax.saxutils import escape
+            from reportlab.lib import colors
+            from reportlab.lib.pagesizes import A4, LETTER
+            from reportlab.lib.styles import ParagraphStyle
+            from reportlab.lib.units import mm
+            from reportlab.platypus import HRFlowable, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+
+            regular, bold, has = _pdf_fonts(content)
+
+            def words(text: str) -> str:
+                # A character the font has no shape for (an emoji) would print as an empty box.
+                runs = [("".join(c for c in piece if has(c)), strong) for piece, strong in _bold_runs(text)]
+                return "".join(f'<font name="{bold}">{escape(piece)}</font>' if strong else escape(piece)
+                               for piece, strong in runs)
+
+            text = ParagraphStyle("text", fontName=regular, fontSize=10.5, leading=15, spaceAfter=6)
+            item = ParagraphStyle("item", parent=text, leftIndent=7 * mm, bulletIndent=1.5 * mm, spaceAfter=3,
+                                  bulletFontName=regular)
+            cell = ParagraphStyle("cell", parent=text, fontSize=9.5, leading=12.5, spaceAfter=0)
+            page = LETTER if _letter_paper() else A4
+            width = page[0] - 44 * mm
+            story = []
+            for kind, mark, line in _text_blocks(content):
+                if kind == "rule":
+                    story.append(HRFlowable(width="100%", thickness=0.5, spaceBefore=4, spaceAfter=8))
+                elif kind == "heading":
+                    size = {1: 18, 2: 14.5, 3: 12.5}.get(int(mark), 11)
+                    story.append(Paragraph(words(line), ParagraphStyle(
+                        f"h{mark}", parent=text, fontName=bold, fontSize=size, leading=size * 1.25,
+                        spaceBefore=size * 0.5, spaceAfter=size * 0.4, keepWithNext=1)))
+                elif kind == "table":
+                    columns = max(map(len, line))
+                    rows = [[Paragraph(words(f"**{c}**" if n == 0 and c and "**" not in c else c), cell)
+                             for c in row + [""] * (columns - len(row))] for n, row in enumerate(line)]
+                    story += [Table(rows, colWidths=[width / columns] * columns, repeatRows=1, style=TableStyle([
+                        ("GRID", (0, 0), (-1, -1), 0.5, colors.grey), ("VALIGN", (0, 0), (-1, -1), "TOP")])),
+                        Spacer(1, 8)]
+                elif kind == "text":
+                    story.append(Paragraph(words(line), text))
+                else:
+                    boxes = ("\u2611", "\u2610") if has("\u2610") else ("[x]", "[ ]")
+                    sign = {"bullet": "\u2022", "number": f"{mark}."}.get(kind) or boxes[mark == " "]
+                    story.append(Paragraph(words(line), item, bulletText=sign))
+            if not story:
+                logger.error(f"No text for PDF file {output_path}")
+                return False
+            title = os.path.splitext(os.path.basename(output_path))[0].replace("_", " ")
+            SimpleDocTemplate(output_path, pagesize=page, title=title, leftMargin=22 * mm, rightMargin=22 * mm,
+                              topMargin=20 * mm, bottomMargin=20 * mm).build(story)
+            logger.info(f"Generated PDF file: {output_path}")
+            return True
+
+        except ImportError:
+            logger.error("reportlab library not available for PDF generation")
             return False
-            
         except Exception as e:
             logger.error(f"Error generating PDF file {output_path}: {e}")
             return False
@@ -396,18 +545,38 @@ class DOCXProcessor(FileProcessor):
             raise
     
     def generate(self, content: str, output_path: str, **kwargs) -> bool:
-        """Generate DOCX file with basic formatting"""
+        """Write text with Markdown marks as a Word file: headings, lists, check boxes, tables, bold and paragraphs."""
         try:
             import docx
-            
+            from docx.shared import Cm
+
+            def write(paragraph, words, strong_all=False):
+                for piece, strong in _bold_runs(words):
+                    paragraph.add_run(piece).bold = strong or strong_all or None
+
             doc = docx.Document()
-            
-            # Add content as paragraphs
-            paragraphs = content.split('\n')
-            for paragraph_text in paragraphs:
-                if paragraph_text.strip():
-                    doc.add_paragraph(paragraph_text)
-            
+            for kind, mark, line in _text_blocks(content):
+                if kind == "table":
+                    table = doc.add_table(rows=len(line), cols=max(map(len, line)), style="Table Grid")
+                    for n, row in enumerate(line):
+                        for column, words in enumerate(row):
+                            write(table.cell(n, column).paragraphs[0], words, strong_all=n == 0)
+                    doc.add_paragraph()
+                    continue
+                if kind == "heading":
+                    paragraph = doc.add_heading(level=int(mark))
+                else:
+                    paragraph = doc.add_paragraph(style="List Bullet" if kind == "bullet" else None)
+                if kind == "check":
+                    paragraph.add_run("\u2610 " if mark == " " else "\u2611 ")
+                if kind == "number":
+                    # The number as written: Word's own numbering would carry on from the list before.
+                    paragraph.paragraph_format.left_indent = Cm(1.0)
+                    paragraph.paragraph_format.first_line_indent = Cm(-0.7)
+                    paragraph.paragraph_format.tab_stops.add_tab_stop(Cm(1.0))
+                    paragraph.add_run(f"{mark}.\t")
+                write(paragraph, line)
+
             doc.save(output_path)
             logger.info(f"Generated DOCX file: {output_path}")
             return True
@@ -753,6 +922,294 @@ class ExcelProcessor(FileProcessor):
             logger.error(f"Error generating Excel file {output_path}: {e}")
             return False
 
+class PartedProcessor(FileProcessor):
+    """A document made of parts (slides, chapters, messages, notebook cells).
+    Subclasses name their format and return the text of each part in order."""
+
+    format: FileFormat
+    suffixes: Tuple[str, ...] = ()
+    mime_type = "application/octet-stream"
+    # Heads each part in the joined text, so a reader can say which one it means.
+    part_name: Optional[str] = None
+
+    def can_process(self, file_path: str) -> bool:
+        return file_path.lower().endswith(self.suffixes)
+
+    def read_parts(self, file_path: str) -> Tuple[List[str], Dict[str, Any]]:
+        """The text of each part, and FileMetadata fields such as the title."""
+        raise NotImplementedError
+
+    def process(self, file_path: str) -> ProcessedContent:
+        parts, fields = self.read_parts(file_path)
+        parts = [part.strip() for part in parts]
+        headed = [
+            f"[{self.part_name} {number} of {len(parts)}]\n{part}" if self.part_name else part
+            for number, part in enumerate(parts, 1) if part
+        ]
+        text = "\n\n".join(headed)
+        return ProcessedContent(
+            text_content=text,
+            metadata=FileMetadata(
+                format=self.format,
+                size_bytes=os.path.getsize(file_path),
+                mime_type=self.mime_type,
+                word_count=sum(len(part.split()) for part in parts),
+                **fields,
+            ),
+            parts=parts,
+        )
+
+
+class PPTXProcessor(PartedProcessor):
+    """PowerPoint: the text, tables, chart data and speaker notes of each slide"""
+
+    format = FileFormat.PPTX
+    suffixes = (".pptx", ".pptm", ".ppt")
+    mime_type = "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+    part_name = "Slide"
+
+    def read_parts(self, file_path: str) -> Tuple[List[str], Dict[str, Any]]:
+        from pptx import Presentation
+
+        # Opened here because python-pptx picks its error by the path's suffix.
+        with open(file_path, "rb") as f:
+            deck = Presentation(f)
+        slides = [self._slide_text(slide) for slide in deck.slides]
+        properties = deck.core_properties
+        return slides, {
+            "page_count": len(slides),
+            "author": properties.author or None,
+            "title": properties.title or None,
+        }
+
+    def _slide_text(self, slide) -> str:
+        lines = self._shape_lines(slide.shapes)
+        if slide.has_notes_slide and slide.notes_slide.notes_text_frame is not None:
+            notes = slide.notes_slide.notes_text_frame.text.strip()
+            if notes:
+                lines.append(f"Notes: {notes}")
+        return "\n".join(lines)
+
+    def _shape_lines(self, shapes) -> List[str]:
+        lines: List[str] = []
+        for shape in shapes:
+            if hasattr(shape, "shapes"):
+                lines.extend(self._shape_lines(shape.shapes))
+            elif getattr(shape, "has_table", False):
+                lines.extend("\t".join(cell.text.strip() for cell in row.cells) for row in shape.table.rows)
+            elif getattr(shape, "has_chart", False):
+                lines.extend(self._chart_lines(shape.chart))
+            elif shape.has_text_frame and shape.text_frame.text.strip():
+                lines.append(shape.text_frame.text.strip())
+        return lines
+
+    @staticmethod
+    def _chart_lines(chart) -> List[str]:
+        lines = []
+        if chart.has_title and chart.chart_title.has_text_frame:
+            lines.append(chart.chart_title.text_frame.text.strip())
+        for plot in chart.plots:
+            categories = [str(category) for category in plot.categories]
+            for series in plot.series:
+                values = [str(value) for value in series.values]
+                pairs = [f"{c}: {v}" for c, v in zip(categories, values)] if categories else values
+                lines.append(f"{series.name}: " + ", ".join(pairs))
+        return lines
+
+
+class EPUBProcessor(PartedProcessor):
+    """EPUB books: the text of each file in the book, usually a chapter, in reading order"""
+
+    format = FileFormat.EPUB
+    suffixes = (".epub",)
+    mime_type = "application/epub+zip"
+    MAX_CHAPTER_BYTES = 50 * 1024 * 1024
+
+    def read_parts(self, file_path: str) -> Tuple[List[str], Dict[str, Any]]:
+        import posixpath
+        import re
+        import zipfile
+        from urllib.parse import unquote
+
+        from bs4 import BeautifulSoup, NavigableString
+        from defusedxml import ElementTree
+
+        with zipfile.ZipFile(file_path) as book:
+            names = set(book.namelist())
+
+            def read(name: str) -> bytes:
+                if book.getinfo(name).file_size > self.MAX_CHAPTER_BYTES:
+                    raise FileProcessingError(f"{name} in the book is too large to read")
+                return book.read(name)
+
+            locked = set()
+            if "META-INF/encryption.xml" in names:
+                for item in ElementTree.fromstring(read("META-INF/encryption.xml")).iterfind(".//{*}CipherReference"):
+                    locked.add(unquote(item.get("URI", "")))
+
+            rootfile = ElementTree.fromstring(read("META-INF/container.xml")).find(".//{*}rootfile")
+            package_path = unquote(rootfile.get("full-path"))
+            package = ElementTree.fromstring(read(package_path))
+            base = posixpath.dirname(package_path)
+            manifest = {
+                item.get("id"): posixpath.normpath(posixpath.join(base, unquote(item.get("href", ""))))
+                for item in package.iterfind(".//{*}manifest/{*}item")
+            }
+            order = [manifest.get(ref.get("idref")) for ref in package.iterfind(".//{*}spine/{*}itemref")]
+            chapters = [name for name in order if name in names]
+            if locked.intersection(chapters):
+                raise FileProcessingError("the book is copy-protected (DRM); its text cannot be read")
+
+            texts = []
+            for name in chapters:
+                soup = BeautifulSoup(read(name), "html.parser")
+                for tag in soup(["script", "style", "title"]):
+                    tag.decompose()
+                # Line breaks in the source are only spaces to a reader, except in <pre>.
+                for text in soup.find_all(string=True):
+                    if type(text) is NavigableString and not text.find_parent("pre"):
+                        text.replace_with(re.sub(r"\s+", " ", text))
+                for tag in soup.find_all("br"):
+                    tag.replace_with("\n")
+                for tag in soup.find_all(["td", "th"]):
+                    tag.append(" ")
+                # A blank line between blocks: chunking splits on paragraphs.
+                for tag in soup.find_all(self.BLOCKS):
+                    tag.append("\n\n")
+                lines = "\n".join(" ".join(line.split()) for line in soup.get_text().splitlines())
+                texts.append(re.sub(r"\n{3,}", "\n\n", lines))
+
+            def field(name: str) -> Optional[str]:
+                return (package.findtext(f".//{{http://purl.org/dc/elements/1.1/}}{name}") or "").strip() or None
+
+            return texts, {"title": field("title"), "author": field("creator")}
+
+    # Tags that end a paragraph; text inside others (em, span, a) stays in its sentence.
+    BLOCKS = ["p", "div", "li", "tr", "blockquote", "pre", "h1", "h2", "h3", "h4", "h5", "h6",
+              "dt", "dd", "figcaption", "section"]
+
+
+class MailboxProcessor(PartedProcessor):
+    """Mailbox files (.mbox): one part per message"""
+
+    format = FileFormat.MBOX
+    suffixes = (".mbox",)
+    mime_type = "application/mbox"
+
+    def read_parts(self, file_path: str) -> Tuple[List[str], Dict[str, Any]]:
+        import mailbox
+        from email.parser import BytesParser
+        from email.policy import default
+
+        messages = []
+        box = mailbox.mbox(file_path, factory=BytesParser(policy=default).parse, create=False)
+        try:
+            for number, message in enumerate(box, 1):
+                try:
+                    messages.append(self._message_text(message))
+                except Exception as e:
+                    logger.warning(f"Skipped message {number} of {os.path.basename(file_path)}: {e}")
+        finally:
+            box.close()
+        if not messages:
+            raise FileProcessingError("no mail message could be read from the file")
+        return messages, {}
+
+    @staticmethod
+    def _message_text(message) -> str:
+        body = message.get_body(preferencelist=("plain", "html"))
+        text = body.get_content() if body is not None else ""
+        if body is not None and body.get_content_subtype() == "html":
+            from bs4 import BeautifulSoup
+
+            text = BeautifulSoup(text, "html.parser").get_text("\n")
+        heads = [f"{name}: {message[name]}" for name in ("Date", "From", "To", "Subject") if message[name]]
+        return "\n".join(heads) + "\n\n" + text.strip()
+
+
+class NotebookProcessor(PartedProcessor):
+    """Jupyter notebooks: the source of each cell, without its outputs"""
+
+    format = FileFormat.IPYNB
+    suffixes = (".ipynb",)
+    mime_type = "application/x-ipynb+json"
+
+    def read_parts(self, file_path: str) -> Tuple[List[str], Dict[str, Any]]:
+        import json
+
+        with open(file_path, encoding="utf-8-sig") as f:
+            notebook = json.load(f)
+        # Notebooks before format 4 keep their cells in worksheets, and call the source "input".
+        cells = notebook.get("cells") or [
+            cell for sheet in notebook.get("worksheets", []) for cell in sheet.get("cells", [])]
+        sources = [cell.get("source", cell.get("input", "")) for cell in cells]
+        return ["".join(source) for source in sources], {}
+
+
+class HWPProcessor(PartedProcessor):
+    """Hangul Word Processor 5 files (.hwp): one part per section"""
+
+    format = FileFormat.HWP
+    suffixes = (".hwp",)
+    mime_type = "application/x-hwp"
+    PARAGRAPH_TEXT = 67  # HWPTAG_PARA_TEXT
+    MAX_SECTION_BYTES = 100 * 1024 * 1024
+
+    def read_parts(self, file_path: str) -> Tuple[List[str], Dict[str, Any]]:
+        import olefile
+
+        with olefile.OleFileIO(file_path) as document:
+            flags = int.from_bytes(document.openstream("FileHeader").read()[36:40], "little")
+            if flags & 2:
+                raise FileProcessingError("the document is password-protected; its text cannot be read without the password")
+            numbers = sorted(
+                int(entry[1][len("Section"):]) for entry in document.listdir()
+                if entry[0] == "BodyText" and entry[1].startswith("Section"))
+            sections = [document.openstream(f"BodyText/Section{number}").read() for number in numbers]
+        return [self._section_text(self._inflate(data) if flags & 1 else data) for data in sections], {}
+
+    def _inflate(self, data: bytes) -> bytes:
+        import zlib
+
+        inflater = zlib.decompressobj(-15)
+        section = inflater.decompress(data, self.MAX_SECTION_BYTES)
+        if inflater.unconsumed_tail:
+            raise FileProcessingError("a section of the document is too large to read")
+        return section
+
+    def _section_text(self, data: bytes) -> str:
+        paragraphs, position = [], 0
+        while position + 4 <= len(data):
+            header = int.from_bytes(data[position:position + 4], "little")
+            position += 4
+            size = header >> 20
+            if size == 0xFFF:  # the real size follows when it does not fit in 12 bits
+                size = int.from_bytes(data[position:position + 4], "little")
+                position += 4
+            if header & 0x3FF == self.PARAGRAPH_TEXT:
+                paragraphs.append(self._paragraph(data[position:position + size]))
+            position += size
+        return "\n".join(text for text in paragraphs if text.strip())
+
+    @staticmethod
+    def _paragraph(data: bytes) -> str:
+        """The text of one paragraph. Codes below 32 are controls: tables, pictures
+        and fields take eight units, line breaks and special spaces take one."""
+        kept, position = bytearray(), 0
+        while position + 2 <= len(data):
+            code = int.from_bytes(data[position:position + 2], "little")
+            if code >= 32:
+                kept += data[position:position + 2]
+                position += 2
+            elif code in (0, 10, 13) or code >= 24:
+                kept += "\n".encode("utf-16-le") if code == 10 else (b" \x00" if code >= 24 else b"")
+                position += 2
+            else:
+                kept += b"\t\x00" if code == 9 else b""
+                position += 16
+        return kept.decode("utf-16-le", errors="replace")
+
+
 class EnhancedFileProcessor:
     """Main file processor with support for multiple formats"""
     
@@ -775,6 +1232,11 @@ class EnhancedFileProcessor:
             FileFormat.XLS: ExcelProcessor(),
             FileFormat.XLSM: ExcelProcessor(),
             FileFormat.XLSB: ExcelProcessor(),
+            FileFormat.PPTX: PPTXProcessor(),
+            FileFormat.EPUB: EPUBProcessor(),
+            FileFormat.MBOX: MailboxProcessor(),
+            FileFormat.IPYNB: NotebookProcessor(),
+            FileFormat.HWP: HWPProcessor(),
         }
         
         # Register additional simple processors
@@ -829,7 +1291,11 @@ class EnhancedFileProcessor:
             return FileFormat.XLSM
         elif file_path_lower.endswith('.xlsb'):
             return FileFormat.XLSB
-        
+
+        for format_type, processor in self.processors.items():
+            if isinstance(processor, PartedProcessor) and processor.can_process(file_path):
+                return format_type
+
         return None
     
     def can_process(self, file_path: str) -> bool:
@@ -1012,6 +1478,17 @@ class EnhancedFileProcessor:
             }
         }
         
+        processor = self.processors.get(format_type)
+        if isinstance(processor, PartedProcessor):
+            return {
+                "name": processor.__doc__.split(":")[0].split(" (")[0],
+                "extensions": list(processor.suffixes),
+                "mime_types": [processor.mime_type],
+                "can_generate": False,
+                "can_process": True,
+                "features": ["text_extraction"],
+            }
+
         return format_info.get(format_type, {})
 
 # Convenience functions for easy integration

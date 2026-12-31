@@ -34,6 +34,7 @@ const VoiceSettingsModal = ({
   whisperManualInstall,
   onCopyWhisperCommand,
   onManageVoiceModels,
+  onReloadVoices,
   showMessage,
 }) => {
   const { t } = useUiTranslation();
@@ -83,6 +84,7 @@ const VoiceSettingsModal = ({
           whisperManualInstall={whisperManualInstall}
           onCopyWhisperCommand={onCopyWhisperCommand}
           onManageVoiceModels={onManageVoiceModels}
+          onReloadVoices={onReloadVoices}
           showMessage={showMessage}
         />
         )}

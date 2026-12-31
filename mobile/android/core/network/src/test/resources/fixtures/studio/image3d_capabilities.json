@@ -1,0 +1,80 @@
+{
+ "data": {
+  "available": true,
+  "comfyui_up": true,
+  "frame": {
+   "front_axis": "+Z",
+   "ground_offset_y": 0.5,
+   "units": "normalised, height 1.0, centred on origin",
+   "up_axis": "+Y"
+  },
+  "install": {
+   "commercial_ack": null,
+   "commercial_block_reason": null,
+   "commercial_blocked": false,
+   "description": "One picture in, a textured 3D model (.glb) out, on this GPU in about 2-2.5 minutes. Works best with one subject on a plain background; faces are approximate. TRELLIS.2 and BiRefNet are MIT; the image encoder is under the DINOv3 License.",
+   "download_gb": 0,
+   "entries": [
+    "trellis2-int8",
+    "trellis2-dinov3",
+    "trellis2-shape-vae",
+    "trellis2-texture-vae",
+    "comfy-birefnet"
+   ],
+   "group": "3d",
+   "id": "trellis2-int8",
+   "incomplete_files": {},
+   "installed": true,
+   "is_downloaded": true,
+   "license_info": {
+    "commercial": "yes",
+    "condition": null,
+    "name": "MIT License",
+    "spdx": "MIT",
+    "url": "https://opensource.org/license/mit"
+   },
+   "missing_files": [],
+   "name": "TRELLIS.2 image-to-3D",
+   "notices": [
+    {
+     "attribution": "Built with DINOv3",
+     "condition": "Commercial use is allowed. Redistributing the weights requires a copy of the DINOv3 License; research publications must acknowledge DINO; uses under ITAR or trade controls, and military, nuclear, espionage or weapons uses are excluded.",
+     "model": "DINOv3 ViT-L image encoder (TRELLIS.2)",
+     "name": "DINOv3 License",
+     "url": "https://huggingface.co/facebook/dinov3-vitl16-pretrain-lvd1689m/blob/main/LICENSE.md"
+    }
+   ],
+   "path": "comfy:trellis2-int8",
+   "size_gb": 8.95,
+   "tools": [
+    "generate_3d_model"
+   ]
+  },
+  "installed": true,
+  "measured": {
+   "card": "16 GB",
+   "seconds": [
+    121,
+    139
+   ],
+   "vram_mib": [
+    9346,
+    9448
+   ]
+  },
+  "notices": [
+   {
+    "attribution": "Built with DINOv3",
+    "condition": "Commercial use is allowed. Redistributing the weights requires a copy of the DINOv3 License; research publications must acknowledge DINO; uses under ITAR or trade controls, and military, nuclear, espionage or weapons uses are excluded.",
+    "model": "DINOv3 ViT-L image encoder (TRELLIS.2)",
+    "name": "DINOv3 License",
+    "url": "https://huggingface.co/facebook/dinov3-vitl16-pretrain-lvd1689m/blob/main/LICENSE.md"
+   }
+  ],
+  "reason": null
+ },
+ "message": "Operation completed successfully",
+ "status_code": 200,
+ "success": true,
+ "timestamp": "2026-12-27T21:02:15.175342-05:00"
+}

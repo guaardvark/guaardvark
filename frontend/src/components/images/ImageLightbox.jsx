@@ -19,6 +19,8 @@ import { useInRouterContext, useLocation, useNavigate } from 'react-router-dom';
 import ImageEditor from './ImageEditor';
 import { guardedMediaSrc, isLocalAssetUrl } from '../../utils/assetGuard';
 import copyText from '../../utils/copyText';
+import { pageOffered } from '../../config/profile';
+import { useAppStore } from '../../stores/useAppStore';
 import { useUiTranslation } from '../../i18n';
 
 const IMAGE_EDIT_PATH = '/image-edit';
@@ -56,8 +58,9 @@ const CopyPromptButton = ({ text, label, copiedLabel }) => {
 const AiEditButton = ({ imageUrl, onClose, label }) => {
   const navigate = useNavigate();
   const { pathname } = useLocation();
+  const offered = useAppStore((state) => pageOffered(state.profile, IMAGE_EDIT_PATH));
   // The Image Edit page has its own "Edit this result".
-  if (pathname === IMAGE_EDIT_PATH) return null;
+  if (!offered || pathname === IMAGE_EDIT_PATH) return null;
   return (
     <Tooltip title={label}>
       <IconButton
@@ -222,11 +225,11 @@ const ImageLightbox = ({
             </Tooltip>
           )}
           {onDownload && (
-            <IconButton onClick={onDownload} sx={{ color: 'white' }} size="small">
+            <IconButton onClick={onDownload} sx={{ color: 'white' }} size="small" aria-label={t('images.lightbox.download')}>
               <DownloadIcon />
             </IconButton>
           )}
-          <IconButton onClick={onClose} sx={{ color: 'white' }} size="small">
+          <IconButton onClick={onClose} sx={{ color: 'white' }} size="small" aria-label={t('common.close')}>
             <CloseIcon />
           </IconButton>
         </Box>
@@ -235,6 +238,7 @@ const ImageLightbox = ({
       {/* Previous arrow */}
       {hasPrev && (
         <IconButton
+          aria-label={t('images.lightbox.previous')}
           onClick={(e) => { e.stopPropagation(); onPrev?.(); }}
           sx={{
             position: 'absolute', left: 16, color: 'white',
@@ -250,6 +254,7 @@ const ImageLightbox = ({
       {/* Next arrow */}
       {hasNext && (
         <IconButton
+          aria-label={t('images.lightbox.next')}
           onClick={(e) => { e.stopPropagation(); onNext?.(); }}
           sx={{
             position: 'absolute', right: 16, color: 'white',

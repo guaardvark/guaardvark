@@ -296,6 +296,8 @@
     "approveFailed": "Aprobación fallida: {{reason}}",
     "rerenderFailedStatus": "Re-render fallido: HTTP {{status}}",
     "rerendering": "Re-renderizando como {{newBatchId}}. El clip retenido permanece en {{batchId}}.",
+    "renderingFull": "Renderizando completo como {{newBatchId}}. El clip rápido permanece en {{batchId}}.",
+    "renderingCinema": "Creando una versión más grande como {{newBatchId}}. Tu clip permanece en {{batchId}}.",
     "rerenderFailed": "Re-render fallido: {{reason}}",
     "pausing": "El lote se pausa después del clip en curso.",
     "pauseFailed": "No se pudo pausar: {{reason}}.",
@@ -433,7 +435,11 @@
       "rejectedBusy": "Ejecución de entrenamiento rechazada: {{reason}} — usa el interruptor de apagado o espera a que termine la ejecución actual.",
       "rejected": "Ejecución de entrenamiento rechazada: {{reason}}",
       "unknownError": "error desconocido",
-      "failed": "Ejecución de entrenamiento fallida: {{reason}}"
+      "failed": "Ejecución de entrenamiento fallida: {{reason}}",
+      "installingDisplay": "La Pantalla del agente necesita paquetes que aún no están instalados ({{packages}}). Instalándolos ahora, luego comenzará el Entrenamiento.",
+      "installingDisplayPassword": "La Pantalla del agente necesita paquetes que aún no están instalados ({{packages}}). Aprueba el aviso de contraseña en tu escritorio; el Entrenamiento comenzará cuando estén instalados.",
+      "displayManual": "Los paquetes de la Pantalla del agente son paquetes del Sistema, y Guaardvark no puede solicitar la contraseña de esta computadora desde aquí. Ejecuta esto en una terminal en la propia computadora, luego envía el comando de nuevo: `{{command}}`",
+      "displayInstallFailed": "Los paquetes de la Pantalla del agente no se instalaron: {{reason}}"
     },
     "rule": {
       "failedDetails": "{{name}} falló: {{reason}} ({{details}})",
@@ -462,6 +468,7 @@
       "exitFailed": "Error al salir del modo agente: {{reason}}"
     },
     "commandFailed": "Error en el comando: {{reason}}",
+    "notInProfile": "{{command}} no forma parte de {{profile}}.",
     "plan": {
       "needsSession": "/plan necesita un chat; abre uno primero.",
       "switchFailed": "No se pudo cambiar el modo del plan: {{reason}}",

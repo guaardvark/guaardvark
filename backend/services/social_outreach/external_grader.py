@@ -202,16 +202,17 @@ def _resolve_grader_model() -> Optional[str]:
             configured, FALLBACK_GRADER_MODEL,
         )
         return FALLBACK_GRADER_MODEL
+    missing = " or ".join(dict.fromkeys([configured, FALLBACK_GRADER_MODEL]))
     chat = _chat_model()
     if chat and chat in loaded:
         logger.warning(
-            "external grader: neither %s nor %s installed, grading with the chat model %s",
-            configured, FALLBACK_GRADER_MODEL, chat,
+            "external grader: %s not installed, grading with the chat model %s",
+            missing, chat,
         )
         return chat
     logger.warning(
-        "external grader: neither %s nor %s loaded; will skip the second-opinion gate",
-        configured, FALLBACK_GRADER_MODEL,
+        "external grader: %s not installed; will skip the second-opinion gate",
+        missing,
     )
     return None
 

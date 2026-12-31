@@ -66,6 +66,7 @@
     "placeholderAgent": "画面操作を記述 — エージェントモード中は、すべてのメッセージがタスクとして扱われます",
     "placeholderImage": "この画像について質問する...",
     "placeholder": "メッセージを入力、画像を貼り付け、または音声を使用...",
+    "placeholderNoVoice": "メッセージを入力、または画像を貼り付け...",
     "sendNote": "エージェントにメモを送信（作業を継続）",
     "stop": "停止 (Esc)",
     "preparingImage": "画像を準備中...",
@@ -163,6 +164,20 @@
     "stopping": "エージェントへのメモ — 実行を停止",
     "late": "エージェントはすでに処理を終了したため、これを確認できませんでした。必要であれば再送してください。",
     "failed": "エージェントにノートが届きませんでした"
+  },
+  "recovery": {
+    "modelMissing": "チャットモデル {{model}} がまだインストールされていません。インストールが完了すると、メッセージへの回答が表示されます。",
+    "visionMissing": "画像を読み取れるモデルがインストールされていません。{{model}}をインストールすると、画像が読み取れるようになります。",
+    "install": "{{model}} をインストール",
+    "installing": "{{model}} をインストール中です。完了すると、メッセージへの回答が表示されます。",
+    "installFailed": "{{model}} のインストールに失敗しました: {{error}}",
+    "progress": "{{progress}}%",
+    "ollamaDown": "Ollama が起動していません。起動すると、メッセージへの回答が表示されます。",
+    "start": "Ollama を起動",
+    "starting": "Ollama を起動中です。起動すると、メッセージへの回答が表示されます。",
+    "startFailed": "Ollama を起動できませんでした: {{error}}",
+    "sendAgain": "再送",
+    "noReason": "理由は提供されませんでした"
   },
   "floating": {
     "openShortcut": "チャットを開く (Ctrl+Shift+C)",
@@ -438,6 +453,20 @@
       "project": "プロジェクト",
       "client": "クライアント",
       "other": "アイテム"
+    },
+    "passages": {
+      "label": "ファイルから:",
+      "chip_other": "{{name}} · {{count}} 個の文章",
+      "show": "{{name}} からの回答元を表示",
+      "hide": "{{name}} の文章を非表示",
+      "page": "ページ {{page}}",
+      "relevance": "関連度 {{score}}",
+      "similarity": "類似度 {{score}}",
+      "legs": {
+        "both": "意味とキーワードの両方で検出",
+        "meaning": "意味で検出",
+        "keyword": "キーワードで検出"
+      }
     }
   }
 }

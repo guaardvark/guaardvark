@@ -71,6 +71,7 @@
     "placeholderAgent": "Descrivi un'azione a schermo — ogni messaggio è un compito mentre sei in modalità agente",
     "placeholderImage": "Chiedi informazioni su questa immagine...",
     "placeholder": "Scrivi il tuo messaggio, incolla un'immagine o usa la Voce...",
+    "placeholderNoVoice": "Scrivi il tuo messaggio o incolla un'immagine...",
     "sendNote": "Invia nota all'agente (continuerà a lavorare)",
     "stop": "Ferma (Esc)",
     "preparingImage": "Preparazione immagine...",
@@ -170,6 +171,20 @@
     "stopping": "Nota all'agente — arresto dell'esecuzione",
     "late": "L'agente aveva già terminato, quindi non ha visto questo. Invialo di nuovo se lo desideri ancora.",
     "failed": "Nota non consegnata all'agente"
+  },
+  "recovery": {
+    "modelMissing": "Il modello di chat {{model}} non è ancora installato. Installalo e il tuo messaggio verrà risposto una volta pronto.",
+    "visionMissing": "Nessun modello installato può leggere le immagini. Installa {{model}} e la tua immagine verrà letta quando sarà disponibile.",
+    "install": "Installa {{model}}",
+    "installing": "Installazione di {{model}}. Il tuo messaggio verrà risposto una volta completata.",
+    "installFailed": "{{model}} non è stato installato: {{error}}",
+    "progress": "{{progress}}%",
+    "ollamaDown": "Ollama non è in esecuzione. Avvialo e il tuo messaggio verrà risposto.",
+    "start": "Avvia Ollama",
+    "starting": "Avvio di Ollama. Il tuo messaggio verrà risposto una volta avviato.",
+    "startFailed": "Ollama non è partito: {{error}}",
+    "sendAgain": "Invia di nuovo",
+    "noReason": "non è stata fornita alcuna motivazione"
   },
   "floating": {
     "openShortcut": "Apri chat (Ctrl+Shift+C)",
@@ -446,6 +461,21 @@
       "project": "Progetto",
       "client": "Cliente",
       "other": "Elemento"
+    },
+    "passages": {
+      "label": "Dai tuoi File:",
+      "chip_one": "{{name}} · {{count}} passaggio",
+      "chip_other": "{{name}} · {{count}} passaggi",
+      "show": "Mostra da dove è stata data la risposta in {{name}}",
+      "hide": "Nascondi i passaggi da {{name}}",
+      "page": "pagina {{page}}",
+      "relevance": "rilevanza {{score}}",
+      "similarity": "similarità {{score}}",
+      "legs": {
+        "both": "Trovato per significato e per parola chiave.",
+        "meaning": "Trovato per significato.",
+        "keyword": "Trovato per parola chiave."
+      }
     }
   }
 }

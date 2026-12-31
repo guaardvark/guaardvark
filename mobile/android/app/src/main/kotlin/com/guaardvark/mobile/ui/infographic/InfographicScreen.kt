@@ -33,14 +33,12 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoAwesome
-import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Casino
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Preview
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Tune
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -108,6 +106,8 @@ import com.guaardvark.mobile.net.POLLABLE_BATCH_STATUSES
 import com.guaardvark.mobile.net.TERMINAL_BATCH_STATUSES
 import com.guaardvark.mobile.net.batchImagePath
 import com.guaardvark.mobile.net.parseSeed
+import com.guaardvark.mobile.ui.code.Pill
+import com.guaardvark.mobile.ui.code.Tone
 import com.guaardvark.mobile.ui.common.RefusalNotice
 import com.guaardvark.mobile.ui.common.errorText
 import com.guaardvark.mobile.ui.gallery.LocalMachineMedia
@@ -749,7 +749,7 @@ private fun ModelInstallRow(m: InfographicModelDto, dl: com.guaardvark.mobile.ne
             Text(m.shown, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
             when {
                 isThis -> {}
-                m.installed -> AssistChip(onClick = {}, label = { Text(tr("models.shared.installed")) }, leadingIcon = { Icon(Icons.Outlined.CheckCircle, null, Modifier.size(16.dp)) })
+                m.installed -> Pill(tr("models.shared.installed"), Tone.SUCCESS)
                 else -> OutlinedButton(onClick = { vm.install(m) }, enabled = dl?.isDownloading != true, modifier = Modifier.testTag("install-${m.id}")) { Text(tr("dialogs.shared.install")) }
             }
         }

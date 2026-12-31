@@ -71,6 +71,18 @@
   "usage": {
     "tokens": "{{tokens}} tokenów"
   },
+  "plugin": {
+    "stopped": "Wtyczka Swarm jest zatrzymana. Uruchomienie Swarmu lub tworzenie planu ją uruchomi.",
+    "turnedOff": "Wtyczka Swarm jest wyłączona.",
+    "starting": "Uruchamianie wtyczki Swarm…",
+    "startFailed": "Nie udało się uruchomić wtyczki Swarm: {{error}}",
+    "startFailedUnknown": "nie podano powodu",
+    "start": "Uruchom",
+    "turnOnAndStart": "Włącz i uruchom",
+    "turnedOffTitle": "Wtyczka Swarm jest wyłączona",
+    "turnedOffAsk": "Jest wyłączona na stronie Wtyczki. Włącz i uruchom ją, aby kontynuować?",
+    "notNow": "Nie teraz"
+  },
   "empty": {
     "title": "Brak uruchomionych Swarmów",
     "description": "Uruchom Swarm Agenców AI, aby pracowały nad Twoim kodem równolegle.",
@@ -90,6 +102,13 @@
     "repoPathHelp": "Zostaw puste, aby pracować na kodzie własnym tej instalacji. W przeciwnym razie podaj pełną ścieżkę repozytorium git; ~ to Twój folder domowy.",
     "maxAgents": "Max. jednoczesnych Agenców",
     "autoMerge": "Automatyczne łączenie",
+    "integration": "Dołączaj ukończoną pracę przez",
+    "integrationMerge": "Merge",
+    "integrationCherryPick": "Cherry-pick",
+    "integrationMergeHelp": "Jeden commit scalający na zadanie.",
+    "integrationCherryPickHelp": "Własne commity każdego zadania trafiają na wierzch Twojej gałęzi, bez commitów scalających. Zadanie z konfliktem zostaje dla Ciebie.",
+    "removeFailed": "Usuwaj nieudane gałęzie",
+    "removeFailedHelp": "Po zakończeniu Swarma zadania, które się nie powiodły, przekroczyły czas lub nic nie zmieniły, nie zostawiają gałęzi. Najpierw ich praca i dziennik są zapisywane razem ze Swarmem.",
     "flightModeInfo": "Tryb lotu: tylko lokalne backendy (Ollama). Konflikty zostaną automatycznie szeregowane.",
     "cancel": "Anuluj",
     "launchFlightMode": "Uruchom (Tryb lotu)",

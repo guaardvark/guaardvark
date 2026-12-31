@@ -52,6 +52,7 @@
     "noModelSized": "Aucun modèle d'image n'est installé. Installez {{model}} (environ {{size}} Go) pour l'utilisation par Auto.",
     "noModel": "Aucun modèle d'image n'est installé. Installez {{model}} pour l'utilisation par Auto.",
     "startOff": "Démarrer est désactivé : {{model}} n'est pas installé.",
+    "startOffCast": "Démarrage désactivé : {{model}}, sur lequel ce personnage est rendu, n'est pas installé.",
     "noModelShort": "Aucun modèle d'image n'est installé."
   },
   "dimensions": {

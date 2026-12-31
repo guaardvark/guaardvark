@@ -4,9 +4,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import com.guaardvark.mobile.data.isDemo
 import androidx.compose.ui.platform.testTag
 import com.guaardvark.mobile.i18n.tr
-import android.Manifest
+import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -32,6 +31,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -49,6 +50,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -63,15 +65,18 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.guaardvark.mobile.R
 import com.guaardvark.mobile.data.MachineStatusEntity
 import com.guaardvark.mobile.data.SavedMachine
 import com.guaardvark.mobile.net.HomeNetwork
+import com.guaardvark.mobile.pair.API_37
+import com.guaardvark.mobile.pair.LOCAL_NETWORK_PERMISSION
 import com.guaardvark.mobile.pair.TailscaleApp
+import com.guaardvark.mobile.pair.granted
 import com.guaardvark.mobile.net.AuthStatusDto
 import com.guaardvark.mobile.net.GxError
+import com.guaardvark.mobile.net.InvalidAddress
 import com.guaardvark.mobile.net.MachineAddress
 import com.guaardvark.mobile.net.NativeScreen
 import com.guaardvark.mobile.net.ProbeResult
@@ -80,9 +85,55 @@ import com.guaardvark.mobile.ui.common.RefusalNotice
 import com.guaardvark.mobile.ui.common.SecureScreen
 import com.guaardvark.mobile.ui.common.errorText
 
-/** ACCESS_LOCAL_NETWORK, a runtime permission from Android 17 (API 37). */
-private const val LOCAL_NETWORK_PERMISSION = "android.permission.ACCESS_LOCAL_NETWORK"
-private const val API_37 = 37
+/** Android 17 (API 37) lets an app reach the home network only after the person agreed. */
+internal fun localNetworkMissing(sdk: Int, granted: Boolean): Boolean = sdk >= API_37 && !granted
+
+private fun localNetworkMissing(context: Context) = localNetworkMissing(Build.VERSION.SDK_INT, granted(context, LOCAL_NETWORK_PERMISSION))
+
+/**
+ * Asks for the home network when a saved computer does not answer and the permission is what is
+ * missing: taken back in the system settings, or never asked for on a phone updated to Android 17.
+ */
+@Composable
+private fun LocalNetworkPrompt(unreachable: Boolean, onAllowed: () -> Unit) {
+    val context = LocalContext.current
+    var missing by remember { mutableStateOf(localNetworkMissing(context)) }
+    var refused by remember { mutableStateOf(false) }
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        refused = !ok
+        missing = !ok
+        if (ok) onAllowed()
+    }
+    // Back from the system settings, where it may have been allowed.
+    LifecycleResumeEffect(Unit) {
+        val now = localNetworkMissing(context)
+        if (missing && !now) onAllowed()
+        missing = now
+        onPauseOrDispose { }
+    }
+    if (unreachable && missing) LocalNetworkCard(refused, onAllow = { launcher.launch(LOCAL_NETWORK_PERMISSION) })
+}
+
+/** The reason for the home-network permission with a way to allow it, or, once refused, the way to the system settings. */
+@Composable
+internal fun LocalNetworkCard(refused: Boolean, onAllow: () -> Unit) {
+    val context = LocalContext.current
+    Card(
+        Modifier.fillMaxWidth().testTag("localNetworkCard"),
+        colors = CardDefaults.cardColors(containerColor = if (refused) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceContainerHigh),
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(if (refused) R.string.local_network_refused else R.string.local_network_reason))
+            if (refused) {
+                TextButton(onClick = {
+                    context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)))
+                }) { Text(stringResource(R.string.open_system_settings)) }
+            } else {
+                Button(onClick = onAllow) { Text(stringResource(R.string.conn_allow_network)) }
+            }
+        }
+    }
+}
 
 @Composable
 fun MachinesScreen(onOpen: (String) -> Unit, onAdd: () -> Unit, vm: MachinesViewModel = hiltViewModel()) {
@@ -115,6 +166,7 @@ fun MachinesScreen(onOpen: (String) -> Unit, onAdd: () -> Unit, vm: MachinesView
                         if (refreshing && !pulling) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
                         IconButton(onClick = { vm.refreshAll() }) { Icon(Icons.Default.Refresh, tr("common.refresh")) }
                     }
+                    LocalNetworkPrompt(rows!!.any { !it.machine.isDemo && it.status?.reachable == false }) { vm.refreshAll() }
                 }
                 items(rows!!, key = { it.machine.id }) { row ->
                     MachineCard(row) { vm.select(row.machine.id); onOpen(row.machine.id) }
@@ -158,7 +210,7 @@ private fun MachineCard(row: MachineRow, onClick: () -> Unit) {
             if (row.machine.isDemo) Text(stringResource(R.string.demo_address), style = MaterialTheme.typography.bodySmall)
             else {
                 Text(row.machine.addresses.joinToString { "${it.host}:${it.apiPort}" }, style = MaterialTheme.typography.bodySmall)
-                StatusLines(s, row.keySaved, row.machine.paired)
+                StatusLines(s, row.keySaved, row.machine.paired, row.error)
             }
         }
     }
@@ -185,14 +237,19 @@ fun StatusDot(reachable: Boolean?) {
 }
 
 @Composable
-private fun StatusLines(s: MachineStatusEntity?, keySaved: Boolean, paired: Boolean = false) {
+private fun StatusLines(s: MachineStatusEntity?, keySaved: Boolean, paired: Boolean = false, error: GxError? = null) {
     val style = MaterialTheme.typography.bodySmall
     if (s == null) {
         Text(stringResource(R.string.status_not_checked), style = style)
         return
     }
+    // A saved failure holds only the error's internal English text, so without this session's error the general line stands in.
     if (!s.reachable) {
-        Text(s.errorText ?: stringResource(R.string.error_unreachable), style = style)
+        Text(error?.let { errorText(it) } ?: stringResource(R.string.error_unreachable), style = style)
+        return
+    }
+    if (error is GxError.Refused && s.version == null) {
+        Text(errorText(error), style = style)
         return
     }
     Text(stringResource(R.string.status_answers, s.version ?: "?", s.latencyMs ?: 0), style = style)
@@ -215,6 +272,10 @@ private fun StatusLines(s: MachineStatusEntity?, keySaved: Boolean, paired: Bool
     if (s.needsUpdate) Text(stringResource(R.string.needs_update_title), style = style, color = MaterialTheme.colorScheme.error)
 }
 
+/**
+ * The address first, since that is all most computers need; ports, key and name wait under
+ * More options. What went wrong is said between the address and the buttons.
+ */
 @Composable
 fun AddMachineScreen(onSaved: (String) -> Unit, onScan: () -> Unit = {}, vm: AddMachineViewModel = hiltViewModel()) {
     SecureScreen()
@@ -225,72 +286,53 @@ fun AddMachineScreen(onSaved: (String) -> Unit, onScan: () -> Unit = {}, vm: Add
     var uiPort by rememberSaveable { mutableStateOf(MachineAddress.DEFAULT_UI_PORT.toString()) }
     var name by rememberSaveable { mutableStateOf("") }
     var key by remember { mutableStateOf("") }
+    var showWhere by rememberSaveable { mutableStateOf(false) }
+    var showMore by rememberSaveable { mutableStateOf(false) }
     var permissionRefused by remember { mutableStateOf(false) }
     var saveAfterCheck by remember { mutableStateOf(false) }
 
-    val needsPermission = Build.VERSION.SDK_INT >= API_37
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        permissionRefused = !granted
-        if (granted) vm.check(address, apiPort, uiPort, key)
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        permissionRefused = !ok
+        if (ok) vm.check(address, apiPort, uiPort, key)
     }
     fun runCheck() {
-        if (needsPermission && ContextCompat.checkSelfPermission(context, LOCAL_NETWORK_PERMISSION) != PackageManager.PERMISSION_GRANTED) {
-            launcher.launch(LOCAL_NETWORK_PERMISSION)
-        } else {
-            vm.check(address, apiPort, uiPort, key)
-        }
+        if (localNetworkMissing(context)) launcher.launch(LOCAL_NETWORK_PERMISSION) else vm.check(address, apiPort, uiPort, key)
+    }
+    fun typeAddress(text: String) {
+        val port = MachineAddress.typedApiPort(text)
+        if (port != null) apiPort = port.toString()
+        else if (MachineAddress.typedApiPort(address) != null) apiPort = MachineAddress.DEFAULT_API_PORT.toString()
+        address = text
+        vm.reset()
     }
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Card(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(R.string.pair_offer), style = MaterialTheme.typography.bodyMedium)
-                Button(onClick = onScan, modifier = Modifier.testTag("scanQr")) { Text(stringResource(R.string.pair_scan)) }
-            }
-        }
-        Text(stringResource(R.string.pair_or_type), style = MaterialTheme.typography.titleSmall)
         Text(stringResource(R.string.add_intro), style = MaterialTheme.typography.bodyMedium)
-        OutlinedTextField(address, { address = it; vm.reset() }, Modifier.fillMaxWidth(),
+        OutlinedTextField(address, ::typeAddress, Modifier.fillMaxWidth().testTag("machineAddress"),
             label = { Text(stringResource(R.string.field_address)) },
             supportingText = { Text(stringResource(R.string.field_address_help)) },
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            OutlinedTextField(apiPort, { apiPort = it.filter(Char::isDigit); vm.reset() }, Modifier.weight(1f),
-                label = { Text(stringResource(R.string.field_api_port)) }, singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
-            OutlinedTextField(uiPort, { uiPort = it.filter(Char::isDigit); vm.reset() }, Modifier.weight(1f),
-                label = { Text(stringResource(R.string.field_ui_port)) }, singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
-        }
-        OutlinedTextField(key, { key = it; vm.reset() }, Modifier.fillMaxWidth(),
-            label = { Text(stringResource(R.string.field_api_key)) },
-            supportingText = { Text(stringResource(R.string.field_api_key_help)) },
-            singleLine = true,
-            visualTransformation = PasswordVisualTransformation(),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false))
-        OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(),
-            label = { Text(stringResource(R.string.field_name)) }, singleLine = true)
+        TextButton(onClick = { showWhere = !showWhere }) { Text(stringResource(R.string.conn_find_address)) }
+        if (showWhere) Text(stringResource(R.string.conn_find_address_body), style = MaterialTheme.typography.bodyMedium)
 
-        if (needsPermission) Text(stringResource(R.string.local_network_reason), style = MaterialTheme.typography.bodySmall)
-        if (permissionRefused) {
-            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
-                Column(Modifier.padding(16.dp)) {
-                    Text(stringResource(R.string.local_network_refused))
-                    TextButton(onClick = {
-                        context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)))
-                    }) { Text(stringResource(R.string.open_system_settings)) }
-                }
-            }
-        }
+        if (permissionRefused) LocalNetworkCard(refused = true, onAllow = {})
+        else if (Build.VERSION.SDK_INT >= API_37) Text(stringResource(R.string.local_network_reason), style = MaterialTheme.typography.bodySmall)
 
-        // Save checks the address first when that has not been done, so one press is enough.
         val done = check as? AddMachineViewModel.Check.Done
         val running = check is AddMachineViewModel.Check.Running
+        CheckOutcome(check)
+
+        // Save checks the address first when that has not been done, so one press is enough.
         LaunchedEffect(check) {
+            if (done != null) {
+                apiPort = done.address.apiPort.toString()
+                // The key is what stands in the way, and its field is under More options.
+                if (done.result.reachable && !done.canSave && done.keyGiven) showMore = true
+            }
             if (!saveAfterCheck || running) return@LaunchedEffect
             saveAfterCheck = false
             if (done?.canSave == true) vm.save(name, key, onSaved)
@@ -298,33 +340,77 @@ fun AddMachineScreen(onSaved: (String) -> Unit, onScan: () -> Unit = {}, vm: Add
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Button(
                 onClick = { if (done?.canSave == true) vm.save(name, key, onSaved) else { saveAfterCheck = true; runCheck() } },
-                enabled = address.isNotBlank() && !running && (done == null || done.canSave),
+                enabled = address.isNotBlank() && !running,
                 modifier = Modifier.testTag("saveMachine"),
-            ) { Text(stringResource(R.string.machine_save)) }
-            OutlinedButton(onClick = { saveAfterCheck = false; runCheck() }, enabled = address.isNotBlank() && !running) {
+            ) { Text(stringResource(if (check.failed) R.string.conn_try_again else R.string.machine_save)) }
+            // After a failure Try again does both.
+            if (!check.failed) OutlinedButton(onClick = { saveAfterCheck = false; runCheck() }, enabled = address.isNotBlank() && !running) {
                 Text(stringResource(R.string.machine_check))
             }
             if (running) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
         }
-        when (val c = check) {
-            AddMachineViewModel.Check.Idle -> Unit
-            AddMachineViewModel.Check.Running -> CircularProgressIndicator()
-            is AddMachineViewModel.Check.Invalid -> Text(
-                if (c.homeNetworkOnly) stringResource(R.string.error_home_network_only) else c.message,
-                color = MaterialTheme.colorScheme.error,
-            )
-            is AddMachineViewModel.Check.Done -> ProbeReport(c.result, c.keyGiven, onAddKey = null)
+
+        TextButton(onClick = { showMore = !showMore }, modifier = Modifier.testTag("moreOptions")) {
+            Text(stringResource(R.string.conn_more_options))
+            Icon(if (showMore) Icons.Default.ExpandLess else Icons.Default.ExpandMore, null)
         }
+        if (showMore) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                OutlinedTextField(apiPort, { apiPort = it.filter(Char::isDigit); vm.reset() }, Modifier.weight(1f).testTag("apiPort"),
+                    label = { Text(stringResource(R.string.field_api_port)) }, singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                OutlinedTextField(uiPort, { uiPort = it.filter(Char::isDigit); vm.reset() }, Modifier.weight(1f),
+                    label = { Text(stringResource(R.string.field_ui_port)) }, singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+            }
+            OutlinedTextField(key, { key = it; vm.reset() }, Modifier.fillMaxWidth(),
+                label = { Text(stringResource(R.string.field_api_key)) },
+                supportingText = { Text(stringResource(R.string.field_api_key_help)) },
+                singleLine = true,
+                visualTransformation = PasswordVisualTransformation(),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false))
+            OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(),
+                label = { Text(stringResource(R.string.field_name)) }, singleLine = true)
+        }
+
+        Text(stringResource(R.string.conn_scan_heading), style = MaterialTheme.typography.titleSmall)
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(R.string.pair_offer), style = MaterialTheme.typography.bodyMedium)
+                OutlinedButton(onClick = onScan, modifier = Modifier.testTag("scanQr")) { Text(stringResource(R.string.pair_scan)) }
+            }
+        }
+    }
+}
+
+/** What the last check found: the computer's answer, or what is wrong and what to do. */
+@Composable
+internal fun CheckOutcome(check: AddMachineViewModel.Check) {
+    when (check) {
+        AddMachineViewModel.Check.Idle, AddMachineViewModel.Check.Running -> Unit
+        AddMachineViewModel.Check.KeyNotSaved -> Text(stringResource(R.string.conn_key_not_saved), color = MaterialTheme.colorScheme.error)
+        is AddMachineViewModel.Check.Invalid -> Text(
+            stringResource(
+                when (check.problem) {
+                    null -> R.string.error_home_network_only
+                    InvalidAddress.Problem.NUMBERS -> R.string.conn_bad_numbers
+                    InvalidAddress.Problem.PORT -> R.string.conn_bad_port
+                    InvalidAddress.Problem.NOT_AN_ADDRESS -> R.string.conn_bad_address
+                }
+            ),
+            color = MaterialTheme.colorScheme.error,
+        )
+        is AddMachineViewModel.Check.Done -> ProbeReport(check.result, check.keyGiven, onAddKey = null)
     }
 }
 
 /** What the machine answered and what this phone may do there. */
 @Composable
-fun ProbeReport(r: ProbeResult, keyGiven: Boolean, onAddKey: (() -> Unit)?, onOpenWeb: (() -> Unit)? = null, paired: Boolean = false) {
+fun ProbeReport(r: ProbeResult, keyGiven: Boolean, onAddKey: (() -> Unit)?, onOpenWeb: (() -> Unit)? = null, paired: Boolean = false, onRetry: (() -> Unit)? = null) {
     val err = r.error
     if (err != null) {
         when {
-            err is GxError.Refused -> RefusalNotice(err, onAddKey)
+            err is GxError.Refused -> RefusalNotice(err, onAddKey, onRetry = onRetry)
             r.needsUpdate && onOpenWeb != null -> NeedsUpdateCard(NativeScreen.MACHINES, r.version, onOpenWeb)
             else -> Text(errorText(err), color = MaterialTheme.colorScheme.error)
         }
@@ -416,7 +502,8 @@ fun MachineDetailScreen(
             Text(if (m.paired) it.apiBase.toString() else stringResource(R.string.address_line, it.apiBase.toString(), it.uiPort), style = MaterialTheme.typography.bodySmall)
         }
         val p = probe
-        if (p == null) CircularProgressIndicator() else ProbeReport(p, keySaved, onAddKey = if (m.paired) null else ({ showKeyField = true }), onOpenWeb = onOpenWeb, paired = m.paired)
+        LocalNetworkPrompt(p?.reachable == false) { vm.refresh() }
+        if (p == null) CircularProgressIndicator() else ProbeReport(p, keySaved, onAddKey = if (m.paired) null else ({ showKeyField = true }), onOpenWeb = onOpenWeb, paired = m.paired, onRetry = { vm.refresh() })
         if (m.paired) {
             HorizontalDivider()
             PairedSection(m, reachable = p?.reachable)
@@ -443,6 +530,7 @@ fun MachineDetailScreen(
                 if (keySaved) OutlinedButton(onClick = vm::removeKey) { Text(tr("settingsAccess.apiKey.remove")) }
             }
             when (val k = keyState) {
+                MachineDetailViewModel.KeyState.NotSaved -> Text(stringResource(R.string.conn_key_not_saved), color = MaterialTheme.colorScheme.error)
                 MachineDetailViewModel.KeyState.Checking -> CircularProgressIndicator()
                 MachineDetailViewModel.KeyState.Saved -> Text(stringResource(R.string.key_saved_ok))
                 is MachineDetailViewModel.KeyState.Failed -> Text(
@@ -457,7 +545,7 @@ fun MachineDetailScreen(
         OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.field_name)) }, singleLine = true)
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             OutlinedButton(onClick = { vm.rename(name) }, enabled = name.isNotBlank() && name != m.name) { Text(stringResource(R.string.rename)) }
-            TextButton(onClick = { confirmRemove = true }, enabled = !removing) { Text(stringResource(R.string.machine_remove), color = MaterialTheme.colorScheme.error) }
+            TextButton(onClick = { confirmRemove = true }, enabled = !removing) { Text(stringResource(R.string.machine_remove)) }
             if (removing) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
         }
     }

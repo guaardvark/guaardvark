@@ -50,7 +50,7 @@ android {
         // Release builds replace this with releaseVersionCode (below); versionName is set by hand
         // for each release people will see.
         versionCode = 1
-        versionName = "2.3.2"
+        versionName = "2.5.0"
         manifestPlaceholders["appLabel"] = "@string/app_name"
         manifestPlaceholders["pairScheme"] = "guaardvark"
     }
@@ -293,6 +293,10 @@ dependencies {
     implementation(libs.androidx.camera.lifecycle)
     implementation(libs.androidx.camera.view)
     implementation(libs.zxing.core)
+    implementation(libs.filament.android)
+    implementation(libs.filament.gltfio)
+    implementation(libs.filament.utils)
+    implementation(libs.arcore)
 
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)

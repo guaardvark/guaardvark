@@ -147,6 +147,182 @@ def colour_match(
     return out
 
 
+# Color against the untouched footage, zone by zone
+#
+# Arrays in, numbers out: the caller supplies L*a*b* images of the two sides
+# (``lab_image``) and boolean zone masks of the same height and width. In the
+# result names, C is the changed frame and S the source, and every difference
+# is C minus S.
+
+# Share of a lip zone, by a*, that is read as lip. The landmark outline is
+# loose, so a plain zone mean follows mouth opening: an untouched take read
+# 0.5 dE with the mouth closed against 7 to 8 with it open, where the reddest
+# 40 percent read 4.56 closed and 4.36 open on the same footage. Provisional.
+LIP_REDDEST_SHARE = 0.40
+_LIP_MIN_PX = 50
+
+# Fewest pixels of open mouth worth reading, at a 480 px crop; a caller working
+# at another size passes its own. Provisional.
+INNER_MIN_PX = 150
+_TEETH_MIN_PX = 10
+
+
+def ciede2000(lab1, lab2):
+    """CIEDE2000 color difference of two L*a*b* colors or arrays of them.
+
+    The last axis is (L, a, b); leading axes broadcast. Formula and notation of
+    Sharma, Wu and Dalal (2005), whose published pairs the tests check.
+    """
+    import numpy as np
+
+    lab1, lab2 = np.asarray(lab1, float), np.asarray(lab2, float)
+    L1, a1, b1 = lab1[..., 0], lab1[..., 1], lab1[..., 2]
+    L2, a2, b2 = lab2[..., 0], lab2[..., 1], lab2[..., 2]
+
+    c_mean7 = ((np.hypot(a1, b1) + np.hypot(a2, b2)) / 2) ** 7
+    g = 0.5 * (1 - np.sqrt(c_mean7 / (c_mean7 + 25.0 ** 7)))
+    a1p, a2p = (1 + g) * a1, (1 + g) * a2
+    C1, C2 = np.hypot(a1p, b1), np.hypot(a2p, b2)
+    h1 = np.degrees(np.arctan2(b1, a1p)) % 360
+    h2 = np.degrees(np.arctan2(b2, a2p)) % 360
+    gray = C1 * C2 == 0
+
+    dL, dC = L2 - L1, C2 - C1
+    dh = h2 - h1
+    dh = np.where(dh > 180, dh - 360, np.where(dh < -180, dh + 360, dh))
+    dh = np.where(gray, 0, dh)
+    dH = 2 * np.sqrt(C1 * C2) * np.sin(np.radians(dh) / 2)
+
+    Lm, Cm = (L1 + L2) / 2, (C1 + C2) / 2
+    h_sum = h1 + h2
+    hm = np.where(
+        np.abs(h1 - h2) > 180,
+        np.where(h_sum < 360, (h_sum + 360) / 2, (h_sum - 360) / 2),
+        h_sum / 2,
+    )
+    hm = np.where(gray, h_sum, hm)
+
+    T = (
+        1 - 0.17 * np.cos(np.radians(hm - 30)) + 0.24 * np.cos(np.radians(2 * hm))
+        + 0.32 * np.cos(np.radians(3 * hm + 6)) - 0.20 * np.cos(np.radians(4 * hm - 63))
+    )
+    SL = 1 + 0.015 * (Lm - 50) ** 2 / np.sqrt(20 + (Lm - 50) ** 2)
+    SC = 1 + 0.045 * Cm
+    SH = 1 + 0.015 * Cm * T
+    RT = (
+        -2 * np.sqrt(Cm ** 7 / (Cm ** 7 + 25.0 ** 7))
+        * np.sin(np.radians(60 * np.exp(-(((hm - 275) / 25) ** 2))))
+    )
+    return np.sqrt(
+        (dL / SL) ** 2 + (dC / SC) ** 2 + (dH / SH) ** 2 + RT * (dC / SC) * (dH / SH)
+    )
+
+
+def lab_image(bgr):
+    """An 8-bit BGR image as float32 L*a*b*, with L from 0 to 100."""
+    import cv2
+    import numpy as np
+
+    return cv2.cvtColor(np.asarray(bgr).astype(np.float32) / 255.0, cv2.COLOR_BGR2Lab)
+
+
+def zone_mean(lab, zone, least: int = 20):
+    """Mean L*a*b* of a zone, or None when it holds fewer than ``least`` pixels."""
+    import numpy as np
+
+    pixels = np.asarray(lab)[np.asarray(zone, bool)]
+    if len(pixels) < max(1, least):
+        return None
+    return pixels.mean(axis=0)
+
+
+def lip_color(lab, lips_zone):
+    """Mean L*a*b* of the lip inside a loose lip zone, or None when the zone is too small.
+
+    Only the reddest ``LIP_REDDEST_SHARE`` of the zone, by a*, is averaged, so
+    the skin a landmark outline takes in does not dilute the reading.
+    """
+    import numpy as np
+
+    pixels = np.asarray(lab)[np.asarray(lips_zone, bool)]
+    if len(pixels) < _LIP_MIN_PX:
+        return None
+    floor = np.percentile(pixels[:, 1], 100.0 * (1.0 - LIP_REDDEST_SHARE))
+    return pixels[pixels[:, 1] >= floor].mean(axis=0)
+
+
+def _shift(color_c, color_s) -> Dict[str, float]:
+    return {
+        "dE": float(ciede2000(color_s, color_c)),
+        "dL": float(color_c[0] - color_s[0]),
+        "da": float(color_c[1] - color_s[1]),
+        "db": float(color_c[2] - color_s[2]),
+    }
+
+
+def skin_shift(lab_c, lab_s, ring) -> Optional[Dict[str, float]]:
+    """How the skin of the ring zone moved between source and changed frame.
+
+    ``dE`` is CIEDE2000 between the ring's two means; ``dL``, ``da`` and ``db``
+    are its signed parts. None when the ring is too small to read.
+    """
+    skin_c, skin_s = zone_mean(lab_c, ring), zone_mean(lab_s, ring)
+    if skin_c is None or skin_s is None:
+        return None
+    return _shift(skin_c, skin_s)
+
+
+def lip_shift(lab_c, lab_s, lips_c, lips_s, ring) -> Optional[Dict[str, Any]]:
+    """How the lips moved between source and changed frame, each side in its own lip zone.
+
+    ``chroma`` is the a*b* distance between the changed side's lip color and its
+    own ring skin, ``chroma_source`` the same on the source, and ``chroma_gain``
+    their difference: positive when the lips stand out from the skin more than
+    they did. The three are None when the ring is too small to read. None
+    altogether when either side's lips are.
+    """
+    import numpy as np
+
+    lip_c, lip_s = lip_color(lab_c, lips_c), lip_color(lab_s, lips_s)
+    if lip_c is None or lip_s is None:
+        return None
+    out: Dict[str, Any] = _shift(lip_c, lip_s)
+    out.update(chroma=None, chroma_source=None, chroma_gain=None)
+    skin_c, skin_s = zone_mean(lab_c, ring), zone_mean(lab_s, ring)
+    if skin_c is not None and skin_s is not None:
+        chroma = float(np.hypot(*(lip_c[1:] - skin_c[1:])))
+        chroma_source = float(np.hypot(*(lip_s[1:] - skin_s[1:])))
+        out.update(chroma=chroma, chroma_source=chroma_source, chroma_gain=chroma - chroma_source)
+    return out
+
+
+def inner_mouth(lab_c, inner, skin_mean, min_px: int = INNER_MIN_PX) -> Optional[Dict[str, Any]]:
+    """What the inside of an open mouth holds, judged against the face's own skin.
+
+    ``skin_mean`` is the ring's mean L*a*b* in the same frame. A pixel counts as
+    teeth when it is nearly as light as the skin and far less colored, and as
+    dark when it is under 0.55 of the skin's lightness. ``teeth_L_minus_skin``
+    is None with too few teeth pixels to average. None when the zone holds
+    fewer than ``min_px`` pixels (a closed mouth) or there is no skin reading.
+    """
+    import numpy as np
+
+    pixels = np.asarray(lab_c)[np.asarray(inner, bool)]
+    if skin_mean is None or len(pixels) < max(1, min_px):
+        return None
+    skin_l = float(skin_mean[0])
+    skin_chroma = float(np.hypot(skin_mean[1], skin_mean[2]))
+    lightness = pixels[:, 0]
+    teeth = (lightness > skin_l - 8) & (np.hypot(pixels[:, 1], pixels[:, 2]) < 0.75 * skin_chroma + 4)
+    dark = lightness < 0.55 * skin_l
+    return {
+        "teeth_frac": float(teeth.mean()),
+        "dark_frac": float(dark.mean()),
+        "inner_L_std": float(lightness.std()),
+        "teeth_L_minus_skin": float(lightness[teeth].mean() - skin_l) if teeth.sum() >= _TEETH_MIN_PX else None,
+    }
+
+
 KEYFRAME_MATCH_LABEL = "keyframe match"
 
 

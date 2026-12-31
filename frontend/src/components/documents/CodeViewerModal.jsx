@@ -178,13 +178,15 @@ const CodeViewerModal = ({ open, onClose, file, onOpenInCodeEditor, startEditing
               </IconButton>
             </span>
           </Tooltip>
-          <Tooltip title={t("documents.codeViewer.openInCodeEditor")}>
-            <span>
-              <IconButton size="small" onClick={handleOpenInEditor} disabled={loading || !!error}>
-                <CodeIcon fontSize="small" />
-              </IconButton>
-            </span>
-          </Tooltip>
+          {onOpenInCodeEditor && (
+            <Tooltip title={t("documents.codeViewer.openInCodeEditor")}>
+              <span>
+                <IconButton size="small" onClick={handleOpenInEditor} disabled={loading || !!error}>
+                  <CodeIcon fontSize="small" />
+                </IconButton>
+              </span>
+            </Tooltip>
+          )}
           <Tooltip title={t("documents.codeViewer.copy")}>
             <span>
               <IconButton size="small" onClick={handleCopy} disabled={!content}>

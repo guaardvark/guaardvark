@@ -1,14 +1,19 @@
-"""The scheduled self-check reaches the agent and tests what it stages.
+"""Every self-improvement mode reaches the agent and tests what it stages.
 
-A failing test sends the code agent after a fix; each fix it stages is run
-against its failing test file in a scratch copy of the checkout, and the
-result is written on the pending fix. Nothing is applied to the checkout.
+A failing test, a repeated runtime error or a directed task sends the code
+agent after a fix; each fix it stages is tried in a scratch copy of the
+checkout, against the failing test and the tests that cover the changed files,
+and the result is written on the pending fix. Nothing is applied to the checkout.
 
-Stubbed seams: the agent (_attempt_fix) and the pytest subprocess. git runs
-for real against a throwaway repository; the database is in-memory SQLite.
+Stubbed seams: the agent (_attempt_fix), and in the scheduled tests the pytest
+subprocess. The reactive and directed tests run the real pytest and the real
+System Mapper. git runs for real against a throwaway repository; the database
+is in-memory SQLite.
 """
 import json
+import os
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 from unittest.mock import MagicMock, patch
@@ -61,6 +66,7 @@ def checkout(tmp_path, monkeypatch):
     _git(repo, "commit", "-q", "-m", "start")
     (repo / "backend" / "a.py").write_text(LIVE_SOURCE)
     monkeypatch.setenv("GUAARDVARK_ROOT", str(repo))
+    monkeypatch.setenv("GUAARDVARK_STORAGE_DIR", str(tmp_path / "storage"))  # where the System Map is kept
     monkeypatch.setenv("DATABASE_URL", "postgresql://app:secret@db.invalid:5432/live")
     return repo
 
@@ -282,23 +288,186 @@ def test_a_fix_that_no_longer_matches_runs_no_tests(app, checkout, temp_root, ga
     assert len(_worktrees(checkout)) == 1
 
 
-def test_a_failure_with_no_test_file_is_not_verified(app, checkout):
-    from backend.models import PendingFix
-    svc = _service()
-    fix = PendingFix(file_path=str(checkout / "backend" / "a.py"), original_content="x",
-                     proposed_new_content="y", proposed_diff="", status="proposed")
-    with patch(f"{SVC}.subprocess.run", side_effect=AssertionError("nothing is run")):
-        result = svc._verify_fix(["unknown"], [fix])
-    assert result["all_passed"] is False
-    assert result["error"] == "no failing test file to run"
-
-
 def test_test_files_outside_the_checkout_are_not_run():
     from backend.services.self_improvement_service import SelfImprovementService
     runnable = SelfImprovementService._runnable_test_files(
         ["backend/tests/test_a.py", "/elsewhere/test_b.py", "../test_c.py",
          "backend/tests/test_a.py", "unknown", ""])
     assert runnable == ["backend/tests/test_a.py"]
+
+
+# ---- reactive and directed fixes, with the real pytest and System Mapper --------
+
+@pytest.fixture
+def real_pytest(monkeypatch):
+    """``python3`` is the interpreter running these tests, as it is under start.sh."""
+    monkeypatch.setenv("PATH", f"{Path(sys.executable).parent}{os.pathsep}{os.environ['PATH']}")
+
+
+def _heal(svc, checkout):
+    svc.heal(str(checkout / "backend" / "a.py"), 2, "ValueError", "Traceback ...")
+    return _latest_run()
+
+
+def _direct(svc, checkout):
+    svc.submit_directed_task("value() should return 2", ["backend/a.py"])
+    return _latest_run()
+
+
+def _add(checkout, name, text):
+    (checkout / name).write_text(text)
+    _git(checkout, "add", ".")
+    _git(checkout, "commit", "-q", "-m", f"add {name}")
+
+
+@pytest.mark.parametrize("mode,trigger", [(_heal, "reactive"), (_direct, "directed")])
+def test_a_reactive_or_directed_fix_is_run_against_the_tests_that_cover_it(
+        app, checkout, temp_root, gates_open, real_pytest, mode, trigger):
+    from backend.models import PendingFix
+    svc = _service()
+    with patch.object(svc, "_attempt_fix", side_effect=_stages_a_fix(svc, checkout)):
+        run = mode(svc, checkout)
+
+    assert run.trigger == trigger and run.status == "success"
+    [change] = json.loads(run.changes_made)
+    assert change["verification"]["all_passed"] is True
+    assert change["verification"]["tests"] == ["backend/tests/test_a.py"]
+    [after] = json.loads(run.test_results_after)
+    fix = PendingFix.query.one()
+    assert after["pending_fix_ids"] == [fix.id] and after["all_passed"] is True
+    assert fix.status == "proposed"
+    assert fix.fix_description.endswith(
+        "Scratch-copy test run: backend/tests/test_a.py passed with this fix applied.")
+    assert (checkout / "backend" / "a.py").read_text() == LIVE_SOURCE
+    assert list(temp_root.iterdir()) == [] and len(_worktrees(checkout)) == 1
+
+
+@pytest.mark.parametrize("mode", [_heal, _direct])
+def test_a_reactive_or_directed_fix_that_breaks_a_test_says_so(
+        app, checkout, temp_root, gates_open, real_pytest, mode):
+    from backend.models import PendingFix
+    (checkout / "backend" / "a.py").write_text("def value():\n    return 2\n")
+    svc = _service()
+    with patch.object(svc, "_attempt_fix",
+                      side_effect=_stages_a_fix(svc, checkout, "    return 2\n", "    return 3\n")):
+        run = mode(svc, checkout)
+
+    assert json.loads(run.changes_made)[0]["verification"]["all_passed"] is False
+    assert PendingFix.query.one().fix_description.endswith(
+        "Scratch-copy test run: backend/tests/test_a.py fails with this fix applied (test_one).")
+
+
+def test_the_caller_of_a_directed_task_is_told_how_the_fix_did(app, checkout, gates_open, real_pytest):
+    svc = _service()
+    with patch.object(svc, "_attempt_fix", side_effect=_stages_a_fix(svc, checkout)):
+        result = svc.submit_directed_task("value() should return 2", ["backend/a.py"])
+    assert result["success"] is True and result["verified"] is True
+    assert "passed with this fix applied" in result["verification"]
+
+
+def test_a_covering_test_the_fix_leaves_failing_is_named_and_the_fix_not_called_verified(
+        app, checkout, gates_open, real_pytest):
+    from backend.models import PendingFix
+    _add(checkout, "backend/tests/test_broken.py",
+         "from backend.a import value\n\n\ndef test_other():\n    assert value() == 'never'\n")
+    svc = _service()
+    with patch.object(svc, "_attempt_fix", side_effect=_stages_a_fix(svc, checkout)):
+        run = _heal(svc, checkout)
+    [after] = json.loads(run.test_results_after)
+    assert after["all_passed"] is False
+    assert after["failed_tests"] == [] and after["still_failing"] == ["backend/tests/test_broken.py"]
+    assert PendingFix.query.one().fix_description.endswith(
+        "Scratch-copy test run: backend/tests/test_a.py passed with this fix applied. "
+        "backend/tests/test_broken.py fails with this fix and without it.")
+
+
+def test_a_fix_that_repairs_nothing_says_the_test_still_fails(app, checkout, gates_open, real_pytest):
+    from backend.models import PendingFix
+    svc = _service()
+    with patch.object(svc, "_attempt_fix", side_effect=_stages_a_fix(svc, checkout, new_text="    return 5\n")):
+        result = svc.submit_directed_task("value() should return 2", ["backend/a.py"])
+    assert result["verified"] is False
+    assert PendingFix.query.one().fix_description.endswith(
+        "Scratch-copy test run: backend/tests/test_a.py fails with this fix and without it.")
+
+
+def test_a_new_failure_beside_an_old_one_is_reported_alone(app, checkout, gates_open, real_pytest):
+    _add(checkout, "backend/tests/test_pair.py",
+         "from backend.a import value\n\n\ndef test_old():\n    assert value() == 'never'\n\n\n"
+         "def test_new():\n    assert value() < 2\n")
+    svc = _service()
+    with patch.object(svc, "_attempt_fix", side_effect=_stages_a_fix(svc, checkout)):
+        run = _heal(svc, checkout)
+    [after] = json.loads(run.test_results_after)
+    assert after["all_passed"] is False
+    assert [f["test_name"] for f in after["failures"]] == ["test_new"]
+    assert after["failed_tests"] == ["backend/tests/test_pair.py"]
+
+
+def test_a_fix_no_test_covers_is_not_called_verified(app, checkout, gates_open, real_pytest):
+    from backend.models import PendingFix
+    (checkout / "backend" / "tests" / "test_a.py").write_text("def test_nothing():\n    pass\n")
+    (checkout / "backend" / "tests" / "test_a.py").rename(checkout / "backend" / "tests" / "test_z.py")
+    _git(checkout, "add", "-A")
+    _git(checkout, "commit", "-q", "-m", "no test of a.py")
+    svc = _service()
+    with patch.object(svc, "_attempt_fix",
+                      side_effect=_stages_a_fix(svc, checkout)):
+        run = _heal(svc, checkout)
+    assert json.loads(run.changes_made)[0]["verification"]["all_passed"] is False
+    assert "not run (no test that can run here covers backend/a.py)" in PendingFix.query.one().fix_description
+
+
+@pytest.mark.parametrize("new_text,says", [
+    ("    return (\n", "backend/a.py: "),
+    ("    return 2\n\n\nimport no_such_module_here\n", "No module named 'no_such_module_here'"),
+])
+def test_a_fix_that_breaks_its_own_module_is_caught_before_any_test(
+        app, checkout, gates_open, real_pytest, new_text, says):
+    from backend.models import PendingFix
+    svc = _service()
+    with patch.object(svc, "_attempt_fix", side_effect=_stages_a_fix(svc, checkout, new_text=new_text)):
+        run = _direct(svc, checkout)
+    [after] = json.loads(run.test_results_after)
+    assert after["all_passed"] is False and after["tests"] == [] and says in after["import_error"]
+    assert "the change breaks the code it is in" in PendingFix.query.one().fix_description
+
+
+def test_covering_tests_past_the_limit_are_named(app, checkout, gates_open, real_pytest, monkeypatch):
+    from backend.models import PendingFix
+    _add(checkout, "backend/tests/test_more.py",
+         "from backend.a import value\n\n\ndef test_more():\n    assert value()\n")
+    svc = _service()
+    monkeypatch.setattr(svc, "MAX_COVERING_TEST_FILES", 1, raising=False)
+    with patch.object(svc, "_attempt_fix", side_effect=_stages_a_fix(svc, checkout)):
+        _heal(svc, checkout)
+    # The test named for the file comes first.
+    assert PendingFix.query.one().fix_description.endswith(
+        "backend/tests/test_a.py passed with this fix applied. Not run: backend/tests/test_more.py.")
+
+
+def test_a_cancelled_reactive_run_is_not_tested(app, checkout, gates_open):
+    svc = _service()
+    stage = _stages_a_fix(svc, checkout)
+
+    def stage_then_cancel(failure, message=None):
+        answer = stage(failure, message)
+        svc.request_cancel(svc._current_run_id)
+        return answer
+
+    with patch.object(svc, "_attempt_fix", side_effect=stage_then_cancel), \
+         patch.object(svc, "_verify_fix", side_effect=AssertionError("not after a cancel")):
+        run = _heal(svc, checkout)
+    assert run.status == svc.CANCELLED
+
+
+def test_verification_reaches_no_queue_or_render_server(monkeypatch):
+    from backend.services.self_improvement_service import _test_env
+    monkeypatch.setenv("CELERY_BROKER_URL", "redis://live:6379/0")
+    monkeypatch.setenv("GUAARDVARK_COMFYUI_URL", "http://127.0.0.1:8188")
+    env = _test_env()
+    assert "live" not in env["CELERY_BROKER_URL"] and "8188" not in env["GUAARDVARK_COMFYUI_URL"]
+    assert env["DATABASE_URL"] == _UNREACHABLE_DATABASE_URL
 
 
 # ---- a run that raises is closed ------------------------------------------------

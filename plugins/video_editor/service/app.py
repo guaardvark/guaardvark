@@ -33,7 +33,8 @@ from mlt.beat_detector import BeatFilterParams, detect_beats
 from mlt.frame_math import FrameRate
 from mlt.mlt_parser import MediaAsset, ProjectProfile
 from mlt.mlt_writer import plan_cuts_from_beats, write_project
-from mlt.render import MeltNotFound, render_mlt
+from mlt.render import MeltNotFound, ShotcutDidNotOpen, ShotcutNotFound, render_mlt, shotcut_program
+from mlt.render import open_in_shotcut as launch_shotcut
 from mlt.song_structure import analyze_song
 from mlt.timeline_compose import compose_arrangement, compose_timeline, timeline_from_payload
 from mlt.filters import PRESET_CATEGORIES as FILTER_CATEGORIES
@@ -153,6 +154,7 @@ class PlanBinClip(BaseModel):
     clip_id: str
     source_path: str
     document_id: Optional[int] = None
+    name: Optional[str] = None
 
 
 class PlanBody(BaseModel):
@@ -167,6 +169,8 @@ class PlanBody(BaseModel):
     # Director's Notes overrides keyed by clip_id; merged into the vision
     # output before arranging. Empty dict = pure AI output, no edits.
     clip_overrides: dict[str, dict[str, Any]] = Field(default_factory=dict)
+    # The part of a clip kept by hand, in seconds: {clip_id: [from, to or null for its end]}.
+    clip_limits: dict[str, tuple[float, Optional[float]]] = Field(default_factory=dict)
 
 
 class RescanClipBody(BaseModel):
@@ -207,6 +211,11 @@ class ComposeArrangementBody(BaseModel):
     height: int = 1080
     render_mp4: bool = True
     register_result: bool = Field(True, alias="register")
+    # "source": the size and frame rate of the first clip, in place of width, height and fps.
+    frame: Optional[str] = Field(None, pattern="^source$")
+    # What the library calls the result (no extension), and the folder under Videos it goes in.
+    name: Optional[str] = Field(None, max_length=120)
+    subfolder: Optional[str] = Field(None, max_length=80)
 
 
 class ShotcutComposeRequest(BaseModel):
@@ -257,7 +266,7 @@ def status() -> dict[str, Any]:
         },
         "ffmpeg": {"found": bool(shutil.which("ffmpeg"))},
         "ffprobe": {"found": bool(shutil.which("ffprobe"))},
-        "shotcut": {"found": bool(shutil.which("shotcut"))},
+        "shotcut": {"found": bool(shotcut_program())},
         "auto_editor": {
             "found": bool(shutil.which(_runtime.get("auto_editor", {}).get("path") or "auto-editor")),
             "suggestion": "pip install -r plugins/video_editor/requirements.txt into the plugin venv",
@@ -424,7 +433,7 @@ def shotcut_compose(req: ShotcutComposeRequest) -> dict[str, Any]:
                 acodec=_runtime.get("melt", {}).get("default_acodec", "aac"),
             )
         except MeltNotFound as e:
-            raise HTTPException(status_code=500, detail=f"melt unavailable: {e}") from e
+            raise HTTPException(status_code=500, detail=str(e)) from e
         response["rendered_mp4"] = str(render.output_path)
         if req.register_result:
             doc = register_output(
@@ -440,6 +449,31 @@ def shotcut_compose(req: ShotcutComposeRequest) -> dict[str, Any]:
 
 
 # ---------- internals --------------------------------------------------------
+
+def _profile_of(path: str) -> Optional[ProjectProfile]:
+    """The size and frame rate of a video file, with even sides; None when ffprobe cannot read it."""
+    import shutil
+    import subprocess
+
+    ffprobe = shutil.which("ffprobe")
+    if not ffprobe:
+        return None
+    try:
+        out = subprocess.run(
+            [ffprobe, "-v", "error", "-select_streams", "v:0",
+             "-show_entries", "stream=width,height,r_frame_rate", "-of", "json", path],
+            capture_output=True, text=True, timeout=20, check=True,
+        )
+        stream = json.loads(out.stdout)["streams"][0]
+        num, _, den = str(stream["r_frame_rate"]).partition("/")
+        num, den = int(num), int(den or 1)
+        width, height = int(stream["width"]) // 2 * 2, int(stream["height"]) // 2 * 2
+    except (subprocess.SubprocessError, OSError, ValueError, KeyError, IndexError):
+        return None
+    if min(width, height, num, den) <= 0:
+        return None
+    return ProjectProfile(frame_rate=FrameRate(num, den), width=width, height=height)
+
 
 def _require_paths(*paths: str) -> None:
     missing = [p for p in paths if not Path(p).exists()]
@@ -514,7 +548,7 @@ def _do_beat_sync_render(job: Job, req: BeatSyncRequest) -> dict[str, Any]:
                 acodec=_runtime.get("melt", {}).get("default_acodec", "aac"),
             )
         except MeltNotFound as e:
-            raise RuntimeError(f"melt unavailable, set melt.path in config.yaml: {e}") from e
+            raise RuntimeError(str(e)) from e
         result["rendered_mp4"] = str(render.output_path)
         job.progress = 0.9
 
@@ -553,7 +587,7 @@ def submit_plan(body: PlanBody) -> dict[str, Any]:
     recipe_dict = recipe.to_dict() if recipe else None
 
     plan_req = PlanRequest(
-        bin_clips=[BinClip(clip_id=c.clip_id, source_path=c.source_path, document_id=c.document_id)
+        bin_clips=[BinClip(clip_id=c.clip_id, source_path=c.source_path, document_id=c.document_id, name=c.name)
                    for c in body.bin_clips],
         song_path=body.song_path,
         scan_mode=body.scan_mode,
@@ -563,6 +597,7 @@ def submit_plan(body: PlanBody) -> dict[str, Any]:
         style_recipe=recipe_dict,
         seed=body.seed,
         clip_overrides=body.clip_overrides or {},
+        clip_limits=body.clip_limits or {},
     )
 
     analyze_dir = Path(_paths["mlt_projects"]).parent / "auto-editor-scans"
@@ -600,13 +635,9 @@ def vision_scan_clips(body: VisionScanBody) -> dict[str, Any]:
 
 @app.post("/open-in-shotcut")
 def open_in_shotcut(body: OpenInShotcutBody) -> dict[str, Any]:
-    """Spawn Shotcut on a .mlt file. Path must live under the configured mlt_projects dir.
-    Cross-platform: tries PATH, macOS .app, flatpak, and explicit override.
-    """
-    import shutil
-    import subprocess
-    import platform
-
+    """Open a .mlt file in Shotcut on this machine's desktop. The path must
+    live under the configured mlt_projects dir. 409 with ``missing: shotcut``
+    when Shotcut is not installed, and 409 when it did not come up."""
     allowed_root = Path(_paths["mlt_projects"])
     try:
         mlt_path = _contained(allowed_root, body.mlt_path)
@@ -618,51 +649,14 @@ def open_in_shotcut(body: OpenInShotcutBody) -> dict[str, Any]:
     if not mlt_path.exists():
         raise HTTPException(status_code=404, detail=f"mlt not found: {mlt_path}")
 
-    # 1. Explicit override from body (if client sends shotcut_path)
-    extra = getattr(body, "model_dump", lambda **k: {})() or {}
-    shotcut_bin = extra.get("shotcut_path") or getattr(body, "shotcut_path", None) or None
-    if shotcut_bin and not Path(shotcut_bin).exists():
-        shotcut_bin = None
-
-    # 2. which("shotcut")
-    if not shotcut_bin:
-        shotcut_bin = shutil.which("shotcut")
-
-    # 3. macOS .app bundle
-    if not shotcut_bin and platform.system().lower() == "darwin":
-        for candidate in (
-            "/Applications/Shotcut.app/Contents/MacOS/Shotcut",
-            "/Applications/Shotcut.app/Contents/MacOS/shotcut",
-        ):
-            if Path(candidate).exists():
-                shotcut_bin = candidate
-                break
-
-    # 4. flatpak fallback (Linux)
-    if not shotcut_bin and shutil.which("flatpak"):
-        # We still exec the flatpak run below if we choose this path
-        shotcut_bin = "flatpak"
-
-    if not shotcut_bin:
-        raise HTTPException(
-            status_code=500,
-            detail="shotcut not found (tried PATH, macOS .app, flatpak). "
-                   "Install Shotcut or pass explicit shotcut_path.",
-        )
-
-    # Launch
     try:
-        if shotcut_bin == "flatpak":
-            subprocess.Popen(
-                ["flatpak", "run", "org.shotcut.Shotcut", str(mlt_path)],
-                start_new_session=True,
-            )
-        else:
-            subprocess.Popen([shotcut_bin, str(mlt_path)], start_new_session=True)
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Failed to launch Shotcut: {e}") from e
+        program = launch_shotcut(mlt_path)
+    except ShotcutNotFound as e:
+        raise HTTPException(status_code=409, detail={"message": str(e), "missing": "shotcut"}) from e
+    except ShotcutDidNotOpen as e:
+        raise HTTPException(status_code=409, detail={"message": str(e)}) from e
 
-    return {"launched": str(mlt_path), "binary": shotcut_bin}
+    return {"launched": str(mlt_path), "binary": program}
 
 
 # ---------- A2: multi-clip arrangement render --------------------------------
@@ -696,10 +690,13 @@ def shotcut_compose_arrangement(body: ComposeArrangementBody) -> dict[str, Any]:
         width=body.width,
         height=body.height,
     )
+    if body.frame == "source":
+        profile = _profile_of(clips[0]["source_path"]) or profile
 
     mlt_dir = Path(_paths["mlt_projects"])
     mlt_dir.mkdir(parents=True, exist_ok=True)
     mlt_path = mlt_dir / f"arrangement_{uuid.uuid4().hex[:12]}.mlt"
+    named = (body.name or "").strip().replace("/", " ").replace("\\", " ").strip(". ") or None
 
     compose_arrangement(
         arrangement_clips=clips,
@@ -722,6 +719,8 @@ def shotcut_compose_arrangement(body: ComposeArrangementBody) -> dict[str, Any]:
             mlt_path,
             backend_url=_runtime.get("registration", {}).get("backend_url"),
             folder=_runtime.get("registration", {}).get("folder", "Videos"),
+            subfolder=body.subfolder,
+            filename=f"{named}.mlt" if named else None,
             file_metadata={
                 "kind": "mlt_arrangement",
                 "clip_count": len(clips),
@@ -745,13 +744,15 @@ def shotcut_compose_arrangement(body: ComposeArrangementBody) -> dict[str, Any]:
                 timeout_s=ARRANGEMENT_RENDER_TIMEOUT_S,
             )
         except MeltNotFound as e:
-            raise HTTPException(status_code=500, detail=f"melt unavailable: {e}") from e
+            raise HTTPException(status_code=500, detail=str(e)) from e
         response["rendered_mp4"] = str(render.output_path)
         if body.register_result:
             doc = register_output(
                 render.output_path,
                 backend_url=_runtime.get("registration", {}).get("backend_url"),
                 folder=_runtime.get("registration", {}).get("folder", "Videos"),
+                subfolder=body.subfolder,
+                filename=f"{named}.mp4" if named else None,
                 file_metadata={
                     "kind": "arrangement_render",
                     "clip_count": len(clips),
@@ -802,9 +803,10 @@ def rescan_clip(body: RescanClipBody) -> dict[str, Any]:
         source_path=body.source_path,
         recipe=recipe_dict,
     )
-    # Persist for next Plan run.
-    cache_file.parent.mkdir(parents=True, exist_ok=True)
-    cache_file.write_text(json.dumps(analysis.to_dict(), indent=2))
+    # Kept for the next Plan run, when the clip was watched.
+    if not analysis.problem:
+        cache_file.parent.mkdir(parents=True, exist_ok=True)
+        cache_file.write_text(json.dumps(analysis.to_dict(), indent=2))
 
     return {
         "analysis": analysis.to_dict(),

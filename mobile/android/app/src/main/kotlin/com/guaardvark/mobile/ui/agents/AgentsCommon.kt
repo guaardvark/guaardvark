@@ -155,7 +155,7 @@ fun ConfirmActionDialog(
         confirmButton = {
             TextButton(onClick = onConfirm, enabled = !busy, modifier = Modifier.testTag("confirmAction")) {
                 if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                else Text(confirmLabel, color = if (reversible) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
+                else Text(confirmLabel)
             }
         },
         dismissButton = { TextButton(onClick = onDismiss, enabled = !busy) { Text(tr("settings.ui.confirmDialog.cancel")) } },

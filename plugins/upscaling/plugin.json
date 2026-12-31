@@ -6,6 +6,7 @@
   "author": "Guaardvark",
   "type": "service",
   "category": "enhancement",
+  "studio_only": true,
   "port": 8202,
   "vram_estimate_mb": 1500,
   "core": false,

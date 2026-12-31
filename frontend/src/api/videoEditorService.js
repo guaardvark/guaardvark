@@ -150,6 +150,27 @@ export const listTransitionCatalog = async () => {
   return res.data?.transitions || [];
 };
 
+// ---------- The programs the editor needs: melt renders, Shotcut opens --------
+// { melt: { found }, shotcut: { found } }, read from the machine as it is now.
+export const getEditorTools = async () => {
+  const res = await axios.get(`${API_BASE}/video-editor/tools`);
+  return res.data;
+};
+
+// Install "melt" or "shotcut". May open a password prompt on the desktop.
+export const installEditorTool = async (tool) => {
+  const res = await request(axios.post(`${API_BASE}/video-editor/install-${tool}`), translate("messages.videoEditor.requestFailed"));
+  return res.data;
+};
+
+/** The program a refused request says is not installed ("melt" or "shotcut"), or null. */
+export const missingToolOf = (error) => {
+  const data = error?.response?.data;
+  if (data?.missing === "melt" || data?.missing === "shotcut") return data.missing;
+  // The cut service's own Open in Shotcut answers with a code.
+  return data?.error?.code === "NO_SHOTCUT" ? "shotcut" : null;
+};
+
 export const openInShotcut = async (mlt_path) => {
   const res = await request(axios.post(`${API_BASE}/video-editor/open-in-shotcut`, { mlt_path }), translate("messages.videoEditor.launchShotcutFailed"));
   return res.data;

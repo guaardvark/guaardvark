@@ -2,7 +2,9 @@ package com.guaardvark.mobile.net
 
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import okhttp3.mockwebserver.MockResponse
@@ -18,6 +20,7 @@ import org.junit.Test
 class GxSocketTest {
     private lateinit var fake: FakeSocketIoServer
     private var socket: GxSocket? = null
+    @Volatile private var signInDelayMs = 0L
 
     /**
      * backend/socketio_events.py:_cluster_auth_check with CLUSTER_ENABLED on, for a
@@ -33,6 +36,7 @@ class GxSocketTest {
         fake = FakeSocketIoServer(refuse) { r ->
             if (r.requestUrl!!.encodedPath == "/api/auth/session" && r.method == "POST") {
                 MockResponse().setHeader("Content-Type", "application/json")
+                    .setHeadersDelay(signInDelayMs, java.util.concurrent.TimeUnit.MILLISECONDS)
                     .addHeader("Set-Cookie", Fixture.SESSION_SET_COOKIE)
                     .setBody(Fixture.SESSION_OK.body)
             } else null
@@ -144,6 +148,24 @@ class GxSocketTest {
         s.await { it is SocketState.Connected }
         assertEquals(2, fake.handshakes.size)
         withTimeout(10_000) { while (fake.events("chat:join").size < 2) kotlinx.coroutines.delay(50) }
+    }
+
+    @Test fun aConnectCancelledDuringSignInDoesNotBlockTheNextOne() = runBlocking<Unit> {
+        start()
+        val s = GxSocket(client("k-123")).also { socket = it }
+        s.connect()
+        s.await { it is SocketState.Connected }
+        fake.disconnectAll()
+        s.await { it is SocketState.Lost }
+        signInDelayMs = 1_000
+        val left = launch(kotlinx.coroutines.Dispatchers.Default) { s.connect() }
+        s.await { it is SocketState.Connecting }
+        left.cancelAndJoin()
+        assertTrue("still ${s.state.value}", s.state.value is SocketState.Lost)
+        signInDelayMs = 0
+        s.connect()
+        s.await { it is SocketState.Connected }
+        assertEquals(2, fake.handshakes.size)
     }
 
     @Test fun reconnectingStopsAfterThePolicysAttempts() = runBlocking<Unit> {

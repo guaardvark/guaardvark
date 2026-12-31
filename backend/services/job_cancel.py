@@ -18,7 +18,7 @@ from __future__ import annotations
 import logging
 from typing import Callable
 
-from backend.services.job_types import JobKind
+from backend.services.job_types import Job, JobKind
 
 logger = logging.getLogger(__name__)
 
@@ -133,6 +133,9 @@ def _cancel_training(native_id: str) -> bool:
 def _cancel_unified_progress(native_id: str) -> bool:
     """Cancel an in-memory UnifiedProgress process via the existing transport.
 
+    Work that shows on an entry of its own (footer_jobs) is asked to stop and
+    closes that entry itself; Cast pictures go through the member's own cancel.
+
     False for a process nothing knows or one that already ended, so an ended
     job is not rewritten as cancelled and the caller is not told it was.
     """
@@ -145,10 +148,25 @@ def _cancel_unified_progress(native_id: str) -> bool:
         state = ups.get_job_status(native_id)
         if state is None or state.get("is_complete"):
             return False
+        from backend.services import footer_jobs
+        if footer_jobs.request_stop(native_id):
+            return True
+        additional = state.get("additional_data") or {}
+        if _is_cast_pictures(additional):
+            from backend.services.character_generation_cancel import cancel_character_generation
+            return bool(cancel_character_generation(int(additional["subject_id"])).get("cancelled"))
         return bool(ups.cancel_process(native_id, "CANCELLED"))
     except Exception as e:
         logger.warning("cancel_unified_progress: %s failed (%s)", native_id, e)
     return False
+
+
+def _is_cast_pictures(additional: dict) -> bool:
+    """A progress entry of Cast Studio drawing a member's sample pictures."""
+    return bool(additional.get("subject_id")) and (
+        additional.get("kind") == "cast_character_gen"
+        or additional.get("operation") in ("generate_samples", "regen_sample")
+    )
 
 
 def _cancel_self_improvement(native_id: str) -> bool:
@@ -290,11 +308,12 @@ def _cancel_image_batch(native_id: str) -> bool:
 
 
 def _cancel_video_render(native_id: str) -> bool:
-    """Editor render — SIGTERM the ffmpeg subprocess. Lives in the editor
-    plan (plans/2026-04-29-video-editor.md) which adds a render queue;
-    until that ships, returning False is the honest answer."""
-    logger.info("cancel_video_render: stub — video editor render queue lands later")
-    return False
+    """A video render that shows on an entry of its own (footer_jobs) is asked
+    to stop. False for an editor render: nothing here reaches its ffmpeg
+    process, which is left for a render queue in the editor
+    (plans/2026-04-29-video-editor.md)."""
+    from backend.services import footer_jobs
+    return footer_jobs.request_stop(str(native_id))
 
 
 def _cancel_video_analysis(native_id: str) -> bool:
@@ -311,6 +330,17 @@ def _cancel_audio(native_id: str) -> bool:
         return True
     except BackendError as e:
         logger.warning("cancel_audio: %s failed (%s)", native_id, e)
+        return False
+
+
+def _cancel_swarm(native_id: str) -> bool:
+    """Stop a running swarm through its plugin; a stopped plugin has none running."""
+    from backend.utils.backend_http import BackendError, request_json
+    try:
+        request_json("POST", "/api/swarm/cancel", payload={"swarm_id": str(native_id)}, own_backend=True)
+        return True
+    except BackendError as e:
+        logger.warning("cancel_swarm: %s failed (%s)", native_id, e)
         return False
 
 
@@ -336,8 +366,36 @@ CANCEL_DISPATCH: dict[JobKind, Callable[[str], bool]] = {
     JobKind.LORA_TRAIN: _cancel_lora_train,
     JobKind.AUDIO: _cancel_audio,
     JobKind.UPSCALE: _cancel_upscale,
+    JobKind.SWARM: _cancel_swarm,
     JobKind.UNIFIED_PROGRESS: _cancel_unified_progress,
 }
+
+
+# Kinds whose dispatch entry is a stub that always refuses.
+_NO_TRANSPORT = frozenset({JobKind.DEMO, JobKind.BATCH_CSV})
+
+
+def can_cancel(job: Job) -> bool:
+    """Whether cancelling this job stops its work, not only the line that shows it.
+
+    ``Job.cancellable`` says the state allows it. A progress entry carries no
+    more than that: most are only reports, and marking one cancelled leaves
+    the work running. This says yes to an entry only when something listens.
+    """
+    if not job.status.is_active or job.kind in _NO_TRANSPORT or job.kind not in CANCEL_DISPATCH:
+        return False
+    if job.kind not in (JobKind.UNIFIED_PROGRESS, JobKind.VIDEO_RENDER):
+        return bool(job.cancellable)
+    from backend.services import footer_jobs
+    additional = job.metadata.get("additional_data") or {}
+    if footer_jobs.can_stop(additional):
+        return True
+    if job.kind == JobKind.VIDEO_RENDER or additional.get("stopping"):
+        return False
+    if _is_cast_pictures(additional):
+        return True
+    from backend.utils.unified_progress_system import get_unified_progress
+    return get_unified_progress().has_cancel_listener(str(job.native_id))
 
 
 def cancel_job(kind: JobKind, native_id: str) -> bool:

@@ -20,7 +20,7 @@ const carriesFiles = (event) => {
 
 /**
  * @param {object} opts
- * @param {function(File[]): void} opts.onFiles called with the dropped files
+ * @param {function(File[], DragEvent): void} opts.onFiles called with the dropped files and the drop event
  * @param {boolean} [opts.enabled=true] when false, drops are swallowed and ignored
  * @returns {{dropProps: object, isDragActive: boolean}}
  */
@@ -65,7 +65,7 @@ export default function useFileDropZone({ onFiles, enabled = true }) {
       depthRef.current = 0;
       setIsDragActive(false);
       const files = Array.from(event.dataTransfer?.files || []);
-      if (enabled && files.length) onFilesRef.current?.(files);
+      if (enabled && files.length) onFilesRef.current?.(files, event);
     },
     [enabled],
   );

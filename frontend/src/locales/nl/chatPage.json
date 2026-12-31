@@ -54,7 +54,7 @@
     "contextUseTip": "De laatste prompt van deze chat gebruikte {{used}} tokens van het {{window}}-token venster van het model. Oudere berichten worden samengevat, zodat het gesprek kan doorgaan."
   },
   "status": {
-    "modelWarmingUp": "Model wordt geladen in het GPU-geheugen... De chat is over een moment klaar.",
+    "modelWarmingUp": "Het chatmodel wordt geladen. De chat is over een moment klaar.",
     "typing": "Assistent is aan het typen...",
     "agentBudget": "Agent-modus is aan: elk bericht is een taak die de assistent uitvoert met zijn tools, tot {{total}} stappen per bericht; de laatste taak had nog {{remaining}} stappen over."
   }

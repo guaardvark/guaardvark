@@ -42,11 +42,16 @@ describe("TakeTitleBar", () => {
     expect(onOpen).toHaveBeenCalledWith("ls_000000000002");
   });
 
-  it("starts a new take from the load list", () => {
+  it("starts a new take from the load list or the title bar button, and shows clip progress for clip takes", () => {
     const onOpen = vi.fn();
-    renderBar({ onOpen });
-    fireEvent.click(screen.getByRole("button", { name: /open a take/i }));
+    const clipTakes = [
+      ...TAKES,
+      { id: "ls_000000000003", title: "Snow walk", duration_s: 25, method: "clips", clips_ready: 3, clips_total: 5, status: "keyframes_ready" },
+    ];
+    renderBar({ onOpen, takes: clipTakes });
     fireEvent.click(screen.getByRole("button", { name: /new take/i }));
     expect(onOpen).toHaveBeenCalledWith("");
+    fireEvent.click(screen.getByRole("button", { name: /open a take/i }));
+    expect(screen.getByText("3 of 5 clips ready")).toBeInTheDocument();
   });
 });

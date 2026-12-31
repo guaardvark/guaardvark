@@ -60,6 +60,7 @@ import com.guaardvark.mobile.net.McpServerDto
 import com.guaardvark.mobile.ui.common.RefreshBox
 import com.guaardvark.mobile.ui.common.RefusalNotice
 import com.guaardvark.mobile.ui.common.errorText
+import com.guaardvark.mobile.ui.common.sideScroll
 import kotlinx.coroutines.delay
 
 /** MCPServersSection's poll. */
@@ -127,7 +128,7 @@ fun McpScreen(onAddKey: (String) -> Unit, vm: McpViewModel = hiltViewModel()) {
                         }
                     }
                     item {
-                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(Modifier.sideScroll(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Button(onClick = vm::openAdd, modifier = Modifier.testTag("addMcpServer")) {
                                 Icon(Icons.Default.Add, null, Modifier.size(18.dp)); Spacer(Modifier.size(6.dp)); Text(tr("settingsAccess.mcp.addServer"))
                             }
@@ -200,7 +201,7 @@ private fun ServerCard(s: McpServerDto, state: McpUiState, vm: McpViewModel) {
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, fontFamily = FontFamily.Monospace,
             )
             s.lastError?.takeIf { it.isNotBlank() && !open }?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, maxLines = 3) }
-            Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            Row(Modifier.sideScroll(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                 if (s.connected) {
                     FilledTonalButton(onClick = { vm.disconnect(s) }, enabled = !busy) { BusyLabel(busy, tr("settingsAccess.mcp.disconnect")) }
                 } else {
@@ -210,7 +211,7 @@ private fun ServerCard(s: McpServerDto, state: McpUiState, vm: McpViewModel) {
                     Text(if (open) tr("settingsAccess.mcp.hideTools") else tr("settingsAccess.mcp.showTools"))
                 }
                 TextButton(onClick = { vm.openEdit(s.name) }) { Text(tr("settingsAccess.mcp.edit")) }
-                TextButton(onClick = { vm.askRemove(s) }) { Text(tr("settingsAccess.mcp.remove"), color = MaterialTheme.colorScheme.error) }
+                TextButton(onClick = { vm.askRemove(s) }) { Text(tr("settingsAccess.mcp.remove")) }
             }
             if (open) {
                 HorizontalDivider()

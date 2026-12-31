@@ -3,7 +3,6 @@ package com.guaardvark.mobile.ui.workpages
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -70,6 +69,7 @@ import com.guaardvark.mobile.net.OutreachRowDto
 import com.guaardvark.mobile.net.OutreachStatusDto
 import com.guaardvark.mobile.ui.common.PullRefresh
 import com.guaardvark.mobile.ui.common.RefreshBox
+import com.guaardvark.mobile.ui.common.sideScroll
 import com.guaardvark.mobile.ui.gallery.LocalMachineMedia
 import com.guaardvark.mobile.ui.gallery.rememberMachineMedia
 import com.guaardvark.mobile.ui.jobs.localShortTime
@@ -650,7 +650,7 @@ fun OutreachScreen(onAddKey: (String) -> Unit, onOpenApprovals: () -> Unit, onOp
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         HorizontalDivider()
                         Text(tr("outreach.history.title"), style = MaterialTheme.typography.titleMedium)
-                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(Modifier.sideScroll(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             (HISTORY + "all").forEach { f -> FilterChip(state.historyFilter == f, { vm.setHistoryFilter(f) }, label = { Text(tr("outreach.statuses.$f")) }) }
                         }
                     }
@@ -760,7 +760,7 @@ private fun PassCard(state: OutreachUiState, vm: OutreachViewModel) {
                 placeholder = { Text(tr("outreach.queue.passTopicsPlaceholder")) }, supportingText = { Text(tr("outreach.queue.passTopicsHelp")) },
             )
             Text(tr("jobs.nightShift.whenLabel"), style = MaterialTheme.typography.labelMedium)
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(Modifier.sideScroll(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 FilterChip(state.passWhen.when_ == "now", { vm.setPassWhen(PassWhen()) }, label = { Text(tr("jobs.nightShift.whenNow")) })
                 FilterChip(state.passWhen.when_ == "night_shift", { vm.setPassWhen(PassWhen("night_shift")) }, label = { Text(tr("jobs.nightShift.when.night")) })
                 FilterChip(state.passWhen.when_ == "at", {
@@ -917,7 +917,7 @@ private fun ProfileSheet(f: ProfileForm, vm: OutreachViewModel) {
                     label = { Text(tr("outreach.profileDialog.label")) }, singleLine = true, enabled = on)
                 OutlinedTextField(vid.url, { v -> vm.editProfile { it.copy(videos = it.videos.mapIndexed { j, x -> if (j == i) x.copy(url = v) else x }) } }, Modifier.fillMaxWidth(),
                     label = { Text(tr("outreach.profileDialog.url")) }, singleLine = true, enabled = on)
-                TextButton(onClick = { vm.editProfile { it.copy(videos = it.videos.filterIndexed { j, _ -> j != i }) } }, enabled = on) { Text(tr("outreach.profileDialog.remove"), color = MaterialTheme.colorScheme.error) }
+                TextButton(onClick = { vm.editProfile { it.copy(videos = it.videos.filterIndexed { j, _ -> j != i }) } }, enabled = on) { Text(tr("outreach.profileDialog.remove")) }
             }
             OutlinedButton(onClick = { vm.editProfile { it.copy(videos = it.videos + com.guaardvark.mobile.net.ProfileVideoDto()) } }, enabled = on) { Text(tr("outreach.profileDialog.addVideo")) }
             HorizontalDivider()
@@ -929,7 +929,7 @@ private fun ProfileSheet(f: ProfileForm, vm: OutreachViewModel) {
                 OutlinedTextField(blurb, { set(Triple(key, it, kw)) }, Modifier.fillMaxWidth(), label = { Text(tr("outreach.profileDialog.blurb")) }, enabled = on)
                 OutlinedTextField(kw, { set(Triple(key, blurb, it)) }, Modifier.fillMaxWidth(), label = { Text(tr("outreach.profileDialog.keywords")) },
                     placeholder = { Text(tr("outreach.profileDialog.keywordsPlaceholder")) }, enabled = on)
-                TextButton(onClick = { vm.editProfile { it.copy(features = it.features.filterIndexed { j, _ -> j != i }) } }, enabled = on) { Text(tr("outreach.profileDialog.remove"), color = MaterialTheme.colorScheme.error) }
+                TextButton(onClick = { vm.editProfile { it.copy(features = it.features.filterIndexed { j, _ -> j != i }) } }, enabled = on) { Text(tr("outreach.profileDialog.remove")) }
             }
             OutlinedButton(onClick = { vm.editProfile { it.copy(features = it.features + Triple("", "", "")) } }, enabled = on) { Text(tr("outreach.profileDialog.addFeature")) }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {

@@ -71,6 +71,7 @@
     "placeholderAgent": "Beschrijf een actie op het scherm — elke bericht is een taak in agent-modus",
     "placeholderImage": "Stel een vraag over deze afbeelding...",
     "placeholder": "Typ je bericht, plak een afbeelding of gebruik Stem...",
+    "placeholderNoVoice": "Typ je bericht of plak een afbeelding...",
     "sendNote": "Verstuur notitie naar de agent (hij blijft doorwerken)",
     "stop": "Stop (Esc)",
     "preparingImage": "Afbeelding wordt voorbereid...",
@@ -170,6 +171,20 @@
     "stopping": "Opmerking voor de agent — beëindigen van de run",
     "late": "De agent was al klaar, dus zag deze niet. Verzend hem opnieuw als je hem toch wilt.",
     "failed": "Opmerking niet bezorgd aan de agent"
+  },
+  "recovery": {
+    "modelMissing": "Het chatmodel {{model}} is nog niet geïnstalleerd. Installeer het en je bericht wordt beantwoord zodra het klaar is.",
+    "visionMissing": "Geen van de geïnstalleerde modellen kan afbeeldingen lezen. Installeer {{model}} en je afbeelding wordt gelezen zodra deze klaar is.",
+    "install": "Installeer {{model}}",
+    "installing": "Installeren van {{model}}. Je bericht wordt beantwoord zodra het klaar is.",
+    "installFailed": "{{model}} kon niet worden geïnstalleerd: {{error}}",
+    "progress": "{{progress}}%",
+    "ollamaDown": "Ollama draait niet. Start het en je bericht wordt beantwoord.",
+    "start": "Start Ollama",
+    "starting": "Ollama opstarten. Je bericht wordt beantwoord zodra het draait.",
+    "startFailed": "Ollama kon niet starten: {{error}}",
+    "sendAgain": "Opnieuw verzenden",
+    "noReason": "er werd geen reden gegeven"
   },
   "floating": {
     "openShortcut": "Chat Openen (Ctrl+Shift+C)",
@@ -446,6 +461,21 @@
       "project": "Project",
       "client": "Client",
       "other": "Item"
+    },
+    "passages": {
+      "label": "Uit je Bestanden:",
+      "chip_one": "{{name}} · {{count}} passage",
+      "chip_other": "{{name}} · {{count}} passages",
+      "show": "Toon waarop het antwoord gebaseerd is uit {{name}}",
+      "hide": "Verberg de passages uit {{name}}",
+      "page": "pagina {{page}}",
+      "relevance": "relevantie {{score}}",
+      "similarity": "gelijkenis {{score}}",
+      "legs": {
+        "both": "Gevonden op betekenis en op trefwoord.",
+        "meaning": "Gevonden op betekenis.",
+        "keyword": "Gevonden op trefwoord."
+      }
     }
   }
 }

@@ -31,6 +31,7 @@ import GlobalCameraButton from "../voice/GlobalCameraButton";
 import { registerChatAttachTarget } from "../../utils/chatAttachTarget";
 import ChatFeatureMenu from "./ChatFeatureMenu";
 import { useAppStore } from "../../stores/useAppStore";
+import { hasStudio } from "../../config/profile";
 import { useVoiceSession, useVoiceSessionState } from "../../contexts/VoiceSessionContext";
 import useSlashCommands from "../../hooks/useSlashCommands";
 import SlashCommandPopup from "./SlashCommandPopup";
@@ -151,6 +152,7 @@ const ChatInput = forwardRef(
     // server-side; we cache it in Zustand and hydrate on session change.
     // When in agent mode, a non-slash send goes straight to the agent loop
     // instead of the chat LLM.
+    const studio = useAppStore((s) => hasStudio(s.profile));
     const sessionMode = useAppStore((s) => s.sessionModes[sessionId] || "chat");
     const setSessionMode = useAppStore((s) => s.setSessionMode);
     const agentModeActive = sessionMode === "agent";
@@ -830,6 +832,8 @@ Please try a different image or check if the vision model is properly loaded.`;
                     )}
                     <IconButton
                       size="small"
+                      title={t("chat.floating.removeImage")}
+                      aria-label={t("chat.floating.removeImage")}
                       onClick={() => clearImage(img.id)}
                       disabled={imageState.analyzing}
                       sx={{
@@ -841,7 +845,7 @@ Please try a different image or check if the vision model is properly loaded.`;
                         borderColor: "divider",
                         width: 20,
                         height: 20,
-                        "&:hover": { bgcolor: "error.light", color: "white" },
+                        "&:hover": { bgcolor: "background.default" },
                       }}
                     >
                       <CloseIcon sx={{ fontSize: 12 }} />
@@ -877,6 +881,7 @@ Please try a different image or check if the vision model is properly loaded.`;
               />
               <IconButton
                 size="small"
+                aria-label={t("chat.input.clearImages")}
                 onClick={() => clearImage()}
                 disabled={imageState.analyzing}
               >
@@ -1027,7 +1032,7 @@ Please try a different image or check if the vision model is properly loaded.`;
                 ? t("chat.input.placeholderAgent")
                 : imageState.images.length > 0
                   ? t("chat.input.placeholderImage")
-                  : t("chat.input.placeholder")
+                  : t(studio ? "chat.input.placeholder" : "chat.input.placeholderNoVoice")
             }
             value={inputText}
             onChange={(e) => {

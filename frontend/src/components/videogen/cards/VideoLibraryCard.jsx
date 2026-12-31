@@ -18,7 +18,7 @@ import {
 import BatchLibraryGrid from "../BatchLibraryGrid";
 import ResultsList, { aboveListBodySx, aboveListSectionSx } from "../../results/ResultsList";
 import QualityFlagsPill from "../QualityFlagsPill";
-import LipSyncPill from "../LipSyncPill";
+import LipSyncPill, { BetterRenderButtons, CinemaNote } from "../LipSyncPill";
 import VlmReviewPill from "../VlmReviewPill";
 import ColourMatchPill from "../ColourMatchPill";
 import KeyframeMatchPill from "../KeyframeMatchPill";
@@ -36,7 +36,6 @@ import {
   Close as CloseIcon,
   Pause as PauseIcon,
   OpenInNew as OpenInNewIcon,
-  DeleteOutlined as DeleteIcon,
   StopCircleOutlined as CancelIcon,
 } from "@mui/icons-material";
 import { formatUiError } from "../../../utils/uiError";
@@ -203,7 +202,7 @@ function OpenBatch({
     return pool.reduce((a, b) => (b.timestamp > a.timestamp ? b : a));
   }, [batchStatus, getProcessesByType, activeProcesses]);
 
-  const name = batchStatus.display_name || batchStatus.batch_id.slice(0, 8);
+  const name = batchStatus.display_name || batchStatus.metadata?.display_name || batchStatus.batch_id;
   const running = ["running", "pending", "queued"].includes(batchStatus.status);
   const finished = ["completed", "error", "cancelled"].includes(batchStatus.status);
   const failed = batchStatus.status === "error" || batchStatus.status === "cancelled";
@@ -269,7 +268,6 @@ function OpenBatch({
         {finished && (
           <ToolIcon
             title={t("videoGenerator.progress.delete")}
-            color="error"
             onClick={() => setConfirmAction({
               title: t("videoGenerator.confirm.deleteBatchTitle", { name }),
               description: t("videoGenerator.confirm.deleteBatchText"),
@@ -279,7 +277,7 @@ function OpenBatch({
               run: () => handleDeleteBatch(batchStatus.batch_id),
             })}
           >
-            <DeleteIcon fontSize="small" />
+            <CloseIcon fontSize="small" />
           </ToolIcon>
         )}
       </Box>
@@ -364,13 +362,15 @@ function OpenBatch({
                     />
                   )}
                   {res.success && <ReviewStatePill review={res.review} />}
-                  {res.frame_paths?.length > 0 && <Chip label={`${res.frame_paths.length}f`} size="small" variant="outlined" />}
+                  {res.frame_paths?.length > 1 && <Chip label={`${res.frame_paths.length}f`} size="small" variant="outlined" />}
                   <VlmReviewPill review={res.metadata?.quality?.vlm_review} />
                   <KeyframeMatchPill quality={res.metadata?.quality} />
                   <ColourMatchPill quality={res.metadata?.quality} />
                   <QualityFlagsPill quality={res.metadata?.quality} />
                   <LipSyncPill record={res.metadata?.lip_sync} />
+                  <CinemaNote cinema={res.metadata?.cinema} />
                   <Box sx={{ flex: 1 }} />
+                  <BetterRenderButtons result={res} onRender={(better) => handleRerenderClip(batchStatus.batch_id, res.item_id, { better })} />
                   {videoUrl && (
                     <ToolIcon title={t("videoGenerator.menu.play")} onClick={() => openResultPlayer(res, idx, videoUrl)}>
                       <PlayIcon fontSize="small" />

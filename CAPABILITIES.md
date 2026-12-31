@@ -50,6 +50,7 @@ Guaardvark's chat system is the primary interface for interacting with your AI. 
 - **Intent routing** — automatically detects whether a message needs RAG retrieval, tool use, or a direct conversational response
 - **Per-project sessions** — chat context is isolated by project; switching projects gives you a clean context with that project's documents
 - **Session persistence** — conversation history persists across page reloads and browser sessions; sessions also have a `mode` field stored server-side
+- **What an answer read** — a reply that used your documents names them underneath; press one for the passages it was given, their section or page, and their relevance and similarity scores
 - **System prompts (Rules)** — customizable system prompts that shape AI behavior, manageable via the Rules page
 - **Multi-model support** — switch between any Ollama model at runtime without restarting
 
@@ -398,7 +399,7 @@ Local audio generation for voiceover, music, ambience, and effects. Shipped as t
 ### Music Generation
 - **ACE-Step v1 (3.5B)** — full-song generation with vocals; runs locally on GPU
 - **Tag chips** — pick genre, mood and instruments; the wand by the style box turns them and plain English into tags you can read and edit before composing
-- **ACE-Step 1.5** (optional install) — your style and lyrics go to the model as typed, so the same text and seed give the same song; Polish, on by default, fills in tempo, key, meter, language and length without changing your words, and under Advanced Settings ACE-Step's own planner can rewrite the song into an arrangement you edit before it composes
+- **ACE-Step 1.5** (optional install) — a style that describes a sound, and your lyrics, go to the model as typed, so the same text and seed give the same song; Polish, on by default, fills in tempo, key, meter, language and length without changing your words, and turns a style that names a song, a film or an artist, or asks for something, into a description of its sound that you read and edit before composing, and under Advanced Settings ACE-Step's own planner can rewrite the song into an arrangement you edit before it composes
 - **MiniMax Music 3** (optional install, through ComfyUI) — songs with vocals from a caption and tagged lyrics, up to about 5 minutes
 
 ### Sound Effects / Ambience
@@ -433,7 +434,7 @@ Montage assembly built into Guaardvark: put clips in a bin, pick a song, and an 
 ### Film Crew
 - The Production Pipeline (Film Crew) can drive the editor, dropping generated clips into a project on its own
 
-**Linux & macOS:** `melt` (from Shotcut) is required for renders and is detected at runtime (supports Homebrew on macOS, apt/flatpak/snap on Linux). ffmpeg is installed by the platform bootstrap. See the plugin README for setup commands.
+**Linux & macOS:** `melt` renders the finished video. `./start.sh` installs it on Linux with the frei0r effects, an Install button on the Video Editor, Music Video and VarkVid pages covers a machine without it, and a melt you already have (apt, dnf, snap, flatpak, Homebrew) is found. ffmpeg is installed by the platform bootstrap. See the plugin README for setup commands.
 
 ---
 

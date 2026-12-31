@@ -49,3 +49,90 @@ def test_a_task_run_without_an_id_is_not_checked(take):
 
 def test_an_unknown_take_is_held_by_no_task(take):
     assert not shot.claimed_by("ls_000000000000", "any")
+
+
+# ---- a render is refused before the take is claimed when its model cannot run ----
+@pytest.mark.real_render_check
+def test_a_render_is_refused_with_the_reason_and_the_take_stays_free(take, monkeypatch):
+    from backend.services import video_model_registry as vmr
+    asked = []
+
+    def not_ready(model_id, **kw):
+        asked.append(model_id)
+        return False, "Wan 2.2 is not installed. Open Manage Video Models to download it before queuing a batch."
+
+    monkeypatch.setattr(vmr, "prepare_video_model", not_ready)
+    with pytest.raises(shot.LongShotError, match="is not installed"):
+        _start(take["id"], "segments", "long_shot.segments")
+    assert asked == [shot.SEGMENT_MODEL]
+    assert shot.load(take["id"]).get("status") != "running"
+
+
+@pytest.mark.real_render_check
+def test_a_ready_model_lets_the_render_start_and_other_stages_are_not_checked(take, monkeypatch):
+    from backend.services import video_model_registry as vmr
+    asked = []
+    monkeypatch.setattr(vmr, "prepare_video_model", lambda model_id, **kw: (asked.append(model_id) or True, ""))
+    _start(take["id"])
+    assert asked == []
+    assert shot.render_refusal(take["id"]) is None
+    assert asked == [shot.SEGMENT_MODEL]
+
+
+# ── the pictures stage is refused, with what to install, before the take is claimed ──
+
+def _pictures(take_id, sources):
+    with shot._locked(take_id):
+        p = shot.current(take_id)
+        p["plan"] = {"keyframes": [{"index": i, "source": s, "status": "pending"} for i, s in enumerate(sources)],
+                     "segments": []}
+        shot.save(p)
+
+
+def test_a_pictures_stage_names_the_picture_model_to_install_and_claims_nothing(take, monkeypatch):
+    _pictures(take["id"], ["render", "render"])
+    need = {"message": "MOSS-Image is not installed.", "model": "moss-image",
+            "install": {"kind": "image", "body": {"model_path": "moss-image"}}}
+    asked = []
+    monkeypatch.setattr(shot, "picture_model_need", lambda model: asked.append(model) or need)
+    with pytest.raises(shot.LongShotNeedsModel) as refused:
+        shot.start_stage(take["id"], "keyframes", "long_shot.keyframes", take["id"], None)
+    assert (refused.value.model, refused.value.install) == ("moss-image", need["install"])
+    assert asked == [shot.load(take["id"])["settings"]["keyframe_model"]]
+    assert shot.load(take["id"]).get("status") != "running"
+
+
+def test_pictures_that_are_files_or_done_ask_for_no_model(take, monkeypatch):
+    _pictures(take["id"], ["file", "carry"])
+    monkeypatch.setattr(shot, "picture_model_need", lambda model: pytest.fail("no picture is drawn"))
+    monkeypatch.setattr(shot, "_editor_installed", lambda editor: pytest.fail("no picture is edited"))
+    assert shot.picture_need(take["id"], "long_shot.keyframes", take["id"], None) is None
+    _pictures(take["id"], ["render", "file"])
+    assert shot.picture_need(take["id"], "long_shot.keyframes", take["id"], [1]) is None
+
+
+def test_each_kind_of_picture_asks_for_what_makes_it(take, monkeypatch):
+    asked = []
+    monkeypatch.setattr(shot, "picture_model_need", lambda model: asked.append(model))
+    monkeypatch.setattr(shot, "_editor_installed", lambda editor: asked.append(editor) or False)
+    _pictures(take["id"], ["file", "nest", "edit"])
+    need = shot.picture_need(take["id"], "long_shot.keyframes", take["id"], None)
+    assert asked == [shot.NEST_MODEL, shot.load(take["id"])["settings"]["picture_editor"]]
+    assert need["model"] == asked[1] and need["install"] is None and "is not installed" in need["message"]
+    asked.clear()
+    assert shot.picture_need(take["id"], "long_shot.between", take["id"], 0, "after") is None
+    assert asked == [shot.NEST_MODEL]
+
+
+def test_a_new_take_draws_with_an_installed_model_when_the_stock_one_is_missing(monkeypatch, tmp_path):
+    monkeypatch.setattr(shot, "root_dir", lambda: tmp_path)
+    rows = [{"id": "zimage-turbo", "label": "Z-Image Turbo"}, {"id": "krea2-turbo", "label": "Krea 2 Turbo"}]
+    monkeypatch.setattr(shot, "installed_picture_models", lambda: rows)
+    monkeypatch.setattr(shot, "check_keyframe_choice", lambda model, ids: None)
+    with patch("backend.celery_app.celery", MagicMock()):
+        assert shot.create("a room", 10, settings={"seed": 1})["settings"]["keyframe_model"] == "zimage-turbo"
+        named = shot.create("a room", 10, settings={"seed": 1, "keyframe_model": shot.KEYFRAME_MODEL})
+    assert named["settings"]["keyframe_model"] == shot.KEYFRAME_MODEL
+    assert shot.default_keyframe_model({"models": rows + [{"id": shot.KEYFRAME_MODEL, "label": "MOSS"}]}) == shot.KEYFRAME_MODEL
+    assert shot.default_keyframe_model({"models": []}) == shot.KEYFRAME_MODEL
+    assert shot.keyframe_model_wanted({"models": [{"id": shot.KEYFRAME_MODEL, "label": "MOSS"}]}) is None

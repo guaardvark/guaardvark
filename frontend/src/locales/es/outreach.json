@@ -1,4 +1,41 @@
 {
+  "inbox": {
+    "title": "Oportunidades",
+    "conversation": "Conversación",
+    "help": "Busca conversaciones para revisarlas antes de redactar. La búsqueda usa tu perfil de difusión y los destinos guardados.",
+    "platform": "Plataforma",
+    "topic": "Tema (opcional)",
+    "find": "Buscar conversaciones",
+    "task": "Ver búsqueda n.º {{id}} en Tareas",
+    "filter": "Filtrar por tema, autor o comunidad",
+    "all": "Todas",
+    "saved": "Guardadas",
+    "muted": "Silenciadas ({{count}})",
+    "unmute": "Dejar de silenciar",
+    "empty": "Todavía no hay conversaciones. Inicia una búsqueda arriba para ver los resultados aquí.",
+    "noMatches": "Ninguna conversación coincide con los filtros.",
+    "held": "Bloqueada",
+    "select": "Selecciona una conversación para leer el original y decidir si responder.",
+    "score": "Oportunidad {{score}}/100",
+    "found": "Encontrada {{age}}",
+    "open": "Abrir conversación original",
+    "why": "Cómo se calculó la puntuación",
+    "fit": "Relevancia {{n}}/70",
+    "unchecked": "Relevancia sin comprobar",
+    "age": "Actualidad {{n}}/15",
+    "unknown": "Fecha desconocida",
+    "question": "Pregunta {{n}}/15",
+    "feature": "Tema coincidente · {{feature}}",
+    "replyTip": "Responde al comentario concreto del espectador y menciona la parte pertinente del vídeo.",
+    "answerTip": "Responde primero a la pregunta. Si recomiendas tu producto, explica tu relación con él.",
+    "discussTip": "Aporta un ejemplo concreto o una pregunta útil. Si el tema ya se resolvió, omite la respuesta.",
+    "auto": "Una tarea programada puede redactar una respuesta. Guarda la conversación para revisarla manualmente.",
+    "draft": "Redactar respuesta",
+    "save": "Guardar",
+    "unsave": "Quitar de guardadas",
+    "dismiss": "Descartar",
+    "mute": "Silenciar comunidad en la bandeja"
+  },
   "limits": {
     "reddit": "Comentario en Reddit",
     "redditShare": "Título de Reddit",
@@ -106,6 +143,8 @@
     "empty": "Aún no hay nada que promocionar. Los borradores, el auto-compartido y los fragmentos permanecen vacíos hasta que añadas un nombre y un discurso."
   },
   "queue": {
+    "changed": "Este borrador cambió en otro lugar. Si lo recargas, perderás los cambios sin guardar.",
+    "loadMore": "Cargar más borradores",
     "title": "Cola ({{count}})",
     "newTooltip": "Iniciar un nuevo borrador desde cero",
     "new": "Nuevo",
@@ -127,7 +166,7 @@
     "emptyDraft": "(borrador vacío)",
     "rejectAll": "Rechazar todo ({{count}})",
     "rejectAllTooltip": "Rechaza todos los borradores aquí, ya sea en espera o aprobados, para que ninguno se publique.",
-    "approvedEditNote": "Aprobado y en la cola de publicación. Aún se puede reescribir aquí hasta que comience la publicación; Guardar ediciones mantiene su lugar en la cola.",
+    "approvedEditNote": "La versión aprobada puede publicarse hasta que guardes los cambios. Después necesitará otra aprobación.",
     "postTo": "publicar en {{account}}",
     "newDraft": "Borrador de respuesta o compartir",
     "newPost": "Publicar en una cuenta"
@@ -168,6 +207,7 @@
     "insert": "Insertar cita"
   },
   "preflight": {
+    "ungraded": "Sin evaluar",
     "title": "Pre-vuelo",
     "draftPresent": "Borrador presente",
     "lengthOk": "Longitud OK",
@@ -175,10 +215,13 @@
     "noCap": "(sin límite de plataforma)",
     "linksOk": "Enlaces bien formados",
     "none": "(ninguno)",
-    "gradeOk": "Autoevaluación ≥ 0.7",
+    "gradeOk": "Puntuación ≥ 0,7",
     "noDraftSelected": "(sin borrador seleccionado)"
   },
   "action": {
+    "saveForReview": "Guardar para revisión",
+    "regrade": "Reevaluar borrador guardado",
+    "reload": "Recargar borrador",
     "title": "Acción",
     "approve": "Aprobar para publicar",
     "fixWarnings": "Corrige las advertencias de pre-vuelo (longitud / grado / borrador vacío) antes de aprobar.",

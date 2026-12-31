@@ -52,6 +52,7 @@
     "noModelSized": "Nie zainstalowano jeszcze modelu obrazu. Zainstaluj {{model}} (około {{size}} GB) dla trybu Auto.",
     "noModel": "Nie zainstalowano jeszcze modelu obrazu. Zainstaluj {{model}} dla trybu Auto.",
     "startOff": "Start jest wyłączony: {{model}} nie jest zainstalowany.",
+    "startOffCast": "Start wyłączony: {{model}}, na którym renderuje się ta postać, nie jest zainstalowany.",
     "noModelShort": "Nie zainstalowano jeszcze modelu obrazu."
   },
   "dimensions": {

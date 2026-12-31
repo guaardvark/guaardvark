@@ -60,6 +60,7 @@ SYNONYMS = {
     "science": "Science", "experiment": "Science", "rocket": "RocketLaunch", "launch": "RocketLaunch", "start": "RocketLaunch",
     "gift": "CardGiftcard", "birthday": "Cake", "party": "Celebration", "law": "Gavel", "rule": "Policy", "news": "Newspaper",
     "map": "Map", "place": "Place", "where": "Place", "language": "Translate", "translate": "Translate",
+    "delete": "Close",
     "recycle": "Recycling", "waste": "Recycling", "sync": "Sync", "repeat": "Autorenew", "again": "Autorenew",
     "compare": "CompareArrows", "balance": "Balance", "key": "VpnKey", "secret": "VisibilityOff", "see": "Visibility",
     "happy": "SentimentSatisfied", "sad": "SentimentDissatisfied", "star": "Star", "light": "Lightbulb",

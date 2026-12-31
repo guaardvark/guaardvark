@@ -9,6 +9,7 @@ the cast's LoRAs at its own strength (character_still_pipeline).
 """
 from __future__ import annotations
 
+import re
 from typing import Any, Iterable, Optional
 
 IMAGE_LORAS_KEY = "image_loras"
@@ -49,14 +50,16 @@ def model_lora_family(model: Optional[str]) -> Optional[str]:
 
 
 def cast_family(subjects: Iterable | None = None, lora_paths: Iterable[str] | None = None) -> Optional[str]:
-    """The family a cast's LoRAs render on: the first member's train base, as
-    the still pipeline routes, else the base the LoRA files name."""
+    """The family a cast's LoRAs render on, as the still pipeline routes: the
+    base the first member's file was trained on, else that member's train base,
+    else the base the LoRA files name."""
     from backend.services.media_model_registry import (
-        get_profile, resolve_inference_for_loras, subject_base_model_id,
+        get_profile, lora_file_base, resolve_inference_for_loras, subject_base_model_id,
     )
     for subject in subjects or []:
         try:
-            profile = get_profile(subject_base_model_id(subject)) or {}
+            base = lora_file_base(getattr(subject, "lora_path", None))
+            profile = (get_profile(base) if base else None) or get_profile(subject_base_model_id(subject)) or {}
         except Exception:  # noqa: BLE001 - an unread base falls through to the files
             profile = {}
         if profile.get("family"):
@@ -215,16 +218,30 @@ def signature(picks: Any, family: Optional[str]) -> list:
 def with_trigger_words(prompt: str, picks: Any, family: Optional[str]) -> str:
     """``prompt`` with the trigger words of the picked LoRAs it lacks put in
     front. Keyframe prompts are written by the Director or the screenplay, so
-    nobody is there to add a LoRA's word by hand."""
+    nobody is there to add a LoRA's word by hand.
+
+    A trigger that ends in a colon ("Next Scene:") is an opening phrase: it
+    leads the prompt as its first words, and is moved there when the prompt
+    has it further in. Measured on Qwen-Image-Edit with the Next Scene LoRA:
+    with the phrase mid-instruction the picture came back with black bars top
+    and bottom; with it leading, none."""
     entries = getattr(_generator(), "user_entries", {}) or {}
     text = prompt or ""
-    missing = []
+    missing: list = []
+    openers: list = []
     for row in for_family(picks, family):
         for word in (entries.get(row["id"]) or {}).get("trigger_words") or []:
             word = str(word or "").strip()
-            if word and word.lower() not in text.lower() and word.lower() not in (m.lower() for m in missing):
+            if not word or word.lower() in (m.lower() for m in [*missing, *openers]):
+                continue
+            if word.endswith(":"):
+                openers.append(word)
+            elif word.lower() not in text.lower():
                 missing.append(word)
-    return ", ".join([*missing, text]) if missing else text
+    for word in openers:
+        text = re.sub(r"\s*" + re.escape(word) + r"\s*", " ", text, flags=re.IGNORECASE).strip()
+    text = ", ".join([*missing, text]) if missing else text
+    return " ".join([*openers, text]) if openers else text
 
 
 def from_refs(refs: Any) -> list:

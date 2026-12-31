@@ -153,6 +153,18 @@
     "folderNameTooLong": "Nazwa folderu jest zbyt długa. Maksymalna długość to {{max}} znaków.",
     "fileNameTooLong": "Nazwa pliku jest zbyt długa. Maksymalna długość to {{max}} znaków."
   },
+  "vision": {
+    "needed_one": "{{count}} obraz jest indeksowany tylko po nazwie: żaden zainstalowany model nie może czytać obrazów. Zainstaluj {{model}}, aby zostały one odczytane i zaindeksowane.",
+    "needed_few": "{{count}} obrazów jest indeksowanych tylko po nazwach: żaden zainstalowany model nie może czytać obrazów. Zainstaluj {{model}}, aby zostały one odczytane i zaindeksowane.",
+    "needed_many": "{{count}} obrazów jest indeksowanych tylko po nazwach: żaden zainstalowany model nie może czytać obrazów. Zainstaluj {{model}}, aby zostały one odczytane i zaindeksowane.",
+    "install": "Zainstaluj {{model}}",
+    "installing": "Instalowanie {{model}}. Obrazy zostaną zaindeksowane po zakończeniu instalacji.",
+    "indexing_one": "{{model}} jest zainstalowany. Indeksowanie {{count}} obrazu.",
+    "indexing_few": "{{model}} jest zainstalowany. Indeksowanie {{count}} obrazów.",
+    "indexing_many": "{{model}} jest zainstalowany. Indeksowanie {{count}} obrazów.",
+    "installFailed": "{{model}} nie został zainstalowany: {{error}}",
+    "noReason": "nie podano powodu"
+  },
   "indexing": {
     "nothing": "Nic do zindeksowania",
     "alreadyIndexedOne": "Już zindeksowane; plik nie został zmieniony",

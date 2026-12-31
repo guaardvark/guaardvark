@@ -1,5 +1,6 @@
 package com.guaardvark.mobile.share
 
+import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
@@ -7,6 +8,7 @@ import android.content.pm.ServiceInfo
 import android.net.Uri
 import android.os.Build
 import android.os.IBinder
+import android.widget.Toast
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
@@ -25,6 +27,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 
 /**
@@ -55,7 +58,6 @@ class ShareUploadService : Service() {
             try {
                 upload(machineId, projectId, uris, textFile)
             } finally {
-                textFile?.delete()
                 running--
                 stopSelfIfIdle()
             }
@@ -65,7 +67,7 @@ class ShareUploadService : Service() {
 
     private suspend fun upload(machineId: String, projectId: Int?, uris: List<Uri>, textFile: File?) {
         val ep = EntryPointAccessors.fromApplication(applicationContext, NotifyEntryPoint::class.java)
-        val machine = ep.machineStore().machines.first().firstOrNull { it.id == machineId } ?: return
+        val machine = ep.machineStore().machines.first().firstOrNull { it.id == machineId } ?: return withContext(Dispatchers.Main) { toast(getString(R.string.share_computer_gone)) }
         val client = ep.connections().client(machine)
         val files: List<Pair<LocalFile, () -> java.io.InputStream>> =
             uris.map { u -> describe(this, u).let { f -> f to { contentResolver.openInputStream(f.uri) ?: throw java.io.FileNotFoundException(f.name) } } } +
@@ -85,6 +87,7 @@ class ShareUploadService : Service() {
                     }
                 }, open = open)
                 ok++
+                if (textFile != null && i == uris.size) textFile.delete()
             } catch (e: GxError) {
                 failure = e
             } catch (e: Exception) {
@@ -95,14 +98,22 @@ class ShareUploadService : Service() {
         val title = if (failure == null) resources.getQuantityString(R.plurals.share_uploaded, ok, ok, machine.name)
         else resources.getQuantityString(R.plurals.share_upload_failed, files.size, ok, files.size, machine.name)
         val text = failure?.let { reason(it) }
+        // Shared text has no copy anywhere else, so a failed one can be sent again from the notification.
+        val again = textFile?.takeIf { it.isFile }?.let { f -> runCatching { f.readText() }.getOrNull() }?.takeIf { it.length <= RESEND_MAX_CHARS }
         if (Notifier.canPost(this)) {
             val n = Notifier.builder(this, Notifier.CHANNEL_TRANSFERS)
                 .setContentTitle(title).setContentText(text).setAutoCancel(true)
-                .setContentIntent(Notifier.openIntent(this, route, machineId)).build()
+                .setContentIntent(
+                    if (again == null) Notifier.openIntent(this, route, machineId)
+                    else PendingIntent.getActivity(this, again.hashCode(), sendAgainIntent(this, again), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE),
+                ).build()
             @Suppress("MissingPermission")
             NotificationManagerCompat.from(this).notify(DONE_ID + machineId.hashCode(), n)
         }
+        if (failure != null || !Notifier.canPost(this)) withContext(Dispatchers.Main) { toast(listOfNotNull(title, text).joinToString("\n")) }
     }
+
+    private fun toast(text: String) = Toast.makeText(applicationContext, text, Toast.LENGTH_LONG).show()
 
     /** The backend's own words for a refusal or an error; nothing about the file's content. */
     private fun reason(e: GxError): String = when (e) {
@@ -151,6 +162,13 @@ class ShareUploadService : Service() {
         private const val EXTRA_MACHINE = "machine_id"
         private const val EXTRA_PROJECT = "project_id"
         private const val EXTRA_TEXT_FILE = "text_file"
+        /** Well under the size Android allows an Intent. */
+        private const val RESEND_MAX_CHARS = 100_000
+
+        /** The share screen again, holding [text]. */
+        internal fun sendAgainIntent(context: Context, text: String): Intent =
+            Intent(context, ShareActivity::class.java).setAction(Intent.ACTION_SEND).setType("text/plain")
+                .putExtra(Intent.EXTRA_TEXT, text).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
         /**
          * Starts uploading [uris] (and the shared text, written to [textFile] in the
@@ -161,8 +179,7 @@ class ShareUploadService : Service() {
                 .putExtra(EXTRA_MACHINE, machineId)
                 .putExtra(EXTRA_PROJECT, projectId ?: -1)
                 .apply { textFile?.let { putExtra(EXTRA_TEXT_FILE, it.absolutePath) } }
-                .grantingRead(uris, context)
-            ContextCompat.startForegroundService(context, i)
+            startGrantingRead(i, uris, context) { ContextCompat.startForegroundService(context, it) }
         }
     }
 }

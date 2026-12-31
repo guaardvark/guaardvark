@@ -153,6 +153,11 @@ def _vision_with_evidence(tag: str) -> Tuple[bool, str]:
         # muse-glimmer:30b, the qwen3.6 MoE coding tags). Absence of tower
         # metadata says nothing, so treating it as a signal invents both false
         # negatives and false confidence.
+        # An embedding model can report vision (embeddinggemma-2 does) and
+        # still refuse a prompt ("does not support generate"): it embeds
+        # pictures, it cannot be asked about one.
+        if "embedding" in caps and "completion" not in caps:
+            return False, "api_show_embedding_only"
         return ("vision" in caps), "api_show_capabilities"
     if row is not None:
         return bool(row.get("sees_natively")), "declared_row"

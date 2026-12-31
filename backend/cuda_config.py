@@ -1,9 +1,17 @@
-import torch
 import os
 import subprocess
 import logging
 
+try:
+    import torch
+except ImportError:  # Guaardvark Chat installs without PyTorch
+    torch = None
+
 logger = logging.getLogger(__name__)
+
+
+def _cuda_available():
+    return torch is not None and torch.cuda.is_available()
 
 
 def check_system_optimizations():
@@ -40,7 +48,7 @@ def check_system_optimizations():
 
 def configure_cuda_optimizations(verbose=True):
 
-    if not torch.cuda.is_available():
+    if not _cuda_available():
         if verbose:
             print("CUDA not available - skipping GPU optimizations")
         return {"cuda_available": False}
@@ -141,7 +149,7 @@ def configure_cuda_optimizations(verbose=True):
 
 
 def get_gpu_memory_info():
-    if not torch.cuda.is_available():
+    if not _cuda_available():
         return None
 
     return {
@@ -152,7 +160,7 @@ def get_gpu_memory_info():
 
 
 def clear_gpu_cache():
-    if torch.cuda.is_available():
+    if _cuda_available():
         torch.cuda.empty_cache()
         torch.cuda.synchronize()
         return True
@@ -160,7 +168,7 @@ def clear_gpu_cache():
 
 
 def enable_mixed_precision():
-    if not torch.cuda.is_available():
+    if not _cuda_available():
         return None, None
 
     from torch.cuda.amp import autocast, GradScaler
@@ -168,7 +176,7 @@ def enable_mixed_precision():
 
 
 def get_optimal_batch_size(model_memory_gb, available_memory_gb=None):
-    if not torch.cuda.is_available():
+    if not _cuda_available():
         return 1
 
     if available_memory_gb is None:

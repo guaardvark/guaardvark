@@ -132,6 +132,54 @@ def test_a_claim_waits_for_a_keep_ready_load_already_under_way(monkeypatch):
     chat_keep_ready.wait_for_load(timeout_s=5)
     assert not load.is_alive()
 
+
+@pytest.fixture
+def lock_dir(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    monkeypatch.setattr("backend.services.gpu_resource_coordinator.get_gpu_coordinator",
+                        lambda: SimpleNamespace(LOCK_FILE=tmp_path / "gpu_lock.json"))
+    return tmp_path
+
+
+def test_a_claim_waits_for_a_load_another_process_announced(lock_dir):
+    import json
+    import subprocess
+    import sys
+    import threading
+    import time
+    from backend.services import chat_keep_ready
+
+    marker = lock_dir / "chat_model_loading.json"
+    other = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"])
+    try:
+        marker.write_text(json.dumps({"pid": other.pid, "model": "m"}))
+        threading.Timer(0.6, marker.unlink).start()
+        started = time.monotonic()
+        chat_keep_ready.wait_for_load(timeout_s=10)
+        assert 0.5 < time.monotonic() - started < 5
+        marker.write_text(json.dumps({"pid": other.pid, "model": "m"}))
+    finally:
+        other.kill()
+        other.wait()
+    started = time.monotonic()
+    chat_keep_ready.wait_for_load(timeout_s=10)  # the process that announced it is gone
+    assert time.monotonic() - started < 0.5
+
+
+def test_a_keep_ready_load_steps_aside_when_the_card_was_claimed_meanwhile(lock_dir, monkeypatch):
+    from backend.services import chat_keep_ready
+
+    marker, loads = lock_dir / "chat_model_loading.json", []
+    seen = []
+    monkeypatch.setattr(chat_keep_ready, "_load", loads.append)
+    monkeypatch.setattr(chat_keep_ready, "_gpu_busy_reason", lambda: seen.append(marker.exists()) or "a render")
+    chat_keep_ready._load_unless_claimed("m")
+    assert seen == [True] and not loads and not marker.exists()
+    monkeypatch.setattr(chat_keep_ready, "_gpu_busy_reason", lambda: None)
+    chat_keep_ready._load_unless_claimed("m")
+    assert loads == ["m"] and not marker.exists()
+
+
 # --- Compositor VRAM reserve (2026-08-04 client box 2048² incident) --------------
 # Opt-in per caller: reserved MB are treated as not-free so the desktop
 # compositor's share of the card survives the job. Default 0 keeps existing

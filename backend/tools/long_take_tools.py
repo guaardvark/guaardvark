@@ -12,7 +12,7 @@ before the GPU is spent; review=false runs the keyframes and the render as well.
 from __future__ import annotations
 
 import logging
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
 
 from backend.services.agent_tools import BaseTool, ToolParameter, ToolResult
 from backend.utils.backend_http import is_mcp_caller, is_mcp_transport, run_tool_in_backend, ui_url
@@ -39,6 +39,11 @@ def _span(seconds: float) -> str:
     return f"{minutes} min" if minutes < 90 else f"{minutes // 60} h {minutes % 60} min"
 
 
+def _where(estimate: Dict[str, Any]) -> str:
+    """What the figure was timed on: this machine's own clips, or the card the recorded timings come from."""
+    return "on this machine" if estimate.get("here") else f"on a {estimate['card_vram_gb']} GB card"
+
+
 def _estimate_line(estimate: Optional[Dict[str, Any]]) -> str:
     if not estimate:
         return ""
@@ -52,6 +57,25 @@ def _estimate_line(estimate: Optional[Dict[str, Any]]) -> str:
 
 CLIP_WORDS = {"ready": "ready", "not_made": "not made", "out_of_date": "needs remaking", "making": "being made",
               "failed": "failed", "waiting_picture": "waiting for its picture"}
+
+
+def _describe_mouth(tool: BaseTool, pid: str, mouth: Dict[str, Any]) -> List[str]:
+    """What the mouth pass of the last finish did: whether its painted video
+    was kept, each clip's answer, and where its report and first sheet are."""
+    reason = mouth.get("reason") or "no reason was recorded"
+    if mouth.get("kept"):
+        lines = ["Mouth pass: kept."]
+    else:
+        lines = [f"Mouth pass: {'not kept' if mouth.get('ran') else 'not run'}: {reason}"]
+    for row in mouth.get("clips") or []:
+        why = f" ({row['reason']})" if row.get("reason") else ""
+        lines.append(f"  Clip {row.get('clip')}: {row.get('choice')}{why}")
+    files = f"/api/long-shot/{pid}/file/"
+    if mouth.get("report"):
+        lines.append(f"  Mouth report: {_link(tool, files + mouth['report'])}")
+    if mouth.get("sheets"):
+        lines.append(f"  Mouth frames: {_link(tool, files + mouth['sheets'][0])}")
+    return lines
 
 
 def _describe_clips(tool: BaseTool, p: Dict[str, Any]) -> str:
@@ -78,14 +102,17 @@ def _describe_clips(tool: BaseTool, p: Dict[str, Any]) -> str:
             lines.append(f"Look: {plan['look']}")
         lines.append("Clips, one per picture (each lands on the next picture; the last runs on from its own):")
         for i, seg in enumerate(plan["segments"]):
-            lines.append(f"  {i + 1} [{CLIP_WORDS[long_shot.clip_state(p, i)]}] {seg.get('motion') or ''}".rstrip())
-        to_draw = [k for k in plan["keyframes"] if k.get("status") != "done" or not k.get("path")]
+            carried = " (goes straight on from the clip before)" if plan["keyframes"][i].get("source") == "carry" else ""
+            lines.append(f"  {i + 1} [{CLIP_WORDS[long_shot.clip_state(p, i)]}]{carried} {seg.get('motion') or ''}".rstrip())
+        # A picture carried on from the clip before it is taken from that clip, not drawn.
+        to_draw = [k for k in plan["keyframes"]
+                   if k.get("source") != "carry" and (k.get("status") != "done" or not k.get("path"))]
         if to_draw:
             lines.append(f"{len(to_draw)} picture(s) are described but not drawn yet; they are drawn before their clips.")
         waiting = counts["total"] - counts["ready"]
         if p.get("status") != "running" and waiting:
-            one = long_shot.render_estimate(p["settings"], int(layout.get("frames_per_segment") or 0))
-            each = f" About {_span(one['seconds'])} for each clip on a {one['card_vram_gb']} GB card." if one else ""
+            one = long_shot.clip_estimate(p["settings"], int(layout.get("frames_per_segment") or 0))
+            each = f" About {_span(one['seconds'])} for each clip {_where(one)}." if one else ""
             lines.append(f"Next: long_take_step(take_id=\"{pid}\", action=\"render\") makes the {waiting} clips "
                          f"still needed and keeps the ones that are ready.{each}")
     if p.get("final_path"):
@@ -94,6 +121,10 @@ def _describe_clips(tool: BaseTool, p: Dict[str, Any]) -> str:
         part = f" (the first {done.get('clips')} of {done.get('of')} clips)" if done.get("clips") != done.get("of") else ""
         stale = " (stitched before the take last changed)" if p.get("final_stale") else ""
         lines.append(f"Video{part}{stale}: {_link(tool, f'/api/long-shot/{pid}/file/{rel.as_posix()}')}")
+        if done.get("unsmoothed"):
+            lines.append(f"It was joined without smoothing, so movement may look choppy. {done['unsmoothed']}")
+    if (p.get("finish") or {}).get("mouth"):
+        lines.extend(_describe_mouth(tool, pid, p["finish"]["mouth"]))
     lines.append("A take grows by adding pictures on its page; each adds one clip.")
     lines.append(f"Open it: {_link(tool, f'/long-take?take={pid}')}")
     return "\n".join(lines)
@@ -298,8 +329,8 @@ class LongTakeTool(BaseTool):
             return ToolResult(success=False, error=str(e))
         pid, layout = p["id"], p["layout"]
         if long_shot.is_clips(p):
-            one = long_shot.render_estimate(p["settings"], int(layout["frames_per_segment"]))
-            each = f"About {_span(one['seconds'])} for each clip on a {one['card_vram_gb']} GB card." if one else ""
+            one = long_shot.clip_estimate(p["settings"], int(layout["frames_per_segment"]))
+            each = f"About {_span(one['seconds'])} for each clip {_where(one)}." if one else ""
             after = (f"When the plan is written, read it with long_take_step(take_id=\"{pid}\", action=\"status\") "
                      "and show it to the user; action=\"render\" then draws the pictures and makes the clips."
                      if review else
@@ -344,7 +375,8 @@ class LongTakeStepTool(BaseTool):
         "plan (camera move, motion, each keyframe) and the link to its video once rendered. "
         "action=\"keyframes\" makes the keyframe pictures still needed (GPU, about half a minute each). "
         "action=\"render\" makes the clips that are not ready and keeps the rest (GPU; the status says how "
-        "long each is expected to take), only after the user has agreed to the plan. action=\"replan\" writes a new plan from the brief. "
+        "long each is expected to take), only after the user has agreed to the plan; with clip=N it makes only clip N "
+        "(counted from 1), and a clip already made is made again as another version. action=\"replan\" writes a new plan from the brief. "
         "action=\"stop\" stops the stage that is running. The take id comes from generate_long_take."
     )
     chat_summary = "Read a long take's plan and status, make its keyframes, render it, plan it again or stop it."
@@ -357,11 +389,17 @@ class LongTakeStepTool(BaseTool):
             name="action", type="string", required=False, default="status", enum=list(ACTIONS),
             description="status (default), keyframes, render, replan or stop.",
         ),
+        "clip": ToolParameter(
+            name="clip", type="integer", required=False, default=None,
+            description="With action=render on a take made clip by clip: the one clip to make, counted from 1. "
+                        "Leave out to make every clip that is not ready.",
+        ),
     }
 
-    def execute(self, take_id: str = "", action: Optional[str] = "status", **kwargs) -> ToolResult:
+    def execute(self, take_id: str = "", action: Optional[str] = "status", clip: Optional[int] = None, **kwargs) -> ToolResult:
         if is_mcp_transport(self):
-            return run_tool_in_backend(self.name, {"take_id": take_id, "action": action or "status"})
+            return run_tool_in_backend(self.name, {"take_id": take_id, "action": action or "status",
+                                                   **({"clip": clip} if clip not in (None, "") else {})})
         from backend.services import long_shot
 
         action = str(action or "status").strip().lower()
@@ -378,9 +416,14 @@ class LongTakeStepTool(BaseTool):
                     "render": ("segments", "long_shot.segments", (take_id, None, True)),
                     "replan": ("plan", "long_shot.plan", (take_id,)),
                 }[action]
+                one = clip not in (None, "") and action == "render"
+                if one and not long_shot.is_clips(long_shot.current(take_id)):
+                    return ToolResult(success=False, error="clip is for a take made clip by clip; this take renders in one pass.")
                 if action == "render" and long_shot.is_clips(long_shot.current(take_id)):
                     # Made clip by clip: pictures still to be drawn are drawn first, then each clip not ready.
                     task, args = "long_shot.clips", (take_id, None, None)
+                    if one:
+                        task, args = "long_shot.clips", (take_id, *long_shot.one_clip(take_id, int(clip) - 1))
                 elif action == "render":
                     plan = long_shot.current(take_id).get("plan") or {}
                     waiting = [k for k in plan.get("keyframes") or [] if k.get("status") != "done" or not k.get("path")]

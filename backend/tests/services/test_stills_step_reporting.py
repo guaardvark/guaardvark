@@ -1,4 +1,5 @@
 """Sampling provenance reaches results without running a renderer."""
+from contextlib import contextmanager
 from types import SimpleNamespace
 
 import pytest
@@ -187,7 +188,8 @@ def test_comfy_reports_submitted_steps(monkeypatch, tmp_path, model, steps, expe
     from backend.services.comfyui_image_generator import ComfyUIImageGenerator
     gen = ComfyUIImageGenerator(model=model)
     monkeypatch.setattr(gen, "_available", lambda: True)
-    monkeypatch.setattr(gen, "_preflight_loras", lambda _: None)
+    monkeypatch.setattr(gen, "_preflight_loras", lambda _, **kw: None)
+    monkeypatch.setattr(gen, "_place_sdxl_model", lambda workflow: None)
     monkeypatch.setattr(gen, "_queue", lambda _: "mock_prompt")
     monkeypatch.setattr(gen, "_wait", lambda _, **kw: {})
     monkeypatch.setattr(gen, "_fetch_first_image", lambda outputs, path: path)
@@ -214,3 +216,23 @@ def test_flux_pipeline_reports_comfy_sampler_count(monkeypatch):
     assert result.steps == result.metadata["steps"] == 8
     assert result.metadata["steps_requested"] == 28
     assert calls[0]["steps_explicit"] is False
+
+
+@pytest.mark.parametrize("too_big, says", [(True, "Pick a lighter image model"), (False, "try again in a moment")])
+def test_a_model_too_big_for_the_card_is_not_reported_as_a_busy_gpu(monkeypatch, too_big, says):
+    from backend.services import gpu_resource_policy
+    from backend.services.job_operation_gate import GpuBusyError, GpuCapacityError
+
+    @contextmanager
+    def refuse(*args, **kwargs):
+        raise (GpuCapacityError if too_big else GpuBusyError)("refused")
+        yield
+
+    monkeypatch.setattr(gpu_resource_policy, "gpu_session", refuse)
+    monkeypatch.setattr(offline, "get_image_generator", lambda: SimpleNamespace(
+        missing_model_message=lambda model: None))
+    result = stills_pipeline.run_stills_pipeline(
+        ["a brass key"], model="zimage-turbo", verbatim=True, hold_gpu=True, keep_pipeline=True,
+    )[0]
+    assert not result.success
+    assert says in result.error

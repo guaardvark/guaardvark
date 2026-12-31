@@ -71,10 +71,12 @@
     "placeholderAgent": "Describe a screen action — every message is a task while in agent mode",
     "placeholderImage": "Ask about this image...",
     "placeholder": "Type your message, paste an image, or use voice...",
+    "placeholderNoVoice": "Type your message or paste an image...",
     "sendNote": "Send note to the agent (it keeps working)",
     "stop": "Stop (Esc)",
     "preparingImage": "Preparing image...",
     "analyzeImage": "Analyze image",
+    "clearImages": "Remove the attached pictures",
     "send": "Send message",
     "planModeBadge": "PLAN MODE",
     "planModeToggle": "Plan mode",
@@ -170,6 +172,20 @@
     "stopping": "Note to the agent — stopping the run",
     "late": "The agent had already finished, so it didn't see this. Send it again if you still want it.",
     "failed": "Note not delivered to the agent"
+  },
+  "recovery": {
+    "modelMissing": "The chat model {{model}} is not installed yet. Install it and your message is answered when it is in.",
+    "visionMissing": "No installed model can read pictures. Install {{model}} and your picture is read when it is in.",
+    "install": "Install {{model}}",
+    "installing": "Installing {{model}}. Your message is answered when it is in.",
+    "installFailed": "{{model}} was not installed: {{error}}",
+    "progress": "{{progress}}%",
+    "ollamaDown": "Ollama is not running. Start it and your message is answered.",
+    "start": "Start Ollama",
+    "starting": "Starting Ollama. Your message is answered when it is up.",
+    "startFailed": "Ollama did not start: {{error}}",
+    "sendAgain": "Send again",
+    "noReason": "no reason was given"
   },
   "floating": {
     "openShortcut": "Open chat (Ctrl+Shift+C)",
@@ -446,6 +462,21 @@
       "project": "Project",
       "client": "Client",
       "other": "Item"
+    },
+    "passages": {
+      "label": "From your files:",
+      "chip_one": "{{name}} · {{count}} passage",
+      "chip_other": "{{name}} · {{count}} passages",
+      "show": "Show what the reply was given from {{name}}",
+      "hide": "Hide the passages from {{name}}",
+      "page": "page {{page}}",
+      "relevance": "relevance {{score}}",
+      "similarity": "similarity {{score}}",
+      "legs": {
+        "both": "Found by meaning and by keyword.",
+        "meaning": "Found by meaning.",
+        "keyword": "Found by keyword."
+      }
     }
   }
 }

@@ -22,7 +22,6 @@ import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import com.guaardvark.mobile.ui.common.SearchField
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -123,6 +122,7 @@ data class JobsActions(
 enum class JobPlace(val navKey: String) {
     MEDIA("navigation.items.media"),
     SELF_IMPROVEMENT("navigation.items.self-improvement"),
+    MODELS_3D("navigation.items.image-to-3d"),
     AUTORESEARCH("navigation.items.autoresearch"),
     MUSIC_VIDEO("navigation.items.music-video"),
     FILM_CREW("navigation.items.film-crew"),
@@ -134,6 +134,8 @@ enum class JobPlace(val navKey: String) {
 /** The screen that shows a job's result: its pictures and videos once done, or the tool's own page. */
 fun jobPlace(j: JobDto): JobPlace? {
     val type = (j.metadata?.get("process_type") as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull
+    // The machine files a 3D model with its picture jobs; Media does not list models.
+    if (j.kind == "unified" && com.guaardvark.mobile.ui.create.ImageTo3dViewModel.isJob(j.title)) return JobPlace.MODELS_3D
     return when (j.kind) {
         "self_improvement" -> JobPlace.SELF_IMPROVEMENT
         "experiment" -> JobPlace.AUTORESEARCH
@@ -210,7 +212,7 @@ fun JobsContent(state: JobsUiState, actions: JobsActions, showScopes: Boolean = 
             Tab(!state.history, { actions.history(false) }, text = { Text(stringResource(R.string.jobs_recent)) })
             Tab(state.history, { actions.history(true) }, text = { Text(stringResource(R.string.jobs_history)) })
         }
-        Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        FlowRow(Modifier.padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             val counts = source.groupingBy { it.status }.eachCount()
             JobKinds.STATUSES.filter { counts[it] != null || it in state.statuses }.forEach { s ->
                 FilterChip(s in state.statuses, { actions.status(s) },

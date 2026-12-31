@@ -179,13 +179,19 @@ def _entry_check_dirs(entry: dict) -> list:
     return [resolve_entry_dir(entry)]
 
 
+def _as_path(value) -> Optional[Path]:
+    return Path(value) if value else None
+
+
 def _entry_file_paths(entry: dict) -> list:
     """``(name, path)`` for every file an entry needs; path is None for a
     Hugging Face cache file that is not cached."""
     if entry.get("dest") == "hf_cache":
         from backend.services.local_weights import cached_path
+        # cached_path gives a str; every other entry gives a Path, and the
+        # callers (model_library's file walk among them) read it as one.
         cached = [
-            (f["src"], cached_path(entry["hf_repo"], f["src"]))
+            (f["src"], _as_path(cached_path(entry["hf_repo"], f["src"])))
             for f in entry.get("files", [])
         ]
         for name, path in cached:
@@ -406,6 +412,55 @@ def interpolation_refusal(multiplier) -> Optional[str]:
         f"'{VIDEO_MODEL_REGISTRY[RIFE_ENTRY]['name']}' in Manage Video Models, or render "
         "without frame interpolation."
     ))
+
+
+UPSCALER_ENTRY = "realesrgan-x2"
+
+
+def upscale_refusal(wanted) -> Optional[str]:
+    """Why a render asking for the 2x upscale cannot run here, or None.
+    ComfyUI refuses the whole clip when the upscaler's file is not on disk."""
+    if not wanted or is_model_installed(UPSCALER_ENTRY):
+        return None
+    entry = VIDEO_MODEL_REGISTRY[UPSCALER_ENTRY]
+    size_mb = round(sum(entry["file_bytes"].values()) / 1e6)
+    return RenderFailure(RenderErrorKind.MODEL_NOT_INSTALLED, (
+        f"The 2x upscale needs '{entry['name']}' ({size_mb} MB): Install it in "
+        "Manage Video Models, or render without the upscale."
+    ))
+
+
+FACE_RESTORE_ENTRY = "codeformer"
+
+
+def custom_node_on_disk(name: str) -> bool:
+    """Whether the ComfyUI custom node folder ``name`` is on disk with its
+    entry module. ComfyUI's start fetches the nodes in custom_nodes.manifest."""
+    return (comfyui_models_dir().parent / "custom_nodes" / name / "__init__.py").is_file()
+
+
+def face_restore_refusal(wanted) -> Optional[str]:
+    """Why a render asking for face restore (Fix anatomy) cannot run here, or
+    None: CodeFormer's files, then the custom node that loads them."""
+    if not wanted:
+        return None
+    entry = VIDEO_MODEL_REGISTRY[FACE_RESTORE_ENTRY]
+    if not is_plan_installed(FACE_RESTORE_ENTRY):
+        size_mb = round(sum(
+            sum((VIDEO_MODEL_REGISTRY[eid].get("file_bytes") or {}).values())
+            for eid in install_plan(FACE_RESTORE_ENTRY)) / 1e6)
+        return RenderFailure(RenderErrorKind.MODEL_NOT_INSTALLED, (
+            f"Fix anatomy (face restore) needs '{entry['name']}' ({size_mb} MB): Install it in "
+            "Manage Video Models, or render without face restore."
+        ))
+    node = entry.get("custom_node")
+    if node and not custom_node_on_disk(node):
+        return RenderFailure(RenderErrorKind.NODE_MISSING, (
+            f"Fix anatomy (face restore) needs the ComfyUI custom node '{node}', which is not "
+            "installed. Turn Network Access on and restart the ComfyUI plugin: its start "
+            "fetches the node. Or render without face restore."
+        ))
+    return None
 
 
 def license_notice(entry: dict) -> Optional[dict]:
@@ -1297,6 +1352,11 @@ VIDEO_MODEL_REGISTRY = {
             # render time (4105 s against 4074 s). Measured 2026-12-06,
             # 1280x736, 481 frames, Lightning.
             "max_pin_gap": 40,
+            # Shortest clip a person can set in a take made clip by clip (a
+            # clip pins its own picture and the next one). 41 frames is the
+            # pin spacing of the render above, the shortest distance between
+            # two pinned pictures that has been rendered and looked at.
+            "clip_frames_min": 41,
             "window": {"length": 81, "overlap": 44, "schedule": "standard_static",
                        "fuse": "pyramid", "freenoise": True},
             "measured": {
@@ -1562,6 +1622,23 @@ VIDEO_MODEL_REGISTRY = {
                               "card_vram_gb": 16},
         "attention": "pytorch",
         "attention_verified": {"pytorch": ["*"]},
+        # What "Render in full" gives a quick clip. Measured 2026-12-25 on spoken
+        # lines of 3 to 4 s (832x480, 49 and 61 frames, 16 GB RTX 50-series), one
+        # still, voice and seed at 4 and at 25 steps: the mouth keeps the same
+        # timing offset; on the one clip whose head was tracked it turns the same
+        # way (r 0.89) with about half the movement at 4 steps; and 25 steps take 20 to 28 minutes on
+        # lines of 2 to 3 s, against 2 to 3.
+        "full_render": {"speed_profile": "standard", "steps": 25},
+        # A finished 832x480 take drawn again at 1280x720: its frames go back in
+        # as the start of a short render on the same still and voice. Measured
+        # 2026-12-25 on two spoken takes (16 GB RTX 50-series, CFG 6): 61 frames
+        # in 22.5 min and 49 in 16.7, the mouth following the take at r 0.95 and
+        # 0.97, detail (Laplacian variance) 30 -> 40 and 27 -> 35 against the
+        # take stretched to the same size. At denoise 0.45 there was no more
+        # detail and the lips and eyes left the take. The skin turns pinker, so
+        # the take's broad color is put back afterwards. A longer take is drawn
+        # in runs of max_frames that share ``overlap`` frames.
+        "redraw": {"width": 1280, "height": 720, "denoise": 0.3, "steps": 6, "max_frames": 61, "overlap": 9},
         # Lightning: ComfyUI's own video_wan2_2_14B_s2v template runs this model
         # with the T2V high-noise lightx2v LoRA at 4 steps, CFG 1 (its note:
         # "many keys didn't match", output still usable). Measured 2026-12-04 on
@@ -1576,6 +1653,58 @@ VIDEO_MODEL_REGISTRY = {
                 "label": "Lightning (4 steps, lightx2v LoRA)",
                 "lora": "wan22-t2v-lightx2v-high",
                 "strength": 1.0, "steps": 4, "min_steps": 4, "cfg": 1.0,
+                "experimental": True,
+                # At 4 steps the singer's body holds the pose of its still whatever
+                # the prompt says. Measured 2026-12-22 (832x480, 49 frames, a full
+                # figure in mid-step, seed 1234): two prompts that ask for a walk
+                # both stand in place; the standard profile walks; and this
+                # profile walks when it carries on (ref_motion) from a clip of the
+                # same still walking, made on an image-to-video model. A caller
+                # that wants the body or the camera to travel renders that start first.
+                "motion_lead_in": True,
+            },
+        },
+    },
+    "wan22-s2v-14b-q4": {
+        "license": _APACHE,
+        "license_source": "huggingface.co/Wan-AI/Wan2.2-S2V-14B model card, read 2026-12-03",
+        "name": "Wan 2.2 S2V 14B singer, smaller build (GGUF Q4_K_S)",
+        "description": "The singer at Q4_K_S: 13.0 GB against 15.0 GB, so less of it waits in system "
+                       "memory on a 16 GB card. Same graph and settings as the Q5_K_M build.",
+        # Not yet measured against the Q5_K_M build: speed and lip sync are to be
+        # compared on the same Long Take singer clip before it is offered as a default.
+        "hf_repo": "QuantStack/Wan2.2-S2V-14B-GGUF",
+        "local_subdir": "unet",
+        "files": [
+            {"src": "Wan2.2-S2V-14B-Q4_K_S.gguf", "dst": "Wan2.2-S2V-14B-Q4_K_S.gguf"},
+        ],
+        "requires": ["wav2vec2-large-english", "melband-roformer-vocals", "wan-vae", "wan-umt5"],
+        "size_gb": 13.0,
+        # Booking, size limit, attention and Lightning as on wan22-s2v-14b (the Q5_K_M build), where they were measured.
+        "vram_mb": 11000,
+        "comfyui_reserve_vram_gb": 1.0,
+        "type": "wan_s2v",
+        "modes": ["s2v"],
+        "audio_in": True,
+        "dimension_alignment": 16,
+        "max_pixel_area": 832 * 480,
+        "aspect_ratios": ["16:9"],
+        "min_steps": 20,
+        "default_steps": 20,
+        "native_fps": 16,
+        "max_frames": 81,
+        # Chained passes as on the Q5_K_M build; their timing on this build is not measured yet.
+        "long_take": {"extend": True, "pass_frames": 77, "max_frames": 400},
+        "attention": "pytorch",
+        "attention_verified": {"pytorch": ["*"]},
+        "speed_profiles": {
+            "standard": {"label": "Standard (20 steps)", "steps": 20, "min_steps": 20},
+            "lightx2v-4": {
+                "label": "Lightning (4 steps, lightx2v LoRA)",
+                "lora": "wan22-t2v-lightx2v-high",
+                "strength": 1.0, "steps": 4, "min_steps": 4, "cfg": 1.0,
+                # As on the Q5_K_M build (see its note).
+                "motion_lead_in": True,
                 "experimental": True,
             },
         },
@@ -1644,6 +1773,8 @@ VIDEO_MODEL_REGISTRY = {
             }
         ],
         "requires": ["facerestore-facedetection"],
+        # The custom node folder whose classes load this file (face_restore_refusal).
+        "custom_node": "facerestore_cf",
         # Published sizes in bytes (Content-Length of each file's URL, read 2026-11-23).
         "file_bytes": {"codeformer.pth": 376637898},
         "size_gb": 0.35,
@@ -1711,7 +1842,11 @@ VIDEO_MODEL_REGISTRY = {
     "realesrgan-x2": {
         "license": model_license.BSD_3,
         "name": "Real-ESRGAN 2x Upscaler",
-        "description": "Upscales video frames 2x. Applied as post-processing after generation.",
+        "description": "Upscales video frames 2x after generation. Comes with every video "
+                       "model's Install; renders without the upscale do not need it.",
+        # Fetched with the Install of every model of these types, not needed to render:
+        # only a render that asks for the upscale is refused without it (upscale_refusal).
+        "optional_companion_of": GENERATION_TYPES,
         "hf_repo": "ai-forever/Real-ESRGAN",
         "hf_filename": "RealESRGAN_x2.pth",
         "local_subdir": "upscale_models",
@@ -2992,7 +3127,7 @@ VIDEO_MODEL_REGISTRY = {
         "size_gb": 1.14,
         "vram_mb": 0,
         "type": "lora",
-        "applies_to": ["wan22-14b", "wan22-s2v-14b"],
+        "applies_to": ["wan22-14b", "wan22-s2v-14b", "wan22-s2v-14b-q4"],
     },
     "wan22-t2v-lightx2v-low": {
         "license": _APACHE,
@@ -3738,11 +3873,15 @@ def comfyui_down_failure(err, context: Optional[str] = "video", why: str = ""):
         f"{requirement} {service_down_message('comfyui', context=context, why=why)}").strip())
 
 
-def prepare_video_model(model_id: str, interpolation: int = 1) -> tuple[bool, str]:
+def prepare_video_model(model_id: str, interpolation: int = 1, upscale: bool = False,
+                        face_restore: bool = False) -> tuple[bool, str]:
     """preflight_video_model, starting ComfyUI first when that is all that is missing.
 
     ``interpolation`` is the render's frame-interpolation multiplier; above 1 it
     is refused here when the RIFE weights are not installed.
+    ``upscale`` is whether the render asks for the 2x upscale, refused the same
+    way when the upscaler is not installed. ``face_restore`` is whether it asks
+    for Fix anatomy, refused without CodeFormer or its custom node.
 
     Used by every place that queues a render (Video Gen batches, the
     generate_video tool). The start goes through plugin_bridge's stage path
@@ -3762,7 +3901,8 @@ def prepare_video_model(model_id: str, interpolation: int = 1) -> tuple[bool, st
     if not ready and "ComfyUI" not in (err or ""):
         return ready, err
     # After the model's own check, before ComfyUI is started for nothing.
-    refused = interpolation_refusal(interpolation)
+    refused = (interpolation_refusal(interpolation) or upscale_refusal(upscale)
+               or face_restore_refusal(face_restore))
     if refused:
         return False, refused
     if ready:
@@ -4283,6 +4423,8 @@ def model_capabilities(model_id: str) -> dict:
         "default_steps": entry.get("default_steps"),
         "speed_profiles": {pid: spec for pid, spec in (entry.get("speed_profiles") or {}).items()
                            if not spec.get("unlisted")},
+        "full_render": entry.get("full_render"),
+        "redraw": entry.get("redraw"),
         "style_embeddings": list(entry.get("style_embeddings") or []),
         "ref_limits": entry.get("ref_limits"),
         "tier_defaults": dict(entry.get("tier_defaults") or {}),
@@ -4820,11 +4962,12 @@ def classify_hf_download_error(exc: BaseException, *, repo_id: str | None = None
     has_token = bool(
         os.environ.get("HF_TOKEN") or os.environ.get("HUGGING_FACE_HUB_TOKEN")
     )
+    url = f"https://huggingface.co/{repo_id}" if repo_id else "the model page"
     if not has_token:
         return (
-            "Gated on Hugging Face — set HF_TOKEN in .env and restart the backend."
+            f"Gated on Hugging Face — open {url}, sign in and click 'Agree and access repository', "
+            "then set HF_TOKEN in .env to that account's access token and restart the backend."
         )
-    url = f"https://huggingface.co/{repo_id}" if repo_id else "the model page"
     return (
         f"Gated on Hugging Face — open {url} and click "
         "'Agree and access repository' with the account your HF_TOKEN belongs to."

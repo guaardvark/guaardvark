@@ -26,7 +26,9 @@ import {
   startDisplay,
   armDisplayIdle,
   cancelDisplayIdle,
+  displayNeedOf,
 } from '../../api/agentDisplayService';
+import AgentDisplayInstall from './AgentDisplayInstall';
 import { useUiTranslation } from '../../i18n';
 import { attachMouseForwarding } from './screenInput';
 import { openAgentScreenWindow } from '../../utils/agentScreenChannel';
@@ -151,6 +153,9 @@ export default function AgentScreenViewer({ open, onClose }) {
   const [captureError, setCaptureError] = useState(null);
   const [displayStarting, setDisplayStarting] = useState(false);
   const [displayReady, setDisplayReady] = useState(false);
+  // Display packages to install, and a counter the install notice bumps to start again.
+  const [displayNeed, setDisplayNeed] = useState(null);
+  const [startAttempt, setStartAttempt] = useState(0);
   const consecutiveFailures = useRef(0);
 
   const captureFrame = useCallback(async () => {
@@ -215,6 +220,7 @@ export default function AgentScreenViewer({ open, onClose }) {
     setDisplayStarting(true);
     setDisplayReady(false);
     setCaptureError(null);
+    setDisplayNeed(null);
 
     startDisplay()
       .then((result) => {
@@ -226,8 +232,11 @@ export default function AgentScreenViewer({ open, onClose }) {
           setCaptureError(result?.error || t('agents.screen.startFailed'));
         }
       })
-      .catch(() => {
-        if (!cancelled) setCaptureError(t('agents.screen.startFailed'));
+      .catch((err) => {
+        if (cancelled) return;
+        const missing = displayNeedOf(err?.data);
+        if (missing) setDisplayNeed(missing);
+        else setCaptureError(t('agents.screen.startFailed'));
       })
       .finally(() => {
         if (!cancelled) setDisplayStarting(false);
@@ -236,7 +245,7 @@ export default function AgentScreenViewer({ open, onClose }) {
     return () => {
       cancelled = true;
     };
-  }, [open]);
+  }, [open, startAttempt]);
 
   useEffect(() => {
     if (open && displayReady && streaming && !collapsed && !popout) {
@@ -338,7 +347,8 @@ export default function AgentScreenViewer({ open, onClose }) {
     const checkTraining = async () => {
       try {
         const res = await axios.get(`${API_BASE}/agent-control/learn/status`);
-        setIsTraining(res.data?.learning === true);
+        // success false: the state could not be read, so the last one stands.
+        if (res.data?.success !== false) setIsTraining(res.data?.learning === true);
       } catch { setIsTraining(false); }
     };
     checkTraining();
@@ -479,6 +489,13 @@ export default function AgentScreenViewer({ open, onClose }) {
                   objectFit: 'contain',
                   cursor: isTraining || interactive ? 'crosshair' : 'default',
                 }}
+              />
+            ) : displayNeed ? (
+              <AgentDisplayInstall
+                need={displayNeed}
+                onInstalled={() => setStartAttempt((n) => n + 1)}
+                dense
+                sx={{ m: 1 }}
               />
             ) : (
               <Typography variant="caption" sx={{ color: captureError ? 'error.main' : 'grey.600' }}>

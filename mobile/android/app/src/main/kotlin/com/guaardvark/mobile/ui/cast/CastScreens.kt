@@ -68,6 +68,7 @@ import com.guaardvark.mobile.net.VoiceState
 import com.guaardvark.mobile.net.loraBaseGroups
 import com.guaardvark.mobile.net.voiceStatus
 import com.guaardvark.mobile.ui.common.RefusalNotice
+import com.guaardvark.mobile.ui.common.edgeFade
 import com.guaardvark.mobile.ui.common.errorText
 import com.guaardvark.mobile.ui.directors.DirectorMessage
 import com.guaardvark.mobile.ui.gallery.LocalMachineMedia
@@ -77,6 +78,8 @@ import com.guaardvark.mobile.ui.theme.GxStatus
 
 /** Where the Cast screens lead out of themselves. */
 data class CastNav(
+    /** The 3D page with an approved sample chosen, "<subject id>:<sample id>". */
+    val make3d: (String) -> Unit = {},
     val openWeb: (String) -> Unit = {},
     val addKey: () -> Unit = {},
     /** Another Studio tab by its id (WebPages), on its native screen. */
@@ -283,7 +286,7 @@ private fun LibraryContent(state: CastLibraryState, vm: CastViewModel, nav: Cast
             onDismissRequest = { confirmDelete = null },
             title = { Text(s.name) },
             text = { Text(tr("filmCrew.castLibrary.deleteConfirm")) },
-            confirmButton = { TextButton(onClick = { confirmDelete = null; vm.deleteSubject(s.id) }, modifier = Modifier.testTag("confirmDeleteSubject")) { Text(tr("common.delete"), color = MaterialTheme.colorScheme.error) } },
+            confirmButton = { TextButton(onClick = { confirmDelete = null; vm.deleteSubject(s.id) }, modifier = Modifier.testTag("confirmDeleteSubject")) { Text(tr("common.delete")) } },
             dismissButton = { TextButton(onClick = { confirmDelete = null }) { Text(tr("filmCrew.castLibrary.cancel")) } },
         )
     }
@@ -305,7 +308,7 @@ private fun SubjectCard(s: CastSubjectDto, onOpen: () -> Unit, onRemove: () -> U
                     DropdownMenu(menu, { menu = false }) {
                         DropdownMenuItem(text = { Text(tr("filmCrew.castLibrary.openStudio")) }, onClick = { menu = false; onOpen() })
                         HorizontalDivider()
-                        DropdownMenuItem(text = { Text(tr("filmCrew.castLibrary.remove"), color = MaterialTheme.colorScheme.error) }, onClick = { menu = false; onRemove() })
+                        DropdownMenuItem(text = { Text(tr("filmCrew.castLibrary.remove")) }, onClick = { menu = false; onRemove() })
                     }
                 }
             }
@@ -413,7 +416,8 @@ private fun MemberContent(m: CastMemberState, vm: CastViewModel, nav: CastNav) {
             "prop" -> tr("cast.tabs.generateProp")
             else -> tr("cast.tabs.generate")
         }
-        PrimaryScrollableTabRow(selectedTabIndex = tab.ordinal, edgePadding = 8.dp, containerColor = MaterialTheme.colorScheme.background) {
+        val strip = rememberScrollState()
+        PrimaryScrollableTabRow(selectedTabIndex = tab.ordinal, modifier = Modifier.edgeFade(strip), scrollState = strip, edgePadding = 8.dp, containerColor = MaterialTheme.colorScheme.background) {
             listOf(tr("cast.tabs.overview"), tr("cast.tabs.trainingData"), generateTitle, tr("cast.tabs.versions")).forEachIndexed { i, label ->
                 Tab(selected = tab.ordinal == i, onClick = { tab = MemberTab.entries[i] }, text = { Text(label, maxLines = 1) }, modifier = Modifier.testTag("castTab-$i"))
             }
@@ -808,7 +812,7 @@ private fun TrainingTab(s: CastSubjectDto, m: CastMemberState, vm: CastViewModel
             onDismissRequest = { deleteIndex = null },
             title = { Text(tr("filmCrew.upload.deleteTitle")) },
             text = { Text(tr("filmCrew.upload.deleteText")) },
-            confirmButton = { TextButton(onClick = { deleteIndex = null; vm.deleteRef(i) }, modifier = Modifier.testTag("confirmDeleteRef")) { Text(tr("filmCrew.upload.delete"), color = MaterialTheme.colorScheme.error) } },
+            confirmButton = { TextButton(onClick = { deleteIndex = null; vm.deleteRef(i) }, modifier = Modifier.testTag("confirmDeleteRef")) { Text(tr("filmCrew.upload.delete")) } },
             dismissButton = { TextButton(onClick = { deleteIndex = null }) { Text(tr("filmCrew.upload.cancel")) } },
         )
     }
@@ -1037,7 +1041,7 @@ private fun GenerateTab(s: CastSubjectDto, m: CastMemberState, vm: CastViewModel
         } else {
             itemsIndexed(sheet, key = { _, smp -> "smp-${smp.id}" }) { i, smp ->
                 SampleCard(smp, s, media.loader?.let { smp.imageUrl?.let(media.model) }, onOpen = { lightbox = i }, onApprove = { vm.toggleApprove(smp) },
-                    onRegen = { regen = smp }, onRemove = { vm.deleteSample(smp) }, onMake3d = { nav.openWeb("/image-to-3d?cast=${s.id}:${smp.id}") })
+                    onRegen = { regen = smp }, onRemove = { vm.deleteSample(smp) }, onMake3d = { nav.make3d("${s.id}:${smp.id}") })
             }
         }
         full {

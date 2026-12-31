@@ -11,7 +11,7 @@
 // and the extra file-menu items.
 
 import React, { useState, useCallback, useEffect, useRef, useMemo, forwardRef, useImperativeHandle } from "react";
-import { Box, Typography, Card, CardActionArea, CardContent, IconButton, Tooltip, Dialog, DialogTitle, DialogContent, DialogActions, Button, TextField, useTheme, CircularProgress } from "@mui/material";
+import { Box, Typography, Card, CardActionArea, CardContent, IconButton, Tooltip, Dialog, DialogTitle, DialogContent, DialogActions, Button, TextField, useTheme, CircularProgress, Alert } from "@mui/material";
 import { BrandLogo } from "../branding";
 import {
   Apps as AppsIcon,
@@ -64,10 +64,13 @@ import { entityFilesFilter } from "../../utils/entityLinks";
 import { useLayout } from "../../contexts/LayoutContext";
 import { useSnackbar } from "../common/SnackbarProvider";
 import { triggerIndexing, indexBulk } from "../../api/indexingService";
+import { useInstallThen } from "../../stores/useModelDownloadsStore";
 import { reviewRepoScope } from "../../api/documentService";
 import axios from 'axios';
 import 'react-grid-layout/css/styles.css';
 import 'react-resizable/css/styles.css';
+import { hasStudio } from '../../config/profile';
+import { useAppStore } from '../../stores/useAppStore';
 import { useUiTranslation, translate } from '../../i18n';
 import useDeferredClick from '../../hooks/useDeferredClick';
 import DesktopToolbar from "./DesktopToolbar";
@@ -164,7 +167,7 @@ export const indexingMessage = (queued, skipped, folderCount) => {
 const FileDesktop = forwardRef(({
   rootPath = '/',
   stateEndpoint,
-  features = FILES_FEATURES,
+  features: wanted = FILES_FEATURES,
   view = FILES_VIEW_DEFAULTS,
   onViewChange,
   mediaOnly = false,
@@ -174,10 +177,30 @@ const FileDesktop = forwardRef(({
   refreshOnEvents = NO_EVENTS,
 }, ref) => {
   const { t } = useUiTranslation();
+  // The code editor and the review agent are not in an install without the studio.
+  const studio = useAppStore((state) => hasStudio(state.profile));
+  const features = useMemo(
+    () => (studio ? wanted : { ...wanted, codeEditor: false, reviewWithAgent: false }), [studio, wanted],
+  );
   const { gridSettings } = useLayout();
   const { RGL_WIDTH_PROP_PX } = gridSettings;
   const { showMessage } = useSnackbar();
   const theme = useTheme();
+  // Images sent for indexing while no installed model can read pictures:
+  // { model, message, documentIds }. The notice installs the model and
+  // indexes them again.
+  const [visionNeed, setVisionNeed] = useState(null);
+  const visionInstall = useInstallThen();
+  const noteVisionNeed = useCallback((answer) => {
+    const need = answer?.vision_model_missing || (answer?.code === 'vision_model_missing' ? answer : null);
+    if (!need?.model) return false;
+    setVisionNeed((prev) => ({
+      model: need.model,
+      message: need.message || need.error || '',
+      documentIds: Array.from(new Set([...(prev?.documentIds || []), ...(need.document_ids || [])])),
+    }));
+    return true;
+  }, []);
   const viewMode = view.mode;
   const showAll = view.scope === 'all';
   const geom = geometryOf(view.mode);
@@ -1073,6 +1096,7 @@ const FileDesktop = forwardRef(({
                 headers: { 'Content-Type': 'multipart/form-data' },
               });
               if (response.data?.data?.id != null) uploadedIds.push(response.data.data.id);
+              noteVisionNeed(response.data?.data);
               uploadedCount++;
             } catch (uploadErr) {
               failures.push(t('documents.import.fileFailure', {
@@ -1592,6 +1616,7 @@ const FileDesktop = forwardRef(({
       });
 
       const results = await Promise.all(uploadPromises);
+      results.forEach((r) => noteVisionNeed(r?.data));
       const uploaded = results.filter(r => !r?.skipped).length;
       const skipped = results.filter(r => r?.skipped).length;
       const destination = folderLabel(uploadPath);
@@ -1614,7 +1639,7 @@ const FileDesktop = forwardRef(({
         e.target.value = '';
       }
     }
-  }, [showMessage, followIndexing, rootPath]);
+  }, [showMessage, followIndexing, rootPath, noteVisionNeed]);
 
   const handleCopy = useCallback(() => {
     setClipboard({ items: Array.from(activeSelection), operation: 'copy' });
@@ -2122,11 +2147,13 @@ const FileDesktop = forwardRef(({
       );
       followIndexing();
     } catch (err) {
+      // No model reads pictures yet: the notice offers the install.
+      if (noteVisionNeed(err?.data)) return;
       const errorMsg = err.response?.data?.message || err.message || t('documents.properties.reindexStartFailed');
       showMessage?.(t('documents.properties.reindexFailed', { error: errorMsg }), 'error');
       throw err;
     }
-  }, [showMessage, followIndexing]);
+  }, [showMessage, followIndexing, noteVisionNeed]);
 
   // Handle bulk index from context menu
   const handleIndex = useCallback(async () => {
@@ -2166,6 +2193,7 @@ const FileDesktop = forwardRef(({
       }
       const queued = Number(result?.total_documents) || 0;
       const skipped = Number(result?.skipped) || 0;
+      noteVisionNeed(result);
       showMessage?.(indexingMessage(queued, skipped, folderIds.length), queued > 0 ? 'success' : 'info');
       if (queued > 0) {
         followIndexing({
@@ -2174,10 +2202,38 @@ const FileDesktop = forwardRef(({
         });
       }
     } catch (err) {
+      if (noteVisionNeed(err?.data)) return;
       const errorMsg = err.message || t('documents.indexing.startFailed');
       showMessage?.(t('documents.indexing.failed', { error: errorMsg }), 'error');
     }
-  }, [contextMenuItem, contextMenuType, activeSelection, showMessage, followIndexing]);
+  }, [contextMenuItem, contextMenuType, activeSelection, showMessage, followIndexing, noteVisionNeed]);
+
+  // Install the model that reads pictures, then index the images that waited for it.
+  const installVisionModel = useCallback(() => {
+    const need = visionNeed;
+    if (!need) return;
+    visionInstall.start(
+      { kind: 'ollama', body: { model: need.model }, name: need.model },
+      {
+        then: async () => {
+          setVisionNeed(null);
+          try {
+            // One by one: the bulk route skips a file whose content has not changed.
+            for (const id of need.documentIds) {
+              await triggerIndexing(id);
+            }
+            if (need.documentIds.length > 0) followIndexing({ documentIds: need.documentIds });
+            showMessage?.(t('documents.vision.indexing', { count: need.documentIds.length, model: need.model }), 'success');
+          } catch (err) {
+            showMessage?.(t('documents.indexing.failed', { error: err.message || t('documents.indexing.startFailed') }), 'error');
+          }
+        },
+        failed: (message) => {
+          showMessage?.(t('documents.vision.installFailed', { model: need.model, error: message || t('documents.vision.noReason') }), 'error');
+        },
+      },
+    );
+  }, [visionNeed, visionInstall, followIndexing, showMessage, t]);
 
   // Desktop drag-to-select handlers
   const handleDesktopSelectionMouseDown = useCallback((e) => {
@@ -2486,6 +2542,29 @@ const FileDesktop = forwardRef(({
           itemCount={sortedDesktop.folders.length + sortedDesktop.files.length}
           onSearch={setSearch}
         />
+      )}
+      {visionNeed && (
+        <Alert
+          severity={visionInstall.waiting ? "info" : "warning"}
+          onClose={visionInstall.waiting ? undefined : () => setVisionNeed(null)}
+          sx={{ flex: "none", py: 0, mx: 2, mb: 1 }}
+          action={
+            <Button
+              color="inherit"
+              size="small"
+              disabled={Boolean(visionInstall.waiting)}
+              startIcon={visionInstall.waiting ? <CircularProgress size={14} color="inherit" /> : null}
+              onClick={installVisionModel}
+              sx={{ whiteSpace: "nowrap" }}
+            >
+              {t('documents.vision.install', { model: visionNeed.model })}
+            </Button>
+          }
+        >
+          {visionInstall.waiting
+            ? t('documents.vision.installing', { model: visionNeed.model })
+            : t('documents.vision.needed', { count: visionNeed.documentIds.length, model: visionNeed.model })}
+        </Alert>
       )}
       <Box ref={windowContainerRef} sx={{ flex: 1, minHeight: 0, position: "relative", overflow: "hidden" }}>
         {entityFilter && (
@@ -3344,7 +3423,7 @@ const FileDesktop = forwardRef(({
         onClose={() => setCodeViewer(null)}
         file={codeViewer?.file}
         startEditing={Boolean(codeViewer?.editMode)}
-        onOpenInCodeEditor={handleOpenInCodeEditor}
+        onOpenInCodeEditor={features.codeEditor ? handleOpenInCodeEditor : undefined}
       />
 
       {/* PDF Viewer Modal */}

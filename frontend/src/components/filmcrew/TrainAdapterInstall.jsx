@@ -4,10 +4,13 @@ import { getTrainAdapterStatus, installTrainAdapter } from '../../api/production
 import { useUiTranslation } from '../../i18n';
 import { offerNetworkAccess } from '../../api/networkAccess';
 
+// Whole GB, or the fraction when only small files are left to fetch.
+const weightsGb = (mb) => (mb < 1000 ? mb / 1000 : Math.round(mb / 1000));
+
 // The train base's training adapter: says whether it is on this machine and
 // offers the one download that fetches it. Renders nothing for a base that
-// declares no adapter.
-export default function TrainAdapterInstall({ baseModelId }) {
+// declares no adapter. onInstalled: called when an install ends, done or failed.
+export default function TrainAdapterInstall({ baseModelId, onInstalled }) {
   const { t } = useUiTranslation();
   const [status, setStatus] = useState(null);
   const [startError, setStartError] = useState('');
@@ -24,6 +27,12 @@ export default function TrainAdapterInstall({ baseModelId }) {
   useEffect(() => { load(); }, [load]);
 
   const running = status?.install?.state === 'running';
+  // Told once, when an install this panel was showing ends.
+  const wasRunning = useRef(false);
+  useEffect(() => {
+    if (wasRunning.current && status && !running) onInstalled?.();
+    wasRunning.current = running;
+  }, [running, status, onInstalled]);
   useEffect(() => {
     if (!running) return undefined;
     timer.current = setInterval(load, 1500);
@@ -31,6 +40,10 @@ export default function TrainAdapterInstall({ baseModelId }) {
   }, [running, load]);
 
   if (!status?.needed) return null;
+  // Nothing to install when this computer cannot run the base's trainer.
+  if (status.trainer?.unsupported) {
+    return <Alert severity="info" sx={{ mb: 1.5, maxWidth: 720 }}>{status.trainer.unsupported}</Alert>;
+  }
   const name = status.name;
   // A base trained by ai-toolkit needs its full training weights, not an adapter.
   const weights = status.kind === 'weights';
@@ -44,7 +57,7 @@ export default function TrainAdapterInstall({ baseModelId }) {
   } : null;
   const filesText = t(weights ? 'cast.trainingData.weightsMissing' : 'cast.trainingData.adapterMissing', {
     name,
-    size: weights ? Math.round((status.size_mb || 0) / 1000) : status.size_mb,
+    size: weights ? weightsGb(status.size_mb || 0) : status.size_mb,
     license: weights ? (status.license_info?.name || '') : status.license,
     source: status.source,
   });

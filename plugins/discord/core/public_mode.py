@@ -18,7 +18,7 @@ logger = logging.getLogger(__name__)
 
 COGS = ("commands.image",)
 COMMANDS = frozenset({"imagine"})
-MAX_QUEUE_DEPTH = 2
+MAX_QUEUE_DEPTH = 10
 
 REFUSED = re.compile(
     r"\b(nude\w*|naked|nsfw|porn\w*|sex|sexy|sexual\w*|hentai|erotic\w*|lewd|topless|bottomless|lingerie|"

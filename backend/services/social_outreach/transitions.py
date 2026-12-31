@@ -34,6 +34,10 @@ from sqlalchemy import func
 # Every status a row can hold, in pipeline order.
 KNOWN_STATUSES = (
     "candidate",
+    "opportunity",
+    "saved",
+    "dismissed",
+    "drafting",
     "drafted",
     "approved",
     "processing",
@@ -208,14 +212,6 @@ def unapprove(audit_id: int) -> bool:
     """approved -> drafted: the person takes the approval back, so the draft
     waits for them again. False once a poster has claimed the row."""
     return move(audit_id, "drafted", UNAPPROVE_FROM)
-
-
-def edit_queued(audit_id: int, fields: dict) -> bool:
-    """Write ``fields`` to an approved row that no poster has claimed. False
-    when it was claimed first, so an edit never lands under a post in flight."""
-    from backend.models import SocialOutreachLog
-
-    return _update_where(audit_id, SocialOutreachLog.status.in_(tuple(UNAPPROVE_FROM)), dict(fields))
 
 
 def edited_fields(audit_id: int, text: str) -> dict:

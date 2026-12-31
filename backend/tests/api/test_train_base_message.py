@@ -73,10 +73,9 @@ def test_train_route_names_the_member_field(client, monkeypatch):
     assert "Settings → Media models" not in body["message"]
 
 
-def test_member_message_offers_only_what_the_member_field_lists():
+def test_member_message_names_every_base_the_member_field_can_train_on():
+    # The page lists the registry's train bases, so the message does too.
     with pytest.raises(ValueError) as e:
         mmr.assert_train_ready(mmr.FLUX_DEV, from_member=True)
-    offered = set(mmr.trainable_base_names(mmr.MEMBER_TRAIN_BASE_CHOICES))
-    others = set(mmr.trainable_base_names()) - offered
-    assert offered and all(f"'{n}'" in str(e.value) for n in offered)
-    assert not any(f"'{n}'" in str(e.value) for n in others)
+    names = mmr.trainable_base_names()
+    assert "MOSS-Image" in names and all(f"'{n}'" in str(e.value) for n in names)

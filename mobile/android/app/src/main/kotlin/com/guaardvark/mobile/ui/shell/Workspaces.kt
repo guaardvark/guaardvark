@@ -57,7 +57,7 @@ object Workspaces {
         Workspace(CHAT, Icons.Outlined.ChatBubbleOutline, pages("chat", "voice-chat")),
         Workspace(
             STUDIO, Icons.Outlined.Movie,
-            pages("video-gen", "image-gen", "infographic", "upscaling", "audio", "video-editor", "video-text", "film-crew", "cast", "music-video", "long-take", "video-gif", "varkvid"),
+            pages("video-gen", "image-gen", "image-edit", "image-to-3d", "infographic", "upscaling", "audio", "video-editor", "video-text", "film-crew", "cast", "music-video", "long-take", "video-gif", "varkvid"),
         ),
         Workspace(LIBRARY, Icons.Outlined.Folder, pages("files", "media", "csvgen", "upload", "bulk-import")),
         Workspace("code", Icons.Outlined.Code, pages("code-editor", "swarm", "system-map", "self-improvement"), landingId = "swarm"),

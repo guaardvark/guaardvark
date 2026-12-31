@@ -16,6 +16,7 @@ try:
     from backend.models import CAST_PLANNED_SAMPLES_SQL, Subject, SubjectSample, db
     from backend.api.cast_library_api import bp as cast_library_bp
     import backend.tasks.character_generation_tasks as cg
+    from backend.tasks.character_generation_tasks import sheet_model_need as real_sheet_model_need
 except Exception:
     pytest.skip("Backend modules not available", allow_module_level=True)
 
@@ -109,34 +110,62 @@ def test_approve_accepts_a_sample_with_an_image_and_unapprove_always_works(clien
         assert not db.session.get(SubjectSample, legacy).approved
 
 
+FLUX_NEED = {
+    "message": "FLUX.1 Dev is not installed: 4 of its files are missing (flux1-dev.safetensors).",
+    "model": "flux-dev", "install": {"kind": "image", "body": {"model_path": "flux-dev"}},
+}
+
+
 def test_generate_is_refused_before_the_job_when_the_sheet_model_is_missing(client, app, monkeypatch):
     sid = _subject(app)
-    sentence = "'zimage-turbo' is not installed (Tongyi-MAI/Z-Image-Turbo). Install it from Manage models"
-    monkeypatch.setattr(cg, "sheet_model_problem", lambda subject, use_lora=False: sentence)
+    monkeypatch.setattr(cg, "sheet_model_need", lambda subject, use_lora=False: FLUX_NEED)
     monkeypatch.setattr("backend.utils.unified_progress_system.get_unified_progress",
                         lambda: pytest.fail("no job may be created"))
     resp = client.post(f"/api/cast-library/subjects/{sid}/generate", json={})
     assert resp.status_code == 409
-    assert resp.get_json()["message"] == sentence
+    assert resp.get_json() == {
+        "error": "sheet_model_missing", "message": FLUX_NEED["message"],
+        "install": FLUX_NEED["install"], "install_model": "flux-dev"}
 
 
-def test_sheet_model_problem_names_a_missing_offline_base(app, monkeypatch):
+def test_regenerate_is_refused_before_the_job_when_the_sheet_model_is_missing(client, app, monkeypatch):
     sid = _subject(app)
+    sample = _seed(app, sid, index=0, status="done", approved=False, image_path="/x/s0.png")
+    asked = []
+    monkeypatch.setattr(cg, "sheet_model_need",
+                        lambda subject, use_lora=False: asked.append(use_lora) or FLUX_NEED)
+    monkeypatch.setattr("backend.utils.unified_progress_system.get_unified_progress",
+                        lambda: pytest.fail("no job may be created"))
+    resp = client.post(f"/api/cast-library/subjects/{sid}/samples/{sample}/regenerate", json={})
+    assert resp.status_code == 409
+    assert resp.get_json()["install_model"] == "flux-dev"
+    # The redraw uses the member's LoRA when it has one; this member has none.
+    assert asked == [False]
 
-    class _Gen:
-        def missing_model_message(self, key):
-            return f"'{key}' is not installed"
 
+def test_a_refusal_installing_would_not_lift_offers_no_install(client, app, monkeypatch):
+    sid = _subject(app)
+    monkeypatch.setattr(cg, "sheet_model_need", lambda subject, use_lora=False: {
+        "message": "FLUX.1 Dev is non-commercial.", "model": "flux-dev", "install": None})
+    resp = client.post(f"/api/cast-library/subjects/{sid}/generate", json={})
+    assert resp.status_code == 409
+    assert resp.get_json() == {"error": "sheet_model_missing", "message": "FLUX.1 Dev is non-commercial."}
+
+
+def test_the_sheet_s_model_is_checked_on_the_engine_that_draws_it(app, monkeypatch):
+    sid = _subject(app)
+    asked = []
+    monkeypatch.setattr("backend.services.character_still_pipeline.still_base_need",
+                        lambda **kw: asked.append(kw) or {"message": "not installed", "model": "m", "install": None})
     monkeypatch.setattr(cg, "_resolve_cast_still_route",
                         lambda s, loras: {"engine": "offline", "model_key": "zimage-turbo"})
-    monkeypatch.setattr("backend.services.offline_image_generator.get_image_generator",
-                        lambda *a, **k: _Gen())
     with app.app_context():
-        assert cg.sheet_model_problem(db.session.get(Subject, sid)) == "'zimage-turbo' is not installed"
+        assert real_sheet_model_need(db.session.get(Subject, sid))["message"] == "not installed"
     monkeypatch.setattr(cg, "_resolve_cast_still_route",
                         lambda s, loras: {"engine": "comfy", "comfy_model": "flux-dev"})
     with app.app_context():
-        assert cg.sheet_model_problem(db.session.get(Subject, sid)) is None
+        assert real_sheet_model_need(db.session.get(Subject, sid))["message"] == "not installed"
+    assert asked == [{"offline_key": "zimage-turbo"}, {"comfy_tag": "flux-dev"}]
 
 
 class _FakeGate:

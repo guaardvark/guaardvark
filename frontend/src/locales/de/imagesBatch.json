@@ -52,6 +52,7 @@
     "noModelSized": "Noch kein Bildmodell installiert. Installiere {{model}} (ca. {{size}} GB), damit Auto es nutzen kann.",
     "noModel": "Noch kein Bildmodell installiert. Installiere {{model}}, damit Auto es nutzen kann.",
     "startOff": "Start ist deaktiviert: {{model}} ist nicht installiert.",
+    "startOffCast": "Start ist aus: {{model}}, auf dem dieser Charakter gerendert wird, ist nicht installiert.",
     "noModelShort": "Noch kein Bildmodell installiert."
   },
   "dimensions": {

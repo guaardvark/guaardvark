@@ -43,7 +43,7 @@ export const createLongTake = async ({ brief, title, durationS, style, speedProf
   })).data;
 
 // patch: { brief?, motion?, camera?, look?, keyframes?: [{index, frame?, source?, image?}],
-//          segments?: [{index, motion}],
+//          segments?: [{index, motion?, sing?}] (sing: whether the clip lip-syncs the take's song),
 //          settings?: {speed_profile?, keyframe_model?, subject_ids?, picture_editor?, nest_zoom?, nest_anchor?: [x, y], shift_step?, size?,
 //                      video_adapters?: [{id, strength?}], video_text_encoder?, image_loras?: [{id, strength?}],
 //                      pin_strength?, pin_strength_low?, pin_soften?, pin_grain?, detail_sigma? (null: back to the default)} }
@@ -62,14 +62,23 @@ export const reorderLongTakeKeyframes = async (id, order) =>
   (await axios.post(`${BASE}/${id}/keyframes/reorder`, { order })).data;
 
 // image: a library document id for the new picture; without one, `frame` describes a picture to draw.
-export const insertLongTakeKeyframe = async (id, { at, frame, image }) =>
-  (await axios.post(`${BASE}/${id}/keyframes/insert`, { at, frame, ...(image ? { image } : {}) })).data;
+// video: a library document id of a finished video brought in as the new row's clip (never rendered);
+// thenLastFrame adds its last frame as the next picture, so the clip after it carries straight on.
+export const insertLongTakeKeyframe = async (id, { at, frame, image, video, thenLastFrame, carry }) =>
+  (await axios.post(`${BASE}/${id}/keyframes/insert`, {
+    at, frame, ...(image ? { image } : {}), ...(video ? { video, then_last_frame: Boolean(thenLastFrame) } : {}),
+    // carry: the new clip goes on from the last frame of the clip before it.
+    ...(carry ? { carry: true } : {}),
+  })).data;
 
 // A take made clip by clip, straight from its pictures (library document ids, in order): nothing is planned.
-export const createLongTakeFromPictures = async ({ title, pictures, style, speedProfile, keyframeModel, subjectIds, pictureEditor, aspectRatio, size, loras }) =>
+// song: a library document id. Every clip sings its stretch of the song; there are as many clips as the
+// pictures or the song's stretches, whichever is more, and clips past the last picture open on that picture.
+export const createLongTakeFromPictures = async ({ title, pictures, song, style, speedProfile, keyframeModel, subjectIds, pictureEditor, aspectRatio, size, loras }) =>
   (await axios.post(BASE, {
     ...(title ? { title } : {}),
     pictures,
+    ...(song ? { song } : {}),
     style: style || undefined,
     settings: {
       speed_profile: speedProfile,
@@ -83,6 +92,19 @@ export const createLongTakeFromPictures = async ({ title, pictures, style, speed
       ...(loras || {}),
     },
   })).data;
+
+// Puts a song under the take, or replaces the one there: song is a library document id (left out, the take keeps
+// its song and only the offset changes), offsetS the second of the song heard at the take's start, sing is "all"
+// or "none" (optional). Refused while the take is running. Answers with the take.
+export const setLongTakeSong = async (id, { song, offsetS, sing } = {}) =>
+  (await axios.put(`${BASE}/${id}/song`, {
+    ...(song != null ? { song } : {}),
+    ...(offsetS != null ? { offset_s: offsetS } : {}),
+    ...(sing != null ? { sing } : {}),
+  })).data;
+
+// Takes the song off the take; its singing clips become ordinary clips. Answers with the take.
+export const removeLongTakeSong = async (id) => (await axios.delete(`${BASE}/${id}/song`)).data;
 
 // Makes the clips that are not ready and keeps the rest. only: clip indices; redo: one clip made again as a new variation.
 export const makeLongTakeClips = async (id, { only, redo } = {}) =>

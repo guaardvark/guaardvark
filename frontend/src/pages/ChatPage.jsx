@@ -28,6 +28,7 @@ import UnifiedUploadModal from "../components/modals/UnifiedUploadModal";
 import PageLayout from "../components/layout/PageLayout";
 import BackgroundWaveform from "../components/voice/BackgroundWaveform";
 import { useVoice } from "../contexts/VoiceContext";
+import VoiceSubstitutionNotice from "../components/voice/VoiceSubstitutionNotice";
 import { useStatus } from "../contexts/StatusContext";
 import { generateBulkCSV } from "../api/bulkGenerationService";
 import {
@@ -56,6 +57,7 @@ import { useUnifiedProgress } from "../contexts/UnifiedProgressContext";
 import extractSpeakableText from "../utils/extractSpeakableText";
 import useVoiceSink from "../hooks/useVoiceSink";
 import { attachedPictures, chatErrorMessage } from "../utils/chatAttachment";
+import ChatTurnRecovery, { chatRecoveryOf } from "../components/chat/ChatTurnRecovery";
 
 import { createPlan } from "../api/orchestratorService";
 import { mergeActivePlanIntoMessages, hydrateOrchestratorFields } from "../utils/orchestratorChat";
@@ -173,6 +175,11 @@ const ChatPage = () => {
   const [messages, setMessages] = useState([]);
   const [error, setError] = useState('');
   const [composerError, setComposerError] = useState("");
+  // A turn refused because Ollama was stopped or the chat model is missing:
+  // shown with its Start or Install button instead of a bare error. The turn
+  // as it was sent is kept so the button can send it again.
+  const [turnRecovery, setTurnRecovery] = useState(null);
+  const lastTurnRef = useRef(null);
   const [uploadModalOpen, setUploadModalOpen] = useState(false);
   const [previousChatsOpen, setPreviousChatsOpen] = useState(false);
   const [sessionId, _setSessionId] = useState(() => {
@@ -383,6 +390,7 @@ const ChatPage = () => {
   // and let the append pick it up.
   const pendingSavedIdsRef = useRef({});
   const pendingContextUsedRef = useRef({});
+  const pendingPassagesRef = useRef({});
   useEffect(() => {
     const socket = socketRef?.current;
     if (!socket || !sessionId) return;
@@ -393,9 +401,11 @@ const ChatPage = () => {
       // What the reply looked up arrives with its row id (the reply is saved after chat:complete).
       const used = Array.isArray(data.context_used) && data.context_used.length ? data.context_used : null;
       if (used) pendingContextUsedRef.current[data.request_id] = used;
+      const passages = data.passages?.items?.length ? data.passages : null;
+      if (passages) pendingPassagesRef.current[data.request_id] = passages;
       setMessages((prev) => prev.map((m) => (
         m.role === "assistant" && m.request_id === data.request_id && m.message_id == null
-          ? { ...m, message_id: data.message_id, ...(used ? { contextUsed: used } : {}) }
+          ? { ...m, message_id: data.message_id, ...(used ? { contextUsed: used } : {}), ...(passages ? { passages } : {}) }
           : m
       )));
     };
@@ -413,7 +423,13 @@ const ChatPage = () => {
     if (!socket || !sessionId) return;
     const handleChatError = (data) => {
       if (!data || (data.session_id && data.session_id !== sessionId)) return;
-      setComposerError(chatErrorMessage(data));
+      const recovery = lastTurnRef.current?.sessionId === sessionId ? chatRecoveryOf(data) : null;
+      if (recovery) {
+        setComposerError("");
+        setTurnRecovery({ ...recovery, key: Date.now() });
+      } else {
+        setComposerError(chatErrorMessage(data));
+      }
       handleTurnErrorRef.current?.();
     };
     socket.on("chat:error", handleChatError);
@@ -421,6 +437,10 @@ const ChatPage = () => {
       socket.off("chat:error", handleChatError);
     };
   }, [socketRef?.current, sessionId]);
+  // The offer belongs to the conversation it was made in.
+  useEffect(() => {
+    setTurnRecovery(null);
+  }, [sessionId]);
 
   // When projectId changes (user navigates between projects), load the per-project session
   const prevProjectIdRef = useRef(projectId);
@@ -832,7 +852,9 @@ const ChatPage = () => {
                   return false;
                 }
 
-                if (recentMessages.has(primaryKey)) {
+                // After a reload nothing is on the page yet, so a message sent
+                // seconds ago has to come from the saved history.
+                if (currentMessages.length > 0 && recentMessages.has(primaryKey)) {
                   return false;
                 }
 
@@ -860,6 +882,9 @@ const ChatPage = () => {
                   agentNote: msg.agentNote ?? msg.extra_data?.agentNote,
                   generatedImages: msg.generatedImages ?? msg.extra_data?.generatedImages,
                   contextUsed: msg.contextUsed ?? msg.extra_data?.provenance?.context_used,
+                  passages: msg.passages ?? (msg.extra_data?.provenance?.rag_passages?.length
+                    ? { items: msg.extra_data.provenance.rag_passages, legs: msg.extra_data.provenance.rag_legs || [] }
+                    : undefined),
                   pendingMedia: msg.pendingMedia ?? msg.extra_data?.pendingMedia,
                   // The pictures the user attached, saved by the HTTP route.
                   imageUrl: msg.imageUrl ?? msg.extra_data?.imageUrl,
@@ -1014,6 +1039,37 @@ const ChatPage = () => {
     streamingServiceRef.current = null;
   }, [isSending, isStreamingMessage]);
   handleTurnErrorRef.current = handleTurnError;
+
+  // Send the last turn again after its Start or Install button did its work.
+  // The message is already in the thread and saved, so nothing is added here
+  // and the server takes its saved row as this turn's (options.resend).
+  const resendLastTurn = useCallback(async () => {
+    const turn = lastTurnRef.current;
+    if (!turn || turn.sessionId !== sessionId || isSending) return;
+    let serviceToUse = unifiedChatService;
+    if (!serviceToUse && socketRef?.current) {
+      serviceToUse = new UnifiedChatService(socketRef.current);
+      serviceToUse.joinSession(sessionId);
+      setUnifiedChatService(serviceToUse);
+    }
+    setTurnRecovery(null);
+    if (!serviceToUse) {
+      setComposerError(t("chat.floating.notConnected"));
+      return;
+    }
+    setComposerError("");
+    streamingServiceRef.current = serviceToUse;
+    setIsSending(true);
+    setIsStreamingMessage(true);
+    try {
+      await serviceToUse.sendMessage(sessionId, turn.text, { ...turn.options, resend: true }, turn.images, turn.isVoice);
+    } catch (err) {
+      setIsStreamingMessage(false);
+      setIsSending(false);
+      streamingServiceRef.current = null;
+      setComposerError(err?.message || t("chat.floating.sendFailed"));
+    }
+  }, [unifiedChatService, socketRef, sessionId, isSending, t]);
 
   // Plan mode. A plan card starts a run (approve, retry, skip); the run then
   // streams like a turn, one step at a time, until its own chat:complete.
@@ -1448,6 +1504,7 @@ const ChatPage = () => {
       if (!inputText.trim() && !file && !voiceOptions?.isImageAnalysis) return;
       if (isSending) return;
       setComposerError("");
+      setTurnRecovery(null);
 
       // An open outreach review reads the message as its answer ("yes",
       // "skip", "change it to ..."); the model does not see it.
@@ -2138,7 +2195,7 @@ const ChatPage = () => {
           };
           // An upload notice only acknowledges the file: no search is possible
           // on that turn, so the engine's "no search ran" nudge and note stay off.
-          if (voiceOptions?.documentNotice) sendOptions.skip_nudges = true;
+          if (voiceOptions?.documentNotice) Object.assign(sendOptions, { skip_nudges: true, document_notice: true });
           if (fileGenerationState) {
             sendOptions.file_generation = fileGenerationState;
             sendOptions.file_generation_filename = fileDetection.filename || "";
@@ -2167,6 +2224,7 @@ const ChatPage = () => {
               });
             }
           }
+          lastTurnRef.current = { sessionId, text: modifiedInputText, options: sendOptions, images: imageBase64, isVoice };
           const _ackResult = await (serviceToUse || unifiedChatService).sendMessage(sessionId, modifiedInputText, sendOptions, imageBase64, isVoice);
           console.debug(`[SOCKET-CHAT] POST-SEND ack (normal) session=${sessionId}`);
           // Shown on the bubble, not stored: the camera frame this turn carried.
@@ -2275,7 +2333,7 @@ const ChatPage = () => {
               use_rag: true,
               chat_mode: chatMode,
               project_id: projectId,
-              ...(voiceOptions?.documentNotice ? { skip_nudges: true } : {}),
+              ...(voiceOptions?.documentNotice ? { skip_nudges: true, document_notice: true } : {}),
               ...(fileGenerationState
                 ? {
                     file_generation: fileGenerationState,
@@ -2611,6 +2669,7 @@ const ChatPage = () => {
             <Tooltip title={t("chatPage.header.beginLesson")}>
               <span>
                 <IconButton
+                  aria-label={t("chatPage.header.beginLesson")}
                   onClick={handleBeginLesson}
                   disabled={lessonBusy || !sessionId}
                   sx={{
@@ -2628,6 +2687,7 @@ const ChatPage = () => {
             <Tooltip title={t("chatPage.header.endLesson")}>
               <span>
                 <IconButton
+                  aria-label={t("chatPage.header.endLesson")}
                   onClick={handleEndLesson}
                   disabled={lessonBusy}
                   sx={{
@@ -2645,6 +2705,7 @@ const ChatPage = () => {
           <Tooltip title={t("chatPage.header.allChats")}>
             <span>
               <IconButton
+                aria-label={t("chatPage.header.allChats")}
                 onClick={() => setPreviousChatsOpen(true)}
                 sx={{
                   width: 40,
@@ -2660,6 +2721,7 @@ const ChatPage = () => {
           <Tooltip title={t("chatPage.header.newChat")}>
             <span>
               <IconButton
+                aria-label={t("chatPage.header.newChat")}
                 onClick={handleNewChat}
                 sx={{
                   width: 20,
@@ -2721,7 +2783,7 @@ const ChatPage = () => {
         </Alert>
       )}
 
-      {!llmReady && (
+      {!llmReady && !turnRecovery && (
         <Alert severity="info" sx={{ mx: 2, mb: 1 }}>
           {t("chatPage.status.modelWarmingUp")}
         </Alert>
@@ -2790,6 +2852,7 @@ const ChatPage = () => {
                   request_id: result.requestId || null,
                   message_id: result.requestId ? (pendingSavedIdsRef.current[result.requestId] ?? null) : null,
                   contextUsed: result.requestId ? (pendingContextUsedRef.current[result.requestId] ?? undefined) : undefined,
+                  passages: result.requestId ? (pendingPassagesRef.current[result.requestId] ?? undefined) : undefined,
                   content: result.content || "",
                   toolCalls: result.toolCalls || [],
                   isUnifiedChat: true,
@@ -2891,6 +2954,17 @@ const ChatPage = () => {
           })}
         </Box>
       )}
+      {turnRecovery && (
+        <Box sx={{ px: 2 }}>
+          <ChatTurnRecovery
+            key={turnRecovery.key}
+            recovery={turnRecovery}
+            onResend={resendLastTurn}
+            onDismiss={() => setTurnRecovery(null)}
+          />
+        </Box>
+      )}
+      <VoiceSubstitutionNotice sx={{ mx: 2, mb: 0.5 }} />
       <ChatInput
         onSendMessage={handleSendMessage}
         onStop={handleStop}

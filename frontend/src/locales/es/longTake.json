@@ -146,7 +146,13 @@
       "sampling": "El modelo de vídeo está muestreando",
       "tone": "Equilibrando el brillo",
       "retime": "Equilibrando el zoom",
-      "measure": "Midiendo saltos"
+      "measure": "Midiendo saltos",
+      "vocals": "Separando la voz de la canción",
+      "mouth_faces": "Buscando la cara",
+      "mouth_words": "Sincronizando las palabras con la canción",
+      "mouth_shapes": "Pintando las formas de la boca",
+      "mouth_paint": "Colocando la boca en la toma",
+      "mouth_check": "Comparando la boca con el metraje"
     }
   },
   "player": {
@@ -334,5 +340,36 @@
     "length": "Dura (s)",
     "help": "La toma se queda en el fotograma clave anterior hasta que empieza el giro, gira justo en el tiempo indicado y luego se queda en el siguiente. Ambos tiempos caen dentro de este tramo de {{seconds}} s. Describe el giro con palabras sencillas en el texto de movimiento, como «la cámara gira rápido a la derecha». Una vista sin el personaje sale mejor dibujada que editada.",
     "chip": "Giro {{from}}–{{to}} s"
+  },
+  "song": {
+    "pick": "Añadir una canción (sincronía labial)",
+    "pickTitle": "Elige la canción que se cantará",
+    "chip": "Canción: {{name}}",
+    "remove": "Quitar la canción",
+    "help": "Con una canción, cada clip canta su tramo (sincronía labial), de unos 20 segundos cada uno. También se puede añadir una canción después de crear la toma.",
+    "stretch": "{{from}} a {{to}}",
+    "noteTitle": "Qué pasa en el clip {{number}}",
+    "noteHelp": "Describe qué hace quien canta y dónde está la cámara en este tramo de la canción. La cara y la ropa siempre salen de la imagen.",
+    "makes_one": "Crea 1 clip que canta toda la canción ({{length}}).",
+    "makes_other": "Crea {{count}} clips; cada uno canta su tramo de la canción ({{length}}).",
+    "makesUnknown": "Cada clip canta su tramo de la canción.",
+    "reuse": "La imagen {{number}} también abre los clips que la siguen.",
+    "add": "Añadir una canción",
+    "addHelp": "Así cada clip canta su tramo de la canción (sincronía labial).",
+    "replace": "Reemplazar",
+    "removeButton": "Quitar",
+    "removeTitle": "¿Quitar la canción?",
+    "removeConfirm": "Los clips que cantan pasan a ser clips normales sin sincronía labial, y la toma queda sin canción.",
+    "removeGo": "Quitar canción",
+    "offset": "Empieza en",
+    "offsetHelp": "El punto de la canción que se oye al empezar la toma, como m:ss o en segundos.",
+    "offsetInvalid": "Escribe un tiempo anterior a {{length}}, como 0:45 o 45.",
+    "busy": "La canción se puede cambiar cuando la toma no está en marcha.",
+    "sings": "Canta (sincronía labial)",
+    "singsMark": "Canta en este clip",
+    "under": "Canción bajo este clip: {{from}} a {{to}}",
+    "stripLabel": "La canción bajo cada clip",
+    "barSings": "Clip {{number}}: {{from}} a {{to}}, canta",
+    "barSilent": "Clip {{number}}: {{from}} a {{to}}, sin sincronía labial"
   }
 }

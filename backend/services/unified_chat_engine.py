@@ -9,6 +9,7 @@ import os
 import hashlib
 import json
 import logging
+import queue
 import re
 import time
 import uuid
@@ -772,6 +773,46 @@ def is_aborted(session_id: str) -> bool:
         if mark is None:
             mark = _newest_turn_marks.get(session_id, 0)
         return stops > mark
+
+
+def _until_stopped(chunks, stopped: Callable[[], bool]):
+    """``chunks``, given up as soon as ``stopped()`` is true, also before the first one arrives.
+
+    A model that is loading or reading a long prompt sends nothing, on the processor for a minute or more,
+    so the first chunk is waited for on another thread. When it comes too late that thread closes the
+    stream, which ends the request."""
+    source = iter(chunks)
+    first: queue.Queue = queue.Queue()
+    given_up = threading.Event()
+
+    def _wait():
+        try:
+            got = ("chunk", next(source))
+        except StopIteration:
+            got = ("end", None)
+        except BaseException as e:  # noqa: BLE001 - raised again on the turn's own thread
+            got = ("error", e)
+        first.put(got)
+        if given_up.is_set():
+            getattr(chunks, "close", lambda: None)()
+
+    threading.Thread(target=_wait, daemon=True, name="chat-first-chunk").start()
+    while True:
+        try:
+            kind, value = first.get(timeout=0.2)
+            break
+        except queue.Empty:
+            if stopped():
+                given_up.set()
+                if not first.empty():
+                    getattr(chunks, "close", lambda: None)()
+                return
+    if kind == "error":
+        raise value
+    if kind == "end":
+        return
+    yield value
+    yield from source
 
 
 def turn_replaced(session_id: str, mark: int) -> bool:
@@ -1667,7 +1708,8 @@ def ollama_eof_user_message(error_str: str, model_name: str, *, has_media: bool 
     """User-facing message for EOF failures — avoids VRAM blame when parser/model state says otherwise."""
     kind = classify_ollama_eof_kind(model_name, error_str)
     if kind == "service_down":
-        return "Cannot connect to Ollama. Is the Ollama service running?"
+        from backend.utils.ollama_resource_manager import ollama_down_user_message
+        return ollama_down_user_message()
     if has_media:
         return (
             "Chat model is still reloading after the media generation (normal on tight GPU). "
@@ -3156,15 +3198,48 @@ def _artifact_for_result(res) -> Optional[Dict[str, Any]]:
             raw = file_path.read_bytes()
             # A NUL byte marks a binary file (image, archive); its bytes are
             # not useful inline, so only the url is offered.
-            if b"\x00" not in raw:
+            if b"\x00" not in raw and not raw.startswith(b"%PDF"):
                 artifact["content"] = raw.decode("utf-8", errors="replace")
         except OSError:
             pass
     return artifact
 
 
+def _file_written_text(artifact: Dict[str, Any], output: Dict[str, Any]) -> str:
+    """The reply for a file a direct tool wrote. The file's card opens it; a format the card cannot preview (PDF,
+    Word) has its words here."""
+    text = str(output.get("content") or "").strip()
+    saved = " ".join(filter(None, (f"Saved {artifact['filename']}.", output.get("note"))))
+    if "content" in artifact or not text:
+        return saved
+    shown = text if len(text) <= 4000 else text[:4000].rsplit("\n", 1)[0] + "\n\n..."
+    return f"{saved}\n\n{shown}"
+
+
+def _passage_record(passage: Dict[str, Any]) -> Dict[str, Any]:
+    """One knowledge-base passage as the reply's record keeps it: the text the
+    model was given, where it came from, and its scores. Missing facts are absent."""
+    record = {"source": str(passage["label"]), "text": passage["text"]}
+    for key in ("page", "section"):
+        if passage.get(key):
+            record[key] = str(passage[key])
+    for key in ("score", "similarity"):
+        if isinstance(passage.get(key), (int, float)):
+            record[key] = round(float(passage[key]), 3)
+    return record
+
+
+def passages_shown(provenance: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+    """What the chat shows of a reply's document search: its passages and the
+    search legs that ran, or None when it was given no passages."""
+    prov = provenance or {}
+    if not prov.get("rag_passages"):
+        return None
+    return {"items": prov["rag_passages"], "legs": prov.get("rag_legs") or []}
+
+
 def emit_message_saved(emit_fn, session_id: str, request_id, message_id, role: str = "assistant",
-                       context_used: Optional[List[dict]] = None) -> None:
+                       context_used: Optional[List[dict]] = None, passages: Optional[dict] = None) -> None:
     """Tell the client which database row a reply became.
 
     `chat:complete` is emitted before the assistant row is written, so it
@@ -3182,9 +3257,117 @@ def emit_message_saved(emit_fn, session_id: str, request_id, message_id, role: s
         if context_used:
             # What the reply looked up (search_context, read_context): the chat shows it under the reply.
             payload["context_used"] = context_used
+        if passages:
+            # The document passages the reply was given: the chat opens them from under it.
+            payload["passages"] = passages
         emit_fn("chat:message_saved", payload)
     except Exception as e:  # noqa: BLE001
         logger.debug(f"chat:message_saved emit failed (non-fatal): {e}")
+
+
+def chat_model_blocker(model: Optional[str], emit_fn: Callable) -> Optional[Dict[str, Any]]:
+    """Why the chat model cannot answer this turn, as a ``chat:error``
+    payload, or None when it can. ``model`` is the model the turn runs on.
+
+    A stopped Ollama is started here through the plugin bridge (the
+    "chat"/"answering" stage) and waited for, so the message that was sent
+    is answered without a second press. What is left is refused before the
+    turn loads or saves anything, with a ``code`` the chat surfaces turn
+    into a button: ``ollama_down`` (Start; ``external`` when the person
+    runs Ollama themselves and nothing here may start it) and
+    ``model_missing`` (Install ``model``).
+    """
+    from backend.utils.ollama_resource_manager import (
+        chat_client_has_model,
+        installed_name_for,
+        missing_model_user_message,
+        ollama_down_user_message,
+        ollama_tags_if_up,
+    )
+
+    # Asked at most once, and only when the list is about to refuse a turn.
+    asked: list = []
+
+    def client_says() -> Optional[bool]:
+        if not asked:
+            asked.append(chat_client_has_model(model) if model else None)
+        return asked[0]
+
+    tags = ollama_tags_if_up()
+    if tags is None and client_says() is True:
+        # The list is read at one address and the turn is sent through the
+        # ollama client's own (OLLAMA_HOST); that one answers and has the model.
+        return None
+    if tags is None and client_says() is None:
+        external = False
+        try:
+            from backend.plugins.plugin_manager import ollama_is_external
+            external = ollama_is_external()
+        except Exception:  # noqa: BLE001 - the start below reports what it finds
+            pass
+        if external:
+            # The person's own Ollama: nothing here may start it.
+            logger.warning("Chat turn refused: the person's own Ollama is not running")
+            return {
+                "error": ollama_down_user_message(external=True),
+                "code": "ollama_down",
+                "reason": "",
+                "external": True,
+            }
+        emit_fn("chat:thinking", {"iteration": 0, "status": "Starting Ollama..."})
+        try:
+            from backend.services.plugin_bridge import start_for_job
+            started, why = start_for_job(
+                "chat", "answering", is_up=lambda: ollama_tags_if_up() is not None,
+            )
+        except Exception as exc:  # noqa: BLE001 - reported to the person, never raised into the turn
+            logger.warning("Starting Ollama for a chat turn failed: %s", exc)
+            started, why = False, str(exc)
+        if not started:
+            logger.warning("Chat turn refused: Ollama is not running (%s)", why)
+            if "user-disabled" in why:
+                why = "it is switched off"
+            return {
+                "error": ollama_down_user_message(why, external=False),
+                "code": "ollama_down",
+                "reason": why,
+                "external": False,
+            }
+        logger.info("Ollama started for a chat turn")
+        tags = ollama_tags_if_up() or []
+        asked.clear()
+
+    if model and not installed_name_for(model, tags or []) and client_says() is not True:
+        logger.warning("Chat turn refused: chat model %s is not installed", model)
+        return {
+            "error": missing_model_user_message(f"model '{model}' not found"),
+            "code": "model_missing",
+            "model": model,
+        }
+    return None
+
+
+def refuse_turn(blocked: Dict[str, Any], emit_fn: Callable, session_id: str,
+                request_id: str) -> Dict[str, Any]:
+    """Tell the chat a turn was refused before it started (``chat:error`` with
+    the payload's ``code``) and return the turn's result."""
+    emit_fn("chat:error", {**blocked, "session_id": session_id, "request_id": request_id})
+    return {"success": False, "error": blocked["error"], "code": blocked["code"],
+            "request_id": request_id, "session_id": session_id, "iterations": 0}
+
+
+def picture_reader_blocker(model: Optional[str]) -> Optional[Dict[str, Any]]:
+    """Why a picture sent with this turn cannot be read, as a ``chat:error``
+    payload (``vision_model_missing``, with the ``model`` an Install brings),
+    or None when the chat model or another installed model can read it."""
+    from backend.utils.chat_utils import is_vision_model, vision_model_need
+    if model and is_vision_model(model):
+        return None
+    need = vision_model_need()
+    if not need:
+        return None
+    logger.warning("Chat turn refused: a picture was sent and no installed model can read pictures")
+    return {"error": need["message"], "code": "vision_model_missing", "model": need["model"]}
 
 
 class UnifiedChatEngine:
@@ -3263,9 +3446,13 @@ class UnifiedChatEngine:
                 return self._run_chat(session_id, message, options, emit_fn, request_id, steps)
         except Exception as e:
             logger.error(f"UnifiedChatEngine error: {e}", exc_info=True)
-            from backend.utils.ollama_resource_manager import missing_model_user_message
+            from backend.utils.ollama_resource_manager import missing_model_name, missing_model_user_message
             error_text = missing_model_user_message(str(e)) or str(e)
-            emit_fn("chat:error", {"error": error_text, "session_id": session_id})
+            payload = {"error": error_text, "session_id": session_id}
+            missing = missing_model_name(str(e))
+            if missing:
+                payload.update(code="model_missing", model=missing)
+            emit_fn("chat:error", payload)
             return {"success": False, "error": error_text, "request_id": request_id}
         finally:
             end_turn(session_id)
@@ -3383,11 +3570,61 @@ class UnifiedChatEngine:
             logger.warning("edit_image: could not materialize attached image: %s", e)
             return None
 
+    def _chat_model_blocker(self, emit_fn: Callable) -> Optional[Dict[str, Any]]:
+        """chat_model_blocker for this engine's model."""
+        return chat_model_blocker(getattr(self.llm, "model", None), emit_fn)
+
+    def _answer_at_once(self, message: str, session_id: str, options: Dict[str, Any],
+                        emit_fn: Callable, request_id: str) -> Optional[Dict[str, Any]]:
+        """The answer the app can give itself in a chat that runs on a fixed tool list, None for any other turn.
+
+        That is the interface's own note about an uploaded document, and a message that only asks to remember
+        a fact: the app stores it, and a small model told so has answered that it cannot remember things."""
+        from backend.services import steady_prompt
+        if not steady_prompt.fixed_tools_on():
+            return None
+        reply = ""
+        if options.get("document_notice"):
+            from backend.services.chat_prompt_blocks import upload_reply
+            reply = upload_reply(message)
+        elif options.get("persist", True) and not options.get("skip_memory_capture"):
+            from backend.services.memory_capture import capture_from_message, only_a_remember
+            fact = only_a_remember(message)
+            if fact:
+                try:
+                    kept = capture_from_message(message, session_id=session_id,
+                                                project_id=getattr(self, "_project_id", None))
+                except Exception as e:  # noqa: BLE001 - the usual turn stores it, or says it could not
+                    logger.warning("fact not stored ahead of the turn: %s", e)
+                    kept = None
+                reply = f"I'll remember: {fact}" if kept else ""
+        if not reply:
+            return None
+        emit_fn("chat:token", {"content": reply, "session_id": session_id})
+        return self._send_ready(reply, session_id, emit_fn, request_id)
+
+    def _send_ready(self, reply: str, session_id: str, emit_fn: Callable, request_id: str,
+                    extra: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+        """End the turn with a reply the chat model did not write; an empty one (a stopped turn) is not saved."""
+        extra = dict(extra or {})
+        emit_fn("chat:complete", {
+            "response": reply, "iterations": 0, "steps": [],
+            "session_id": session_id, "request_id": request_id,
+            **{k: v for k, v in extra.items() if k in ("plan", "findings", "plan_kind")},
+        })
+        if reply:
+            self._save_message(session_id, "assistant", reply, extra_data=extra or None)
+        return {"success": True, "response": reply, "request_id": request_id, "session_id": session_id}
+
     def _run_chat(self, session_id: str, message: str, options: Dict[str, Any],
                   emit_fn: Callable, request_id: str, steps: List) -> Dict[str, Any]:
         """Internal chat execution with app context assumed."""
         from backend.utils.agent_output_parser import parse_tool_calls_xml, format_tool_result_for_llm, failure_text
         _t = getattr(self, "_turn_t0", None) or time.perf_counter()
+
+        at_once = self._answer_at_once(message, session_id, options, emit_fn, request_id)
+        if at_once is not None:
+            return at_once
 
         # A shortcut takes the turn without the chat model when the turn's
         # decision names one (a slash command, "pause", "draw a cat").
@@ -3418,6 +3655,16 @@ class UnifiedChatEngine:
             self._think = bool(options.get("think", False))
         self._use_render_time_model(emit_fn)
 
+        # Before anything is loaded or saved for the turn: Ollama answers and
+        # has the chat model, or the turn ends here with what the person can
+        # press to fix it.
+        blocked = self._chat_model_blocker(emit_fn)
+        if not blocked and self._image_data:
+            # A picture the chat model is asked about needs a model that sees.
+            blocked = picture_reader_blocker(getattr(self.llm, "model", None))
+        if blocked:
+            return refuse_turn(blocked, emit_fn, session_id, request_id)
+
         _t = self._stage_done("intercepts", _t)
         # 1. Load conversation history
         if isinstance(options.get("history"), list):
@@ -3442,6 +3689,17 @@ class UnifiedChatEngine:
         if rag_context:
             run_taint.note_source(session_id, "your indexed documents")
 
+        # Plan mode may have its plan before the chat model writes anything.
+        plan_first = options.get("plan_first_fn")
+        if callable(plan_first):
+            try:
+                ready = plan_first(rag_context)
+            except Exception:  # noqa: BLE001 - the usual turn still answers
+                logger.exception("[UNIFIED_ENGINE] plan_first_fn failed; running the usual turn")
+                ready = None
+            if ready is not None:
+                return self._send_ready(ready, session_id, emit_fn, request_id, options.get("complete_extra"))
+
         # 3. Route-aware tool selection (skipped for social / skip_tools path)
         # A "yes" to the assistant's own offer is selected for by what was
         # offered: "yes" alone matches no tool, and the selectors read it as
@@ -3464,9 +3722,35 @@ class UnifiedChatEngine:
         from backend.services import steady_prompt
         turn_notes: Optional[List[str]] = [] if steady_prompt.enabled() and not _skip_tools else None
 
+        # A profile's fixed tool list keeps the prompt the same in every chat;
+        # tools another mode names for this message still win over it.
+        fixed_tools = []
+        if turn_notes is not None and options.get("tool_names") is None \
+                and not options.get("research_mode") and not options.get("agent_screen_active"):
+            fixed_tools = steady_prompt.fixed_tools(self.registry.list_tools())
+
         if _skip_tools:
             selected_tools = []
             tool_list = ""
+        elif fixed_tools:
+            rules_persona = self._load_rules(model_name)
+            named = [t for t in (options.get("step_tools") or ()) if t in self.registry.list_tools()]
+            try:
+                named += select_mcp_tools_for_message(selection_text, self.registry)
+            except Exception as exc:
+                logger.debug(f"MCP tool selection skipped: {exc}")
+            more_tools = [t for t in dict.fromkeys(named) if t not in fixed_tools and t not in withheld_tools]
+            selected_tools = fixed_tools + more_tools
+            tool_list = build_concise_tool_list(self.registry, fixed_tools)
+            more = (build_concise_tool_list(self.registry, more_tools)
+                    + build_mcp_inventory_for_prompt(more_tools)).strip()
+            if more:
+                turn_notes.append(f"{steady_prompt.MORE_TOOLS_HEADER}\n{more}")
+            if "save_memory" in fixed_tools and options.get("persist", True) \
+                    and not options.get("skip_memory_capture"):
+                from backend.services.memory_capture import will_capture
+                if will_capture(message):
+                    turn_notes.append(steady_prompt.ALREADY_SAVED_NOTE)
         else:
             rules_persona = self._load_rules(model_name)
 
@@ -3718,6 +4002,9 @@ class UnifiedChatEngine:
         # Held back for a code question's first prompt; attached after a code
         # search has run (see _KB_SECONDARY_LABEL).
         held_rag_context = rag_context if hold_rag_for_code else ""
+        # The reply lists only passages the model was given, so held ones leave
+        # its record until they are attached.
+        held_passages = (getattr(self, "_prov", None) or {}).pop("rag_passages", None) if hold_rag_for_code else None
 
         # History messages
         for msg in history:
@@ -3791,8 +4078,10 @@ class UnifiedChatEngine:
                 "Do it now: call the tool for it in this reply."
             )
         if rag_context and not hold_rag_for_code:
-            from backend.services.chat_prompt_blocks import CHAT_KB_CONTEXT_HEADER
-            context_parts.append(f"{CHAT_KB_CONTEXT_HEADER}\n{rag_context}")
+            from backend.services.chat_prompt_blocks import CHAT_KB_CONTEXT_HEADER, KB_EXCERPTS_LABEL
+            # With a fixed tool list the header is part of the system prompt.
+            header = KB_EXCERPTS_LABEL if fixed_tools else CHAT_KB_CONTEXT_HEADER
+            context_parts.append(f"{header}\n{rag_context}")
         _rag_failed = self._rag_failure_note()
         if _rag_failed:
             context_parts.append(_rag_failed)
@@ -3992,7 +4281,7 @@ class UnifiedChatEngine:
             if _render_time:
                 _status = _render_time.status
             else:
-                _status = "Calling LLM..."
+                _status = "Thinking..."
                 if iteration == 1:
                     _chat_model = getattr(self.llm, "model", None)
                     if _chat_model_resident(_chat_model) is False:
@@ -4016,9 +4305,12 @@ class UnifiedChatEngine:
                 token_usage["input_tokens"] += in_tok
                 token_usage["output_tokens"] += out_tok
                 log_llm_response("unified_chat", llm_response, session_id=session_id, iteration=iteration)
+                if is_aborted(session_id) and not (llm_response or "").strip():
+                    continue  # stopped before a word was written; the top of the loop ends the turn
             except Exception as e:
                 error_str = str(e)
                 logger.error(f"LLM call failed at iteration {iteration}: {error_str}")
+                error_extra: Dict[str, Any] = {}
 
                 if "model runner" in error_str.lower() or "unexpectedly stopped" in error_str.lower():
                     friendly_error = (
@@ -4038,17 +4330,29 @@ class UnifiedChatEngine:
                         getattr(self.llm, "model", ""),
                         has_media=has_media,
                     )
+                    if classify_ollama_eof_kind(getattr(self.llm, "model", ""), error_str) == "service_down":
+                        error_extra = {"code": "ollama_down", "reason": ""}
                 elif _unreadable_call(error_str):
                     friendly_error = _UNREADABLE_CALL_MESSAGE
                 elif "connection" in error_str.lower() or "refused" in error_str.lower():
-                    friendly_error = "Cannot connect to Ollama. Is the Ollama service running?"
+                    # Ollama went away after the turn's own check and start.
+                    from backend.utils.ollama_resource_manager import ollama_down_user_message
+                    friendly_error = ollama_down_user_message()
+                    error_extra = {"code": "ollama_down", "reason": ""}
                 else:
-                    from backend.utils.ollama_resource_manager import missing_model_user_message
+                    from backend.utils.ollama_resource_manager import (
+                        missing_model_name,
+                        missing_model_user_message,
+                    )
                     friendly_error = (
                         missing_model_user_message(error_str) or f"LLM error: {error_str}"
                     )
+                    missing = missing_model_name(error_str)
+                    if missing:
+                        error_extra = {"code": "model_missing", "model": missing}
 
-                emit_fn("chat:error", {"error": friendly_error, "session_id": session_id})
+                emit_fn("chat:error", {"error": friendly_error, "session_id": session_id,
+                                       "request_id": request_id, **error_extra})
                 return {
                     "success": False, "error": friendly_error,
                     "request_id": request_id, "iterations": iteration
@@ -4814,6 +5118,8 @@ class UnifiedChatEngine:
             if held_rag_context and _held_rag_ready(step_info):
                 kb_block = f"{_KB_SECONDARY_LABEL}\n{held_rag_context}\n\n"
                 held_rag_context = ""
+                if held_passages:
+                    self._prov_note("rag_passages", held_passages)
 
             searched_web = any(
                 (tc.get("tool_name") if isinstance(tc, dict) else getattr(tc, "tool_name", None)) == "web_search"
@@ -5155,7 +5461,16 @@ class UnifiedChatEngine:
     def _shortcut(self, route, args: Dict[str, Any], message: str, session_id: str,
                   options: Dict[str, Any], emit_fn: Callable, request_id: str) -> Optional[Dict[str, Any]]:
         """Run the shortcut for ``route``."""
+        from backend.profiles import active_profile, chat_install
         from backend.services.turn_router import Route
+
+        if chat_install() and route in (
+                Route.IMAGE_RETRY, Route.EDIT_RETRY, Route.NAMED_IMAGE, Route.EDIT_IMAGE,
+                Route.MUSIC_VIDEO, Route.FILM_CREW, Route.VIDEO, Route.NEW_IMAGE):
+            return self._pipeline_usage_notice(
+                session_id, emit_fn, request_id, message,
+                f"Making or changing pictures and video isn't part of {active_profile().label}. "
+                "I can write it out in words instead, or help with your documents, notes and plans.")
 
         if route in (Route.WORKSTATION, Route.DIRECT_TOOL):
             if args.get("command") == "schedule":
@@ -5655,6 +5970,8 @@ class UnifiedChatEngine:
         elif result.success and tool_name == "web_search":
             response = self._web_search_answer(
                 params.get("query") or user_message, result.output, emit_fn, session_id)
+        elif _direct_artifact and isinstance(result.output, dict):
+            response = _file_written_text(_direct_artifact, result.output)
         elif result.success:
             response = str(result.output)
         elif (result.metadata or {}).get("stopped"):
@@ -5662,26 +5979,7 @@ class UnifiedChatEngine:
         else:
             response = f"Sorry, that didn't work: {result.error}"
 
-        complete_payload = {
-            "response": response, "iterations": 1, "steps": [],
-            "session_id": session_id, "request_id": request_id,
-        }
-        if generated_images:
-            complete_payload["generated_images"] = generated_images
-        if pending_media:
-            complete_payload["pending_media"] = pending_media
-        if tool_name == "generate_image" and not result.success and session_id in _SESSION_PENDING_IMAGE_PROMPT:
-            complete_payload["gpu_busy"] = True
-            complete_payload["pending_image_prompt"] = _SESSION_PENDING_IMAGE_PROMPT[session_id]
-        if tool_name == "edit_image" and not result.success and session_id in _SESSION_PENDING_IMAGE_EDIT:
-            complete_payload["gpu_busy"] = True
-            complete_payload["pending_image_edit"] = _SESSION_PENDING_IMAGE_EDIT[session_id]
-
-        emit_fn("chat:complete", complete_payload)
         _dur_ms = int((time.time() - _t0) * 1000)
-        extra_data = {"generatedImages": generated_images} if generated_images else None
-        if pending_media:
-            extra_data = {**(extra_data or {}), "pendingMedia": pending_media}
         # Persist the tool-call step (params + result) so the ToolCallCard "thinking
         # step" survives a hard refresh. The /history endpoint maps extra_data["steps"]
         # → toolCalls + isUnifiedChat=True, exactly like the main ReACT loop. Without
@@ -5703,6 +6001,26 @@ class UnifiedChatEngine:
         _direct_call.update(_safety_summary(result))
         _direct_call.update(_card_summary(result))
         _direct_step = {"iteration": 1, "thoughts": "", "tool_calls": [_direct_call]}
+
+        complete_payload = {
+            "response": response, "iterations": 1, "steps": [_direct_step],
+            "session_id": session_id, "request_id": request_id,
+        }
+        if generated_images:
+            complete_payload["generated_images"] = generated_images
+        if pending_media:
+            complete_payload["pending_media"] = pending_media
+        if tool_name == "generate_image" and not result.success and session_id in _SESSION_PENDING_IMAGE_PROMPT:
+            complete_payload["gpu_busy"] = True
+            complete_payload["pending_image_prompt"] = _SESSION_PENDING_IMAGE_PROMPT[session_id]
+        if tool_name == "edit_image" and not result.success and session_id in _SESSION_PENDING_IMAGE_EDIT:
+            complete_payload["gpu_busy"] = True
+            complete_payload["pending_image_edit"] = _SESSION_PENDING_IMAGE_EDIT[session_id]
+
+        emit_fn("chat:complete", complete_payload)
+        extra_data = {"generatedImages": generated_images} if generated_images else None
+        if pending_media:
+            extra_data = {**(extra_data or {}), "pendingMedia": pending_media}
         if extra_data is None:
             extra_data = {}
         extra_data["steps"] = [_direct_step]
@@ -6674,7 +6992,7 @@ class UnifiedChatEngine:
                 # Held visible text goes out on time even while the model
                 # writes something that is not shown (tool markup).
                 _tick = getattr(emit_fn, "tick", None)
-                for chunk in chunks:
+                for chunk in _until_stopped(chunks, lambda: is_aborted(session_id)):
                     if _tick is not None:
                         _tick()
                     if not getattr(self, "_turn_first_chunk", True):
@@ -6858,7 +7176,12 @@ class UnifiedChatEngine:
             if _unreadable_call(error_str) and not is_aborted(session_id):
                 asked = sum(m.get("content") == _UNREADABLE_CALL_NUDGE for m in messages)
                 if asked < _UNREADABLE_CALL_RETRIES:
-                    logger.warning(f"{model_name} wrote a tool call Ollama could not parse; asking for it again: {error_str}")
+                    _last = messages[-1] if messages else {}
+                    logger.warning(
+                        f"{model_name} wrote a tool call Ollama could not parse; asking for it again: {error_str} "
+                        f"[step {iteration}, {len(messages)} messages, after a {_last.get('role')} message "
+                        f"starting {str(_last.get('content') or '')[:60]!r}, reply so far {''.join(map(str, accumulated))[:160]!r}]"
+                    )
                     if accumulated and emit_tokens:
                         emit_fn("chat:token", {"content": "", "reset": True, "session_id": session_id})
                     return self._call_llm_streaming(
@@ -7288,8 +7611,11 @@ class UnifiedChatEngine:
     def _find_passages(self, query: str) -> Dict[str, Any]:
         """The knowledge-base search for ``query``, with no effect on the turn,
         so it can run on another thread: {"passages": [{"label", "source",
-        "text", "score"}], "notes": {provenance key: value}, "error": reason
-        the search could not run or None, "failed": True when it raised}."""
+        "text", "score", "page", "section", "similarity"}], "notes": {provenance
+        key: value}, "error": reason the search could not run or None,
+        "failed": True when it raised}. ``score`` is the reranker's, None when
+        it did not run; ``similarity`` is the vector leg's, None for a passage
+        only the keyword leg found."""
         found: Dict[str, Any] = {"passages": [], "notes": {}, "error": None, "failed": False}
         try:
             from backend.services.indexing_service import search_with_llamaindex
@@ -7313,11 +7639,21 @@ class UnifiedChatEngine:
                 found["notes"]["rag_dropped_unrelated"] = dropped
             from backend.services.chat_prompt_blocks import CHAT_KB_EXCERPT_CHARS
             for r in results:
-                source = r.get("metadata", {}).get("source_filename", "Unknown")
+                meta = r.get("metadata") or {}
+                source = meta.get("source_filename", "Unknown")
                 found["passages"].append({
                     "label": source, "source": str(source), "score": r.get("rerank_score"),
                     "text": cut_on_whitespace(r.get("text", ""), CHAT_KB_EXCERPT_CHARS),
+                    "page": meta.get("page_label"), "section": meta.get("heading_path"),
+                    "similarity": r.get("vector_score"),
                 })
+            if found["passages"] and trace.get("legs"):
+                found["notes"]["rag_legs"] = list(trace["legs"])
+            from backend.services import steady_prompt
+            room = steady_prompt.excerpt_chars(getattr(getattr(self, "llm", None), "model", None))
+            if room:
+                from backend.utils.reranker import fit_passages
+                found["passages"] = fit_passages(found["passages"], query, room)
             try:
                 from backend.services.knowledge_sources import retrieve_from_sources
                 for hit in retrieve_from_sources(query):
@@ -7346,6 +7682,9 @@ class UnifiedChatEngine:
         scores = [round(p["score"], 3) for p in found.get("passages") or [] if isinstance(p.get("score"), (int, float))]
         if scores:
             self._prov_note("rag_scores", scores[:10])
+        read = [_passage_record(p) for p in found.get("passages") or [] if p.get("text")]
+        if read:
+            self._prov_note("rag_passages", read[:10])
         return "\n\n".join(chunks)
 
     def _rag_for_turn(self, message: str, history: List[Dict[str, str]], options: Dict[str, Any],
@@ -8140,9 +8479,10 @@ You are a private, local AI assistant running on the user's own hardware. There 
             except Exception:
                 pass
         if new_id is not None and role == "assistant":
+            prov = (extra_data or {}).get("provenance") or {}
             emit_message_saved(getattr(self, "_emit_fn", None), session_id,
                                getattr(self, "_request_id", None), new_id, role,
-                               context_used=((extra_data or {}).get("provenance") or {}).get("context_used"))
+                               context_used=prov.get("context_used"), passages=passages_shown(prov))
         return new_id
 
     def _maybe_summarize_session(self, session_id: str, keep_recent: int = 24, chunk_size: int = 24):
@@ -8201,7 +8541,10 @@ You are a private, local AI assistant running on the user's own hardware. There 
                     sampling_profiles.DEFAULT_PROFILE, num_ctx=engine._chat_context_window(),
                     extra={"num_keep": -1}),
             )
-            steady_prompt.read_ahead(request)
+            if steady_prompt.fixed_tools_on():
+                steady_prompt.read_conversation(request)
+            else:
+                steady_prompt.read_ahead(request)
 
         return _run
 

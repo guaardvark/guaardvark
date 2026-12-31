@@ -43,6 +43,7 @@ def install(tmp_path, monkeypatch):
     _write(outside / "loose.py", "LOOSE = 1\n")
     (root / "extensions" / "linked_ext").symlink_to(outside / "private_ext", target_is_directory=True)
     _write(root / "plugins" / "demo" / "plugin.json", "{}\n")
+    _write(root / "plugins" / "demo" / "local" / "own_cog.py")
     (root / "plugins" / "demo" / "loose.py").symlink_to(outside / "loose.py")
     (root / "plugins" / "linked_plugin").symlink_to(outside / "private_ext", target_is_directory=True)
     monkeypatch.setenv("GUAARDVARK_ROOT", str(root))
@@ -114,6 +115,10 @@ def test_default_sync_set_carries_no_private_path(install, monkeypatch):
     ("extensions/_template", None),
     ("extensions", None),
     ("backend/app.py", None),
+    ("plugins/demo/plugin.json", None),
+    ("plugins/demo/core/local/x.py", None),
+    ("plugins/demo/local", "a plugin's local folder"),
+    ("plugins/demo/local/own_cog.py", "a plugin's local folder"),
     ("extensions/client_one/extension.json", "a private extension folder"),
     ("extensions/_templatex/a.py", "a private extension folder"),
     ("extensions/linked_ext/secret.py", "its real location is outside the install"),

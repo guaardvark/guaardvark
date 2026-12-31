@@ -42,6 +42,22 @@ export const VoiceProvider = ({ children }) => {
   const [defaultVoice, setDefaultVoice] = useState(null);
   // One plain sentence when the last reply could not be spoken; null otherwise.
   const [speakError, setSpeakError] = useState(null);
+  // Set when a reply was spoken with another voice than the one picked:
+  // the backend's note ({picked, used, reason, install?}); null otherwise.
+  const [voiceSubstitution, setVoiceSubstitution] = useState(null);
+  const dismissedSubstitutions = useRef(new Set());
+  const noteSubstitution = useCallback((note) => {
+    if (!note?.reason || !isMountedRef.current) return;
+    const key = `${note.picked}>${note.used}>${note.reason}`;
+    if (dismissedSubstitutions.current.has(key)) return;
+    setVoiceSubstitution((prev) => (prev && prev.key === key ? prev : { ...note, key }));
+  }, []);
+  const clearVoiceSubstitution = useCallback((remember = true) => {
+    setVoiceSubstitution((prev) => {
+      if (prev && remember) dismissedSubstitutions.current.add(prev.key);
+      return null;
+    });
+  }, []);
   const [selectedVoice, setSelectedVoice] = useState(() => {
     try {
       const voiceSettings = localStorage.getItem('guaardvark_voiceSettings');
@@ -170,13 +186,23 @@ export const VoiceProvider = ({ children }) => {
       const response = result.response;
       const type = response.headers?.get?.("content-type") || "";
       if (response.ok && type.startsWith("audio/")) {
+        const header = response.headers?.get?.("x-voice-substituted");
+        if (header) {
+          try {
+            noteSubstitution(JSON.parse(header));
+          } catch {
+            // An unreadable note leaves the reply spoken as it is.
+          }
+        }
         return URL.createObjectURL(await response.blob());
       }
       const parsed = await handleResponse(response);
+      noteSubstitution(parsed.substituted);
       return parsed.audio_url ? `${BACKEND_URL}${parsed.audio_url}` : null;
     }
+    noteSubstitution(result.substituted);
     return result.audio_url ? `${BACKEND_URL}${result.audio_url}` : null;
-  }, [selectedVoice]);
+  }, [selectedVoice, noteSubstitution]);
 
   /**
    * Speak a reply. The text is spoken whole, in short chunks: the next chunk is
@@ -569,6 +595,9 @@ export const VoiceProvider = ({ children }) => {
     ttsEnabled,
     micEnabled,
     speakError,
+    voiceSubstitution,
+    noteVoiceSubstitution: noteSubstitution,
+    clearVoiceSubstitution,
 
     micPermissionState,
     micPermissionError,

@@ -80,18 +80,15 @@
     "noGpuTools": "KEINE GPU-WERKZEUGE"
   },
   "taskQueue": {
-    "fetchFailed": "Fehler beim Abrufen der Warteschlangendaten",
-    "summary": "Aufgabenwarteschlange: {{running}} laufen, {{pending}} ausstehend",
+    "title": "Aufträge",
+    "summary": "Aufträge: {{running}} laufen, {{waiting}} warten",
     "runningCount": "{{count}} laufen",
-    "title": "Aufgabenwarteschlange",
-    "runningChip": "{{count}} Laufen",
-    "pendingChip": "{{count}} Ausstehend",
-    "todayChip": "{{count}} Heute",
-    "failedChip": "{{count}} Fehlgeschlagen",
-    "activeTasks": "Aktive Aufgaben",
-    "nextScheduled": "Nächste geplant: {{handler}} um {{time}}",
-    "byHandler": "Nach Handler",
-    "empty": "Keine aktiven Aufgaben in der Warteschlange"
+    "waiting": "Wartet",
+    "stopping": "Wird angehalten",
+    "cannotCancel": "Kann hier nicht abgebrochen werden",
+    "cancelNamed": "{{name}} abbrechen",
+    "fetchFailed": "Die Auftragsliste konnte nicht gelesen werden.",
+    "empty": "Nichts läuft oder wartet"
   },
   "windowControls": {
     "closeHint": "Um die Anwendung zu schließen, drücke Alt+F4 oder nutze die Fenstersteuerung deines Systems.",

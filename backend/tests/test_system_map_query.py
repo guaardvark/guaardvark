@@ -42,6 +42,11 @@ def mapped(tmp_path, monkeypatch):
     _write(root, "backend/tests/test_chat_turn.py",
            "from backend.services.chat_turn import run_chat_turn\n"
            "def test_it():\n    assert run_chat_turn(1) == 1\n")
+    _write(root, "plugins/comfyui/our_nodes/pin_frames.py", "def pin():\n    return 1\n")
+    _write(root, "backend/tests/test_frame_pins.py",
+           "from pathlib import Path\n"
+           'NODE = Path(__file__).resolve().parents[2] / "plugins/comfyui/our_nodes/pin_frames.py"\n'
+           "def test_it():\n    assert NODE.name\n")
     _write(root, "frontend/src/api/apiClient.js", 'export const BASE_URL = "/api";\n')
     _write(root, "frontend/src/api/chatService.js",
            'import { BASE_URL } from "./apiClient";\n'
@@ -123,6 +128,13 @@ def test_impact_lists_dependents_and_tests_to_run(mapped):
     text = _ask(mapped, "impact", "backend/services/chat_turn.py")
     assert "backend/services/engine.py" in text
     assert "backend/tests/test_chat_turn.py" in text
+
+
+def test_impact_lists_a_test_that_loads_the_file_by_its_path(mapped):
+    text = _ask(mapped, "impact", "plugins/comfyui/our_nodes/pin_frames.py")
+    assert "backend/tests/test_frame_pins.py" in text
+    assert "no test imports it" not in text
+    assert "backend/tests/test_frame_pins.py" not in _ask(mapped, "impact", "backend/services/chat_turn.py")
 
 
 def test_where_finds_the_ui_line_by_its_label(mapped):

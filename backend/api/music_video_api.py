@@ -25,6 +25,7 @@ from backend.services.music_video_service import (
     restored_clips,
     snapshot_of,
     stills_keyframe_model,
+    stored_keyframe_model,
 )
 from backend.services import music_video_photos as mv_photos
 from backend.services.music_video_performance import SINGER_PRONOUNS
@@ -293,8 +294,9 @@ def _seconds_per_clip(s: dict) -> tuple[float, str]:
 
 
 def _assembly_blocked(then: str) -> tuple | None:
-    """A 409 when the plugin that assembles the final cut could not be started
-    for it, else None.
+    """A 409 when the final cut could not be assembled here, else None: the
+    plugin that assembles it could not be started for it, or melt, which the
+    plugin renders with, is not installed.
 
     Assembly runs last, after every clip has rendered; a plugin the person
     turned off is never started for a job, so without this the render runs
@@ -309,7 +311,20 @@ def _assembly_blocked(then: str) -> tuple | None:
                 "error": f"{reason}, and it assembles the finished music video. {remedy}, then {then}.",
                 "plugin_id": pid,
             }), 409
+    from backend.services import music_video_service
+    no_melt = music_video_service.melt_problem()
+    if no_melt:
+        return jsonify({"error": f"{no_melt}, then {then}.", "missing": "melt"}), 409
     return None
+
+
+def _keyframes_blocked(settings: dict, status: int = 409) -> tuple | None:
+    """A refusal when the video's keyframe model is not installed here, else
+    None. The body carries ``install`` (the model downloader and the body it
+    takes) so the page can install the model and send the request again."""
+    from backend.services import music_video_service
+    problem = music_video_service.keyframe_install_problem(settings)
+    return (jsonify(problem), status) if problem else None
 
 
 def _resolve_song(song_document_id) -> str | None:
@@ -447,7 +462,7 @@ def _mv_dict(mv: MusicVideo) -> dict:
         dm = "gemma4:e4b"
     out["director_model"] = dm
     out["use_lora_consistency"] = s.get("use_lora_consistency", False)
-    out["keyframe_model"] = s.get("keyframe_model", "flux-schnell")
+    out["keyframe_model"] = stored_keyframe_model(s)
     out["i2v_model"] = _shown_i2v_model(s)
     for key in ("video_adapters", "video_text_encoder", "image_loras", "lyrics", "lip_sync_check"):
         if s.get(key):
@@ -541,6 +556,16 @@ def keyframe_models():
                     # Why "Check lip sync" cannot be switched on here, or null.
                     "lip_sync_check_unavailable": lip_sync_block})
 
+@bp.post("/install-melt")
+def install_melt():
+    """Install melt, which assembles the finished video, at a person's press.
+    The install itself is the Video Editor's (video_editor_api.install_editor_tool),
+    which serves the same press on its own page at /api/video-editor/install-melt."""
+    from backend.api.video_editor_api import install_editor_tool
+    from backend.services import music_video_service
+    return install_editor_tool("melt", installed=lambda: music_video_service.melt_problem() is None)
+
+
 @bp.post("")
 def create():
     body = request.get_json(silent=True) or {}
@@ -582,6 +607,11 @@ def create():
             settings.setdefault("performance_long_takes", True)
     if settings.get("singer_pronoun") not in (None, *SINGER_PRONOUNS):
         return jsonify({"error": f"singer_pronoun must be one of {', '.join(SINGER_PRONOUNS)}"}), 400
+    if not settings.get("keyframe_model"):
+        settings["keyframe_model"] = default_keyframe_model()
+    blocked = _keyframes_blocked(settings, 400) or _assembly_blocked("create the video again")
+    if blocked:
+        return blocked
 
     from backend.services.video_model_registry import resolve_active_video_model
     explicit_i2v = (settings.get("i2v_model") or "").strip() or None
@@ -618,6 +648,7 @@ def create():
     mv = svc.create(
         name=name, song_document_id=song_document_id, song_path=song_path,
         style_prompt=style_prompt, project_id=project_id, settings=settings,
+        check_keyframe_model=False,  # refused above, with what the page needs to install it
     )
 
     # Kick the pipeline: draft → analyzing, then dispatch the analyzer. A dispatch
@@ -713,6 +744,13 @@ def approve(mv_id):
             "error": "Song analysis is not complete yet — use Continue & Analyze first."
         }), 409
     blocked = _assembly_blocked("approve again")
+    if blocked:
+        return blocked
+    needs_keyframe = any(
+        c.get("status") != "cancelled"
+        and not (c.get("storyboard_path") and os.path.exists(c["storyboard_path"]))
+        for c in (mv.clips or []))
+    blocked = _keyframes_blocked(mv.settings_json) if needs_keyframe else None
     if blocked:
         return blocked
 
@@ -1214,6 +1252,9 @@ def generate_storyboards(mv_id):
     )
 
     settings = dict(mv.settings_json or {})
+    blocked = _keyframes_blocked(settings)
+    if blocked:
+        return blocked
     if settings.get("storyboard_generating"):
         # A worker that died mid-storyboard never clears the flag; treat a
         # flag older than the TTL as stale rather than locking the video forever.
@@ -1256,6 +1297,9 @@ def regen_mv_storyboard(mv_id, idx):
     mv = db.session.get(MusicVideo, mv_id)
     if mv is None or mv.current_stage != "awaiting_approval":
         return jsonify({"error": "only allowed during plan/storyboard review"}), 409
+    blocked = _keyframes_blocked(mv.settings_json)
+    if blocked:
+        return blocked
 
     from backend.services.plugin_bridge import ensure_plugins_for_stage
     ensure_plugins_for_stage("music-video", "storyboard")
@@ -1411,7 +1455,7 @@ def _settings_for_mv(mv):
     s.setdefault("still_width", 1024)
     s.setdefault("still_height", 576)
     s.setdefault("keyframe_steps", 20)
-    s.setdefault("keyframe_model", "flux-schnell")
+    s["keyframe_model"] = stored_keyframe_model(s)
     # Flux asset overrides (for storyboard/keyframe flux workflows). None = use
     # GUAARDVARK_FLUX_* env defaults (which match the documented infographic assets).
     for k in ("flux_unet", "flux_t5", "flux_clip", "flux_vae"):
@@ -1672,9 +1716,10 @@ def duplicate_music_video(mv_id):
 
     name = (body.get("name") or "").strip() or f"{src.name} (copy)"
     svc = MusicVideoService(db.session)
+    # A copy renders nothing; its keyframe model is checked when it is approved.
     new = svc.create(
         name=name[:255], song_document_id=src.song_document_id, song_path=src.song_path,
-        style_prompt=src.style_prompt, project_id=pid, settings=settings,
+        style_prompt=src.style_prompt, project_id=pid, settings=settings, check_keyframe_model=False,
     )
     has_plan = bool(src.cut_plan)
     dispatch = {}

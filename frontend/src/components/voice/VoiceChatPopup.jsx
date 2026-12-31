@@ -20,17 +20,27 @@ import {
 } from '@mui/icons-material';
 import { keyframes } from '@mui/material/styles';
 import { useUiTranslation } from '../../i18n';
+import voiceService from '../../api/voiceService';
+
+const BARS = 40;
+// The bands a voice uses, about 0 to 7.5 kHz of the 24 kHz the analyser covers.
+const VOICE_BANDS = 80;
+
+/** The loudness of the reply being played, as one level per bar. */
+const spokenLevels = () => {
+  const bands = voiceService.getTTSAudioLevels().slice(0, VOICE_BANDS);
+  const perBar = VOICE_BANDS / BARS;
+  return Array.from({ length: BARS }, (_, bar) => {
+    const part = bands.slice(bar * perBar, (bar + 1) * perBar);
+    return part.length ? Math.max(...part) : 0;
+  });
+};
 
 // Animations
 const pulseAnimation = keyframes`
   0% { transform: scale(1); opacity: 1; }
   50% { transform: scale(1.05); opacity: 0.9; }
   100% { transform: scale(1); opacity: 1; }
-`;
-
-const waveformAnimation = keyframes`
-  0%, 100% { height: 20%; }
-  50% { height: 100%; }
 `;
 
 const glowAnimation = keyframes`
@@ -71,8 +81,9 @@ const VoiceChatPopup = ({
   const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
   const modalRef = useRef(null);
 
-  // Unified waveform state - shows either input or output
-  const [displayMode, setDisplayMode] = useState('input'); // 'input' or 'output'
+  // The spoken reply, read from the audio element that plays it
+  const [aiSpeaking, setAiSpeaking] = useState(false);
+  const [outputLevels, setOutputLevels] = useState([]);
 
   // Handle drag start
   const handleMouseDown = (e) => {
@@ -111,20 +122,26 @@ const VoiceChatPopup = ({
     };
   }, [isDragging, dragOffset]);
 
-  // Auto-switch display mode based on activity
+  // Follow the reply's sound while the window is open
   useEffect(() => {
-    if (speechDetected) {
-      setDisplayMode('input');
-    } else if (processingQueue > 0) {
-      setDisplayMode('output');
-    }
-  }, [speechDetected, processingQueue]);
+    if (!open) return undefined;
+    let frame;
+    const follow = () => {
+      const playing = voiceService.getIsTTSPlaying();
+      setAiSpeaking(playing);
+      if (playing) setOutputLevels(spokenLevels());
+      frame = requestAnimationFrame(follow);
+    };
+    follow();
+    return () => cancelAnimationFrame(frame);
+  }, [open]);
 
   // Determine current waveform state
   const getCurrentWaveformState = () => {
-    if (displayMode === 'input') {
+    // The user's own speech wins over a reply still playing.
+    if (speechDetected || !aiSpeaking) {
       return {
-        levels: audioLevels.length > 0 ? audioLevels : new Array(40).fill(0),
+        levels: audioLevels.length > 0 ? audioLevels : new Array(BARS).fill(0),
         active: isListening && speechDetected,
         color: theme.palette.error.main,
         label: t('voice.popup.yourVoice'),
@@ -132,11 +149,9 @@ const VoiceChatPopup = ({
         initializing: isListening && !waveformActive
       };
     } else {
-      // Output mode - simulated for now
-      const simulatedLevels = Array.from({ length: 40 }, () => Math.random() * 0.7);
       return {
-        levels: processingQueue > 0 ? simulatedLevels : new Array(40).fill(0),
-        active: processingQueue > 0,
+        levels: outputLevels,
+        active: true,
         color: theme.palette.success.main,
         label: t('voice.popup.aiSpeaking'),
         icon: VolumeUpIcon,
@@ -311,10 +326,6 @@ const VoiceChatPopup = ({
                   borderRadius: 1,
                   transition: 'height 0.1s ease-out',
                   opacity: waveformState.active ? 0.7 + (level * 0.3) : 0.3,
-                  animation: waveformState.active && level > 0.2
-                    ? `${waveformAnimation} ${0.5 + Math.random() * 0.5}s ease-in-out infinite`
-                    : 'none',
-                  animationDelay: `${index * 0.02}s`,
                 }}
               />
             ))}

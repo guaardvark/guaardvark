@@ -141,6 +141,55 @@ class TestDesktopAutomationService(unittest.TestCase):
         self.assertFalse(service._check_app_allowed("rm"))
 
 
+class TestAppFocusWindowTools(unittest.TestCase):
+    """app_focus uses whichever of wmctrl and xdotool is installed."""
+
+    def _focus(self, installed, returncodes=None, **kwargs):
+        from backend.services import desktop_automation_service as das
+
+        ran = []
+
+        def run(cmd, **_):
+            ran.append(cmd)
+            return MagicMock(returncode=(returncodes or {}).get(cmd[0], 0))
+
+        service = das.DesktopAutomationService.get_instance()
+        with patch.object(das, "DESKTOP_AUTOMATION_ENABLED", True), \
+                patch.object(das, "GUI_AUTOMATION_ENABLED", True), \
+                patch.object(das.shutil, "which", lambda name: f"/usr/bin/{name}" if name in installed else None), \
+                patch.object(das.subprocess, "run", run):
+            return service.app_focus(**kwargs), ran
+
+    def test_title_uses_xdotool_when_wmctrl_is_absent(self):
+        result, ran = self._focus({"xdotool"}, window_title="Notes")
+        self.assertTrue(result["success"])
+        self.assertEqual(result["method"], "xdotool")
+        self.assertEqual(ran, [["xdotool", "search", "--name", "Notes", "windowactivate"]])
+
+    def test_title_falls_to_xdotool_when_wmctrl_finds_nothing(self):
+        result, ran = self._focus({"wmctrl", "xdotool"}, returncodes={"wmctrl": 1}, window_title="Notes")
+        self.assertTrue(result["success"])
+        self.assertEqual([cmd[0] for cmd in ran], ["wmctrl", "xdotool"])
+
+    def test_wmctrl_alone_still_focuses_by_title(self):
+        result, ran = self._focus({"wmctrl"}, window_title="Notes")
+        self.assertEqual(result, {"success": True, "method": "wmctrl", "pattern": "Notes"})
+        self.assertEqual(ran, [["wmctrl", "-a", "Notes"]])
+
+    def test_neither_tool_names_the_one_step(self):
+        result, ran = self._focus(set(), window_title="Notes")
+        self.assertFalse(result["success"])
+        self.assertEqual(result["missing"], "xdotool")
+        self.assertIn("apt-get install -y xdotool", result["error"])
+        self.assertEqual(ran, [])
+
+    def test_program_name_without_xdotool_names_the_step(self):
+        result, ran = self._focus({"wmctrl"}, process_name="firefox")
+        self.assertFalse(result["success"])
+        self.assertEqual(result["missing"], "xdotool")
+        self.assertEqual(ran, [])
+
+
 class TestDesktopTools(unittest.TestCase):
     
     def test_file_watch_tool_exists(self):

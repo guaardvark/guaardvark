@@ -1,0 +1,53 @@
+name: It ran on my hardware
+description: Tell us what works, how fast, and what doesn't on your card, Mac, laptop or phone. No code needed.
+title: "[Hardware]: "
+labels: ["hardware report"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Our own numbers come from a handful of machines. A report from yours tells the next person with the same card what to expect, and confirmed results go into [docs/HARDWARE.md](https://github.com/guaardvark/guaardvark/blob/main/docs/HARDWARE.md) with credit to you.
+
+        "It didn't work" is just as useful as "it did".
+
+  - type: input
+    id: hardware
+    attributes:
+      label: Your machine
+      placeholder: "RTX 3060 12 GB, Ryzen 5600, 32 GB RAM / MacBook Pro M3 36 GB / Galaxy S22"
+    validations:
+      required: true
+
+  - type: input
+    id: system
+    attributes:
+      label: Operating system and how you installed it
+      placeholder: "Ubuntu 26.04 with install.sh / Windows 11 with WSL2 / Docker ROCm image / macOS"
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Guaardvark version
+      placeholder: "3.12.2"
+    validations:
+      required: true
+
+  - type: textarea
+    id: worked
+    attributes:
+      label: What did you run, and how did it go?
+      description: One line for each thing you tried. Name the model and the size, and say how long it took if you noticed.
+      placeholder: |
+        Chat with gemma4:12b: works, answers start in about 2 s
+        Z-Image Turbo 1024x1024: 40 s
+        Wan 2.2 5B video, 5 s clip: failed with out of memory
+    validations:
+      required: true
+
+  - type: textarea
+    id: extra
+    attributes:
+      label: Results, screenshots, logs
+      description: A picture or clip you made is welcome. For something that failed, attach the zip from Settings → About → Report a problem.

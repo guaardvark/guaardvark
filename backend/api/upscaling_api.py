@@ -64,7 +64,8 @@ def _start_upscaling_for_job():
     Starts the upscaling plugin first when it is down, unless
     GUAARDVARK_JOB_SERVICE_START=0; then a down service is refused here,
     before a single image takes (and maybe frees memory for) a GPU turn it
-    cannot use. Health, model and job-list routes never start it.
+    cannot use. Installing a model starts it the same way, since the service
+    does the download. Health, model-list and job-list routes never start it.
     """
     from backend.services.plugin_bridge import job_service_start_enabled, start_for_job
     if not job_service_start_enabled("upscale"):
@@ -218,6 +219,14 @@ def download_model():
     if not model or not isinstance(model, str):
         return error_response("model is required", 400)
 
+    # The plugin's sidecar fetches from GitHub releases or the Hub, outside
+    # this process's guard, so Network Access is asked before handing it on.
+    from backend.utils import network_access as na
+    na.require_mode(na.INTERNET, "model-install")
+    down = _start_upscaling_for_job()
+    if down is not None:
+        return down
+
     from backend.services import model_license, upscaling_license
     if model_license.commercial_safe_enabled():
         listing, listing_status = _proxy_get("/models")
@@ -227,16 +236,32 @@ def download_model():
         if blocked:
             return error_response(str(blocked), 409, "LICENSE_NOT_COMMERCIAL", details=_license_details(blocked))
 
-    # The plugin's sidecar fetches from GitHub releases or the Hub, outside
-    # this process's guard, so Network Access is asked before handing it on.
-    from backend.utils import network_access as na
-    na.require_mode(na.INTERNET, "model-install")
     data, status = _proxy_post_download("/models/download", {"model": model})
     if status in (200, 202) and isinstance(data, dict):
         if data.get("already_installed"):
             return success_response(data=data, message="Model already installed")
         return success_response(data=data, message="Model download started", status_code=202)
     return error_response(_proxy_error(data, "Download failed"), status if status not in (200, 202) else 500)
+
+
+@upscaling_bp.route("/face-enhance/packages/status", methods=["GET"])
+def face_enhance_packages_status():
+    """Whether the Python packages Face Enhancement runs on (gfpgan,
+    realesrgan, basicsr) are in the environment the plugin shares with the
+    backend, and the state of their install."""
+    from backend.services import face_restoration_service
+    return success_response(data=face_restoration_service.packages_status(), message="Package status")
+
+
+@upscaling_bp.route("/face-enhance/packages/install", methods=["POST"])
+def face_enhance_packages_install():
+    """Start installing those packages (backend/requirements-cv.txt). Answers
+    once it has started; follow it at GET /face-enhance/packages/status."""
+    from backend.services import face_restoration_service
+    data = face_restoration_service.start_packages_install()
+    if data.get("already_installed"):
+        return success_response(data=data, message="Packages already installed")
+    return success_response(data=data, message="Package install started", status_code=202)
 
 
 @upscaling_bp.route("/models/download-status", methods=["GET"])

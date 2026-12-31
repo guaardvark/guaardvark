@@ -155,7 +155,15 @@
     "dock": "回到 Guaardvark 窗口",
     "reconnecting": "画面丢失，正在重新连接……",
     "pause": "暂停画面",
-    "resume": "继续播放画面"
+    "resume": "继续播放画面",
+    "install": {
+      "needs": "智能体界面需要尚未安装到此电脑上的软件包：{{packages}}。",
+      "button": "安装并启动",
+      "manual": "这些是系统软件包，Guaardvark 无法从此处请求电脑密码。请在电脑本身的终端中运行此命令，然后点击“重试”。",
+      "retry": "重试",
+      "copied": "已复制",
+      "noReason": "未提供原因"
+    }
   },
   "keyboard": {
     "forwardingOn": "键盘 → 智能体界面：开启 (点击停止)",

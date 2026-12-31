@@ -78,7 +78,7 @@ def test_backend_search_runs_locally(monkeypatch, rag_tools):
     assert result.metadata == {"retrieval": payload["trace"], "results": payload["results"]}
     assert calls == [("find passages", {
         "max_chunks": 7, "project_id": "project-1",
-        "filters": {"content_type": "document"}, "with_trace": True,
+        "filters": {"content_type": "document"}, "with_trace": True, "profile": None,
     })]
 
 

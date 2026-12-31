@@ -642,6 +642,7 @@ enum class CreateSurface(val webPath: String, val plugin: String) {
     VIDEO("/video", "comfyui"),
     SOUND("/audio", "audio_foundry"),
     UPSCALE("/upscaling", "upscaling"),
+    MODEL_3D("/image-to-3d", "comfyui"),
 }
 
 /**

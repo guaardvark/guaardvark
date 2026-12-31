@@ -256,8 +256,8 @@ const ChatFileUpload = ({ onFileUploaded, sessionId, projectId }) => {
               <button
                 onClick={() => removeFile(index)}
                 style={{
-                  background: theme.palette.error.main,
-                  color: theme.palette.common.white,
+                  background: "transparent",
+                  color: theme.palette.text.secondary,
                   border: "none",
                   borderRadius: "4px",
                   padding: "0.25rem 0.5rem",

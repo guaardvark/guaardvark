@@ -63,6 +63,17 @@ class NotifierTest {
         assertEquals(setOf(Notifier.EXTRA_ROUTE, Notifier.EXTRA_MACHINE_ID), intent.extras!!.keySet())
     }
 
+    @Test fun aVoiceTeamRequestIsItsOwnNotificationAndLeavesWhenItLapses() {
+        Notifier.post(context, machine, NotificationRequest.ApprovalsWaiting(1, 1), AppSettings())
+        Notifier.post(context, machine, NotificationRequest.VoiceTeamWaiting(240_000), AppSettings())
+        val all = shadowOf(nm).allNotifications
+        assertEquals(2, all.size)
+        val n = all.single { it.extras.getString("android.title") == "The voice team needs your approval" }
+        assertEquals("Studio box", n.extras.getCharSequence("android.text").toString())
+        assertEquals(240_000, n.timeoutAfter)
+        assertEquals("approvals", shadowOf(n.contentIntent).savedIntent.getStringExtra(Notifier.EXTRA_ROUTE))
+    }
+
     @Test fun twoMachinesKeepDistinctPendingIntentsForTheSameRoute() {
         Notifier.post(context, machine, NotificationRequest.ApprovalsWaiting(1, 0), AppSettings())
         Notifier.post(context, other, NotificationRequest.ApprovalsWaiting(2, 0), AppSettings())
@@ -101,6 +112,15 @@ class NotifierTest {
         applyOpenIntent(intentForRemoved, store) { secondRoute = it }
         assertEquals("jobs", secondRoute)
         assertEquals("an id that is no longer saved is ignored", other.id, store.selectedId.first())
+    }
+
+    @Test fun aToolJobIsCalledByItsNameNotByItsLastStep() {
+        val job = done.copy(id = "unified:image_generation_1", kind = "unified", label = "3D model: done")
+        Notifier.post(context, machine, NotificationRequest.JobDone(job), AppSettings(), followed = true)
+        val n = shadowOf(nm).allNotifications.single { it.flags and android.app.Notification.FLAG_GROUP_SUMMARY == 0 }
+        assertEquals("Finished: 3D model", n.extras.getString("android.title"))
+        assertEquals("3D model", job.copy(label = "3D model: denoising (low noise) 4/12").name)
+        assertEquals("a prompt with a colon keeps all of it", "3D model: a chair", job.copy(kind = "image_batch", label = "3D model: a chair").name)
     }
 
     @Test fun aChannelTurnedOffPostsNothing() {

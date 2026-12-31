@@ -232,7 +232,7 @@ MiniMax H3 还提供未剪枝的 Int8 和 BF16 版本，面向 24 GB 和 48 GB �
 
 Audio Foundry 插件运行三个音频后端，并共享 GPU 仲裁，因此它们不会互相干扰，也不会和 Ollama 争抢显存。
 
-- **音乐：** ACE-Step v1（3.5B）可以创作带人声的完整歌曲，或者纯音乐。选择曲风、情绪和乐器标签；点击风格框旁的魔杖，它会把这些标签和你的普通英文描述改写成 ACE-Step 的标签词汇，直接写进框里。ACE-Step 1.5 是可选安装项。它的 Polish 步骤会原样保留你写的风格和歌词，并据此补全速度、调性、拍号、语言和时长，因此同样的请求每次都会得到同样的结果；关闭 Polish 时，它们会直接交给模型，相同的种子会生成逐位（bit for bit）相同的歌曲。如果你想让 ACE-Step 自己的规划器来写歌词，它仍在高级设置中。带歌词的歌曲默认用英语演唱，除非歌词或风格是其他语言（例如 “sung in Spanish”），或者你在“语言”选项中另选一种。MiniMax Music 3 是第二个可选安装项，通过 ComfyUI 运行：根据描述和带标签的歌词生成带人声的歌曲，最长约 5 分钟。
+- **音乐：** ACE-Step v1（3.5B）可以创作带人声的完整歌曲，或者纯音乐。选择曲风、情绪和乐器标签；点击风格框旁的魔杖，它会把这些标签和你的普通英文描述改写成 ACE-Step 的标签词汇，直接写进框里。ACE-Step 1.5 是可选安装项。它的 Polish 步骤会原样保留你写的歌词，并补全速度、调性、拍号、语言和时长。描述声音的风格会原样交给模型，因此同样的请求每次都会得到同样的结果；如果风格写的是一首歌、一部电影或一位艺人的名字，或是一个请求，它会被改写成对这种声音的描述，你可以在生成前阅读并修改；关闭 Polish 时，它们会直接交给模型，相同的种子会生成逐位（bit for bit）相同的歌曲。如果你想让 ACE-Step 自己的规划器来写歌词，它仍在高级设置中。带歌词的歌曲默认用英语演唱，除非歌词或风格是其他语言（例如 “sung in Spanish”），或者你在“语言”选项中另选一种。MiniMax Music 3 是第二个可选安装项，通过 ComfyUI 运行：根据描述和带标签的歌词生成带人声的歌曲，最长约 5 分钟。
 - **FX Lab：** 使用 Stable Audio Open 生成音效和简短的环境音片段。
 - **神经网络语音：** Chatterbox 是主要的文本转语音引擎，Kokoro 作为快速后备，Piper 用于旁白。用于对话朗读、在对话中说出来的语句（“把这句话念出来”）、视频配音和语音对话。
 - **声音克隆：** 需主动开启，并且在创建或使用任何克隆之前都会弹出明确的同意确认。参考音频始终由你掌控，不会从偶然录到的音频中克隆声音。
@@ -523,7 +523,7 @@ Tab 补全在有无前导 `/` 时都可用；`/help imagine` 显示单个命令�
 
 脚本化使用：`--json` 会在 stdout 上返回一个统一的信封结构，`{"status": "success", "data": …}` 或 `{"status": "error", "error": {"code", "message"}}`；不加该参数时，通过管道运行的命令会把错误写到 stderr。退出码：`0` 完成，`1` 错误，`2` 用法错误，`3` 无法连接服务器，`4` 未找到，`5` 未授权，`6` 任务失败或被取消，`7` 超时。
 
-配置：`~/.guaardvark/cli.json`（仍会读取旧版的 `~/.llx/config.json`）。主题：`default`、`teal`、`musk`、`hacker`、`vader`、`guaardvark`、`day`、`auto`。行数较少的终端会显示紧凑版的土豚横幅。
+配置：`~/.guaardvark/cli.json`（仍会读取旧版的 `~/.llx/config.json`）。主题：`default`、`teal`、`musk`、`hacker`、`vader`、`guaardvark`、`blacktie`、`day`、`auto`。行数较少的终端会显示紧凑版的土豚横幅。
 
 </details>
 
@@ -617,7 +617,7 @@ Guaardvark 是开源的（MIT），并且公开开发。无论你是想试试机
 
 | 渠道 | 内容 |
 |-------|------|
-| **Discord** | Discord 机器人以插件形式提供：把你的机器人 token 以 `DISCORD_BOT_TOKEN` 写入 `.env`（再把你服务器的 id 写为 `DISCORD_GUILD_ID`，斜杠命令就会立即出现），即可针对你自己的安装进行本地对话、用 `/imagine` 生成图像和搜索（见 `plugins/discord/`）。 |
+| **[Discord](https://discord.gg/bBjYXJxRNX)** | 提问求助、展示你的作品，或者在 #imagine 频道写下你想要的画面，Guaardvark 机器人会画出来。想在自己的服务器上运行同样的机器人，见 [`plugins/discord/`](plugins/discord/)。 |
 | **[GitHub Issues](https://github.com/guaardvark/guaardvark/issues)** | 缺陷、功能需求和带标签的入门任务 |
 | **[GitHub Discussions](https://github.com/guaardvark/guaardvark/discussions)** | 提问、想法和作品展示 |
 

@@ -54,6 +54,7 @@ const TakeTitleBar = ({ title, takes, currentId, disabled, onSave, onOpen, actio
         placeholder={t(currentId ? "longTake.titleBar.untitled" : "longTake.titleBar.newTake")}
         disabled={disabled}
         onChange={(e) => setDraft(e.target.value)}
+        onBlur={save}
         onKeyDown={(e) => {
           if (e.key === "Enter") save();
           else if (e.key === "Escape") setDraft(title || "");
@@ -83,6 +84,13 @@ const TakeTitleBar = ({ title, takes, currentId, disabled, onSave, onOpen, actio
           <FolderOpenOutlinedIcon fontSize="small" />
         </IconButton>
       </Tooltip>
+      {currentId && (
+        <Tooltip title={t("longTake.titleBar.newTake")}>
+          <IconButton aria-label={t("longTake.titleBar.newTake")} onClick={() => pick("")} size="small">
+            <AddIcon fontSize="small" />
+          </IconButton>
+        </Tooltip>
+      )}
       {actions}
       <Dialog open={loading} onClose={() => setLoading(false)} maxWidth="sm" fullWidth>
         <DialogTitle sx={{ display: "flex", alignItems: "center", gap: 1 }}>
@@ -112,9 +120,13 @@ const TakeTitleBar = ({ title, takes, currentId, disabled, onSave, onOpen, actio
                       row.updated_at ? new Date(row.updated_at).toLocaleString() : "",
                     ].filter(Boolean).join(" · ")}
                   />
-                  {row.status && (
+                  {row.method === "clips" && row.clips_total > 0 ? (
+                    <Chip size="small" variant="outlined"
+                      label={t("longTake.clips.listReady", { ready: row.clips_ready ?? 0, total: row.clips_total })}
+                      sx={{ height: 20 }} />
+                  ) : row.status ? (
                     <Chip size="small" variant="outlined" label={t(`longTake.status.${row.status}`, { defaultValue: row.status })} sx={{ height: 20 }} />
-                  )}
+                  ) : null}
                 </ListItemButton>
               ))}
             </List>

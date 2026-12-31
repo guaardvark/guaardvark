@@ -68,7 +68,7 @@ import {
   applicableAdapters as applicableAdapterModels,
   applicableEncoders as applicableEncoderModels,
 } from "../utils/videoAdapters";
-import { capStepsForHighRes, stepsFromProfile, stepsTileNote } from "../utils/videoSteps";
+import { LIP_SYNC_CINEMA_SIZE, lipSyncSpeed, capStepsForHighRes, stepsFromProfile, stepsTileNote, speedProfileChoice } from "../utils/videoSteps";
 import { promptControlsState } from "../utils/videoPromptControls";
 import { joinPreviews,  promptsToPreview } from "../utils/videoPreviewPrompts";
 import { applyClipRename, applyClipRenameToPlayer, clipFileName } from "../utils/videoRename";
@@ -104,7 +104,9 @@ import lazyWithReload from "../utils/lazyWithReload";
 import PageStatus, { PagePrimaryAction, StatusChip } from "../components/layout/PageStatus";
 import { usePageHasHeader } from "../components/layout/pageHeaderSlot";
 import { useSnackbar } from "../components/common/SnackbarProvider";
-import { useModelsChanged } from "../stores/useModelDownloadsStore";
+import { useModelsChanged, useDownloadStatus, useModelDownloadsStore, useInstallThen } from "../stores/useModelDownloadsStore";
+import { restartPlugin, startPlugin } from "../api/pluginsService";
+import { offerNetworkAccess } from "../api/networkAccess";
 import { useUiTranslation, uiLocale, Trans } from "../i18n";
 import ResetSettingsButton from "../components/layout/ResetSettingsButton";
 import { clearSavedSettings, readSavedSettings, savedValue, writeSavedSettings } from "../utils/savedSettings";
@@ -153,6 +155,14 @@ const VIDEO_GEN_BOARD_VERSION = 3;
 // The settings the page remembers between visits (utils/savedSettings), with
 // the value each has on a first visit and after Reset settings.
 const SAVED_SETTINGS_PAGE = "videoGenerator";
+// The registry entry the 2x upscale loads.
+const UPSCALER_ID = "realesrgan-x2";
+// The registry entry "Fix anatomy" loads.
+const FACE_RESTORE_ID = "codeformer";
+// How long a ComfyUI start is watched for the face restore node: 45 reads, 2 s apart.
+const RESTORE_NODE_POLLS = 45;
+const RESTORE_NODE_POLL_MS = 2000;
+
 const SETTING_DEFAULTS = {
   inputMode: "text",
   model: DEFAULT_T2V_MODEL,
@@ -277,6 +287,7 @@ const VideoGeneratorPage = ({ embedded = false }) => {
   const [postUpscale, setPostUpscale] = useState(opening.postUpscale); // independent 2x upscale (quality post-processing)
   const [faceRestoreNodeAvailable, setFaceRestoreNodeAvailable] = useState(null);
   const [faceRestoreModelReady, setFaceRestoreModelReady] = useState(null);
+  const comfyRunningRef = useRef(false);
   const faceRestoreAvailable =
     faceRestoreNodeAvailable === true && faceRestoreModelReady === true;
   // Where the backend talks to ComfyUI (/gpu/comfyui/status); the ComfyUI
@@ -331,6 +342,9 @@ const VideoGeneratorPage = ({ embedded = false }) => {
   // model list, where that model's install state is read.
   const [lipSync, setLipSync] = useState(false);
   const [lipSyncCheck, setLipSyncCheck] = useState(false);
+  // Lip-sync quality (utils/videoSteps lipSyncSpeed), and a step count typed for Full or Cinema.
+  const [lipSyncProfile, setLipSyncProfile] = useState("");
+  const [lipSyncSteps, setLipSyncSteps] = useState("");
   const [modelRows, setModelRows] = useState([]);
   const [voiceClips, setVoiceClips] = useState([]);
   const [isUploadingAudioGuide, setIsUploadingAudioGuide] = useState(false);
@@ -343,6 +357,9 @@ const VideoGeneratorPage = ({ embedded = false }) => {
   // Which model the registry's per-VRAM-class defaults were last applied to.
   // Restored settings count as applied: they are the person's own choices.
   const seededTierFor = useRef(opening.restored ? opening.model : null);
+  // Set while a retried batch without a snapshot waits for its model's defaults:
+  // the length is seeded then, the speed stays the batch's own.
+  const retriedSpeedFor = useRef(null);
   // Which model the guidance scale was last set for, restored settings included.
   const guidanceSetFor = useRef(opening.restored ? opening.model : null);
 
@@ -404,6 +421,7 @@ const VideoGeneratorPage = ({ embedded = false }) => {
     }
   }, [highConsistencyMode, model, inputMode, faceRestoreAvailable]);
 
+  // Resolves to what was read ({ nodeOk, modelOk, running, nodeState }), or null.
   const refreshFaceRestoreStatus = useCallback(async () => {
     try {
       const [gpuRes, modelsRes] = await Promise.all([
@@ -412,9 +430,14 @@ const VideoGeneratorPage = ({ embedded = false }) => {
       ]);
       let nodeOk = false;
       let modelOk = false;
+      let running = false;
+      let nodeState = null;
       if (gpuRes.ok) {
         const gpu = await gpuRes.json();
         nodeOk = gpu?.data?.face_restore_node_available === true;
+        running = gpu?.data?.comfyui_running === true;
+        nodeState = gpu?.data?.face_restore_node_state || null;
+        comfyRunningRef.current = running;
         setFaceRestoreNodeAvailable(nodeOk);
         if (gpu?.data?.comfyui_url) setComfyUiUrl(gpu.data.comfyui_url);
       }
@@ -427,8 +450,10 @@ const VideoGeneratorPage = ({ embedded = false }) => {
       if (!nodeOk || !modelOk) {
         setAdvancedParams((prev) => (prev.face_restore ? { ...prev, face_restore: false } : prev));
       }
+      return { nodeOk, modelOk, running, nodeState };
     } catch {
-      // ComfyUI down / API unavailable — leave toggle disabled until known.
+      // The API did not answer: pressing the chip reads it again.
+      return null;
     }
   }, []);
 
@@ -597,11 +622,29 @@ const VideoGeneratorPage = ({ embedded = false }) => {
     }
   }, []);
   useCommercialAckRefresh(refreshModels);
+  // The keyframe still models this page offers, each with whether it is
+  // installed here and how it is installed (the list the Music Video page
+  // reads); null until it answers.
+  const [keyframeRows, setKeyframeRows] = useState(null);
+  const loadKeyframeRows = useCallback(async () => {
+    try {
+      const res = await fetch(`${API_BASE}/music-video/keyframe-models`);
+      const data = await res.json();
+      if (Array.isArray(data?.models)) setKeyframeRows(data.models.filter((row) => row.id in KEYFRAME_MODEL_OPTIONS));
+    } catch {
+      // Unknown stays unknown here; the request's own check still refuses a missing model.
+    }
+  }, []);
+  useEffect(() => {
+    loadKeyframeRows();
+  }, [loadKeyframeRows]);
   // A model download can finish after its dialog closed.
   useModelsChanged("video", () => {
     refreshModels();
     refreshFaceRestoreStatus();
+    loadKeyframeRows();
   });
+  useModelsChanged("image", loadKeyframeRows);
 
   useEffect(() => {
     refreshModels();
@@ -745,14 +788,14 @@ const VideoGeneratorPage = ({ embedded = false }) => {
     }
   }, [offeredStyles, promptStyle]);
   // Null when the model declares no speed profiles (the registry sends {}),
-  // so the control is hidden; otherwise always one of the declared names.
-  const activeSpeedProfile = useMemo(() => {
-    const profiles = modelCaps?.speed_profiles || {};
-    const names = Object.keys(profiles);
-    if (!names.length) return null;
-    if (profiles[advancedParams.speed_profile]) return advancedParams.speed_profile;
-    return profiles.standard ? "standard" : names[0];
-  }, [modelCaps, advancedParams.speed_profile]);
+  // so the control is hidden; otherwise always one of the declared names. A
+  // profile whose LoRA is not installed stays the wanted one and the render
+  // uses standard until the LoRA arrives.
+  const speedChoice = useMemo(
+    () => speedProfileChoice({ profiles: modelCaps?.speed_profiles, wanted: advancedParams.speed_profile, rows: modelRows }),
+    [modelCaps, advancedParams.speed_profile, modelRows],
+  );
+  const activeSpeedProfile = speedChoice.active;
   const activeProfileSpec = useMemo(
     () => (activeSpeedProfile ? modelCaps?.speed_profiles?.[activeSpeedProfile] || null : null),
     [modelCaps, activeSpeedProfile],
@@ -773,7 +816,9 @@ const VideoGeneratorPage = ({ embedded = false }) => {
     const tier = modelMeta[model]?.tier_defaults;
     if (!tier || seededTierFor.current === model) return;
     seededTierFor.current = model;
-    if (tier.speed_profile) {
+    const speedRestored = retriedSpeedFor.current === model;
+    retriedSpeedFor.current = null;
+    if (tier.speed_profile && !speedRestored) {
       setAdvancedParams((prev) => ({ ...prev, speed_profile: tier.speed_profile }));
     }
     if (tier.frames) {
@@ -1359,7 +1404,12 @@ const VideoGeneratorPage = ({ embedded = false }) => {
   const lipSyncActive =
     lipSync && inputMode === "image" && !lastFrameOnly &&
     Boolean(modelRows.find((m) => m.id === TALKING_MODEL_ID)?.is_ready) &&
-    !lipSyncBlock(t, modelRows, model);
+    !lipSyncBlock(t, modelRows);
+  const lipSyncRun = useMemo(
+    () => lipSyncSpeed({ rows: modelRows, modelId: TALKING_MODEL_ID, speed: lipSyncProfile, steps: lipSyncSteps }),
+    [modelRows, lipSyncProfile, lipSyncSteps, t], // t: the labels follow the language
+  );
+  const shownSteps = lipSyncActive ? { fixed: true, steps: lipSyncRun.steps, label: lipSyncRun.label } : profileSteps;
   // The board follows the reference model's ref_limits, also while the model
   // list is still switching over to it.
   const refLimits = (modelCaps?.modes || []).includes("ref2v")
@@ -1562,13 +1612,212 @@ const VideoGeneratorPage = ({ embedded = false }) => {
 
   // `schedule` ({ when, at }) saves the batch for the night shift or a time
   // instead of queueing it now; the body is the one that would be sent now.
-  const handleGenerate = () => submitBatch(null);
-  const handleSchedule = (schedule) => submitBatch(schedule);
+  const pressSubmit = (schedule) => {
+    // A press starts over: a model one earlier refusal was installed for may be installed again.
+    installedForRefusal.current = null;
+    submitBatch(schedule);
+  };
+  const handleGenerate = () => pressSubmit(null);
+  const handleSchedule = (schedule) => pressSubmit(schedule);
+
+  // The 2x upscale needs its own small model. Asking for it while that model
+  // is missing installs it first, then carries on with what was asked: the
+  // chip turns on, or the render is queued.
+  const upscaler = modelRows.find((m) => m.id === UPSCALER_ID);
+  const upscalerReady = upscaler ? Boolean(upscaler.is_ready) : null;
+  const [upscaleWaiting, setUpscaleWaiting] = useState(null);
+  const videoDownload = useDownloadStatus("video", null);
+  const videoRefusal = useModelDownloadsStore((s) => s.refusals.video);
+  // The downloader's status is its last download's until it starts this one,
+  // so a failure counts only after it was seen running; a start it refused
+  // (Network Access off, another download) is counted from the press.
+  const installSeen = useRef({ running: false, refusals: 0 });
+  const startInstall = (id) => {
+    installSeen.current = { running: false, refusals: useModelDownloadsStore.getState().refusals.video?.n || 0 };
+    const row = modelRows.find((m) => m.id === id);
+    useModelDownloadsStore.getState().installAll("video", [
+      { body: { model_id: id }, name: row?.name, status: { current_model: id } },
+    ]);
+  };
+  /** Why the install this page is waiting on did not happen; null while it may still. */
+  const installProblem = () => {
+    if ((videoRefusal?.n || 0) > installSeen.current.refusals) return videoRefusal.message || "";
+    if (videoDownload?.is_downloading) {
+      installSeen.current.running = true;
+      return null;
+    }
+    return installSeen.current.running && videoDownload?.status === "failed" ? videoDownload.error || "" : null;
+  };
+  const installUpscaler = (then) => {
+    setUpscaleWaiting(then);
+    startInstall(UPSCALER_ID);
+  };
+  // "Fix anatomy" needs the facerestore_cf node in ComfyUI and CodeFormer's
+  // files. Turning it on gets whichever is missing first: ComfyUI's start
+  // fetches the node (a running one is restarted to load it), then CodeFormer
+  // installs like the upscaler. `restoreWaiting` is "node", "model" or false.
+  const [restoreWaiting, setRestoreWaiting] = useState(false);
+  const fetchRestoreNode = async () => {
+    await (comfyRunningRef.current ? restartPlugin("comfyui") : startPlugin("comfyui"));
+    // The start returns before ComfyUI has loaded its nodes.
+    let seen = null;
+    for (let i = 0; i < RESTORE_NODE_POLLS; i += 1) {
+      seen = await refreshFaceRestoreStatus();
+      if (seen?.running && seen.nodeState) break;
+      await new Promise((resolve) => setTimeout(resolve, RESTORE_NODE_POLL_MS));
+    }
+    return seen;
+  };
+  const toggleFaceRestore = async (next) => {
+    if (!next) {
+      setAdvancedParams((prev) => ({ ...prev, face_restore: false }));
+      return;
+    }
+    if (restoreWaiting) return;
+    let seen = { nodeOk: faceRestoreNodeAvailable === true, modelOk: faceRestoreModelReady === true };
+    if (!seen.nodeOk) {
+      setRestoreWaiting("node");
+      setError("");
+      try {
+        seen = await fetchRestoreNode();
+      } catch (e) {
+        setRestoreWaiting(false);
+        // Network Access off: its own prompt offers to turn it on and try again.
+        if (!offerNetworkAccess(e, () => toggleFaceRestore(true))) {
+          setError(t("videoGenerator.finish.restoreNodeFailed", { error: e?.message || "" }));
+        }
+        return;
+      }
+      if (!seen?.nodeOk) {
+        setRestoreWaiting(false);
+        setError(t("videoGenerator.finish.restoreNodeStillMissing"));
+        return;
+      }
+    }
+    if (!seen.modelOk) {
+      setRestoreWaiting("model");
+      startInstall(FACE_RESTORE_ID);
+      return;
+    }
+    setRestoreWaiting(false);
+    setAdvancedParams((prev) => ({ ...prev, face_restore: true }));
+  };
+  useEffect(() => {
+    if (restoreWaiting !== "model") return;
+    if (faceRestoreModelReady) {
+      setRestoreWaiting(false);
+      setAdvancedParams((prev) => ({ ...prev, face_restore: true }));
+      return;
+    }
+    const problem = installProblem();
+    if (problem !== null) {
+      setRestoreWaiting(false);
+      setError(t("videoGenerator.finish.faceRestoreFailed", { error: problem }));
+    }
+  }, [restoreWaiting, faceRestoreModelReady, videoDownload, videoRefusal]);
+  const toggleUpscale = (next) => {
+    if (next && upscalerReady === false) installUpscaler({ chip: true });
+    else setPostUpscale(next);
+  };
+  const submitRef = useRef(null);
+  useEffect(() => {
+    if (!upscaleWaiting) return;
+    if (upscalerReady) {
+      setUpscaleWaiting(null);
+      if (upscaleWaiting.chip) setPostUpscale(true);
+      else submitRef.current?.(upscaleWaiting.schedule);
+      return;
+    }
+    const problem = installProblem();
+    if (problem !== null) {
+      setUpscaleWaiting(null);
+      setSuccess("");
+      setError(t("videoGenerator.finish.upscalerFailed", { error: problem }));
+    }
+  }, [upscaleWaiting, upscalerReady, videoDownload, videoRefusal]);
+
+  // The keyframe still model works the same way. A new project opens on an
+  // installed one when there is one; picking a model that is not installed
+  // installs it and then selects it; Generate installs the one in use, or
+  // whatever the request was refused for, and then queues the render.
+  const shownKeyframeModel = keyframeModel === "from-lora" ? DEFAULT_KEYFRAME_MODEL : keyframeModel;
+  const keyframeTouched = useRef(false);
+  useEffect(() => {
+    if (!keyframeRows || keyframeTouched.current || selectedSubjectIds.length > 0) return;
+    if (keyframeRows.find((row) => row.id === shownKeyframeModel)?.installed !== false) return;
+    const ready = keyframeRows.find((row) => row.installed);
+    if (ready) setKeyframeModel(ready.id);
+  }, [keyframeRows, shownKeyframeModel, selectedSubjectIds.length]);
+  const stillInstall = useInstallThen({
+    // A keyframe row is read from the keyframe list; anything else (a Cast's
+    // base, the model that animates the still) from the video model list, and
+    // a model in neither is ready when its download ends.
+    isReady: (item) => {
+      if (item.rowId) return keyframeRows?.find((row) => row.id === item.rowId)?.installed === true;
+      const listed = modelRows.find((m) => m.id === (item.body.model_id || item.body.model_path));
+      return listed ? Boolean(listed.is_ready) : undefined;
+    },
+    reload: () => Promise.all([loadKeyframeRows(), refreshModels()]),
+  });
+  const stillInstallFailed = (key, name, message) =>
+    message === null
+      ? t("videoGenerator.pipeline.keyframeInstallNotReady", { name })
+      : t(key, { name, error: message });
+  const pickKeyframeModel = (id) => {
+    const row = keyframeRows?.find((r) => r.id === id);
+    if (row?.installed !== false) {
+      keyframeTouched.current = true;
+      setKeyframeModel(id);
+      return;
+    }
+    setError("");
+    stillInstall.start(
+      { ...row.install, name: row.name, rowId: id },
+      {
+        then: () => {
+          keyframeTouched.current = true;
+          setKeyframeModel(id);
+        },
+        failed: (message) => setError(stillInstallFailed("videoGenerator.pipeline.keyframeInstallFailed", row.name, message)),
+      },
+    );
+  };
+  const installThenSubmit = (item, schedule) => {
+    setSuccess(t("videoGenerator.pipeline.keyframeInstallingThenRender", { name: item.name }));
+    stillInstall.start(item, {
+      then: () => {
+        setSuccess("");
+        submitRef.current?.(schedule);
+      },
+      failed: (message) => {
+        setSuccess("");
+        setError(stillInstallFailed("videoGenerator.pipeline.keyframeInstallFailedNothingQueued", item.name, message));
+      },
+    });
+  };
+  // The model the last refused request was installed for: a second refusal
+  // for the same one is shown instead of installing in a loop.
+  const installedForRefusal = useRef(null);
 
   const submitBatch = async (schedule) => {
     setError("");
+
     setSuccess("");
     setBatchStatus(null);
+
+    // A press while the still's model installs: the render it waits for is already on its way.
+    const installing = stillInstall.pending();
+    if (installing) {
+      setSuccess(t("videoGenerator.pipeline.keyframeInstallingThenRender", { name: installing.name }));
+      return;
+    }
+
+    const wantsUpscale = postUpscale || Boolean((OUTPUT_QUALITY_TIERS[qualityTier] || {}).upscale);
+    if (wantsUpscale && upscalerReady === false) {
+      installUpscaler({ schedule });
+      setSuccess(t("videoGenerator.finish.upscalerInstallingThenRender", { name: upscaler?.name }));
+      return;
+    }
 
     if (inputMode === "text" && parsedPrompts.length === 0) {
       setError(t("videoGenerator.errors.needPrompt"));
@@ -1611,6 +1860,15 @@ const VideoGeneratorPage = ({ embedded = false }) => {
       return;
     }
 
+    // A keyframe still drawn with a model that is not installed: install it, then queue this.
+    const keyframeRow = inputMode === "text" && !lipSyncActive && cinematicKeyframe && selectedSubjectIds.length === 0
+      ? keyframeRows?.find((row) => row.id === shownKeyframeModel)
+      : null;
+    if (keyframeRow?.installed === false) {
+      installThenSubmit({ ...keyframeRow.install, name: keyframeRow.name, rowId: keyframeRow.id }, schedule);
+      return;
+    }
+
     setIsGenerating(true);
     try {
       const imagePaths = selectedImages.map(img => img.path);
@@ -1638,9 +1896,11 @@ const VideoGeneratorPage = ({ embedded = false }) => {
         inputMode, promptsText, lookAndFeel, model,
         qualityPreset, durationPreset, motionPreset, aspectRatio, videoSize,
         promptStyle, cinematicKeyframe, fidelityMode, negativePrompt,
-        storyboardMode, storyboardShots, lowVramMode, highConsistencyMode, advancedParams,
+        storyboardMode, storyboardShots, lowVramMode, highConsistencyMode,
+        // The speed this batch renders with, not a wanted one that is not installed.
+        advancedParams: { ...advancedParams, speed_profile: activeSpeedProfile || advancedParams.speed_profile },
         selectedImages, endFrame, refBoard,
-        lipSync: lipSyncActive, lipSyncCheck, audioGuide: lipSyncActive ? audioGuide : null,
+        lipSync: lipSyncActive, lipSyncCheck, lipSyncProfile, lipSyncSteps, audioGuide: lipSyncActive ? audioGuide : null,
       };
 
       const guidePayload =
@@ -1666,12 +1926,15 @@ const VideoGeneratorPage = ({ embedded = false }) => {
             }
           : lipSyncActive
           ? {
-              // The talking model sets the size, length, steps and speed itself.
+              // The talking model sets the size and length itself.
               image_paths: imagePaths,
               guides: imagePaths.map(() => [{ kind: "audio", path: audioGuide.path, frame_idx: 0 }]),
               prompt: promptWithLook,
               lip_sync: true,
               lip_sync_check: lipSyncCheck,
+              lip_sync_cinema: lipSyncRun.cinema,
+              speed_profile: lipSyncRun.profile || undefined,
+              ...(lipSyncRun.explicit ? { num_inference_steps: lipSyncRun.steps, steps_explicit: true } : {}),
               seed: computedParams.seed,
               adapters: computedParams.adapters,
               text_encoder: computedParams.text_encoder,
@@ -1750,6 +2013,15 @@ const VideoGeneratorPage = ({ embedded = false }) => {
       if (!res.ok) {
         const errorData = await res.json().catch(() => ({}));
         const refusal = refusalText(errorData) || t("videoGenerator.errors.queueFailedHttp", { status: res.status });
+        // Refused for a model the keyframe still needs (a Cast's base, the model
+        // that animates the still): install it and send this request again.
+        const need = errorData?.error?.details;
+        if (need?.install?.kind && need.missing_model && installedForRefusal.current !== need.missing_model) {
+          installedForRefusal.current = need.missing_model;
+          const listed = modelRows.find((m) => m.id === need.missing_model) || keyframeRows?.find((row) => row.id === need.missing_model);
+          installThenSubmit({ ...need.install, name: listed?.name || need.missing_model }, schedule);
+          return;
+        }
         setError(refusal);
         // A license the person can confirm: the alert offers it and sends this request again.
         const ack = licenseAckFrom(errorData);
@@ -1763,6 +2035,7 @@ const VideoGeneratorPage = ({ embedded = false }) => {
         return;
       }
 
+      installedForRefusal.current = null;
       const batchId = data.data.batch_id;
       setActiveBatchId(batchId);
       const gpuMsg = data.data?.gpu?.message;
@@ -1786,6 +2059,7 @@ const VideoGeneratorPage = ({ embedded = false }) => {
       setIsGenerating(false);
     }
   };
+  submitRef.current = submitBatch;
 
   // Adjust & Retry: load a batch's saved control-panel config back into the form so
   // the user can tweak one thing and re-generate (instead of remembering all the
@@ -1827,12 +2101,21 @@ const VideoGeneratorPage = ({ embedded = false }) => {
         if (typeof cfg.storyboardMode === "boolean") setStoryboardMode(cfg.storyboardMode);
         if (cfg.storyboardShots) setStoryboardShots(cfg.storyboardShots);
         if (typeof cfg.lowVramMode === "boolean") setLowVramMode(cfg.lowVramMode);
-        if (cfg.advancedParams && typeof cfg.advancedParams === "object") setAdvancedParams(cfg.advancedParams);
+        if (cfg.advancedParams && typeof cfg.advancedParams === "object") {
+          setAdvancedParams(cfg.advancedParams);
+          // The batch's own speed, length and guidance, not its model's starting ones.
+          if (cfg.model) {
+            seededTierFor.current = cfg.model;
+            guidanceSetFor.current = cfg.model;
+          }
+        }
         if (cfg.endFrame && (cfg.endFrame.ref || cfg.endFrame.path)) {
           setEndFrame({ ...cfg.endFrame, ref: cfg.endFrame.ref || cfg.endFrame.path });
         }
         setLipSync(Boolean(cfg.lipSync));
         setLipSyncCheck(Boolean(cfg.lipSyncCheck));
+        setLipSyncProfile(cfg.lipSyncProfile || "");
+        setLipSyncSteps(cfg.lipSyncSteps || "");
         if (cfg.lipSync && cfg.audioGuide?.path) setAudioGuide(cfg.audioGuide);
         if (cfg.refBoard && typeof cfg.refBoard === "object") {
           setRefBoard({ images: [], videos: [], audios: [], ...cfg.refBoard });
@@ -1855,7 +2138,11 @@ const VideoGeneratorPage = ({ embedded = false }) => {
         } else if (Array.isArray(rd.prompts)) {
           setPromptsText(rd.prompts.join("\n"));
         }
-        if (p.model) setModel(p.model);
+        if (p.model) {
+          setModel(p.model);
+          if (seededTierFor.current !== p.model) retriedSpeedFor.current = p.model;
+          if (p.guidance_scale != null) guidanceSetFor.current = p.model;
+        }
         if (typeof p.negative_prompt === "string") setNegativePrompt(p.negative_prompt);
         if (p.prompt_style) setPromptStyle(p.prompt_style);
         if (typeof p.fidelity_mode === "boolean") setFidelityMode(p.fidelity_mode);
@@ -2092,6 +2379,12 @@ const VideoGeneratorPage = ({ embedded = false }) => {
           setSuccess(t("videoGenerator.messages.seedSet", { seed: res.metadata.seed }));
         },
       },
+      ...(res.better_renders || []).map((better) => ({
+        label: better === "cinema"
+          ? t("videoGenerator.lipSync.toCinema", { size: LIP_SYNC_CINEMA_SIZE })
+          : t("videoGenerator.lipSync.full"),
+        onClick: () => handleRerenderClip(batchId, res.item_id, { better }),
+      })),
       held && { label: t("videoGenerator.menu.approveClip"), onClick: () => handleApproveClip(batchId, res.item_id), dividerBefore: true },
       held && { label: t("videoGenerator.menu.rerenderClip"), onClick: () => handleRerenderClip(batchId, res.item_id) },
       !res.video_path && res.frame_paths?.length > 0 && {
@@ -2106,7 +2399,6 @@ const VideoGeneratorPage = ({ embedded = false }) => {
       res.video_path && {
         label: t("videoGenerator.menu.deleteVideo"),
         onClick: () => confirmDeleteVideo(batchId, res),
-        color: "error.main",
       },
     ];
   };
@@ -2130,7 +2422,6 @@ const VideoGeneratorPage = ({ embedded = false }) => {
       {
         label: t("videoGenerator.menu.deleteBatch"),
         onClick: () => confirmDeleteBatch(b),
-        color: "error.main",
         dividerBefore: !running,
       },
     ];
@@ -2236,22 +2527,26 @@ const VideoGeneratorPage = ({ embedded = false }) => {
         <PageStatus>
         <StatusChip
           label={t("videoGenerator.tiles.model")}
-          value={MODEL_OPTIONS[model]?.label || model}
+          value={lipSyncActive
+            ? modelRows.find((m) => m.id === TALKING_MODEL_ID)?.name
+            : MODEL_OPTIONS[model]?.label || model}
           sub={modelMeta[model]?.is_ready === false ? t("videoGenerator.tiles.notInstalled") : accelLabel || t("videoGenerator.tiles.readinessUnknown")}
           tone={modelMeta[model]?.is_ready === false ? "error" : modelMeta[model]?.is_ready ? "ok" : "off"}
           onClick={() => setVideoModelsModalOpen(true)}
         />
         <StatusChip
           label={t("videoGenerator.tiles.frame")}
-          value={`${computedParams.width}×${computedParams.height}`}
-          sub={t("videoGenerator.tiles.frameSub", { frames: computedParams.duration_frames, fps: computedParams.fps })}
+          value={lipSyncActive ? lipSyncRun.size : `${computedParams.width}×${computedParams.height}`}
+          sub={lipSyncActive
+            ? t("filmCrew.render.lipSync")
+            : t("videoGenerator.tiles.frameSub", { frames: computedParams.duration_frames, fps: computedParams.fps })}
         />
         <StatusChip
           label={t("videoGenerator.tiles.steps")}
-          value={String(computedParams.num_inference_steps)}
+          value={String(lipSyncActive ? lipSyncRun.steps : computedParams.num_inference_steps)}
           sub={stepsTileNote({
-            lowVramClamp: lowVramClampApplies,
-            profile: profileSteps,
+            lowVramClamp: lowVramClampApplies && !lipSyncActive,
+            profile: shownSteps,
             presetLabel: qualityChipOptions.find((o) => o.value === qualityPreset)?.label,
           })}
         />
@@ -2384,7 +2679,7 @@ const VideoGeneratorPage = ({ embedded = false }) => {
               layout: VIDEO_GEN_LAYOUTS[0].layout.settings,
               body: (
                 <VideoSettingsCard
-                  activeSpeedProfile={activeSpeedProfile}
+                  speedChoice={speedChoice}
                   advancedParams={advancedParams}
                   allowedAspectRatios={allowedAspectRatios}
                   anyModelReady={anyModelReady}
@@ -2408,6 +2703,9 @@ const VideoGeneratorPage = ({ embedded = false }) => {
                   durationPreset={durationPreset}
                   durationPresets={durationPresets}
                   faceRestoreAvailable={faceRestoreAvailable}
+                  toggleFaceRestore={toggleFaceRestore}
+                  faceRestoreInstalling={restoreWaiting}
+                  faceRestoreSizeMb={Math.round((modelRows.find((m) => m.id === FACE_RESTORE_ID)?.install_size_gb || 0) * 1000)}
                   faceRestoreModelReady={faceRestoreModelReady}
                   faceRestoreNodeAvailable={faceRestoreNodeAvailable}
                   fetaEnabled={fetaEnabled}
@@ -2421,9 +2719,13 @@ const VideoGeneratorPage = ({ embedded = false }) => {
                   isUploadingAudioGuide={isUploadingAudioGuide}
                   keyframeModel={keyframeModel}
                   keyframeModelOptions={keyframeModelOptions}
+                  keyframeRows={keyframeRows}
+                  keyframeInstalling={stillInstall.waiting?.name || null}
                   lipSync={lipSync}
                   lipSyncActive={lipSyncActive}
                   lipSyncCheck={lipSyncCheck}
+                  lipSyncRun={lipSyncRun}
+                  lipSyncSteps={lipSyncSteps}
                   lowVramClampApplies={lowVramClampApplies}
                   lowVramMode={lowVramMode}
                   model={model}
@@ -2434,7 +2736,7 @@ const VideoGeneratorPage = ({ embedded = false }) => {
                   offeredStyles={offeredStyles}
                   onModelsChanged={refreshModels}
                   postUpscale={postUpscale}
-                  profileSteps={profileSteps}
+                  profileSteps={shownSteps}
                   promptControls={promptControls}
                   promptStyle={promptStyle}
                   qualityChipOptions={qualityChipOptions}
@@ -2452,13 +2754,18 @@ const VideoGeneratorPage = ({ embedded = false }) => {
                   setFetaWeight={setFetaWeight}
                   setHighConsistencyMode={setHighConsistencyMode}
                   setHighlightModelId={setHighlightModelId}
-                  setKeyframeModel={setKeyframeModel}
+                  setKeyframeModel={pickKeyframeModel}
                   setLipSync={setLipSync}
                   setLipSyncCheck={setLipSyncCheck}
+                  setLipSyncProfile={setLipSyncProfile}
+                  setLipSyncSteps={setLipSyncSteps}
                   setLowVramMode={setLowVramMode}
                   setModel={setModel}
                   setMotionPreset={setMotionPreset}
-                  setPostUpscale={setPostUpscale}
+                  setPostUpscale={toggleUpscale}
+                  upscalerReady={upscalerReady}
+                  upscalerInstalling={Boolean(upscaleWaiting)}
+                  upscalerSizeMb={upscaler ? Math.round(upscaler.size_gb * 1000) : null}
                   setPromptStyle={setPromptStyle}
                   setQualityPreset={setQualityPreset}
                   setQualityTier={setQualityTier}

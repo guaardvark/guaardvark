@@ -31,6 +31,34 @@ class RefusalParserTest {
         }
     }
 
+    @Test fun networkAccessRefusalSaysWhichSettingLetsThisPhoneIn() {
+        fun parse(needed: String) = RefusalParser.parse(403,
+            """{"error":"Network Access on box is set to This machine only.","code":"network_access_device_refused","needed":"$needed","mode":"off"}""", "/api/version") as GxError.Refused
+        assertEquals(RefusalCode.NETWORK_ACCESS_DEVICE_REFUSED, parse("local").code)
+        assertEquals("local", parse("local").needed)
+        assertEquals("internet", parse("internet").needed)
+        assertFalse("a key does not open Network Access", parse("local").code.keyHelps)
+    }
+
+    @Test fun unreachableSaysWhy() {
+        fun reason(t: Throwable) = (GxError.from(t) as GxError.Unreachable).reason
+        fun wrapped(cause: java.io.IOException) = java.net.ConnectException("Failed to connect to /192.168.1.20:5000").apply { initCause(cause) }
+        assertEquals(UnreachableReason.NAME_NOT_FOUND, reason(java.net.UnknownHostException("box")))
+        assertEquals(UnreachableReason.REFUSED, reason(wrapped(java.net.ConnectException("Connection refused"))))
+        assertEquals(UnreachableReason.REFUSED, reason(wrapped(java.net.ConnectException("failed to connect to /192.168.1.20 (port 5000) from /192.168.1.7 (port 40000) after 8000ms: isConnected failed: ECONNREFUSED (Connection refused)"))))
+        assertEquals(UnreachableReason.NO_ANSWER, reason(java.net.SocketTimeoutException("failed to connect to /192.168.1.20 (port 5000) from /192.168.1.7 (port 40000) after 8000ms")))
+        assertEquals(UnreachableReason.NO_ANSWER, reason(java.net.SocketTimeoutException("Connect timed out")))
+        assertEquals(UnreachableReason.NO_ANSWER, reason(wrapped(java.net.NoRouteToHostException("No route to host"))))
+        assertEquals("connected, then slow", UnreachableReason.OTHER, reason(java.net.SocketTimeoutException("timeout")))
+        assertEquals(UnreachableReason.OTHER, reason(java.io.IOException("unexpected end of stream")))
+    }
+
+    @Test fun aRealClosedPortReadsAsRefused() = kotlinx.coroutines.runBlocking<Unit> {
+        val port = java.net.ServerSocket(0).use { it.localPort }
+        val error = probe(GxClient(MachineAddress("127.0.0.1", port), { null })).error
+        assertEquals(UnreachableReason.REFUSED, (error as GxError.Unreachable).reason)
+    }
+
     @Test fun credentialRejectedIsRead() {
         assertTrue(refused(Fixture.API_KEY_REJECTED).credentialRejected)
     }

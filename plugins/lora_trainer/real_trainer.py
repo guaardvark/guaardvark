@@ -144,6 +144,9 @@ class RealLoraTrainer:
         self._active_backend: str | None = None  # "sdxl" | "zimage"
         # Called with (step, total) for each step line the daemon logs.
         self._on_step = None
+        # When the running train call last printed a step; None before the first
+        # step and after the last, when saving the LoRA prints none.
+        self._last_step_at: float | None = None
         # Set by cancel(); the train call in flight reports the stop as a cancel.
         self._cancel_requested = False
 
@@ -245,7 +248,9 @@ class RealLoraTrainer:
         installed. Checked before a run claims the GPU."""
         backend = cls._resolve_backend(base_model_id)
         if backend == "ai_toolkit":
-            if not cls._AITK_PYTHON.exists() or not (cls._AITK_DIR / "run.py").exists():
+            # The setup script writes the marker last; its venv is there minutes earlier.
+            if not (cls._AITK_PYTHON.exists() and (cls._AITK_DIR / "run.py").exists()
+                    and (cls._AITK_DIR / ".installed_commit").exists()):
                 return ("ai-toolkit, the program that trains on this base, is not installed. "
                         "Press Install on the Cast page, then train again.")
         return None
@@ -371,11 +376,12 @@ class RealLoraTrainer:
             raise RuntimeError(f"LoRA trainer daemon ping failed: {pong}")
 
     def _report_step(self, line: str) -> None:
-        on_step = self._on_step
-        if on_step is None:
-            return
         m = _STEP_LINE.search(line)
         if not m:
+            return
+        self._last_step_at = time.monotonic()
+        on_step = self._on_step
+        if on_step is None:
             return
         try:
             on_step(int(m.group(1)), int(m.group(2)))
@@ -393,20 +399,19 @@ class RealLoraTrainer:
         except (BrokenPipeError, OSError) as e:
             raise RuntimeError(f"LoRA trainer daemon stdin closed: {e}") from e
 
-        result_holder: dict[str, Any] = {}
-
-        def _watchdog() -> None:
-            time.sleep(timeout_s)
-            if not result_holder:
-                logger.error("LoRA trainer daemon timed out after %ss; killing", timeout_s)
-                self._kill_proc()
-
-        threading.Thread(target=_watchdog, daemon=True).start()
+        training = msg.get("op") == "train"
+        self._last_step_at = time.monotonic()
+        answered = threading.Event()
+        stopped: list[str] = []
+        threading.Thread(target=self._end_when_stuck, daemon=True, args=(
+            answered, timeout_s, (lambda: self._last_step_at) if training else None, stopped)).start()
 
         response_line = self._proc.stdout.readline()
-        result_holder["done"] = True
+        answered.set()
 
         if not response_line:
+            if stopped:
+                raise RuntimeError(stopped[0])
             raise RuntimeError("LoRA trainer daemon closed stdout (likely crashed or timed out)")
 
         try:
@@ -414,9 +419,34 @@ class RealLoraTrainer:
         except json.JSONDecodeError as e:
             raise RuntimeError(f"LoRA trainer daemon returned non-JSON: {response_line!r} ({e})") from e
 
+    def _end_when_stuck(self, finished: threading.Event, limit_s: float, last_progress, stopped: list[str]) -> None:
+        """Kill the running trainer when it passes ``limit_s``, or when ``last_progress()``
+        is older than ``_TRAIN_STALL_S``. The reason goes into ``stopped``."""
+        deadline = time.monotonic() + limit_s
+        tick = min(30.0, self._TRAIN_STALL_S / 4)
+        while not finished.wait(max(0.0, min(tick, deadline - time.monotonic()))):
+            now = time.monotonic()
+            if last_progress is not None and now - last_progress() > self._TRAIN_STALL_S:
+                stopped.append(f"The training made no progress for {self._TRAIN_STALL_S // 60:.0f} "
+                               "minutes and was stopped. Safe to retry.")
+            elif now >= deadline:
+                stopped.append(f"The LoRA trainer did not finish within {limit_s / 3600:.1f} hours "
+                               "and was stopped.")
+            else:
+                continue
+            logger.error("LoRA trainer: %s", stopped[0])
+            self._kill_proc()
+            return
+
     # Slack over the recipe's measured pace, for cards slower than the one it
-    # was measured on. A run on a base with no measured pace keeps 30 minutes.
+    # was measured on. A base with no measured pace gets the platform ceiling.
     _TRAIN_PACE_SLACK = 3
+    # A run without a step for this long is stuck, whether it is still reading
+    # the pictures, training or saving. Z-Image and SDXL print a step every 50,
+    # 5 minutes at Z-Image's measured 6 s a step, so a card nine times slower
+    # still counts as working. The footer waits longer than this before it gives
+    # up on a training (unified_progress_system._IDLE_LIMIT_S).
+    _TRAIN_STALL_S = 45 * 60
     _TRAIN_BUDGET_FLOOR_S = 1800
 
     @classmethod
@@ -434,7 +464,7 @@ class RealLoraTrainer:
         recipe = train_recipe(registry_base)
         pace = recipe.get("seconds_per_step")
         if not pace:
-            return min(ceiling, cls._TRAIN_BUDGET_FLOOR_S)
+            return ceiling
         area = (int(resolution) / int(recipe["resolution"])) ** 2
         budget = int(cls._TRAIN_PACE_SLACK * int(steps) * float(pace) * area)
         return min(ceiling, max(cls._TRAIN_BUDGET_FLOOR_S, budget))
@@ -848,17 +878,12 @@ class RealLoraTrainer:
         )
         self._active_backend = "ai_toolkit"
         proc = self._proc
-        timed_out = threading.Event()
-
-        def _watchdog() -> None:
-            if proc.poll() is None:
-                timed_out.set()
-                logger.error("ai-toolkit run %s passed its %d s budget; killing it", job_name, budget)
-                self._kill_proc()
-
-        timer = threading.Timer(budget, _watchdog)
-        timer.daemon = True
-        timer.start()
+        finished = threading.Event()
+        stopped: list[str] = []
+        # Any line counts: it prints while it loads and caches, before its first step.
+        last_line = [time.monotonic()]
+        threading.Thread(target=self._end_when_stuck, daemon=True,
+                         args=(finished, budget, lambda: last_line[0], stopped)).start()
         tail: list[str] = []
         last_step = start_step
         try:
@@ -866,6 +891,7 @@ class RealLoraTrainer:
                 log.write(f"\n=== {time.strftime('%Y-%m-%d %H:%M:%S')} {job_name}"
                           f"{f' (from step {start_step})' if start_step else ''} ===\n")
                 for line in proc.stdout:
+                    last_line[0] = time.monotonic()
                     line = line.rstrip()
                     if not line:
                         continue
@@ -888,7 +914,7 @@ class RealLoraTrainer:
                     tail = (tail + [line])[-20:]
             rc = proc.wait()
         finally:
-            timer.cancel()
+            finished.set()
             if self._proc is proc:
                 self._proc = None
                 self._active_backend = None
@@ -897,10 +923,9 @@ class RealLoraTrainer:
             return {"status": "failed", "error": _CANCELLED, "cancelled": True}
         again = (" Train again to continue from the last save instead of from the start."
                  if can_resume and last_step > start_step else "")
-        if timed_out.is_set():
+        if stopped:
             return {"status": "failed", "error": (
-                f"ai-toolkit training passed its {budget // 60} minute budget and was stopped "
-                f"at step {last_step} of {steps}.{again}")}
+                f"{stopped[0].removesuffix(' Safe to retry.')} It had reached step {last_step} of {steps}.{again}")}
         if rc != 0:
             if any("out of memory" in ln.lower() for ln in tail):
                 return {"status": "failed", "error": _OUT_OF_MEMORY + again}

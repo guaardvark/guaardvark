@@ -1,5 +1,6 @@
 package com.guaardvark.mobile.i18n
 
+import com.guaardvark.mobile.ui.shell.Workspaces
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Test
@@ -25,6 +26,21 @@ class I18nTest {
     @Test fun englishAndGermanFromTheWebUi() {
         assertEquals("Chat", i18n.t("navigation.items.chat", Locale.ENGLISH))
         assertNotEquals("navigation.groups.System", i18n.t("navigation.groups.System", Locale.GERMAN))
+    }
+
+    /** Reads one language at a time, without the English fallback, so a missing name shows. */
+    @Test fun everyTabIsNamedInEveryLanguage() {
+        val overlay = generateSequence(File("").absoluteFile) { it.parentFile }.map { File(it, "app/src/main/locale-overlay") }.first { it.isDirectory }
+        val tabs = (Workspaces.menu + Workspaces.byId(Workspaces.ACTIVITY)).flatMap { it.tabs }
+        val languages = localesDir.list()!!.filter { File(localesDir, it).isDirectory }
+        val missing = languages.flatMap { lang ->
+            val only = listOf(localesDir, overlay).map { dir ->
+                I18n(open = { p -> File(dir, p.removePrefix("locales/")).takeIf { it.isFile && it.parentFile!!.name == lang }?.inputStream() }, available = listOf(lang))
+            }
+            tabs.filter { t -> t.labelKey == null || only.all { it.t(t.labelKey, Locale.forLanguageTag(lang)) == t.labelKey } }.map { "$lang: ${it.id}" }
+        }
+        assertEquals(12, languages.size)
+        assertEquals(emptyList<String>(), missing)
     }
 
     @Test fun interpolation() {

@@ -146,13 +146,17 @@ def _isolated_env() -> Dict[str, str]:
     return isolated_env(PYTHONDONTWRITEBYTECODE="1")
 
 
-def _import_check(modules: List[str]) -> Optional[str]:
+def _import_check(modules: List[str], root: Optional[Path] = None) -> Optional[str]:
+    """Why ``modules`` do not import, or None. ``root`` is the checkout to
+    import them from, this install's own by default."""
     if not modules:
         return None
+    root = root or repo_root()
     code = "import importlib, sys\nfor m in sys.argv[1:]:\n    importlib.import_module(m)\n"
     try:
-        proc = subprocess.run([sys.executable, "-c", code, *modules], cwd=str(repo_root()),
-                              env=_isolated_env(), capture_output=True, text=True,
+        proc = subprocess.run([sys.executable, "-c", code, *modules], cwd=str(root),
+                              env={**_isolated_env(), "GUAARDVARK_ROOT": str(root), "PYTHONPATH": str(root)},
+                              capture_output=True, text=True,
                               timeout=IMPORT_CHECK_TIMEOUT_S)
     except subprocess.TimeoutExpired:
         return f"importing {', '.join(modules)} took longer than {IMPORT_CHECK_TIMEOUT_S} s"

@@ -34,7 +34,7 @@ def switch(monkeypatch):
 def _upscaler_licences() -> dict:
     """{model name: license record} read from the plugin's model table without
     importing or running the module (it loads torch)."""
-    tree = ast.parse((ROOT / "plugins" / "upscaling" / "service" / "model_manager.py").read_text())
+    tree = ast.parse((ROOT / "plugins" / "upscaling" / "service" / "model_catalog.py").read_text())
     shared: dict = {}
     registry = None
     for node in tree.body:

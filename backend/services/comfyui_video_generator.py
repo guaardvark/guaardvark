@@ -1089,8 +1089,20 @@ class ComfyUIVideoGenerator(ComfyUIVideoWorkflowMixin):
         audio = [g for g in (request.guides or []) if (g or {}).get("kind") == "audio"]
         if len(audio) != 1 or not audio[0].get("path") or not Path(audio[0]["path"]).exists():
             return None, f"{name} needs exactly one voice track (an audio guide with a file on this machine)."
-        if any((g or {}).get("kind") != "audio" for g in request.guides or []):
-            return None, f"{name} takes only a voice track as a guide."
+        # A "motion" guide is footage the render carries on from (its last frames).
+        motion = [g for g in (request.guides or []) if (g or {}).get("kind") == "motion"]
+        # A "take" guide is a finished take of the same still and voice, drawn again.
+        take = [g for g in (request.guides or []) if (g or {}).get("kind") == "take"]
+        if any((g or {}).get("kind") not in ("audio", "motion", "take") for g in request.guides or []):
+            return None, f"{name} takes only a voice track and footage to carry on from as guides."
+        if len(take) > 1 or (take and not Path(str(take[0].get("path") or "")).is_file()):
+            return None, f"{name} draws one take again, from a video file on this machine."
+        if len(motion) > 1 or (motion and not Path(str(motion[0].get("path") or "")).is_file()):
+            return None, f"{name} carries on from one video file on this machine."
+        if (motion or take) and not self.comfy_node_available("VHS_LoadVideo"):
+            return None, RenderFailure(RenderErrorKind.NODE_MISSING, f"Working from a clip with {name} needs the "
+                                       "ComfyUI node VHS_LoadVideo (ComfyUI-VideoHelperSuite), which the running "
+                                       "ComfyUI does not have.")
         profile, profile_err = self._resolve_wan_profile(request, model_key)
         if profile_err:
             return None, profile_err
@@ -1111,6 +1123,18 @@ class ComfyUIVideoGenerator(ComfyUIVideoWorkflowMixin):
         audio_name = self._upload_input_file(voice, "audio")
         if not audio_name:
             return None, self._upload_failure("voice track")
+        motion_name = None
+        if motion:
+            motion_name = self._upload_input_file(str(motion[0]["path"]), "video")
+            if not motion_name:
+                return None, self._upload_failure("footage to carry on from")
+        redraw = None
+        if take:
+            take_name = self._upload_input_file(str(take[0]["path"]), "video")
+            if not take_name:
+                return None, self._upload_failure("take to draw again")
+            redraw = {"filename": take_name, "every": int(take[0].get("every") or 1),
+                      "skip": int(take[0].get("skip") or 0), "denoise": float(take[0]["denoise"])}
         pass_frames, chunks = self._s2v_passes(model_key, int(request.duration_frames or 0))
         workflow = self._create_wan22_s2v_workflow(
             prompt=request.prompt,
@@ -1135,6 +1159,8 @@ class ComfyUIVideoGenerator(ComfyUIVideoWorkflowMixin):
             speed_profile=(profile or {}).get("id"),
             extra_loras=extra_loras,
             text_encoder=te_file,
+            motion_filename=motion_name,
+            redraw=redraw,
         )
         return workflow, None
 
@@ -1935,9 +1961,16 @@ class ComfyUIVideoGenerator(ComfyUIVideoWorkflowMixin):
         consecutive_dead = 0
         dead_probe_limit = DEAD_PROBE_LIMIT
 
+        from backend.services import footer_jobs
+
         while True:
             now = time.time()
             elapsed = now - start_time
+
+            if footer_jobs.stop_requested():
+                self.interrupt(prompt_id)
+                from backend.services.gpu_resource_policy import RenderStopped
+                raise RenderStopped(f"while ComfyUI rendered prompt {prompt_id}")
 
             if elapsed >= hard_ceiling:
                 snap = self._gpu_activity_snapshot()
@@ -2387,10 +2420,17 @@ class ComfyUIVideoGenerator(ComfyUIVideoWorkflowMixin):
 
             # Before anything starts: RIFE would otherwise reach for its weights
             # only after the whole clip had rendered.
-            from backend.services.video_model_registry import interpolation_refusal
+            from backend.services.video_model_registry import (
+                face_restore_refusal, interpolation_refusal, upscale_refusal)
             interp_error = interpolation_refusal(request.interpolation_multiplier)
             if interp_error:
                 return result.fail(RenderErrorKind.MODEL_NOT_INSTALLED, interp_error)
+            upscale_error = upscale_refusal((request.metadata or {}).get("upscale"))
+            if upscale_error:
+                return result.fail(RenderErrorKind.MODEL_NOT_INSTALLED, upscale_error)
+            restore_error = face_restore_refusal(request.face_restore)
+            if restore_error:
+                return result.fail(RenderErrorKind.MODEL_NOT_INSTALLED, restore_error)
 
             # The running ComfyUI must carry this model's --reserve-vram (a
             # reference board with clips may declare its own).
@@ -2414,7 +2454,8 @@ class ComfyUIVideoGenerator(ComfyUIVideoWorkflowMixin):
             # builder sees them (backend/services/video_render_limits.py); old
             # batch retry_data can replay any size verbatim.
             family = self._model_family(model)
-            request.width, request.height = render_limits.resolve_canvas(
+            request.width, request.height = render_limits.redraw_canvas(
+                model, request.guides) or render_limits.resolve_canvas(
                 model, request.width, request.height, request.duration_frames, family
             )
             long_take = None
@@ -2946,48 +2987,26 @@ class ComfyUIVideoGenerator(ComfyUIVideoWorkflowMixin):
                     if source_ref:
                         self._add_upscale_node(workflow, source_ref, vhs_node_id)
 
-            # Apply FaceRestore if requested (requires facerestore_cf custom node).
-            # The node downloads its face detector and parser when they are
-            # missing, so CodeFormer counts as ready only with its whole install
-            # plan on disk.
+            # Face restore needs the facerestore_cf classes in the running
+            # ComfyUI; its files were checked by face_restore_refusal above.
             if request.face_restore:
-                try:
-                    from backend.services.video_model_registry import is_plan_installed
-                    model_ready = is_plan_installed("codeformer")
-                except Exception:
-                    model_ready = False
-                if (
+                if not (
                     self.comfy_node_available("FaceRestoreModelLoader")
                     and self.comfy_node_available("FaceRestoreCFWithModel")
-                    and model_ready
                 ):
-                    vhs_node_id = next(
-                        (nid for nid, node in workflow.items() if node.get("class_type") == "VHS_VideoCombine"),
-                        None
-                    )
-                    if vhs_node_id:
-                        source_ref = workflow[vhs_node_id]["inputs"].get("images", [None])[0]
-                        if source_ref:
-                            self._add_face_detailer_node(workflow, source_ref, vhs_node_id)
-                else:
-                    if not self.comfy_node_available("FaceRestoreModelLoader"):
-                        logger.warning(
-                            "Face restore requested but ComfyUI node FaceRestoreModelLoader is not "
-                            "installed. Restart ComfyUI to load facerestore_cf. Continuing without "
-                            "face restore."
-                        )
-                    else:
-                        try:
-                            from backend.services.video_model_registry import missing_plan_files
-                            missing_restore = ", ".join(missing_plan_files("codeformer"))
-                        except Exception:
-                            missing_restore = ""
-                        logger.warning(
-                            "Face restore requested but CodeFormer is not fully installed%s. "
-                            "Install CodeFormer from Manage Video Models. Continuing without "
-                            "face restore.",
-                            f" (missing {missing_restore})" if missing_restore else "",
-                        )
+                    return result.fail(RenderErrorKind.NODE_MISSING, (
+                        "Fix anatomy (face restore) was asked for, but the running ComfyUI has "
+                        "not loaded the facerestore_cf node. Restart the ComfyUI plugin so it "
+                        "loads the node, or render without face restore."
+                    ))
+                vhs_node_id = next(
+                    (nid for nid, node in workflow.items() if node.get("class_type") == "VHS_VideoCombine"),
+                    None
+                )
+                if vhs_node_id:
+                    source_ref = workflow[vhs_node_id]["inputs"].get("images", [None])[0]
+                    if source_ref:
+                        self._add_face_detailer_node(workflow, source_ref, vhs_node_id)
 
             # A legacy lora_name that is not a catalog LoRA for this model was
             # left out by _resolve_adapters (CogVideoX has no adapter path at
@@ -3042,6 +3061,11 @@ class ComfyUIVideoGenerator(ComfyUIVideoWorkflowMixin):
                 )
             except Exception as _be:
                 logger.warning(f"Progress bridge unavailable (non-fatal): {_be}")
+
+            # Read from the graph itself, so the clip's record gives what ran
+            # rather than what the page asked for.
+            from backend.services.comfyui_video_workflows import graph_sampling
+            result.metadata["sampling"] = graph_sampling(workflow)
 
             from backend.services.video_model_registry import live_preview_for_model
             prompt_id = self._queue_prompt(

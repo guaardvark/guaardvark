@@ -82,6 +82,8 @@ function ImagePromptCard({
   installButton,
   installName,
   installNeed,
+  // Why Start is off for want of a model, in words; '' when it is not.
+  installStartOff,
   isExpanding,
   loading,
   lookAndFeel,
@@ -324,7 +326,7 @@ function ImagePromptCard({
         <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1 }}>
           <Hint>
             {installNeed.blocks
-              ? t('imagesBatch.install.startOff', { model: installName })
+              ? installStartOff || t('imagesBatch.install.startOff', { model: installName })
               : t('imagesBatch.install.noModelShort')}
           </Hint>
           {installButton}

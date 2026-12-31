@@ -783,11 +783,16 @@ class ImageGeneratorTool(BaseTool):
                         f"Steps: {f.get('steps') if f.get('steps') is not None else 'unknown'}",
                         *([f["steps_notice"]] if f.get("steps_notice") else []),
                         f"Batch: {batch_id}",
+                        *(["Attached: the picture. Show it to the user with its link."]
+                          if info.get("image_base64") else []),
                     ]),
                     metadata={"image_url": f["url"], "batch_id": batch_id, "prompt": prompt,
                               "model": f.get("model"), "generation_time": f.get("generation_time"),
                               "steps": f.get("steps"), "steps_requested": f.get("steps_requested"),
-                              "steps_notice": f.get("steps_notice")},
+                              "steps_notice": f.get("steps_notice"),
+                              # The picture the status read attached over MCP (issue #690).
+                              **({"image_base64": info["image_base64"][:1], "format": info.get("format")}
+                                 if info.get("image_base64") else {})},
                 )
             if info.get("status") in ("error", "cancelled") or (
                 info.get("status") == "completed" and not info.get("files")
@@ -1666,6 +1671,23 @@ class GenerationStatusTool(BaseTool):
                          f"{ui_url(info['studio_url'])}")
         elif info.get("studio_url"):
             lines.append(f"Open Studio: {info['studio_url']}")
+        if (info.get("kind") == "image" and str(info.get("status")).lower() == "completed"
+                and info.get("files") and is_mcp_transport(self)):
+            # Finished pictures go back as image content (issue #690), unless
+            # the server is set to links only.
+            from backend.mcp.pictures import batch_pictures, show_pictures
+            if show_pictures():
+                pictures = batch_pictures(batch_id, [f["url"].rsplit("/", 1)[-1] for f in info["files"]])
+                if pictures:
+                    info["image_base64"], info["format"] = pictures, "jpeg"
+                    rest = len(info["files"]) - len(pictures)
+                    one = len(pictures) == 1
+                    lines.append(
+                        f"Attached: {'the picture' if one else f'{len(pictures)} pictures'}"
+                        + ((" (the other one is only a link)" if rest == 1 else f" (the other {rest} are only links)")
+                           if rest > 0 else "")
+                        + (". Show it to the user with its link." if one
+                           else ". Show them to the user with their links."))
         return ToolResult(success=True, output="\n".join(lines), metadata=info)
 
 
@@ -2062,6 +2084,16 @@ def _saved_voice_clip(voice_id: str) -> tuple:
         return str(voices.resolve(voice_id, consent.references_dir(config.UPLOAD_DIR))), None
     except (consent.ConsentRequired, voices.UnknownSavedVoice) as e:
         return None, str(e)
+
+
+def _steps_text(params: dict, clip: Optional[dict] = None) -> str:
+    """The step count for a reply: the finished clip's own record, or what these
+    settings render with."""
+    ran = ((clip or {}).get("sampling") or {}).get("steps")
+    if ran:
+        return " + ".join(map(str, ran))
+    from backend.services.video_render_limits import asked_sampling
+    return str(asked_sampling(params)[0] or "model default")
 
 
 def _default_reference_prompt(prompt: str, refs: dict, params: dict, voice_audios=()) -> str:
@@ -2555,7 +2587,7 @@ class VideoGeneratorTool(BaseTool):
                         f"Video generation queued as batch {batch_id} (stage: {stage}).",
                         f"Model: {model_id}",
                         f"Prompt: {prompt}",
-                        f"Frames: {duration_frames} | Steps: {num_inference_steps}",
+                        f"Frames: {duration_frames} | Steps: {_steps_text(params)}",
                         f"Open Video Gen: {studio_url}",
                         f"Jobs: {jobs_url}",
                         ("The clip will play in this chat reply when it finishes, and appear in "
@@ -2622,7 +2654,7 @@ class VideoGeneratorTool(BaseTool):
                 f"Video generated successfully" + (f" in {gen_seconds:.0f}s." if gen_seconds else "."),
                 f"Model: {model_id}",
                 f"Prompt: {prompt}",
-                f"Frames: {duration_frames} | Steps: {num_inference_steps} | Batch: {batch_id}",
+                f"Frames: {duration_frames} | Steps: {_steps_text(params, result.metadata)} | Batch: {batch_id}",
                 f"Video: {video_url}",
                 f"Open Video Gen: {studio_url}",
             ]

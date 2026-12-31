@@ -87,6 +87,37 @@ _SETUP_MILESTONES = (
 _SETUP_TIMEOUT_S = 90 * 60
 
 
+def card_too_small_message(base_model_id: str | None, base_storage: str | None = None) -> Optional[str]:
+    """Why this card can never hold a training on the base, or None. The run's own
+    memory check (gpu_resource_policy.fit_verdict) refuses the same cards, but only
+    after the files are downloaded and the job has queued. An unread card passes."""
+    from backend.services.gpu_resource_policy import compositor_vram_reserve_mb, fit_verdict
+    from backend.services.media_model_registry import get_profile, train_vram_mb
+    profile = get_profile(base_model_id)
+    if not profile:
+        return None
+    need = train_vram_mb(profile, base_storage)
+    reserve = compositor_vram_reserve_mb()
+    fit = fit_verdict(need, reserve_mb=reserve)
+    if not fit.capacity:
+        return None
+    kept = f", {reserve / 1024:.1f} GB of it kept for the desktop" if reserve else ""
+    return (f"Training a character on {profile.get('name')} needs about {need / 1024:.1f} GB of graphics "
+            f"memory, and this card has {fit.total_mb / 1024:.1f} GB{kept}.")
+
+
+def _trainer_unsupported(base_model_id: str | None) -> Optional[str]:
+    """Why this computer cannot run ai-toolkit, or None. Its setup is for Linux
+    with an NVIDIA card (plugins/lora_trainer/scripts/setup_ai_toolkit.sh)."""
+    from backend.services.media_model_registry import get_profile
+    from backend.utils.gpu_visibility import nvidia_gpu_present
+    from backend.utils.platform import os_name
+    if os_name() == "Linux" and nvidia_gpu_present():
+        return card_too_small_message(base_model_id)
+    name = (get_profile(base_model_id) or {}).get("name") or "this base"
+    return f"Training on {name} needs Linux and an NVIDIA graphics card, and this computer does not have both."
+
+
 def trainer_status(base_model_id: str | None) -> Optional[dict[str, Any]]:
     """The trainer program a base needs and whether it is installed; None for a
     base the built-in trainers handle."""
@@ -96,9 +127,14 @@ def trainer_status(base_model_id: str | None) -> Optional[dict[str, Any]]:
         return None
     if RealLoraTrainer._resolve_backend(base_model_id) != "ai_toolkit":
         return None
+    installed = RealLoraTrainer.trainer_missing_message(base_model_id) is None
     return {
         "name": AI_TOOLKIT["name"],
-        "installed": RealLoraTrainer.trainer_missing_message(base_model_id) is None,
+        "installed": installed,
+        # The program is shared by its bases, so the card is checked per base even
+        # once it is installed.
+        "unsupported": (card_too_small_message(base_model_id) if installed
+                        else _trainer_unsupported(base_model_id)),
         "source": AI_TOOLKIT["source"],
         "size_mb": AI_TOOLKIT["size_mb"],
         "license": AI_TOOLKIT["license"]["name"],
@@ -166,6 +202,8 @@ def start_install(base_model_id: str | None) -> dict[str, Any]:
     if not need_files and not need_trainer:
         return status(base_model_id)
     blocked = model_license.commercial_block_reason(spec, spec.get("name"))
+    # Before the base's files, which are of no use without the trainer.
+    blocked = blocked or (trainer or {}).get("unsupported")
     if blocked:
         return {**status(base_model_id), "error": blocked}
     if need_files:

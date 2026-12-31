@@ -194,7 +194,7 @@ private fun ClientCard(c: ClientFullDto, onOpen: () -> Unit, onLinks: () -> Unit
                         Icon(Icons.Default.Link, null, Modifier.size(18.dp)); Spacer(Modifier.size(4.dp)); Text(tr("clients.page.linkProjects"))
                     }
                     TextButton(onClick = onDelete, modifier = Modifier.testTag("deleteClient-${c.id}")) {
-                        Text(tr("clients.page.deleteClient"), color = MaterialTheme.colorScheme.error)
+                        Text(tr("clients.page.deleteClient"))
                     }
                 }
             }
@@ -296,7 +296,7 @@ private fun ClientFormSheet(f: ClientForm, clients: List<ClientFullDto>, vm: Cli
                 if (f.id != null) {
                     val current = clients.firstOrNull { it.id == f.id }
                     TextButton(onClick = { current?.let(vm::askDelete) }, enabled = on && current != null) {
-                        Text(tr("dialogs.shared.delete"), color = MaterialTheme.colorScheme.error)
+                        Text(tr("dialogs.shared.delete"))
                     }
                     TextButton(onClick = { current?.let(vm::openLinks) }, enabled = on && current != null) { Text(tr("dialogs.clientAction.manageLinks")) }
                 }

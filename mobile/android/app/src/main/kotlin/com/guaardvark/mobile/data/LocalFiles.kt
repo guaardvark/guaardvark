@@ -15,6 +15,7 @@ import com.guaardvark.mobile.net.GxClient
 import com.guaardvark.mobile.net.TransferProgress
 import com.guaardvark.mobile.net.download
 import java.io.File
+import java.io.OutputStream
 
 /** A file on the phone a person picked or shared: its content URI, display name, size and type. */
 data class LocalFile(val uri: Uri, val name: String, val size: Long?, val mime: String?)
@@ -67,16 +68,42 @@ enum class SaveFolder(val collectionDir: String) {
 }
 
 fun mimeFor(name: String): String =
-    MimeTypeMap.getSingleton().getMimeTypeFromExtension(name.substringAfterLast('.', "").lowercase()) ?: "application/octet-stream"
+    // Android's own table has no entry for 3D models on many versions.
+    if (name.endsWith(".glb", ignoreCase = true)) "model/gltf-binary"
+    else MimeTypeMap.getSingleton().getMimeTypeFromExtension(name.substringAfterLast('.', "").lowercase()) ?: "application/octet-stream"
+
+/** This phone could not write the file (usually no room left), as opposed to the machine not sending it. */
+class PhoneStorageException(cause: Throwable?) : java.io.IOException("this phone could not store the file", cause) {
+    companion object {
+        /** Network code wraps whatever stopped a transfer, so the causes are read too. */
+        fun within(t: Throwable): Boolean = generateSequence(t) { it.cause }.take(8).any { it is PhoneStorageException }
+    }
+}
+
+/** The same stream, whose own write failures say so ([PhoneStorageException]). */
+fun OutputStream.guarded(): OutputStream = object : OutputStream() {
+    private inline fun <T> local(block: () -> T): T = try { block() } catch (e: java.io.IOException) { throw PhoneStorageException(e) }
+    override fun write(b: Int) = local { this@guarded.write(b) }
+    override fun write(b: ByteArray, off: Int, len: Int) = local { this@guarded.write(b, off, len) }
+    override fun flush() = local { this@guarded.flush() }
+    override fun close() = local { this@guarded.close() }
+}
 
 /**
  * Downloads a machine file into the phone's shared storage (MediaStore on
  * Android 10+, the public folder below that, which needs WRITE_EXTERNAL_STORAGE)
  * under [SaveFolder.shown]. Returns the saved item's URI.
  */
-suspend fun saveToPhone(context: Context, client: GxClient, path: String, name: String, kind: String, progress: TransferProgress?): Uri {
+suspend fun saveToPhone(context: Context, client: GxClient, path: String, name: String, kind: String, progress: TransferProgress?): Uri =
+    saveToPhone(context, name, kind) { out -> client.download(path, out, progress) }
+
+/** The same for bytes from anywhere: [write] fills the file, and a failed one leaves nothing behind. */
+suspend fun saveToPhone(context: Context, name: String, kind: String, write: suspend (OutputStream) -> Unit): Uri {
     val folder = SaveFolder.forKind(kind)
-    val mime = mimeFor(name)
+    // MediaStore numbers a second "x.glb" as "x.glb (1)" when Android itself does not know the
+    // extension; as plain bytes it becomes "x (1).glb", which other apps still open.
+    val known = MimeTypeMap.getSingleton().hasExtension(name.substringAfterLast('.', "").lowercase())
+    val mime = if (known) mimeFor(name) else "application/octet-stream"
     val resolver = context.contentResolver
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
         val collection = when (folder) {
@@ -93,7 +120,7 @@ suspend fun saveToPhone(context: Context, client: GxClient, path: String, name: 
         }
         val uri = resolver.insert(collection, values) ?: error("MediaStore refused $name")
         try {
-            resolver.openOutputStream(uri)?.use { out -> client.download(path, out, progress) } ?: error("cannot write $name")
+            resolver.openOutputStream(uri)?.guarded()?.use { out -> write(out) } ?: error("cannot write $name")
             resolver.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
             return uri
         } catch (t: Throwable) {
@@ -105,7 +132,7 @@ suspend fun saveToPhone(context: Context, client: GxClient, path: String, name: 
     val dir = File(Environment.getExternalStoragePublicDirectory(folder.collectionDir), SaveFolder.APP_FOLDER).apply { mkdirs() }
     val file = uniqueFile(dir, name)
     try {
-        file.outputStream().use { out -> client.download(path, out, progress) }
+        file.outputStream().guarded().use { out -> write(out) }
     } catch (t: Throwable) {
         file.delete()
         throw t
@@ -134,12 +161,16 @@ object HandOff {
     fun authority(context: Context) = "${context.packageName}.files"
 
     /** Downloads [path] into the cache and returns a content URI another app may read once granted. */
-    suspend fun fetch(context: Context, client: GxClient, path: String, name: String, progress: TransferProgress?): Uri {
+    suspend fun fetch(context: Context, client: GxClient, path: String, name: String, progress: TransferProgress?): Uri =
+        put(context, name) { out -> client.download(path, out, progress) }
+
+    /** The same for bytes from anywhere: [write] fills the copy. */
+    suspend fun put(context: Context, name: String, write: suspend (OutputStream) -> Unit): Uri {
         val dir = File(context.cacheDir, DIR).apply { mkdirs() }
         dir.listFiles()?.filter { System.currentTimeMillis() - it.lastModified() > 60 * 60 * 1000 }?.forEach { it.delete() }
         val file = File(dir, safeName(name))
         try {
-            file.outputStream().use { out -> client.download(path, out, progress) }
+            file.outputStream().guarded().use { out -> write(out) }
         } catch (t: Throwable) {
             file.delete()
             throw t

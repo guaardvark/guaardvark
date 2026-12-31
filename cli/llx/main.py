@@ -282,7 +282,7 @@ def main(
     json_out: bool = typer.Option(False, "--json", "-j", help="Output as JSON (for scripting)"),
     server: str | None = typer.Option(None, "--server", "-s", help="Override server URL"),
     timeout: float | None = typer.Option(None, "--timeout", "-t", help="Request timeout in seconds"),
-    theme: str | None = typer.Option(None, "--theme", help="Color theme (default, teal, musk, hacker, vader, guaardvark, day, auto)"),
+    theme: str | None = typer.Option(None, "--theme", help="Color theme (default, teal, musk, hacker, vader, guaardvark, blacktie, day, auto)"),
     verbose: bool = typer.Option(False, "--verbose", "-V", help="Show each step chat takes while it works"),
     quiet: bool = typer.Option(False, "--quiet", "-q", help="Results and errors only: no confirmations or tips"),
     non_interactive: bool = typer.Option(

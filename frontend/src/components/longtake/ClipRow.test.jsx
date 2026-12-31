@@ -75,7 +75,7 @@ describe("ClipRow", () => {
     expect(h.onNote).toHaveBeenCalledWith(1, "");
   });
 
-  it("puts the owner's tools beside a note between two pictures, and none beside the ending", () => {
+  it("puts the owner's tools beside every note, the ending's too", () => {
     const noteTools = vi.fn((position, draft) => <button type="button">{`wand ${position} ${draft}`}</button>);
     show({ noteTools });
     openNote("What happens from picture 2 to picture 3");
@@ -83,7 +83,7 @@ describe("ClipRow", () => {
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     noteTools.mockClear();
     openNote("Ending");
-    expect(noteTools).not.toHaveBeenCalled();
+    expect(noteTools).toHaveBeenCalledWith(4, expect.any(String));
   });
 
   it("puts a proposed text into the note that is open, and not into one opened later", () => {
@@ -104,7 +104,7 @@ describe("ClipRow", () => {
     fireEvent.click(screen.getByRole("button", { name: "Play clip" }));
     expect(h.onSelect).toHaveBeenCalledWith(1);
     openPicture(2);
-    fireEvent.click(screen.getByRole("button", { name: "Redo clip" }));
+    fireEvent.click(screen.getByRole("button", { name: "Make another version" }));
     expect(h.onRedo).toHaveBeenCalledWith(1);
     openPicture(2);
     fireEvent.click(screen.getByRole("button", { name: "Change picture" }));
@@ -117,11 +117,72 @@ describe("ClipRow", () => {
     expect(h.onDelete).toHaveBeenCalledWith(1, expect.anything());
   });
 
-  it("offers Play and Redo only for a clip that exists", () => {
+  it("offers Play and Make another version only for a clip that exists", () => {
     show();
     openPicture(4);
     expect(screen.queryByRole("button", { name: "Play clip" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Redo clip" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Make another version" })).toBeNull();
+  });
+
+  it("makes one clip by itself when it is not ready", () => {
+    const onMakeOne = vi.fn();
+    show({ onMakeOne });
+    openPicture(4);
+    fireEvent.click(screen.getByRole("button", { name: "Make this clip" }));
+    expect(onMakeOne).toHaveBeenCalledWith(3);
+    openPicture(1);
+    expect(screen.queryByRole("button", { name: "Make this clip" })).toBeNull();  // ready
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    openPicture(3);
+    expect(screen.queryByRole("button", { name: "Make this clip" })).toBeNull();  // being made
+  });
+
+  it("sets a clip's length typed in its dialog, within what the model renders", () => {
+    const onLength = vi.fn();
+    const h = handlers();
+    render(<ClipRow take={take(undefined, { layout: { segment_s: 5 }, clip_length: { min_s: 2.5, max_s: 5, step_s: 0.25 } })}
+      locked={false} selected={null} {...h} onLength={onLength} />);
+    openPicture(2);
+    const field = screen.getByRole("spinbutton", { name: "Length in seconds" });
+    expect(field).toHaveValue(5);
+    expect(screen.getByRole("button", { name: "Set length" })).toBeDisabled();
+    fireEvent.change(field, { target: { value: "1" } });
+    expect(screen.getByRole("button", { name: "Set length" })).toBeDisabled();
+    fireEvent.change(field, { target: { value: "3" } });
+    fireEvent.click(screen.getByRole("button", { name: "Set length" }));
+    expect(onLength).toHaveBeenCalledWith(1, 3);
+  });
+
+  it("offers a clip's heading and bridge point in its dialog and says what the clip as made did", () => {
+    const onHeading = vi.fn();
+    const onBridge = vi.fn();
+    const directions = { headings: ["toward", "away", "left", "right"], bridges: ["continue", "come_to_rest"] };
+    const base = take(undefined, { layout: { segment_s: 5 }, directions });
+    base.plan.segments[1] = { ...base.plan.segments[1], state: "ready", heading: "toward", heading_kept: false, heading_read: "away" };
+    render(<ClipRow take={base} locked={false} selected={null} {...handlers()} onHeading={onHeading} onBridge={onBridge} />);
+    openPicture(2);
+    expect(screen.getByTestId("clip-directions-verdict")).toHaveTextContent("did not: no frame read shows");
+    fireEvent.change(screen.getByTestId("clip-heading").querySelector("input"), { target: { value: "away" } });
+    expect(onHeading).toHaveBeenCalledWith(1, "away");
+    openPicture(2);
+    fireEvent.change(screen.getByTestId("clip-bridge").querySelector("input"), { target: { value: "come_to_rest" } });
+    expect(onBridge).toHaveBeenCalledWith(1, "come_to_rest");
+    // The first clip begins at no join.
+    openPicture(1);
+    expect(screen.queryByTestId("clip-bridge")).toBeNull();
+  });
+
+  it("says how a ready clip joins the one before it, and marks a join that stands out", () => {
+    const t = take(["ready", "ready", "ready"]);
+    t.plan.segments[1].join = { ratio: 3.2, flagged: true, pace: { ratio: 1, flagged: false } };
+    t.plan.segments[2].join = { ratio: 1.1, flagged: false, pace: { ratio: 1.6, flagged: true } };
+    render(<ClipRow take={t} locked={false} selected={null} {...handlers()} />);
+    expect(screen.getAllByTestId("join-stands-out")).toHaveLength(2);
+    openPicture(2);
+    expect(screen.getByTestId("clip-join")).toHaveTextContent("The join with clip 1 jumps: 3.2 times");
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    openPicture(3);
+    expect(screen.getByTestId("clip-join")).toHaveTextContent("The join with clip 2 shows no jump. This clip opens at 1.6 times the speed clip 2 ends at.");
   });
 
   it("lets an earlier version be brought back or deleted", () => {
@@ -144,7 +205,7 @@ describe("ClipRow", () => {
     show({ locked: true });
     expect(screen.getByRole("button", { name: "Add picture" })).toBeEnabled();
     openPicture(2);
-    ["Change picture", "Move earlier", "Move later", "Redo clip", "Delete picture"].forEach((name) =>
+    ["Change picture", "Move earlier", "Move later", "Make another version", "Delete picture"].forEach((name) =>
       expect(screen.getByRole("button", { name })).toBeDisabled());
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     openNote("What happens from picture 1 to picture 2");
@@ -162,6 +223,9 @@ describe("ClipRow", () => {
     fireEvent.contextMenu(screen.getByRole("button", { name: "Add picture" }));
     fireEvent.click(screen.getByRole("menuitem", { name: "Continue from the last picture" }));
     expect(h.onAddPicture).toHaveBeenCalledWith("continue");
+    fireEvent.click(screen.getByRole("button", { name: "Add picture" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Keep going: start where the last clip ends" }));
+    expect(h.onAddPicture).toHaveBeenCalledWith("carry");
   });
 
   it("shows a picture still to be drawn by its description, and offers to make it from the one before", () => {
@@ -196,6 +260,20 @@ describe("ClipRow", () => {
     expect(h.onBetween).toHaveBeenCalledWith(1);
   });
 
+  it("marks a picture and a clip whose face is no longer the first picture's, and says so when opened", () => {
+    const t = take(["ready", "ready", "ready", "out_of_date"]);
+    t.plan.keyframes[1].face_held = false;
+    t.plan.segments[2].face_held = false;
+    t.plan.segments[3].face_held = false; // it is to be made again anyway
+    show({ take: t });
+    expect(screen.getAllByTestId("face-changed").map((el) => el.getAttribute("aria-label"))).toEqual([
+      "The face in this picture differs from the first picture. Make it again, or change what it asks for.",
+      "The face changes during this clip. Make it again for another try.",
+    ]);
+    openPicture(3);
+    expect(within(screen.getByRole("dialog")).getByText(/face changes during this clip/)).toBeInTheDocument();
+  });
+
   it("shows a painted picture after the one it follows, to use or discard", () => {
     const t = take(["ready", "ready"]);
     t.plan.proposals = [{ id: "p1", url: "/between.png", after_index: 0, direction: "right" }];
@@ -214,4 +292,85 @@ describe("ClipRow", () => {
     expect(document.body.textContent).not.toMatch(/stale|engine|stretch|keyframe|segment|single pass/i);
     expect(container.textContent).not.toMatch(/stale|engine|stretch|keyframe|segment|single pass/i);
   });
+
+  describe("a take that sings a song", () => {
+    const songTake = (sing = [true, false, true]) => {
+      const t = take(["ready", "waiting_clip", "waiting_clip"], { song: { name: "carol.wav", duration_s: 60, cuts: [0, 20.25, 39.5, 60] } });
+      t.plan.segments.forEach((seg, i) => { seg.voice = t.song.cuts.slice(i, i + 2); seg.sing = sing[i]; });
+      return t;
+    };
+
+    it("shows each clip's stretch of the song and its wait for the clip before", () => {
+      show({ take: songTake() });
+      expect(screen.getAllByTestId("clip-song-time").map((el) => el.textContent)).toEqual(
+        ["0:00 to 0:20", "0:20 to 0:40", "0:40 to 1:00"]);
+      expect(screen.getAllByTestId("clip-state")[1].getAttribute("aria-label")).toBe("Waiting for the clip before");
+    });
+
+    it("marks the clips that sing, and only those", () => {
+      show({ take: songTake() });
+      const cards = screen.getAllByTestId("clip-card");
+      expect(cards.map((card) => Boolean(within(card).queryByRole("img", { name: "Sings in this clip" })))).toEqual([true, false, true]);
+    });
+
+    it("reads a clip without a sing field as singing when it has a part of the song", () => {
+      const t = songTake();
+      t.plan.segments.forEach((seg) => { delete seg.sing; });
+      delete t.plan.segments[2].voice;
+      show({ take: t });
+      expect(screen.getAllByTestId("clip-sings")).toHaveLength(2);
+    });
+
+    it("switches a clip's lip sync on and off from its picture, beside its part of the song", () => {
+      const onSing = vi.fn();
+      show({ take: songTake(), onSing });
+      openPicture(1);
+      const on = screen.getByRole("switch", { name: "Sings (lip sync)" });
+      expect(on).toBeChecked();
+      expect(screen.getByTestId("clip-detail-song-time")).toHaveTextContent("Song under this clip: 0:00 to 0:20");
+      fireEvent.click(on);
+      expect(onSing).toHaveBeenCalledWith(0, false);
+      fireEvent.click(screen.getByRole("button", { name: "Close" }));
+      openPicture(2);
+      const off = screen.getByRole("switch", { name: "Sings (lip sync)" });
+      expect(off).not.toBeChecked();
+      fireEvent.click(off);
+      expect(onSing).toHaveBeenCalledWith(1, true);
+    });
+
+    it("keeps the switch still while clips are being made", () => {
+      show({ take: songTake(), onSing: vi.fn(), locked: true });
+      openPicture(1);
+      expect(screen.getByRole("switch", { name: "Sings (lip sync)" })).toBeDisabled();
+    });
+
+    it("lets pictures be added, moved and removed", () => {
+      const h = show({ take: songTake() });
+      expect(screen.getByRole("button", { name: "Add picture" })).toBeEnabled();
+      openPicture(2);
+      fireEvent.click(screen.getByRole("button", { name: "Move earlier" }));
+      expect(h.onMove).toHaveBeenCalledWith([1, 0, 2]);
+      openPicture(2);
+      fireEvent.click(screen.getByRole("button", { name: "Delete picture" }));
+      expect(h.onDelete).toHaveBeenCalledWith(1, expect.anything());
+      openPicture(2);
+      expect(screen.getByRole("button", { name: "Change picture" })).toBeEnabled();
+    });
+  });
+
+  it("has no lip sync switch or singing mark on a take without a song", () => {
+    show();
+    expect(screen.queryByTestId("clip-sings")).toBeNull();
+    openPicture(1);
+    expect(screen.queryByRole("switch", { name: "Sings (lip sync)" })).toBeNull();
+  });
+});
+
+it("separates vocal timing from mouth opening for the retained frames", () => {
+  const song = take(["ready"], { song: { name: "song" } });
+  Object.assign(song.plan.segments[0], { voice: [0, 5], sing: true,
+    lip_sync: { scored_window: "kept", r: 0.76, open_share: 0.2, tries: 2 } });
+  show({ take: song });
+  openPicture(1);
+  expect(screen.getByText(/Vocal timing correlation 0.76 · Mouth open in 20%.*Attempts 2/)).toBeInTheDocument();
 });

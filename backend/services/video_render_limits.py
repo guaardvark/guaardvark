@@ -220,6 +220,15 @@ def resolve_canvas(model_id: str, width: int, height: int, frames: int = 0,
     return align_dimensions(model_id, width, height, family, strict=strict)
 
 
+def redraw_canvas(model_id: str, guides: Optional[list]) -> Optional[tuple]:
+    """The size a finished take is drawn again at (the entry's ``redraw``), when
+    ``guides`` carry one; None for every other render, which keeps its budget."""
+    spec = (VIDEO_MODEL_REGISTRY.get(model_id or "") or {}).get("redraw")
+    if not spec or not any((g or {}).get("kind") == "take" for g in guides or []):
+        return None
+    return int(spec["width"]), int(spec["height"])
+
+
 # ── Length ───────────────────────────────────────────────────────────────────
 
 def _rule(frame_rule: Optional[str]) -> Optional[tuple]:
@@ -301,6 +310,34 @@ def resolve_steps(model_id: str, requested, *, explicit: bool = False, profile: 
         logger.info("%s: raised %d preset steps to the %d-step floor", model_id, steps, floor)
         steps = floor
     return steps
+
+
+def asked_sampling(params: dict) -> tuple:
+    """(steps, guidance) the render uses for a batch's saved settings.
+
+    The page saves its own step count next to a speed profile that brings its
+    own, so the saved number alone is not what runs. Guidance is None for a
+    model that samples without it."""
+    from backend.services.video_model_registry import speed_profile_for
+
+    model_id, profile_id = params.get("model"), params.get("speed_profile")
+    meta = params.get("metadata") or {}
+    guidance = params.get("guidance_scale")
+    caps = limits_for(model_id)
+    typed = str(meta.get("steps_explicit", "")).lower() in ("1", "true")
+    if meta.get("lip_sync"):
+        from backend.services.film_talking_shots import TalkingShotGenerator
+        talking = TalkingShotGenerator(speed_profile=profile_id,
+                                       steps=params.get("num_inference_steps") if typed else None)
+        steps, profile = talking.render_steps(), speed_profile_for(talking.model, talking._speed_profile())
+    else:
+        profile = speed_profile_for(model_id, profile_id)
+        steps = resolve_steps(model_id, params.get("num_inference_steps"), explicit=typed, profile=profile) or None
+    if not caps.get("cfg", True):
+        guidance = None
+    elif (profile or {}).get("cfg") is not None:
+        guidance = profile["cfg"]
+    return steps, guidance
 
 
 def expert_handoff_step(steps, profile: Optional[dict] = None) -> int:

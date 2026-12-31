@@ -242,7 +242,18 @@ def test_while_a_job_holds_the_gpu_a_supplied_picture_is_not_described_by_the_pl
     assert "planner text of keyframe 2" not in user
     assert "Keyframe 1: its picture was not looked at; it was drawn from this text: planner text of keyframe 0" in user
     assert "continues keyframe 1 to the right" in user  # measured on the CPU all the same
-    assert p["wand"]["pictures_read"] is False and "not looked at" in p["wand"]["status"]
+    assert p["wand"]["pictures_read"] is False and "not looked at (a job holds the GPU)" in p["wand"]["status"]
+
+
+def test_pictures_no_model_could_read_are_not_blamed_on_a_gpu_job(take):
+    mp = take["monkeypatch"]
+    mp.setattr(wand, "_gpu_held", lambda: False)
+    mp.setattr(wand, "takes_several_images", lambda model: False)
+    mp.setattr(wand, "_see", lambda path: None)
+    writer_at(mp, [notes("a", "b", "c")])
+    status = shot.write_notes(take["id"])["wand"]["status"]
+    assert "not looked at (no installed chat model that reads pictures answered)" in status
+    assert "holds the GPU" not in status
 
 
 def test_the_single_wand_counts_the_unsaved_draft_and_saves_nothing(take):
@@ -317,6 +328,22 @@ def test_writing_every_note_waits_for_keyframes_to_be_drawn_again(take, client):
     r = client.post(f"/api/long-shot/{take['id']}/wand", json={})
     assert r.status_code == 400
     assert r.get_json()["error"] == "Keyframe 3 is waiting to be drawn again. Make the keyframe pictures first."
+
+
+def test_the_wand_writes_for_a_take_that_goes_on_from_its_own_clips(monkeypatch, tmp_path):
+    monkeypatch.setattr(shot, "root_dir", lambda: tmp_path)
+    monkeypatch.setattr(shot, "describe_character", lambda path: None)
+    monkeypatch.setattr(wand, "_gpu_held", lambda: True)
+    p = shot.create(title="Walk", pictures=slices(tmp_path, count=2))
+    # A described picture turned into the last frame of the clip before it: its old text says nothing any more.
+    shot.update_plan(p["id"], {"keyframes": [{"index": 1, "frame": "a cafe", "source": "carry"}]})
+    shot.edit_keyframes(p["id"], insert={"carry": True})
+    wrote = writer_at(monkeypatch, [notes("a", "b", "c")])
+    out = shot.write_notes(p["id"])
+    assert [s["motion"] for s in out["plan"]["segments"]] == ["a", "b", "c"]
+    user = wrote[0]["messages"][1]["content"]
+    assert "Keyframe 2: the last frame of stretch 1, which is not rendered yet." in user and "cafe" not in user
+    assert "it opens on keyframe 1 and runs on freely; keyframe 2 is its last frame" in user
 
 
 def test_notes_as_objects_are_read_and_anything_else_is_refused():

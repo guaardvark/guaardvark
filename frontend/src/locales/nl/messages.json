@@ -296,6 +296,8 @@
     "approveFailed": "Goedkeuren mislukt: {{reason}}",
     "rerenderFailedStatus": "Herrenderen mislukt: HTTP {{status}}",
     "rerendering": "Herrenderen als {{newBatchId}}. Het vastgehouden fragment blijft in {{batchId}}.",
+    "renderingFull": "Wordt volledig gerenderd als {{newBatchId}}. De snelle clip blijft in {{batchId}}.",
+    "renderingCinema": "Grotere versie wordt gemaakt als {{newBatchId}}. Je clip blijft in {{batchId}}.",
     "rerenderFailed": "Herrenderen mislukt: {{reason}}",
     "pausing": "De batch pauzeert na de clip die nu bezig is.",
     "pauseFailed": "Pauzeren mislukt: {{reason}}.",
@@ -433,7 +435,11 @@
       "rejectedBusy": "Trainingssessie geweigerd: {{reason}} — gebruik de kill switch of wacht op de huidige sessie.",
       "rejected": "Trainingssessie geweigerd: {{reason}}",
       "unknownError": "onbekende fout",
-      "failed": "Trainingssessie mislukt: {{reason}}"
+      "failed": "Trainingssessie mislukt: {{reason}}",
+      "installingDisplay": "Het Agenten-scherm heeft pakketten nodig die nog niet zijn geïnstalleerd ({{packages}}). Deze worden nu geïnstalleerd, daarna begint de trainingssessie.",
+      "installingDisplayPassword": "Het Agenten-scherm heeft pakketten nodig die nog niet zijn geïnstalleerd ({{packages}}). Keur de wachtwoordprompt op je desktop goed; de trainingssessie begint zodra ze zijn geïnstalleerd.",
+      "displayManual": "De pakketten van het Agenten-scherm zijn Systeem-pakketten, en Guaardvark kan vanaf hier niet om het wachtwoord van deze computer vragen. Voer dit uit in een terminal op de computer zelf, en stuur daarna het commando opnieuw: `{{command}}`",
+      "displayInstallFailed": "De pakketten van het Agenten-scherm zijn niet geïnstalleerd: {{reason}}"
     },
     "rule": {
       "failedDetails": "{{name}} mislukt: {{reason}} ({{details}})",
@@ -462,6 +468,7 @@
       "exitFailed": "Mislukt om agentmodus te verlaten: {{reason}}"
     },
     "commandFailed": "Opdracht mislukt: {{reason}}",
+    "notInProfile": "{{command}} hoort niet bij {{profile}}.",
     "plan": {
       "needsSession": "/plan heeft een chat nodig; open er eerst een.",
       "switchFailed": "Kon niet overschakelen naar plan-modus: {{reason}}",

@@ -23,6 +23,8 @@ def register_output(
     *,
     backend_url: str | None = None,
     folder: str = "Videos",
+    subfolder: Optional[str] = None,
+    filename: Optional[str] = None,
     file_metadata: Optional[dict[str, Any]] = None,
     timeout_s: float = 5.0,
 ) -> Optional[dict[str, Any]]:
@@ -36,6 +38,10 @@ def register_output(
         "folder_name": folder,
         "file_metadata": file_metadata or {},
     }
+    if subfolder:
+        payload["subfolder_name"] = subfolder
+    if filename:
+        payload["filename"] = filename
     url = f"{backend_url.rstrip('/')}/api/outputs/register"
     try:
         response = httpx.post(url, json=payload, timeout=timeout_s)

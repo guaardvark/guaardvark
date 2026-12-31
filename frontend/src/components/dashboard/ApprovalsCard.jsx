@@ -128,7 +128,7 @@ const ApprovalsCard = React.forwardRef(
       setActionError(null);
       try {
         if (approve) {
-          const row = await approveDraft(draft.id, null);
+          const row = await approveDraft(draft.id, null, draft.revision);
           showMessage(t("approvals.outreach.approvedNext", { next: row?.next || "" }).trim(), "success");
         } else {
           await rejectDraft(draft.id);

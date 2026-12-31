@@ -177,7 +177,7 @@ private fun WebsiteCard(
                 TextButton(onClick = onIndex) { Text(tr("websites.list.index")) }
                 if (wp != null) TextButton(onClick = { onPages(wp.id) }) { Text(tr("websites.list.managePages")) }
                 TextButton(onClick = onEdit) { Text(tr("websites.list.menu.edit")) }
-                TextButton(onClick = onDelete) { Text(tr("websites.list.menu.delete"), color = MaterialTheme.colorScheme.error) }
+                TextButton(onClick = onDelete) { Text(tr("websites.list.menu.delete")) }
             }
         }
     }
@@ -251,7 +251,7 @@ private fun WebsiteFormSheet(f: WebsiteForm, state: WebsitesUiState, vm: Website
                 Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (f.id != null) {
                         val site = state.websites.firstOrNull { it.id == f.id }
-                        TextButton(onClick = { site?.let(vm::askDelete) }, enabled = on && site != null) { Text(tr("dialogs.shared.delete"), color = MaterialTheme.colorScheme.error) }
+                        TextButton(onClick = { site?.let(vm::askDelete) }, enabled = on && site != null) { Text(tr("dialogs.shared.delete")) }
                     }
                     Spacer(Modifier.weight(1f))
                     TextButton(onClick = vm::closeForm, enabled = on) { Text(tr("dialogs.shared.cancel")) }
@@ -496,7 +496,7 @@ private fun WebsiteOverview(site: WebsiteDto, wp: WordPressSiteDto?, crawling: B
                     OutlinedButton(onClick = { vm.edit(site) }) { Text(tr("websites.detail.settings")) }
                     OutlinedButton(onClick = { nav.openWeb("/tasks?website_id=${site.id}") }) { Text(tr("websites.detail.scheduleTask")) }
                     if (wp != null) OutlinedButton(onClick = { nav.openWpPages(wp.id) }) { Text(tr("websites.detail.manageWordPress")) }
-                    TextButton(onClick = { vm.askDelete(site) }) { Text(tr("websites.list.menu.delete"), color = MaterialTheme.colorScheme.error) }
+                    TextButton(onClick = { vm.askDelete(site) }) { Text(tr("websites.list.menu.delete")) }
                 }
                 if (wp != null) Text(tr("websites.detail.wordPressConnected"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
             }

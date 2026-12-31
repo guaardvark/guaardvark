@@ -271,7 +271,7 @@ const ProgressFooterBar = () => {
                         <Divider orientation="vertical" flexItem sx={{ height: 14, alignSelf: 'center' }} />
                     </>
                 )}
-                <TaskQueueIndicator compact={true} />
+                <TaskQueueIndicator />
             </Box>
         );
     }
@@ -399,7 +399,7 @@ const ProgressFooterBar = () => {
                     </>
                 )}
                 <Divider orientation="vertical" flexItem sx={{ mx: 1, height: 16, alignSelf: 'center' }} />
-                <TaskQueueIndicator compact={true} />
+                <TaskQueueIndicator />
 
                 <Popover
                     open={Boolean(view && listOpen)}

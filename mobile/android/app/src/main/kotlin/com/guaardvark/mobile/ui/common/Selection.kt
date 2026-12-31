@@ -77,11 +77,11 @@ fun SelectionBar(count: Int, onClose: () -> Unit, onSelectAll: (() -> Unit)?, mo
     }
 }
 
-/** A word action for the [SelectionBar]; [danger] shows it in the error color (Delete). */
+/** A word action for the [SelectionBar]. Delete looks like the others: it is never red. */
 @Composable
-fun SelectionAction(label: String, tag: String, danger: Boolean = false, onClick: () -> Unit) {
+fun SelectionAction(label: String, tag: String, onClick: () -> Unit) {
     TextButton(onClick = onClick, modifier = Modifier.testTag(tag)) {
-        Text(label, color = if (danger) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
+        Text(label)
     }
 }
 

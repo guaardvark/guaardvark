@@ -100,13 +100,11 @@ object ChatDocuments {
     /** The notice sent instead of an upload, or null when the file can go (chatDocumentRefusal). */
     fun refusal(name: String, size: Long, mime: String?): String? {
         if (size > MAX_BYTES) {
-            return "**File Too Large**\n\n**File:** $name\n**Size:** ${"%.1f".format(size / 1024.0 / 1024.0)} MB\n**Limit:** 100 MB\n\n" +
-                "Please select a smaller file or compress the file before uploading."
+            return "$name is ${"%.1f".format(size / 1024.0 / 1024.0)} MB. A chat takes files of up to 100 MB."
         }
         val ext = extension(name)
         if (TYPES[ext] == null && mime?.startsWith("text/") != true) {
-            return "**Unsupported File Type**\n\n**File:** $name\n**Type:** $ext\n" +
-                "**Supported Types:** ${TYPES.keys.joinToString(", ")}, images\n\nPlease select a supported file type."
+            return "$name cannot be read in a chat. It takes pictures, PDF, Word, Excel, CSV, text and code files."
         }
         return null
     }

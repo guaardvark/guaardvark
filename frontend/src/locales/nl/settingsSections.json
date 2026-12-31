@@ -136,6 +136,7 @@
     "locked": "Het profiel is ingesteld door <code>GUAARDVARK_PROFILE</code> in <code>.env</code>, die deze server niet kan bijschrijven. Bewerk het bestand of start met <code>./start.sh --profile NAAM</code>.",
     "restartNeeded": "Herstart Guaardvark om het nieuwe profiel toe te passen. Momenteel draaiend: {{name}}."
   },
+  "gettingLibraries": "Eerst worden de benodigde bibliotheken opgehaald; dit kan enkele minuten duren.",
   "reranker": {
     "installStartFailed": "Installatie kon niet worden gestart: {{error}}",
     "size": "{{size}} GB",
@@ -349,6 +350,13 @@
     "microphone": "Microfoon",
     "narrateButtons": "Knoppen voorvertellen",
     "voiceNotInstalled": "{{name}} (niet geïnstalleerd)",
+    "pressToInstallVoice": "Druk om {{name}} te installeren, en praat dan met het.",
+    "voiceInstalling": "{{name}} (installeren {{percent}}%)",
+    "voiceInstallFailed": "{{name}} kon niet worden geïnstalleerd: {{error}}",
+    "voiceInstallNotReady": "{{name}} is gedownload maar nog niet bruikbaar. Open Beheer stemmodellen om de status te bekijken.",
+    "pressToStartAudioFoundry": "Druk om Audio Foundry te starten, en praat dan met deze Stem.",
+    "audioFoundryStarting": "{{name}} (Audio Foundry starten)",
+    "audioFoundryStartFailed": "Audio Foundry kon niet worden gestart voor {{name}}: {{error}}",
     "test": "Test",
     "quality": "Kwaliteit",
     "low": "Laag",

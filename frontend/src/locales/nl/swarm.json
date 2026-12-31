@@ -71,6 +71,18 @@
   "usage": {
     "tokens": "{{tokens}} tokens"
   },
+  "plugin": {
+    "stopped": "De Swarm-plugin is gestopt. Het lanceren van een swarm of het maken van een plan start het.",
+    "turnedOff": "De Swarm-plugin staat uit.",
+    "starting": "Swarm-plugin opstarten…",
+    "startFailed": "De Swarm-plugin kon niet starten: {{error}}",
+    "startFailedUnknown": "er werd geen reden opgegeven",
+    "start": "Starten",
+    "turnOnAndStart": "Aan en starten",
+    "turnedOffTitle": "De Swarm-plugin staat uit",
+    "turnedOffAsk": "Het staat uit op de Plugins-pagina. Zet het aan en start het om verder te gaan?",
+    "notNow": "Niet nu"
+  },
   "empty": {
     "title": "Geen actieve Swarms",
     "description": "Start een swarm van AI-agenten om parallel aan je codebase te werken.",
@@ -90,6 +102,13 @@
     "repoPathHelp": "Laat leeg om te werken aan de eigen code van deze installatie. Anders de volledige pad van een git-repository; ~ is je home-folder.",
     "maxAgents": "Max. gelijktijdige agenten",
     "autoMerge": "Automatisch samenvoegen",
+    "integration": "Voltooid werk overnemen via",
+    "integrationMerge": "Merge",
+    "integrationCherryPick": "Cherry-pick",
+    "integrationMergeHelp": "Eén mergecommit per taak.",
+    "integrationCherryPickHelp": "De eigen commits van elke taak komen boven op je branch, zonder mergecommits. Een taak met een conflict blijft voor jou liggen.",
+    "removeFailed": "Mislukte branches verwijderen",
+    "removeFailedHelp": "Als de Swarm klaar is, laten taken die mislukten, te lang duurden of niets wijzigden geen branch achter. Hun werk en logboek worden eerst bij de Swarm opgeslagen.",
     "flightModeInfo": "Vliegtuigmodus: alleen offline backends (Ollama). Conflicten worden automatisch geserialiseerd.",
     "cancel": "Annuleren",
     "launchFlightMode": "Lanceren (Vluchtmodus)",

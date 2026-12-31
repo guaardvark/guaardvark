@@ -1,89 +1,93 @@
-name: Bug Report
-description: Something isn't working as expected
+name: Bug report
+description: Something is broken, looks wrong, or fails when you press it
 title: "[Bug]: "
 labels: ["bug", "triage"]
 body:
   - type: markdown
     attributes:
       value: |
-        Thanks for reporting a bug! Please fill in as much detail as you can.
+        **Quickest way to give us the details:** in Guaardvark, open Settings → About → **Report a problem**, or run `guaardvark report`. It saves a zip with your version, hardware and logs on your computer and sends nothing. Look through it (logs can name your files or quote a prompt), then drag it into the last box below.
+
+        Found a security problem? Please don't post it here; follow [SECURITY.md](https://github.com/guaardvark/guaardvark/blob/main/SECURITY.md).
 
   - type: textarea
     id: description
     attributes:
       label: What happened?
-      description: A clear description of the bug.
-      placeholder: Describe the issue...
-    validations:
-      required: true
-
-  - type: textarea
-    id: steps
-    attributes:
-      label: Steps to reproduce
-      description: How can we reproduce the issue?
+      description: What you did, what you expected, and what you got instead. The exact error text helps a lot.
       placeholder: |
-        1. Go to '...'
-        2. Click on '...'
-        3. See error
+        1. Opened Image Gen, picked Z-Image Turbo
+        2. Pressed Generate
+        3. Expected a picture; the job failed with "..."
     validations:
       required: true
-
-  - type: textarea
-    id: expected
-    attributes:
-      label: Expected behavior
-      description: What did you expect to happen?
-    validations:
-      required: true
-
-  - type: textarea
-    id: logs
-    attributes:
-      label: Relevant logs
-      description: Paste any relevant logs from `logs/backend.log`, `logs/celery.log`, or browser console.
-      render: shell
 
   - type: dropdown
     id: area
     attributes:
-      label: Area
-      description: Which part of Guaardvark is affected?
+      label: Where in Guaardvark?
       options:
-        - Chat / RAG
-        - Image Generation
-        - Video Generation
-        - Document Manager
-        - Voice
-        - Agents / Tools
-        - Plugin System
-        - CLI
-        - Interconnector
-        - Self-Improvement
-        - Dashboard / UI
-        - Database / Migrations
-        - Startup / Installation
-        - Other
+        - Installing, updating or starting
+        - Chat, documents and search (RAG)
+        - Images and image editing
+        - Video, Long Take and the video editor
+        - Music videos and Film Crew
+        - Music, sound effects and voice
+        - Cast Library and LoRA training
+        - Models (installing, removing, downloads)
+        - Agents, agent screen and tools
+        - Coding agents (Swarm, MCP server, plugins, skills)
+        - Android app
+        - Command line (guaardvark)
+        - Plugins, GPU and jobs
+        - Interconnector and Remote Access
+        - Outreach, social accounts and Discord bot
+        - Interface, layout and translations
+        - Something else
     validations:
       required: true
 
-  - type: textarea
-    id: environment
+  - type: input
+    id: version
     attributes:
-      label: Environment
-      description: |
-        Please provide your system info.
-      placeholder: |
-        - OS: Ubuntu 24.04
-        - GPU: NVIDIA RTX 4090 (24GB VRAM)
-        - RAM: 32GB
-        - Python: 3.12.3
-        - Node: 20.11.0
-        - Browser: Firefox 125
-      render: markdown
+      label: Guaardvark version
+      description: Shown in Settings → About, or in the VERSION file. If you run from git, the commit helps too.
+      placeholder: "3.12.2"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: install
+    attributes:
+      label: How did you install it?
+      options:
+        - install.sh or ./start.sh on Linux
+        - Docker or Podman, NVIDIA image
+        - Docker or Podman, AMD (ROCm) image
+        - Windows 11 through WSL2
+        - Docker Desktop on Windows 11
+        - macOS on Apple Silicon
+        - Only the command line, from PyPI
+        - Only the Android app, or something else
+    validations:
+      required: true
+
+  - type: input
+    id: hardware
+    attributes:
+      label: Graphics card and memory
+      description: Skip this if you attach the report zip.
+      placeholder: "RTX 3060 12 GB, 32 GB RAM, Ubuntu 26.04"
 
   - type: textarea
-    id: screenshots
+    id: extra
     attributes:
-      label: Screenshots
-      description: If applicable, add screenshots to help explain your problem.
+      label: Report zip, screenshots, logs
+      description: Drag files in here. Without the zip, the end of `logs/backend.log` or `logs/celery.log` is the next best thing.
+
+  - type: checkboxes
+    id: fix
+    attributes:
+      label: Want to fix it yourself?
+      options:
+        - label: I'd like to try. Point me at the right files and I'll open a pull request.

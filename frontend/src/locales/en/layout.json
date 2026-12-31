@@ -80,18 +80,15 @@
     "noGpuTools": "NO GPU TOOLS"
   },
   "taskQueue": {
-    "fetchFailed": "Failed to fetch queue data",
-    "summary": "Task Queue: {{running}} running, {{pending}} pending",
+    "title": "Jobs",
+    "summary": "Jobs: {{running}} running, {{waiting}} waiting",
     "runningCount": "{{count}} running",
-    "title": "Task Queue",
-    "runningChip": "{{count}} Running",
-    "pendingChip": "{{count}} Pending",
-    "todayChip": "{{count}} Today",
-    "failedChip": "{{count}} Failed",
-    "activeTasks": "Active Tasks",
-    "nextScheduled": "Next scheduled: {{handler}} at {{time}}",
-    "byHandler": "By Handler",
-    "empty": "No active tasks in queue"
+    "waiting": "Waiting",
+    "stopping": "Stopping",
+    "cannotCancel": "Can't be cancelled from here",
+    "cancelNamed": "Cancel {{name}}",
+    "fetchFailed": "The job list could not be read.",
+    "empty": "Nothing is running or waiting"
   },
   "windowControls": {
     "closeHint": "To close the application, press Alt+F4 or use your system window controls.",

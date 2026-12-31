@@ -1,5 +1,13 @@
 package com.guaardvark.mobile.ui.library
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.guaardvark.mobile.net.GxError
+import com.guaardvark.mobile.ui.create.asGxError
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertTrue
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -123,5 +131,21 @@ class DocumentsScreenTest {
     @Test fun emptyFolder() {
         show(DocumentsUiState(path = "Empty"))
         rule.onNodeWithText("This folder is empty").assertExists()
+    }
+
+    @Test fun anUploadSaysToKeepTheScreenOpenAndADownloadDoesNot() {
+        var list by mutableStateOf(listOf(Transfer("t1", "plan.pdf", upload = true)))
+        rule.setContent { WithWebStrings { Transfers(list) {} } }
+        rule.onNodeWithTag("uploadKeepOpen").assertExists()
+        list = listOf(Transfer("t1", "plan.pdf", upload = true, finished = true), Transfer("t2", "photo.jpg"))
+        rule.onNodeWithTag("uploadKeepOpen").assertDoesNotExist()
+    }
+
+    /** MediaStore refusing a name and an unreadable file throw plain exceptions; the screen gets an error it can show. */
+    @Test fun aSaveThatThrowsBecomesAnErrorTheScreenShows() {
+        val e = runCatching { runBlocking { asGxError { error("MediaStore refused x") } } }.exceptionOrNull()
+        assertTrue(e is GxError)
+        val stop = runCatching { runBlocking { asGxError { throw CancellationException("left") } } }.exceptionOrNull()
+        assertTrue(stop is CancellationException)
     }
 }

@@ -32,17 +32,40 @@ class FaceEnhanceUnavailable(RuntimeError):
     and, when an Install fixes it, names the Install."""
 
 
+_gfpgan_was_absent = False
+
+
+def _gfpgan_on_disk() -> bool:
+    import importlib
+    import importlib.util
+    importlib.invalidate_caches()
+    try:
+        return importlib.util.find_spec("gfpgan") is not None
+    except (ImportError, ValueError):
+        return False
+
+
 def _gfpganer_class():
-    """GFPGANer, or None when gfpgan does not import in this service (tried once)."""
-    global _gfpgan_import_error
-    if _gfpgan_import_error is not None:
+    """GFPGANer, or None when gfpgan does not import in this service. A failed
+    import is tried once, except that a package that was absent is tried again
+    once it is on disk (installed while the service runs)."""
+    global _gfpgan_import_error, _gfpgan_was_absent
+    if _gfpgan_import_error is not None and not (_gfpgan_was_absent and _gfpgan_on_disk()):
         return None
     try:
+        # basicsr 1.4.2 still imports torchvision.transforms.functional_tensor, which
+        # torchvision 0.17+ removed. Alias it back to functional so the old API resolves.
+        import sys
+        from torchvision.transforms import functional as tv_functional
+        sys.modules.setdefault("torchvision.transforms.functional_tensor", tv_functional)
         from gfpgan import GFPGANer
     except Exception as e:  # noqa: BLE001 - a broken CV stack fails in many ways
+        _gfpgan_was_absent = isinstance(e, ModuleNotFoundError) and not _gfpgan_on_disk()
         _gfpgan_import_error = str(e) or type(e).__name__
         logger.warning(f"Face Enhancement is unavailable: gfpgan does not import ({e})")
         return None
+    _gfpgan_import_error = None
+    _gfpgan_was_absent = False
     return GFPGANer
 
 
@@ -56,8 +79,9 @@ def face_enhance_unavailable_message() -> Optional[str]:
     if not face_enhance_supported():
         return (
             "Face Enhancement cannot run on this install: the gfpgan package does "
-            f"not load in the upscaling service ({_gfpgan_import_error}). Turn Face "
-            "Enhancement off to upscale without it."
+            f"not load in the upscaling service ({_gfpgan_import_error}). Turning Face "
+            "Enhancement on in the Upscaling page installs it (or POST "
+            "/api/upscaling/face-enhance/packages/install); turn it off to upscale without it."
         )
     return missing_face_enhance_message()
 

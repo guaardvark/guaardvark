@@ -13,7 +13,7 @@ import {
   Box, Stack, Typography, Chip, Slider, TextField, Button,
   FormControlLabel, Switch, Divider, Alert,
 } from "@mui/material";
-import { Delete as DeleteIcon, Star as StarIcon } from "@mui/icons-material";
+import { Close as CloseIcon, Star as StarIcon } from "@mui/icons-material";
 import ScanModeSelector from "./ScanModeSelector";
 import DirectorsNotesPanel from "./DirectorsNotesPanel";
 import { useUiTranslation } from "../../i18n";
@@ -138,7 +138,7 @@ const OptionsPanel = ({
           <TextField size="small" label={t("videoEditor.options.y")} type="number" value={selectedText.y}
             onChange={(e) => onUpdateText(selectedText.id, { y: Number(e.target.value) || 0 })} />
         </Stack>
-        <Button variant="outlined" color="error" size="small" startIcon={<DeleteIcon />}
+        <Button variant="outlined" size="small" startIcon={<CloseIcon />}
           onClick={() => onDeleteText(selectedText.id)}>
           {t("videoEditor.options.deleteElement")}
         </Button>

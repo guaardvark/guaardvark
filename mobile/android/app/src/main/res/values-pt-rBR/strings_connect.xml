@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="conn_access_title">Seu computador ainda não aceita outros dispositivos</string>
+    <string name="conn_access_body_local">No computador, abra o Guaardvark, vá em Configurações, Acesso à rede, e escolha Rede local. Depois tente novamente.</string>
+    <string name="conn_access_body_internet">No computador, abra o Guaardvark, vá em Configurações, Acesso à rede, e escolha Internet. Depois tente novamente. Este telefone não está na rede do próprio computador.</string>
+    <string name="conn_try_again">Tentar novamente</string>
+    <string name="conn_name_not_found">Nenhum computador com esse nome foi encontrado. Use o endereço numérico dele, por exemplo 192.168.1.20.</string>
+    <string name="conn_mobile_data">Este telefone está usando dados móveis. Conecte-o ao mesmo Wi-Fi do seu computador ou ative o Tailscale.</string>
+    <string name="conn_refused">O Guaardvark não está em execução nesse endereço. Inicie-o no computador.</string>
+    <string name="conn_no_answer">Sem resposta. O computador pode estar desligado, em repouso ou com um novo endereço. Verifique se este telefone está no mesmo Wi-Fi.</string>
+    <string name="conn_bad_numbers">Esse endereço não é válido. São necessários quatro números de 0 a 255, por exemplo 192.168.1.20.</string>
+    <string name="conn_bad_port">Essa porta não é válida. Uma porta é um número de 1 a 65535.</string>
+    <string name="conn_bad_address">Esse endereço não é válido. Digite o endereço numérico do computador, por exemplo 192.168.1.20.</string>
+    <string name="conn_find_address">Onde encontro o endereço?</string>
+    <string name="conn_find_address_body">Veja no computador que executa o Guaardvark. Windows: Configurações, Rede e Internet, sua conexão, Endereço IPv4. Mac: Ajustes do Sistema, Rede, sua conexão, Detalhes. Linux: digite hostname -I em um terminal.</string>
+    <string name="conn_more_options">Mais opções</string>
+    <string name="conn_scan_heading">Ou leia um código</string>
+    <string name="conn_allow_network">Permitir acesso à sua rede</string>
+    <string name="conn_key_not_saved">Este telefone não conseguiu salvar a chave com segurança. Reinicie o telefone e tente novamente.</string>
+    <string name="conn_pair_not_saved">Este telefone não conseguiu salvar a chave dele com segurança. Reinicie o telefone, mostre um novo código no computador e leia-o.</string>
+</resources>

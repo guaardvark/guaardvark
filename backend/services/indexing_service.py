@@ -15,7 +15,7 @@ from typing import List, NamedTuple, Optional, Dict, Any, Tuple
 logger = logging.getLogger(__name__)
 
 from backend.utils.experiment_context import get_experiment_config, get_active_rag_params
-from backend.utils.file_kinds import looks_binary
+from backend.utils.file_kinds import PARSED_DOCUMENT_EXTENSIONS, looks_binary
 from backend.services.code_retrieval import STORED_ON_DEMAND, reads_on_demand
 import backend.utils.llama_index_local_config
 from backend.utils.path_guard import PathEscapesRoot, contained, contained_path
@@ -117,6 +117,9 @@ def _lazy_load_llamaindex():
         from llama_index.core.node_parser import (HierarchicalNodeParser,
                                                   get_leaf_nodes)
         from llama_index.core.readers import SimpleDirectoryReader
+        # Only used to read plain text here: documents are read by Docling and
+        # EnhancedFileProcessor, so its optional format readers are left out.
+        SimpleDirectoryReader.supported_suffix_fn = dict
         from llama_index.core.storage.docstore import SimpleDocumentStore
         from llama_index.core.storage.index_store import SimpleIndexStore
         
@@ -127,23 +130,15 @@ def _lazy_load_llamaindex():
         raise
 
 SimpleVectorStore = None  # Fallback store (JSON, in-memory) used when GUAARDVARK_VECTOR_STORE=simple. The default backend is pgvector — see _make_vector_store and docs/ARCHITECTURE.md.
-PDFReaderClass = None
 
 def _lazy_load_optional_components():
-    global SimpleVectorStore, PDFReaderClass
+    global SimpleVectorStore
     
     try:
         from llama_index.core.vector_stores import SimpleVectorStore
     except Exception:
         logger.warning("SimpleVectorStore import failed; vector store must be provided explicitly")
     
-    try:
-        from llama_index.readers.file import PDFReader
-        PDFReaderClass = PDFReader
-        logger.debug("Successfully imported PDFReader from llama_index.readers.file")
-    except ImportError:
-        logger.warning("Could not import PDFReader. PDF parsing will use SimpleDirectoryReader if available.")
-
 try:
     from backend.models import Document as DBDocument
     from backend.models import db
@@ -1143,15 +1138,30 @@ def _make_vector_store(project_id=None, profile: Optional[str] = None):
         )
 
 
+def _database_url(driver: str):
+    """config.DATABASE_URL as a SQLAlchemy URL for ``driver``.
+
+    Read the way the app's own engine reads it: the password, host and port are
+    optional, special characters are percent-encoded, and ``?`` options count.
+    """
+    from sqlalchemy.engine import make_url
+    from backend.config import DATABASE_URL
+    url = make_url(DATABASE_URL).set(drivername=f"postgresql+{driver}")
+    if driver == "asyncpg":
+        # asyncpg refuses libpq's option names; it takes sslmode's values as ``ssl``.
+        options = {k: v for k, v in url.query.items() if k in ("host", "port")}
+        if "sslmode" in url.query:
+            options["ssl"] = url.query["sslmode"]
+        url = url.set(query=options)
+    return url
+
+
 def _pgvector_store(table: str, dim: int):
     """A pgvector store over ``data_<table>``, its lookup indexes in place. Raises on failure."""
-    from backend.config import DATABASE_URL
-    m = re.match(r"postgresql(?:\+\w+)?://([^:]+):([^@]+)@([^:/]+):(\d+)/(.+)", DATABASE_URL)
-    if not m:
-        raise ValueError("DATABASE_URL is not a parseable postgresql:// URL")
-    user, password, host, port, database = m.groups()
     store = _pgvector_store_class().from_params(
-        host=host, port=port, database=database, user=user, password=password,
+        # As text with the password in it: the library calls str() on a URL, which masks it.
+        connection_string=_database_url("psycopg2").render_as_string(hide_password=False),
+        async_connection_string=_database_url("asyncpg").render_as_string(hide_password=False),
         table_name=table,
         embed_dim=dim,
         hybrid_search=True,
@@ -1362,13 +1372,10 @@ def _ensure_indexes_after_write(project_id=None, profile: Optional[str] = None) 
 
 
 def _pg_connect():
-    from backend.config import DATABASE_URL
-    m = re.match(r"postgresql(?:\+\w+)?://([^:]+):([^@]+)@([^:/]+):(\d+)/(.+)", DATABASE_URL)
-    if not m:
-        raise ValueError("DATABASE_URL is not a parseable postgresql:// URL")
     import psycopg2
-    user, password, host, port, database = m.groups()
-    return psycopg2.connect(host=host, port=port, dbname=database, user=user, password=password)
+    url = _database_url("psycopg2")
+    args, kwargs = url.get_dialect()().create_connect_args(url)
+    return psycopg2.connect(*args, **kwargs)
 
 
 class PurgeResult(int):
@@ -1502,8 +1509,12 @@ def _purge_from_profile_tables(document_id, project_id=None) -> None:
     scope = _store_scope(project_id)
     for name in names:
         try:
-            if resolve_existing_vector_table(scope, name):
+            # A profile that was never built has no table; there is nothing to delete.
+            found = locate_vector_table(scope, name)
+            if found.table:
                 purge_document_vectors(document_id, project_id, profile=name)
+            elif found.reason in ("lookup_failed", "embedding_unreachable"):
+                logger.warning("Could not purge document %s from profile %s: %s", document_id, name, found.detail)
         except Exception as e:  # noqa: BLE001 - the base purge already ran
             logger.warning("Could not purge document %s from profile %s: %s", document_id, name, e)
 
@@ -2860,6 +2871,29 @@ def _initialize_index(storage_path: str):
                     storage_context = None
 
 
+# Passages sharing at least this part of the shorter one's word 3-grams are compared as
+# possible copies. The thresholds in config count a pair sharing under half as distinct.
+COPY_WORDING_SHARE = 0.25
+
+
+def _passages_sharing_wording(texts: List[str]) -> List[int]:
+    """Indexes of the texts that share wording with another one, in order."""
+    grams = []
+    for text in texts:
+        # Chinese, Japanese and Korean are compared by character: they have no spaces between words.
+        words = re.findall(r"[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]|\w+", text.lower())
+        size = min(3, len(words))
+        grams.append({tuple(words[k:k + size]) for k in range(len(words) - size + 1)} if words else set())
+    alike = set()
+    for i in range(len(texts)):
+        for j in range(i + 1, len(texts)):
+            shorter = min(len(grams[i]), len(grams[j]))
+            shared = len(grams[i] & grams[j])
+            if texts[i] == texts[j] or (shorter and shared >= COPY_WORDING_SHARE * shorter):
+                alike.update((i, j))
+    return sorted(alike)
+
+
 def deduplicate_chunks(chunks: list, similarity_threshold: float = None) -> list:
     """Remove near-duplicate retrieved chunks based on embedding similarity.
 
@@ -2872,6 +2906,7 @@ def deduplicate_chunks(chunks: list, similarity_threshold: float = None) -> list
     if len(chunks) <= 1:
         return chunks
 
+    everything = chunks
     try:
         from backend.config import get_active_embedding_model, get_dedup_threshold
         from backend.utils.embedding_router import get_embedding_router
@@ -2888,6 +2923,13 @@ def deduplicate_chunks(chunks: list, similarity_threshold: float = None) -> list
             for c in chunks
         ]
 
+        # Only passages that share wording can be copies. Without a graphics card the
+        # model takes about 0.2 s for each passage, so the others are not embedded.
+        alike = _passages_sharing_wording(texts)
+        if not alike:
+            return chunks
+        everything, chunks, texts = chunks, [chunks[i] for i in alike], [texts[i] for i in alike]
+
         # One batched call against the active model (correct vector space), instead of
         # N sequential calls to a hardcoded model.
         embeddings = get_embedding_router().get_embeddings_batch(texts)
@@ -2900,7 +2942,7 @@ def deduplicate_chunks(chunks: list, similarity_threshold: float = None) -> list
                 "Chunk dedup skipped: embedding shape mismatch "
                 f"(got {len(embeddings) if embeddings else 0}, expected {len(texts)}, model={active_model})"
             )
-            return chunks
+            return everything
 
         import numpy as np
         emb_array = np.array(embeddings)
@@ -2921,17 +2963,18 @@ def deduplicate_chunks(chunks: list, similarity_threshold: float = None) -> list
                     score_j = chunks[j].get("score", 0) if isinstance(chunks[j], dict) else getattr(chunks[j], "score", 0)
                     keep.discard(j if score_i >= score_j else i)
 
-        deduped = [chunks[i] for i in sorted(keep)]
-        if len(deduped) < len(chunks):
+        dropped = {alike[i] for i in range(len(chunks)) if i not in keep}
+        deduped = [c for i, c in enumerate(everything) if i not in dropped]
+        if dropped:
             logger.info(
-                f"Deduplicated {len(chunks)} chunks to {len(deduped)} "
+                f"Deduplicated {len(everything)} chunks to {len(deduped)} "
                 f"(model={active_model}, threshold={threshold})"
             )
         return deduped
 
     except Exception as e:
         logger.warning(f"Chunk deduplication failed: {e}")
-        return chunks
+        return everything
 
 
 def _expand_query(query: str) -> Optional[str]:
@@ -4047,15 +4090,6 @@ def _ocr_scanned_pdf(file_path: str, filename: str, doc_cls):
 _CODE_LOADER_EXTENSIONS = frozenset({'.py', '.js', '.jsx', '.ts', '.tsx', '.html', '.htm', '.css', '.php', '.java', '.c', '.cpp', '.h', '.hpp', '.go', '.rs', '.rb', '.sql', '.json', '.xml', '.yml', '.yaml'})
 
 
-def _has_default_reader(file_extension: str) -> bool:
-    """Whether SimpleDirectoryReader has a format reader for the extension,
-    rather than decoding the bytes as text."""
-    try:
-        return file_extension in SimpleDirectoryReader.supported_suffix_fn()
-    except Exception:
-        return False
-
-
 # Why add_file_to_index found nothing to index, by document id, for callers
 # that record the failure on the document.
 _NO_CONTENT_REASONS: Dict[str, str] = {}
@@ -4457,47 +4491,15 @@ def get_documents_from_file(file_path: str, client: Optional[str] = None, upload
         elif file_extension == ".pdf" and _docling_supports(file_extension):
             # Docling first: recovers reading order, section headers and per-item page
             # provenance. Returns None (not an exception) when it cannot help, so the
-            # PDFReader path below still runs rather than dropping the file.
+            # file is reported below as one no reader could open.
             _dl = _docling_load(str(path_obj), filename, LlamaDocument)
             if _dl:
                 documents.extend(_dl)
-            elif PDFReaderClass:
-                try:
-                    logger.debug(f"Docling unavailable for {filename}; using PDFReader")
-                    pdf_reader = PDFReaderClass()
-                    loaded_docs = pdf_reader.load_data(file=path_obj)
-                    for doc in loaded_docs:
-                        doc.metadata = doc.metadata or {}
-                        doc.metadata["source_filename"] = filename
-                        doc.metadata["file_path"] = str(path_obj)
-                        doc.metadata["parsed_by"] = "PDFReader"
-                    documents.extend(loaded_docs)
-                except Exception as e:
-                    logger.error(f"Failed to parse PDF {filename}: {e}", exc_info=True)
-                    return []
 
         elif file_extension in (".docx", ".pptx") and _docling_supports(file_extension):
             _dl = _docling_load(str(path_obj), filename, LlamaDocument)
             if _dl:
                 documents.extend(_dl)
-
-        elif file_extension == ".pdf" and PDFReaderClass:
-            try:
-                logger.debug(f"Using PydfReader for: {filename}")
-                pdf_reader = PDFReaderClass()
-                loaded_docs = pdf_reader.load_data(file=path_obj)
-                for doc in loaded_docs:
-                    doc.metadata = doc.metadata or {}
-                    doc.metadata["source_filename"] = filename
-                    doc.metadata["file_path"] = str(path_obj)
-                documents.extend(loaded_docs)
-                logger.info(f"Parsed {len(documents)} docs from PDF: {filename}")
-            except Exception as e:
-                logger.error(
-                    f"Failed to parse PDF {filename} with PydfReader: {e}",
-                    exc_info=True,
-                )
-                return []
 
         if not documents and SimpleDirectoryReader:
             logger.info(
@@ -4513,16 +4515,15 @@ def get_documents_from_file(file_path: str, client: Optional[str] = None, upload
                     }
 
                 if (file_extension not in [".csv", ".xml"] and
-                    (file_extension != ".pdf" or not PDFReaderClass or not documents) and
                     file_extension not in image_extensions and
                     file_extension not in {'.xlsx', '.xls', '.xlsm', '.xlsb'} and
                     file_extension not in _CODE_LOADER_EXTENSIONS):
-                    # With no reader for the type, SimpleDirectoryReader decodes
-                    # the bytes as text and drops what does not decode, so a
-                    # binary file would index as noise.
-                    if not _has_default_reader(file_extension) and looks_binary(path_obj):
+                    # SimpleDirectoryReader decodes the bytes as text and drops
+                    # what does not decode, so a binary file, or a document its
+                    # own reader could not open, would index as noise.
+                    if file_extension in PARSED_DOCUMENT_EXTENSIONS or looks_binary(path_obj):
                         logger.warning(
-                            f"{filename} is binary and no reader handles "
+                            f"{filename} is binary and no reader could open it as "
                             f"'{file_extension or 'no extension'}'; nothing to index"
                         )
                     else:

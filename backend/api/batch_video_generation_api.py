@@ -24,7 +24,9 @@ from backend.utils.clock import iso_any, iso_local
 from backend.utils.response_utils import success_response, error_response
 from backend.utils.path_guard import PathEscapesRoot, contained
 from backend.utils.prompt_enhancer import video_enhance_level
-from backend.services.batch_video_generator import VideoRenameError, _derive_display_name, get_batch_video_generator
+from backend.services.batch_video_generator import (
+    BatchVideoGenerator, VideoRenameError, _derive_display_name, get_batch_video_generator,
+)
 from backend.services.job_types import RenderErrorKind, batch_failure, describe_failure, failure_kind
 from backend.services.video_consistency_metrics import NEEDS_REVIEW
 # Single source of truth for video-model file layout (download dst == install
@@ -172,6 +174,16 @@ def _int_field(data, key: str, default: int) -> int:
         return int(raw)
     except (TypeError, ValueError):
         raise _BadField(f"{key} must be a whole number, got {raw!r}.")
+
+
+def _wants_upscale(data) -> bool:
+    """Whether a render request asks for the 2x upscale (a form sends "true")."""
+    return str(data.get("upscale", "false")).lower() == "true"
+
+
+def _wants_face_restore(data) -> bool:
+    """Whether a render request asks for face restore (a form sends "true")."""
+    return str(data.get("face_restore", "false")).lower() == "true"
 
 
 def _optional_positive_float(data, key: str):
@@ -338,7 +350,7 @@ def _render_params(data, model_id: str) -> dict:
         "negative_prompt": data.get("negative_prompt", "") or "",
         # "freeu" is accepted and ignored: FreeU patches UNet skip connections
         # and every routed video model is a transformer, so it never applied.
-        "face_restore": str(data.get("face_restore", "false")).lower() == "true",
+        "face_restore": _wants_face_restore(data),
         "lora_name": data.get("lora_name"),
         # None when not sent: a catalog LoRA then renders at its own strength.
         "lora_strength": _parse_float(data.get("lora_strength"), "lora_strength"),
@@ -356,7 +368,7 @@ def _render_params(data, model_id: str) -> dict:
         "metadata": {
             **{k: v for k, v in (data.get("metadata") or {}).items() if k != "image_loras"},
             **({"image_loras": image_loras} if image_loras else {}),
-            "upscale": str(data.get("upscale", "false")).lower() == "true",
+            "upscale": _wants_upscale(data),
             "teacache_threshold": _optional_positive_float(data, "teacache_threshold"),
             "feta_weight": _optional_positive_float(data, "feta_weight"),
             "high_consistency": str(data.get("high_consistency", "false")).lower() == "true",
@@ -367,18 +379,42 @@ def _render_params(data, model_id: str) -> dict:
     }
 
 
-def _saved_batch_preflight(params: dict):
+def _keyframe_blocked(params: dict):
+    """The refusal for a text batch whose keyframe still cannot be drawn here
+    (batch_video_generator.keyframe_refusal), else None. error.details carries
+    ``install`` and ``missing_model`` beside the failure record, so the page
+    can install the model and send the request again."""
+    from backend.services.batch_video_generator import keyframe_refusal
+    refused = keyframe_refusal(params)
+    if not refused:
+        return None
+    message = refused["error"]
+    details = {"failure": describe_failure(failure_kind(message, RenderErrorKind.MODEL_NOT_INSTALLED), message)}
+    if refused.get("install"):
+        details["install"] = refused["install"]
+        details["missing_model"] = refused["model"]
+    return error_response(str(message), 400, details=details)
+
+
+def _saved_batch_preflight(params: dict, mode: str | None = None):
     """The checks a new request gets, for a batch rebuilt from its saved
-    settings (retry, re-render): the model is still installed and ComfyUI can
-    load it, and the prompt style is still offered. None when it can run,
-    else the refusal response."""
+    settings (retry, re-render, resume): the model is still installed and
+    ComfyUI can load it, a text batch's keyframe still can be drawn, and the
+    prompt style is still offered. ``mode`` is the saved batch's ("text" or
+    "image"). None when it can run, else the refusal response."""
     model_id = params.get("model")
     if not model_id:
         return _failure_response("This batch did not save which model it used.")
     ready, preflight_err = prepare_video_model(
-        model_id, interpolation=params.get("interpolation_multiplier", 2))
+        model_id, interpolation=params.get("interpolation_multiplier", 2),
+        upscale=bool((params.get("metadata") or {}).get("upscale")),
+        face_restore=bool(params.get("face_restore")))
     if not ready:
         return _failure_response(preflight_err)
+    if mode == "text":
+        blocked = _keyframe_blocked(params)
+        if blocked:
+            return blocked
     return _withheld_style_error(params)
 
 
@@ -521,14 +557,18 @@ def _lip_sync_model(image_paths, guides):
 
 
 def _lip_sync_fields(data) -> dict:
-    """The request fields a lip-sync clip reads. Its size, length, steps and
-    speed are the talking model's own, so the page's clip settings are left out."""
-    kept = {k: data[k] for k in ("prompt", "seed", "adapters", "text_encoder", "ui_config") if k in data}
+    """The request fields a lip-sync clip reads. Its size and length are the
+    talking model's own, so the page's clip settings are left out. A speed
+    profile is one of the talking model's; steps count only when typed."""
+    kept = {k: data[k] for k in ("prompt", "seed", "adapters", "text_encoder", "ui_config", "speed_profile") if k in data}
+    if str(data.get("steps_explicit", "false")).lower() == "true" and _int_field(data, "num_inference_steps", 0) > 0:
+        kept.update(num_inference_steps=data["num_inference_steps"], steps_explicit=True)
     meta = data.get("metadata") if isinstance(data.get("metadata"), dict) else {}
     kept["metadata"] = {
         **({"display_name": meta["display_name"]} if meta.get("display_name") else {}),
         "lip_sync": True,
         "lip_sync_check": str(data.get("lip_sync_check", "false")).lower() == "true",
+        "lip_sync_cinema": str(data.get("lip_sync_cinema", "false")).lower() == "true",
     }
     return kept
 
@@ -560,7 +600,8 @@ def generate_text_to_video_batch():
         if resolve_err:
             return _failure_response(resolve_err)
         ready, preflight_err = prepare_video_model(
-            model_id, interpolation=_int_field(data, "interpolation_multiplier", 2))
+            model_id, interpolation=_int_field(data, "interpolation_multiplier", 2),
+            upscale=_wants_upscale(data), face_restore=_wants_face_restore(data))
         if not ready:
             return _failure_response(preflight_err)
         # Per-prompt guides (audio or image anchors) on models that declare
@@ -582,6 +623,9 @@ def generate_text_to_video_batch():
             "subject_ids": _subject_ids(data),
             "storyboard_concept": storyboard_concept or None,
         }
+        blocked = _keyframe_blocked(params)
+        if blocked:
+            return blocked
 
         generator = get_batch_video_generator()
         if not generator.service_available:
@@ -643,7 +687,8 @@ def generate_image_to_video_batch():
             if frame_err:
                 return _failure_response(frame_err)
         ready, preflight_err = prepare_video_model(
-            model_id, interpolation=_int_field(data, "interpolation_multiplier", 2))
+            model_id, interpolation=_int_field(data, "interpolation_multiplier", 2),
+            upscale=_wants_upscale(data), face_restore=_wants_face_restore(data))
         if not ready:
             return _failure_response(preflight_err)
 
@@ -825,7 +870,8 @@ def generate_reference_video_batch():
             return _failure_response(ref_err)
         inputs, spec = resolved
         ready, preflight_err = prepare_video_model(
-            model_id, interpolation=_int_field(data, "interpolation_multiplier", 2))
+            model_id, interpolation=_int_field(data, "interpolation_multiplier", 2),
+            upscale=_wants_upscale(data), face_restore=_wants_face_restore(data))
         if not ready:
             return _failure_response(preflight_err)
 
@@ -1064,6 +1110,7 @@ def get_batch_status(batch_id: str):
                 "failure": None if r.success else describe_failure(r.error_kind, r.error),
                 "metadata": r.metadata,
                 "review": _review_out(getattr(r, "review", None)),
+                "better_renders": BatchVideoGenerator.better_renders((status.retry_data or {}).get("params") or {}, r),
             }
             for r in status.results
         ]
@@ -1276,6 +1323,11 @@ def resume_batch(batch_id: str):
     """Put a paused batch back in line; it renders the clips it has not finished."""
     try:
         generator = get_batch_video_generator()
+        rd = getattr(generator.get_batch_status(batch_id), "retry_data", None) or {}
+        saved = dict(rd.get("params") or {})
+        refused = _saved_batch_preflight(saved, rd.get("mode")) if saved else None
+        if refused:
+            return refused
         if generator.resume_batch(batch_id):
             return success_response({"batch_id": batch_id, "message": "Batch resumed"})
         return error_response("Batch not found or not paused", 404)
@@ -1305,7 +1357,7 @@ def retry_batch(batch_id: str):
             return error_response("This batch has no retry data (too old, or created before retry support)", 400)
 
         params = dict(rd.get("params") or {})
-        refused = _saved_batch_preflight(params)
+        refused = _saved_batch_preflight(params, rd.get("mode"))
         if refused:
             return refused
         mode = rd.get("mode")
@@ -1351,18 +1403,23 @@ def approve_held_clip(batch_id: str, item_id: str):
 
 @batch_video_bp.route("/review/<batch_id>/<item_id>/rerender", methods=["POST"])
 def rerender_held_clip(batch_id: str, item_id: str):
-    """Render one clip again as a new batch with the same settings and a fresh seed."""
+    """Render one clip again as a new batch with the same settings and a fresh seed.
+
+    Body ``{"better": "full" | "cinema"}``: a lip-sync clip on its own seed, as
+    one of its ``better_renders`` in the batch's status."""
     try:
+        better = (request.get_json(silent=True) or {}).get("better") or None
         generator = get_batch_video_generator()
         orig = generator.get_batch_status(batch_id)
         if not orig:
             return error_response("Clip not found", 404)
-        saved = dict((getattr(orig, "retry_data", None) or {}).get("params") or {})
+        rd = getattr(orig, "retry_data", None) or {}
+        saved = dict(rd.get("params") or {})
         # A batch that kept no settings gets rerender_item's own 400 below.
-        refused = _saved_batch_preflight(saved) if saved else None
+        refused = _saved_batch_preflight(saved, rd.get("mode")) if saved else None
         if refused:
             return refused
-        new_status = generator.rerender_item(batch_id, item_id)
+        new_status = generator.rerender_item(batch_id, item_id, better=better)
         if new_status is None:
             return error_response("Clip not found", 404)
         return success_response({
@@ -1629,98 +1686,103 @@ def _detected_total_ram_gb() -> float:
         return 0.0
 
 
+def video_models_payload() -> dict:
+    """GET /models' data: every registry entry offered here, with its install state."""
+    models = []
+    total_vram_mb = _detected_total_vram_mb()
+    total_ram_gb = _detected_total_ram_gb()
+    from backend.services.video_model_registry import lower_ram_variant_suggested, short_on_ram
+    active_t2v, _ = resolve_active_video_model("t2v", comfyui_down_ok=True)
+    active_i2v, _ = resolve_active_video_model("i2v", comfyui_down_ok=True)
+    from backend.services.comfyui_version import comfyui_version, offered
+    from backend.services.video_render_limits import card_below_vram_floor, card_vram_floor_gb
+    comfy_ver = comfyui_version()
+    for model_id, info in VIDEO_MODEL_REGISTRY.items():
+        # A model whose graph needs a newer ComfyUI than this install runs
+        # is neither offered nor installable until ComfyUI is updated.
+        if not offered(model_id, comfy_ver):
+            continue
+        plan = _resolve_download_plan(model_id)
+        ready_plan = _resolve_ready_plan(model_id)
+        requires = info.get("requires", [])
+        caps = model_capabilities(model_id)
+        models.append({
+            "id": model_id,
+            "name": info["name"],
+            "description": info["description"],
+            "type": info["type"],
+            "size_gb": info["size_gb"],
+            # vram_mb is what a render is booked for (typical use);
+            # min_vram_gb is the card size the preflight refuses below.
+            "vram_mb": info["vram_mb"],
+            "min_vram_gb": card_vram_floor_gb(model_id),
+            "below_card_floor": card_below_vram_floor(model_id, total_vram_mb),
+            # UI/SSOT dimension helpers (mirror videoGeneratorPresets MODEL_OPTIONS).
+            "dimension_alignment": info.get("dimension_alignment"),
+            "max_pixel_area": info.get("max_pixel_area"),
+            # is_downloaded = this model's own files present.
+            # is_ready = model + every required companion present (truly usable).
+            "is_downloaded": _check_model_downloaded(model_id),
+            "is_ready": all(_check_model_downloaded(e) for e in ready_plan),
+            # The exact files still missing (model + companions) — empty when
+            # ready. Makes a partial/wrong-quant install diagnosable (issue #36).
+            "missing_files": _missing_check_files(model_id),
+            # Of those, the files that are on disk but cut short or
+            # unreadable, with the reason; Install fetches them again.
+            "incomplete_files": _incomplete_check_files(model_id),
+            "requires": requires,
+            # Total bytes an Install click will fetch (model + missing deps).
+            "install_size_gb": round(
+                sum(VIDEO_MODEL_REGISTRY[e]["size_gb"]
+                    for e in plan if not _check_model_downloaded(e)),
+                2,
+            ),
+            # Capability contract (registry SSOT): empty for companions.
+            # tier_defaults is already resolved for this card's VRAM class
+            # so the page seeds its controls without knowing the tiers.
+            "capabilities": caps,
+            "tier_defaults": tier_defaults_for(model_id, total_vram_mb) if caps else {},
+            "license": license_notice(info),
+            **license_fields(model_id),
+            # LoRA companions name the generation entries they apply to;
+            # adapter False marks one no picker may offer.
+            "applies_to": info.get("applies_to", []),
+            "adapter": info.get("adapter"),
+            # The strength a LoRA renders at when a request names none.
+            "strength": (float(info.get("strength") or DEFAULT_ADAPTER_STRENGTH)
+                         if info.get("type") == "lora" else None),
+            "active": model_id in {active_t2v, active_i2v} and bool(model_id),
+            "user": bool(info.get("user")) or is_user_model_id(model_id),
+            "like": info.get("like"),
+            # User text encoders name the shipped companion they stand in for;
+            # generation rows say whether their graph accepts one.
+            "replaces": info.get("replaces"),
+            "encoder_swap": info.get("type") in TEXT_ENCODER_SWAP_TYPES,
+            "lora_stack": info.get("type") in LORA_STACK_TYPES,
+            # A lower-RAM variant sits beside its entry; it is suggested when
+            # this machine has less RAM than that entry needs (#534).
+            "min_system_ram_gb": info.get("min_system_ram_gb"),
+            "lower_ram_variant_of": info.get("lower_ram_variant_of"),
+            "suggested_for_ram": lower_ram_variant_suggested(model_id, total_ram_gb),
+            # The modal shows the "needs about N GB" chip from this flag
+            # rather than comparing again, so the two cannot drift.
+            "short_on_ram": short_on_ram(info.get("min_system_ram_gb"), total_ram_gb),
+            "measured": info.get("measured"),
+        })
+    return {
+        "models": models, "active_t2v": active_t2v, "active_i2v": active_i2v,
+        # This machine's card, 0 when unread; the page names it in the
+        # warning on a model the card is under.
+        "total_vram_mb": total_vram_mb,
+        "total_ram_gb": total_ram_gb,
+    }
+
+
 @batch_video_bp.route("/models", methods=["GET"])
 def list_video_models():
     """List all video models and their installation status."""
     try:
-        models = []
-        total_vram_mb = _detected_total_vram_mb()
-        total_ram_gb = _detected_total_ram_gb()
-        from backend.services.video_model_registry import lower_ram_variant_suggested, short_on_ram
-        active_t2v, _ = resolve_active_video_model("t2v", comfyui_down_ok=True)
-        active_i2v, _ = resolve_active_video_model("i2v", comfyui_down_ok=True)
-        from backend.services.comfyui_version import comfyui_version, offered
-        from backend.services.video_render_limits import card_below_vram_floor, card_vram_floor_gb
-        comfy_ver = comfyui_version()
-        for model_id, info in VIDEO_MODEL_REGISTRY.items():
-            # A model whose graph needs a newer ComfyUI than this install runs
-            # is neither offered nor installable until ComfyUI is updated.
-            if not offered(model_id, comfy_ver):
-                continue
-            plan = _resolve_download_plan(model_id)
-            ready_plan = _resolve_ready_plan(model_id)
-            requires = info.get("requires", [])
-            caps = model_capabilities(model_id)
-            models.append({
-                "id": model_id,
-                "name": info["name"],
-                "description": info["description"],
-                "type": info["type"],
-                "size_gb": info["size_gb"],
-                # vram_mb is what a render is booked for (typical use);
-                # min_vram_gb is the card size the preflight refuses below.
-                "vram_mb": info["vram_mb"],
-                "min_vram_gb": card_vram_floor_gb(model_id),
-                "below_card_floor": card_below_vram_floor(model_id, total_vram_mb),
-                # UI/SSOT dimension helpers (mirror videoGeneratorPresets MODEL_OPTIONS).
-                "dimension_alignment": info.get("dimension_alignment"),
-                "max_pixel_area": info.get("max_pixel_area"),
-                # is_downloaded = this model's own files present.
-                # is_ready = model + every required companion present (truly usable).
-                "is_downloaded": _check_model_downloaded(model_id),
-                "is_ready": all(_check_model_downloaded(e) for e in ready_plan),
-                # The exact files still missing (model + companions) — empty when
-                # ready. Makes a partial/wrong-quant install diagnosable (issue #36).
-                "missing_files": _missing_check_files(model_id),
-                # Of those, the files that are on disk but cut short or
-                # unreadable, with the reason; Install fetches them again.
-                "incomplete_files": _incomplete_check_files(model_id),
-                "requires": requires,
-                # Total bytes an Install click will fetch (model + missing deps).
-                "install_size_gb": round(
-                    sum(VIDEO_MODEL_REGISTRY[e]["size_gb"]
-                        for e in plan if not _check_model_downloaded(e)),
-                    2,
-                ),
-                # Capability contract (registry SSOT): empty for companions.
-                # tier_defaults is already resolved for this card's VRAM class
-                # so the page seeds its controls without knowing the tiers.
-                "capabilities": caps,
-                "tier_defaults": tier_defaults_for(model_id, total_vram_mb) if caps else {},
-                "license": license_notice(info),
-                **license_fields(model_id),
-                # LoRA companions name the generation entries they apply to;
-                # adapter False marks one no picker may offer.
-                "applies_to": info.get("applies_to", []),
-                "adapter": info.get("adapter"),
-                # The strength a LoRA renders at when a request names none.
-                "strength": (float(info.get("strength") or DEFAULT_ADAPTER_STRENGTH)
-                             if info.get("type") == "lora" else None),
-                "active": model_id in {active_t2v, active_i2v} and bool(model_id),
-                "user": bool(info.get("user")) or is_user_model_id(model_id),
-                "like": info.get("like"),
-                # User text encoders name the shipped companion they stand in for;
-                # generation rows say whether their graph accepts one.
-                "replaces": info.get("replaces"),
-                "encoder_swap": info.get("type") in TEXT_ENCODER_SWAP_TYPES,
-                "lora_stack": info.get("type") in LORA_STACK_TYPES,
-                # A lower-RAM variant sits beside its entry; it is suggested when
-                # this machine has less RAM than that entry needs (#534).
-                "min_system_ram_gb": info.get("min_system_ram_gb"),
-                "lower_ram_variant_of": info.get("lower_ram_variant_of"),
-                "suggested_for_ram": lower_ram_variant_suggested(model_id, total_ram_gb),
-                # The modal shows the "needs about N GB" chip from this flag
-                # rather than comparing again, so the two cannot drift.
-                "short_on_ram": short_on_ram(info.get("min_system_ram_gb"), total_ram_gb),
-                "measured": info.get("measured"),
-            })
-        return success_response({
-            "models": models, "active_t2v": active_t2v, "active_i2v": active_i2v,
-            # This machine's card, 0 when unread; the page names it in the
-            # warning on a model the card is under.
-            "total_vram_mb": total_vram_mb,
-            "total_ram_gb": total_ram_gb,
-        })
+        return success_response(video_models_payload())
     except Exception as e:
         logger.error(f"Error listing video models: {e}")
         return error_response(str(e), 500)

@@ -80,18 +80,15 @@
     "noGpuTools": "PAS D'OUTILS GPU"
   },
   "taskQueue": {
-    "fetchFailed": "Échec de la récupération des données de la file",
-    "summary": "File de tâches : {{running}} en cours, {{pending}} en attente",
+    "title": "Tâches",
+    "summary": "Tâches : {{running}} en cours, {{waiting}} en attente",
     "runningCount": "{{count}} en cours",
-    "title": "File de tâches",
-    "runningChip": "{{count}} En cours",
-    "pendingChip": "{{count}} En attente",
-    "todayChip": "{{count}} Aujourd'hui",
-    "failedChip": "{{count}} Échouées",
-    "activeTasks": "Tâches actives",
-    "nextScheduled": "Prochaine planification : {{handler}} à {{time}}",
-    "byHandler": "Par gestionnaire",
-    "empty": "Aucune tâche active dans la file"
+    "waiting": "En attente",
+    "stopping": "Arrêt en cours",
+    "cannotCancel": "Impossible à annuler ici",
+    "cancelNamed": "Annuler {{name}}",
+    "fetchFailed": "La liste des tâches n'a pas pu être lue.",
+    "empty": "Rien en cours ni en attente"
   },
   "windowControls": {
     "closeHint": "Pour fermer l'application, appuyez sur Alt+F4 ou utilisez les commandes de fenêtre de votre système.",

@@ -341,7 +341,7 @@ class ProjectsViewModel @Inject constructor(
         val c = client() ?: return@launch
         for (f in files) {
             val tid = UUID.randomUUID().toString()
-            _state.update { it.copy(transfers = it.transfers + Transfer(tid, f.name, total = f.size)) }
+            _state.update { it.copy(transfers = it.transfers + Transfer(tid, f.name, total = f.size, upload = true)) }
             val err = try {
                 c.uploadFile(f.name, f.mime, f.size, UploadTarget(projectId = id), { d, t ->
                     _state.update { s -> s.copy(transfers = s.transfers.map { if (it.id == tid) it.copy(done = d, total = t ?: it.total) else it }) }

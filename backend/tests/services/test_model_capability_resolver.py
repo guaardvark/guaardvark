@@ -43,6 +43,12 @@ class VisionTruthTest(unittest.TestCase):
         with patch.object(R, "_info", return_value=_info(["completion", "vision", "audio"], "gemma4")):
             self.assertTrue(R.sees_natively("gemma4:12b"))
 
+    def test_an_embedding_model_that_reports_vision_cannot_be_asked_about_a_picture(self):
+        """embeddinggemma-2 reports embedding, vision and audio, and answers a
+        prompt with "does not support generate"."""
+        with patch.object(R, "_info", return_value=_info(["embedding", "vision", "audio"], "gemma4")):
+            self.assertFalse(R.sees_natively("embeddinggemma-2:latest"))
+
     def test_name_is_used_only_when_ollama_cannot_answer_and_says_so(self):
         with patch.object(R, "_info", return_value=None):
             ok, evidence = R._vision_with_evidence("gemma4:e4b")

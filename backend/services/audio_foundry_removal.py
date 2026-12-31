@@ -31,6 +31,7 @@ from __future__ import annotations
 import logging
 import os
 import shutil
+from dataclasses import replace
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -80,7 +81,10 @@ def _hub_strategy(entry: Dict[str, Any]) -> Tuple[Any, List[Path], int]:
     if repo is None:
         return None, [], 0
     if not any(e.get("hf_repo") == repo_id for e in _others(entry)):
-        strategy = info.delete_revisions(*[rev.commit_hash for rev in repo.revisions])
+        # Only this repo: a mirror of it in the cache carries the same commits,
+        # and delete_revisions would take whichever it met first.
+        strategy = replace(info, repos=frozenset([repo])).delete_revisions(
+            *[rev.commit_hash for rev in repo.revisions])
         return strategy, [repo_dir], strategy.expected_freed_size
 
     # Another installed row names the repo: only this row's files go.

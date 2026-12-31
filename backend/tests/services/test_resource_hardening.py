@@ -186,6 +186,31 @@ def test_fit_verdict_capacity_raises_typed_error():
         p._raise_unless_fits(fit, "video_render:x")
 
 
+def test_estimate_that_only_fits_without_the_reserve_is_final():
+    """A 12000 MB picture model on a 12 GB card with 800 MB kept for the desktop:
+    no amount of waiting admits it, so it is refused as too big for the card and
+    nothing resident is evicted for it."""
+    from backend.services import gpu_resource_policy as p
+    from backend.services.job_operation_gate import GpuCapacityError
+    with patch("backend.services.gpu_resource_coordinator.get_gpu_coordinator", return_value=_probe(12000, 12288)):
+        fit = p.fit_verdict(12000, reserve_mb=800)
+        assert fit.ok is False and fit.capacity is True
+        assert "800MB of it kept for the desktop" in fit.reason
+        with pytest.raises(GpuCapacityError):
+            p._reclaim_needed(12000, reserve_mb=800)
+        # Without a reserve the same job is admitted on the idle card.
+        assert p.fit_verdict(12000).ok is True
+
+
+def test_estimate_inside_the_reserve_still_waits_for_residents():
+    from backend.services import gpu_resource_policy as p
+    with patch("backend.services.gpu_resource_coordinator.get_gpu_coordinator", return_value=_probe(3000, 12288)):
+        fit = p.fit_verdict(11400, reserve_mb=800)
+        assert fit.ok is False and fit.capacity is False
+        assert "Try again shortly" in fit.reason
+        assert p._reclaim_needed(11400, reserve_mb=800) is True
+
+
 def test_default_lease_by_kind():
     from backend.services import gpu_resource_policy as p
     from backend.services.job_types import JobKind

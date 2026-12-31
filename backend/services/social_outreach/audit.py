@@ -34,6 +34,7 @@ def log_outreach_event(
     abort_reason: Optional[str] = None,
     task_id: Optional[int] = None,
     extra: Optional[dict[str, Any]] = None,
+    source_text: Optional[str] = None,
 ) -> Optional[int]:
     """
     Record one outreach event. Returns the SocialOutreachLog row id, or None
@@ -91,6 +92,7 @@ def log_outreach_event(
                 grade_score=grade_score,
                 abort_reason=abort_reason,
                 task_id=task_id,
+                source_json=source_of({"source_text": source_text}) if source_text else None,
             )
             audit_session.add(row)
             audit_session.commit()
@@ -144,6 +146,7 @@ def log_candidate(
     feature_hint: str,
     score: Optional[float] = None,
     extras: Optional[dict[str, Any]] = None,
+    inbox_only: bool = False,
 ) -> Optional[int]:
     """Record a Recon-stage candidate. Status is "candidate" until the Content
     agent drafts it. draft_text holds the recon payload as JSON so we don't
@@ -159,7 +162,7 @@ def log_candidate(
         target_url=target_url,
         target_thread_id=target_thread_id,
         draft_text=json.dumps(payload, ensure_ascii=False),
-        status="candidate",
+        status="opportunity" if inbox_only else "candidate",
         grade_score=score,
     )
 
@@ -217,12 +220,21 @@ def source_of(payload: dict) -> Optional[str]:
     return json.dumps(source, ensure_ascii=False)
 
 
+def owns_candidate(row, claim):
+    if row is None:
+        return False
+    if claim:
+        return row.status == "drafting" and row.abort_reason == claim
+    return row.status == "candidate"
+
+
 def mark_drafted_from_candidate(
     audit_id: int,
     draft_text: str,
     grade_score: Optional[float] = None,
     posted_text: Optional[str] = None,
     status: str = "drafted",
+    claim: Optional[str] = None,
 ) -> bool:
     """Promote a candidate row to drafted (or approved) — Content agent writes
     the real text over the JSON recon payload, replaces score with draft grade.
@@ -237,14 +249,16 @@ def mark_drafted_from_candidate(
     try:
         from backend.models import SocialOutreachLog
         with _detached_audit_session() as s:
-            row = s.get(SocialOutreachLog, audit_id)
-            if row is None or row.status != "candidate":
+            row = s.get(SocialOutreachLog, audit_id, with_for_update=True)
+            if not owns_candidate(row, claim):
                 return False
             try:
                 row.source_json = source_of(json.loads(row.draft_text or "{}"))
             except ValueError:
                 pass
             row.status = status
+            if claim:
+                row.abort_reason = None
             row.draft_text = draft_text
             if grade_score is not None:
                 row.grade_score = grade_score
@@ -257,7 +271,8 @@ def mark_drafted_from_candidate(
         return False
 
 
-def mark_rejected(audit_id: int, reason: str, draft: Optional[str] = None) -> bool:
+def mark_rejected(audit_id: int, reason: str, draft: Optional[str] = None, *,
+                  claim: Optional[str] = None, candidate_only: bool = False) -> bool:
     """Mark a candidate or draft as rejected (Content agent's grade too low,
     sub bans self-promo discovered late, etc.). Preserves draft_text for audit.
 
@@ -268,10 +283,10 @@ def mark_rejected(audit_id: int, reason: str, draft: Optional[str] = None) -> bo
     try:
         from backend.models import SocialOutreachLog
         with _detached_audit_session() as s:
-            row = s.get(SocialOutreachLog, audit_id)
-            if row is None:
+            row = s.get(SocialOutreachLog, audit_id, with_for_update=True)
+            if row is None or (candidate_only and not owns_candidate(row, claim)):
                 return False
-            if draft and row.status == "candidate":
+            if draft and row.status in ("candidate", "drafting"):
                 try:
                     payload = json.loads(row.draft_text or "{}")
                 except ValueError:
@@ -343,10 +358,14 @@ def recent_thread_ids(
     try:
         from backend.models import SocialOutreachLog
         cutoff = utcnow() - timedelta(hours=hours)
+        # Keep outstanding manual reviews unique even after the usual window.
+        recent = SocialOutreachLog.created_at >= cutoff
+        if "saved" in statuses:
+            recent = recent | SocialOutreachLog.status.in_(("saved", "opportunity", "drafting"))
         rows = (
             SocialOutreachLog.query
             .filter(SocialOutreachLog.platform == platform)
-            .filter(SocialOutreachLog.created_at >= cutoff)
+            .filter(recent)
             .filter(SocialOutreachLog.status.in_(statuses))
             .filter(SocialOutreachLog.target_thread_id.isnot(None))
             .all()

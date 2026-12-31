@@ -411,14 +411,16 @@ def test_purge_document_vectors_filters_by_document_id(monkeypatch):
 
     monkeypatch.setenv("GUAARDVARK_VECTOR_STORE", "pgvector")
     monkeypatch.setattr(ix, "_pg_table_name", lambda *a, **k: "t")
-    seen = {}
+    deletes = []
 
     class _Cur:
         rowcount = 3
         def __enter__(self): return self
         def __exit__(self, *a): return False
         def execute(self, sql, params=None):
-            seen["sql"], seen["params"] = sql, params
+            if sql.startswith("DELETE"):
+                deletes.append({"sql": sql, "params": params})
+        def fetchall(self): return []  # no profile table was ever built
 
     class _Conn:
         def cursor(self): return _Cur()
@@ -427,6 +429,9 @@ def test_purge_document_vectors_filters_by_document_id(monkeypatch):
 
     monkeypatch.setattr(ix, "_pg_connect", lambda: _Conn())
     assert ix.purge_document_vectors(42) == 3
+    # The base table only: an unbuilt profile has nothing to delete from.
+    assert len(deletes) == 1
+    seen = deletes[0]
     assert "WHERE" in seen["sql"] and "document_id" in seen["sql"]
     # Prefix match, not equality: the stored key is `doc_<db_id>_<content_hash>`,
     # one per parsed section/page, and the hash changes when the file changes.

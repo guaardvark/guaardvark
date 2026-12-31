@@ -147,7 +147,13 @@
       "sampling": "Model wideo generuje próbki",
       "tone": "Wyrównywanie jasności",
       "retime": "Wyrównywanie zoomu",
-      "measure": "Mierzenie skoków"
+      "measure": "Mierzenie skoków",
+      "vocals": "Oddzielanie wokalu od utworu",
+      "mouth_faces": "Wyszukiwanie twarzy",
+      "mouth_words": "Dopasowywanie słów do utworu",
+      "mouth_shapes": "Malowanie kształtów ust",
+      "mouth_paint": "Umieszczanie ust w ujęciu",
+      "mouth_check": "Porównywanie ust z materiałem"
     }
   },
   "player": {
@@ -337,5 +343,37 @@
     "length": "Trwa (s)",
     "help": "Ujęcie trzyma poprzednią klatkę kluczową do początku obrotu, obraca się dokładnie w podanym czasie, a potem trzyma następną. Oba czasy mieszczą się w tym odcinku {{seconds}} s. Opisz obrót prostymi słowami w tekście ruchu, np. „kamera szybko obraca się w prawo”. Widok bez postaci lepiej narysować niż edytować.",
     "chip": "Obrót {{from}}–{{to}} s"
+  },
+  "song": {
+    "pick": "Dodaj utwór (synchronizacja ust)",
+    "pickTitle": "Wybierz utwór do zaśpiewania",
+    "chip": "Utwór: {{name}}",
+    "remove": "Usuń utwór",
+    "help": "Z utworem każdy klip śpiewa swój odcinek (synchronizacja ust), po około 20 sekund. Utwór można też dodać po utworzeniu ujęcia.",
+    "stretch": "{{from}} do {{to}}",
+    "noteTitle": "Co dzieje się w klipie {{number}}",
+    "noteHelp": "Opisz, co robi osoba śpiewająca i gdzie jest kamera w tym odcinku utworu. Twarz i ubranie zawsze pochodzą z obrazu.",
+    "makes_one": "Powstanie 1 klip, który śpiewa cały utwór ({{length}}).",
+    "makes_few": "Powstaną {{count}} klipy; każdy śpiewa swój odcinek utworu ({{length}}).",
+    "makes_many": "Powstanie {{count}} klipów; każdy śpiewa swój odcinek utworu ({{length}}).",
+    "makesUnknown": "Każdy klip śpiewa swój odcinek utworu.",
+    "reuse": "Obraz {{number}} otwiera też kolejne klipy.",
+    "add": "Dodaj utwór",
+    "addHelp": "Każdy klip śpiewa wtedy swój odcinek utworu (synchronizacja ust).",
+    "replace": "Zamień",
+    "removeButton": "Usuń",
+    "removeTitle": "Usunąć utwór?",
+    "removeConfirm": "Śpiewające klipy staną się zwykłymi klipami bez synchronizacji ust, a pod ujęciem nie będzie utworu.",
+    "removeGo": "Usuń utwór",
+    "offset": "Zaczyna się od",
+    "offsetHelp": "Miejsce w utworze słyszane na początku ujęcia, jako m:ss lub w sekundach.",
+    "offsetInvalid": "Wpisz czas przed {{length}}, np. 0:45 lub 45.",
+    "busy": "Utwór można zmienić, gdy ujęcie nie jest w trakcie.",
+    "sings": "Śpiewa (synchronizacja ust)",
+    "singsMark": "Śpiewa w tym klipie",
+    "under": "Utwór pod tym klipem: {{from}} do {{to}}",
+    "stripLabel": "Utwór pod każdym klipem",
+    "barSings": "Klip {{number}}: {{from}} do {{to}}, śpiewa",
+    "barSilent": "Klip {{number}}: {{from}} do {{to}}, bez synchronizacji ust"
   }
 }

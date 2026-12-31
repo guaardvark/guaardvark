@@ -80,18 +80,15 @@
     "noGpuTools": "GEEN GPU TOOLS"
   },
   "taskQueue": {
-    "fetchFailed": "Ophalen van wachtrijgegevens mislukt",
-    "summary": "Taakwachtrij: {{running}} bezig, {{pending}} in afwachting",
+    "title": "Taken",
+    "summary": "Taken: {{running}} actief, {{waiting}} wachtend",
     "runningCount": "{{count}} bezig",
-    "title": "Taakwachtrij",
-    "runningChip": "{{count}} Bezig",
-    "pendingChip": "{{count}} Wachten",
-    "todayChip": "{{count}} Vandaag",
-    "failedChip": "{{count}} Gefaald",
-    "activeTasks": "Actieve taken",
-    "nextScheduled": "Volgende geplande: {{handler}} om {{time}}",
-    "byHandler": "Op handler",
-    "empty": "Geen actieve taken in de wachtrij"
+    "waiting": "Wacht",
+    "stopping": "Wordt gestopt",
+    "cannotCancel": "Kan hier niet worden geannuleerd",
+    "cancelNamed": "{{name}} annuleren",
+    "fetchFailed": "De takenlijst kon niet worden gelezen.",
+    "empty": "Er is niets actief of in de wacht"
   },
   "windowControls": {
     "closeHint": "Om de applicatie te sluiten, druk op Alt+F4 of gebruik de vensterbediening van je Systeem.",

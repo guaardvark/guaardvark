@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -61,6 +62,7 @@ import com.guaardvark.mobile.net.SiRunDto
 import com.guaardvark.mobile.ui.common.RefreshBox
 import com.guaardvark.mobile.ui.common.RefusalNotice
 import com.guaardvark.mobile.ui.common.StrongAuthResult
+import com.guaardvark.mobile.ui.common.edgeFade
 import com.guaardvark.mobile.ui.common.errorText
 import com.guaardvark.mobile.ui.common.rememberStrongAuth
 import kotlinx.serialization.json.JsonArray
@@ -146,7 +148,8 @@ fun SelfImprovementScreen(nav: CodeNav, vm: SelfImprovementViewModel = hiltViewM
                 CodeSection(tr("selfImprovement.page.recentRuns"), trailing = {
                     IconButton(onClick = { vm.reloadRuns() }) { Icon(Icons.Default.Refresh, tr("common.refresh")) }
                 }) {
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    val strip = rememberLazyListState()
+                    LazyRow(Modifier.edgeFade(strip), state = strip, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         items(listOf("all", "scheduled", "reactive", "directed", "success", "failed")) { f ->
                             FilterChip(state.runsFilter == f, { vm.setRunsFilter(f) }, label = { Text(tr("selfImprovement.runs.filter.$f")) })
                         }
@@ -510,7 +513,8 @@ private fun FixesPanel(f: FixesState, vm: SelfImprovementViewModel) {
                 }
             }
         } else {
-            LazyRow(Modifier.padding(horizontal = 12.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            val strip = rememberLazyListState()
+            LazyRow(Modifier.padding(horizontal = 12.dp, vertical = 6.dp).edgeFade(strip), state = strip, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 items(listOf("all", "proposed", "triaged", "approved", "applied", "rejected")) { s ->
                     val count = if (s == "all") f.fixes.size else f.fixes.count { it.status == s }
                     if (s != "triaged" || count > 0 || f.filter == s) {
@@ -569,7 +573,6 @@ private fun FixesPanel(f: FixesState, vm: SelfImprovementViewModel) {
             facts = targets.take(8).map { "#${it.id}" to it.filePath.orEmpty() },
             keeps = tr("settingsAccess.fixes.applyKeeps"),
             reversible = true,
-            destructive = false,
             confirmLabel = if (targets.size > 1) tr("settingsAccess.fixes.applyAll") else tr("settingsAccess.fixes.apply"),
             onDismiss = { confirmApply = null },
             onConfirm = {
@@ -607,7 +610,7 @@ private fun FixesPanel(f: FixesState, vm: SelfImprovementViewModel) {
                     extra = (total - list.size).takeIf { it > 0 }?.let { tr("settingsAccess.fixes.bulkNotShown", "count" to it) },
                     facts = list.take(8).map { "#${it.id}" to it.filePath.orEmpty() },
                     keeps = tr("settingsAccess.fixes.rejectAllKeeps"),
-                    confirmLabel = tr("settingsAccess.fixes.rejectAllConfirm"),
+                    confirmLabel = tr("settingsAccess.fixes.rejectAllConfirm"), red = true,
                     onDismiss = { confirmBulk = null },
                     onConfirm = { confirmBulk = null; vm.runBulk(kind) },
                 )

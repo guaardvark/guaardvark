@@ -135,7 +135,7 @@ class AgentViewModel @Inject constructor(
         statusPoll = viewModelScope.launch {
             while (true) {
                 val c = client() ?: break
-                runCatching { c.on(c.ops, "x") { learnStatus() } }.getOrNull()?.let { l ->
+                runCatching { c.on(c.ops, "x") { learnStatus() } }.getOrNull()?.takeIf { it.success }?.let { l ->
                     _state.update { it.copy(learning = l.learning, stepsRecorded = if (l.learning) l.stepsCount else it.stepsRecorded) }
                 }
                 delay(2_000)

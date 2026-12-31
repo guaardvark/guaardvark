@@ -1,6 +1,10 @@
-import torch
 import psutil
 import logging
+
+try:
+    import torch
+except ImportError:  # Guaardvark Chat installs without PyTorch
+    torch = None
 
 logger = logging.getLogger(__name__)
 
@@ -32,7 +36,7 @@ class HardwareService:
             logger.warning(f"Failed to detect system RAM: {e}")
 
         # 2. GPU Detection via PyTorch
-        if torch.cuda.is_available():
+        if torch is not None and torch.cuda.is_available():
             try:
                 caps["device_type"] = "gpu"
                 caps["gpu_name"] = torch.cuda.get_device_name(0)
@@ -80,13 +84,13 @@ class HardwareService:
                     
             except Exception as e:
                 logger.error(f"Error detecting GPU properties: {e}")
-        elif getattr(torch.backends, 'mps', None) and torch.backends.mps.is_available():
+        elif torch is not None and getattr(torch.backends, 'mps', None) and torch.backends.mps.is_available():
             caps["device_type"] = "mps"
             caps["gpu_name"] = "Apple Metal (MPS)"
             caps["vram_total_mb"] = None  # MPS VRAM not directly queryable like CUDA
             config = caps["recommended_config"]
             config.update({"use_4bit": False, "lora_rank": 8, "batch_size": 1})
-        elif getattr(torch.version, 'hip', None):
+        elif torch is not None and getattr(torch.version, 'hip', None):
             caps["device_type"] = "rocm"
             caps["gpu_name"] = "AMD ROCm (HIP)"
             try:

@@ -167,6 +167,7 @@
     "mood": "무드",
     "filter": "필터",
     "bestFitFor": "가장 적합한 항목",
+    "howUsed": "에너지, 움직임, 분위기에 따라 클립을 곡의 더 크거나 작은 부분에 배치합니다. 다음 클립은 팔레트를 유지하면서 가능한 경우 주제를 변경합니다.",
     "reanalyzing": "재분석 중...",
     "reanalyze": "이 클립 재분석",
     "overridesHint": "덮어쓰기는 다음 Plan 전까지 로컬에 유지됩니다. 레시피와 수정 사항을 함께 적용하려면 Plan을 다시 클릭하세요."
@@ -174,5 +175,59 @@
   "arrangement": {
     "empty": "Plan을 눌러 구성을 생성하세요.",
     "summary": "구성 · 스타일: {{style}} · 시드: {{seed}}"
+  },
+  "tools": {
+    "library": {
+      "search": "라이브러리에서 이름으로 검색",
+      "clearSearch": "검색 지우기",
+      "hint": "비디오를 클릭하면 컷에 추가되고, 노래를 클릭하면 컷 아래에 배치되며, 사진을 클릭하면 테이크에 추가됩니다.",
+      "more": "더 보기",
+      "showing": "{{shown}} / {{total}}",
+      "empty": "라이브러리에 해당 항목이 아직 없습니다.",
+      "noMatch": "라이브러리에서 일치하는 이름이 없습니다.",
+      "addedToCut": "컷에 추가됨: {{name}}",
+      "alreadyInCut": "이미 컷에 포함됨: {{name}}",
+      "songForCut": "컷 아래의 노래: {{name}}",
+      "pictureToTake": "테이크에 추가됨: {{name}}"
+    },
+    "cut": {
+      "fromClips": "선택한 클립",
+      "fromTake": "결합된 테이크",
+      "takeSource": "\"{{title}}\"의 결합된 비디오이며, 연결 부위에서 컷이 생성되고 자체 사운드가 포함됩니다.",
+      "takeNotJoined": "이 테이크에는 아직 결합된 비디오가 없습니다. 먼저 결합하거나 클립을 선택하세요.",
+      "empty": "아직 클립이 없습니다. 라이브러리에서 비디오를 클릭하거나 여기에 비디오 파일을 드래그하세요. 노래는 선택 사항입니다.",
+      "addTakeClips_other": "이 테이크의 클립 {{count}}개 추가",
+      "moveUp": "앞으로 이동",
+      "moveDown": "뒤로 이동",
+      "removeClip": "컷에서 이 클립 제거",
+      "noSong": "노래 없음. 클립이 이 순서대로 전체 재생됩니다.",
+      "removeSong": "컷에서 노래 제거",
+      "style": "스타일",
+      "frame": "크기",
+      "frameSource": "원본 영상 크기",
+      "bars": "모든 바 자르기",
+      "barsEach_other": "{{count}}개 바",
+      "check": "컷 확인",
+      "render": "비디오 제작",
+      "stop": "중지",
+      "starting": "컷 서비스 시작 중",
+      "checking": "푸티지 읽는 중",
+      "rendering": "비디오 제작 중",
+      "checkFailed": "컷을 확인할 수 없습니다.",
+      "renderFailed": "비디오를 제작하지 못했습니다.",
+      "download": "다운로드",
+      "shotcut": "Shotcut에서 열기",
+      "shotcutOpened": "Shotcut에서 프로젝트를 여는 중입니다.",
+      "notInstalled": "이 기기에 컷 엔진이 설치되어 있지 않아 아직 클립을 함께 자를 수 없습니다.",
+      "stopped": "중단됨. 비디오가 생성되지 않았습니다.",
+      "needsInstall": "컷 기능을 사용하려면 이 기기에 한 번 설치해야 합니다.",
+      "needsMelt": "Art Director의 비디오가 melt로 렌더링되었으나, 이 기기에 설치되어 있지 않습니다.",
+      "needsShotcut": "이 기기에 Shotcut이 설치되어 있지 않아 프로젝트를 열 수 없습니다.",
+      "installMelt": "melt 설치",
+      "installShotcut": "Shotcut 설치",
+      "installingTool": "{{name}} 설치 중입니다. 데스크톱에 비밀번호 입력 창이 뜨면 승인해 주세요.",
+      "install": "설치",
+      "installing": "컷 서비스 설치 중"
+    }
   }
 }

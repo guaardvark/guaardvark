@@ -372,6 +372,7 @@ const LongTakeFilmstrip = ({
               <Box
                 ref={(el) => cardRef(k.index, el)}
                 data-strip-card=""
+                data-drop-at={i}
                 draggable={!busy}
                 onDragStart={(e) => {
                   e.dataTransfer.effectAllowed = "move";

@@ -14,7 +14,9 @@ JSON export this README implied was dropped in 29.x.
 from __future__ import annotations
 
 import logging
+import re
 import shutil
+import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -51,6 +53,8 @@ class AnalysisResult:
     motion_threshold: float
     kept_ranges: list[KeptRange]
     kdenlive_path: Path
+    # The mode asked for, when the clip was scanned in another one (see analyze_clip).
+    asked_mode: str = ""
 
 
 def analyze_clip(
@@ -64,10 +68,22 @@ def analyze_clip(
     auto_editor_path: str = "auto-editor",
     timeout_s: float = 600.0,
 ) -> AnalysisResult:
-    """Run auto-editor over `input_path` and parse the kept segments."""
+    """Run auto-editor over `input_path` and parse the kept segments.
+
+    A clip with no sound is scanned on motion alone when the mode asks for
+    sound together with motion: sound can pass nothing there, so "both" would
+    cut every frame of every silent clip. `mode` in the result is the one used.
+    A scan that keeps nothing answers an empty `kept_ranges`.
+    """
     source = Path(input_path).resolve()
     if not source.exists():
         raise FileNotFoundError(f"input not found: {source}")
+
+    asked_mode = mode
+    if mode != SCAN_MODE_MOTION and not has_audio(source):
+        if mode == SCAN_MODE_AUDIO:
+            raise RuntimeError("it has no sound, and the scan was asked to go by sound")
+        mode = SCAN_MODE_MOTION
 
     out_dir = Path(output_dir).resolve()
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -92,13 +108,13 @@ def analyze_clip(
     logger.info("analyze: %s", " ".join(cmd))
     proc = run_logged(cmd, timeout_s=timeout_s)
 
-    if proc.returncode != 0 or not kdenlive_path.exists():
-        tail = proc.output[-1500:]
-        # Common case: clip has no audio stream and mode includes audio. Caller
-        # can retry in motion-only mode if they want, but we surface the error.
-        raise RuntimeError(f"auto-editor failed (rc={proc.returncode}): {tail}")
-
-    kept_ranges = _parse_kept_ranges(kdenlive_path)
+    said = _last_words(proc.output)
+    if proc.returncode != 0 and "timeline is empty" in said.lower():
+        kept_ranges: list[KeptRange] = []
+    elif proc.returncode != 0 or not kdenlive_path.exists():
+        raise RuntimeError(f"auto-editor failed (rc={proc.returncode}): {said}")
+    else:
+        kept_ranges = _parse_kept_ranges(kdenlive_path)
     return AnalysisResult(
         source_path=source,
         mode=mode,
@@ -106,7 +122,34 @@ def analyze_clip(
         motion_threshold=motion_threshold,
         kept_ranges=kept_ranges,
         kdenlive_path=kdenlive_path,
+        asked_mode=asked_mode if asked_mode != mode else "",
     )
+
+
+def has_audio(path: str | Path) -> bool:
+    """Whether the file carries a sound stream. True when ffprobe cannot say, so the scan runs as asked."""
+    ffprobe = shutil.which("ffprobe")
+    if not ffprobe:
+        return True
+    try:
+        out = subprocess.run(
+            [ffprobe, "-v", "error", "-select_streams", "a", "-show_entries", "stream=index",
+             "-of", "csv=p=0", str(path)],
+            capture_output=True, text=True, timeout=20, check=True,
+        )
+    except (subprocess.SubprocessError, OSError):
+        return True
+    return bool(out.stdout.strip())
+
+
+_ANSI = re.compile(r"\x1b\[[0-9;]*m")
+
+
+def _last_words(output: str) -> str:
+    """What auto-editor said last, without its progress bars and colours."""
+    lines = [_ANSI.sub("", line).strip() for line in re.split(r"[\r\n]+", output or "")]
+    lines = [line for line in lines if line and "Analyzing" not in line and "\u23f3" not in line]
+    return (lines[-1] if lines else "it said nothing")[:300]
 
 
 def _build_edit_expr(mode: str, audio_t: float, motion_t: float) -> str:

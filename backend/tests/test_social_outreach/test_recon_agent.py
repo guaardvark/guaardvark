@@ -104,7 +104,8 @@ def test_scout_reddit_no_hot_threads(app):
         assert report["candidates"] == 0
 
 
-def test_scout_reddit_emits_candidate_with_expected_fields(app):
+@pytest.mark.parametrize("inbox_only", [False, True])
+def test_scout_reddit_emits_candidate_with_expected_fields(app, inbox_only):
     """A relevant thread becomes a status=candidate row with feature_hint encoded
     in draft_text (JSON) and grade_score = normalized score."""
     thread = _thread("abc123", "Anyone tried Ollama with local RAG?", score=500)
@@ -114,14 +115,14 @@ def test_scout_reddit_emits_candidate_with_expected_fields(app):
             patch("backend.services.social_outreach.recon.fetch_hot_threads", return_value=[thread]), \
             patch("backend.services.social_outreach.recon.fetch_thread_comments", return_value=[]), \
             patch("backend.services.social_outreach.recon.thread_is_relevant", return_value="ollama_rag"):
-        report = RecondAgent().scout_reddit("LocalLLaMA")
+        report = RecondAgent(inbox_only=inbox_only).scout_reddit("LocalLLaMA")
         assert report["candidates"] == 1
         rows = SocialOutreachLog.query.all()
         assert len(rows) == 1
         row = rows[0]
         assert row.platform == "reddit"
         assert row.action == "comment"
-        assert row.status == "candidate"
+        assert row.status == ("opportunity" if inbox_only else "candidate")
         assert row.target_thread_id == "abc123"
         # grade_score = min(1.0, score/1000) = 500/1000 = 0.5
         assert row.grade_score == pytest.approx(0.5)

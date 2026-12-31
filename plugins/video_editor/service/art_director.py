@@ -5,11 +5,12 @@ base64-encoded JPEGs) and `format: "json"` for structured output. JSON parsing
 is tolerant — if the model returns extra prose or fenced code blocks, we
 extract the first JSON object we can find.
 
-Failure modes:
-  - Ollama unreachable / model not loaded → return neutral defaults, log warning
-  - Model returns invalid JSON → strip code fences, retry parsing; if still
-    bad, return neutral defaults with the model's text in `mood` for debug
-  - Vision model rejects empty image list → return neutral defaults
+The model is whichever installed Ollama model can see: the preferred one when
+it is installed, otherwise one picked by `resolve_vision_model`.
+
+A clip that could not be watched (no frames, no vision model, Ollama down, an
+answer that is not JSON) comes back as the neutral reading with `problem` set
+to the reason, so the caller can say so and never mistakes it for a reading.
 """
 
 from __future__ import annotations
@@ -28,6 +29,44 @@ logger = logging.getLogger(__name__)
 
 DEFAULT_MODEL = "gemma4:e4b"
 DEFAULT_TIMEOUT_S = 60.0
+# The first call also loads the model, which can take longer than a reading.
+LOAD_TIMEOUT_S = 300.0
+
+
+def resolve_vision_model(ollama_url: str, preferred: str = DEFAULT_MODEL, timeout_s: float = 10.0) -> tuple[Optional[str], str]:
+    """The installed model that watches clips: (name, "") or (None, why not).
+
+    `preferred` wins when it is installed. Otherwise the installed models that
+    report Ollama's "vision" capability are ranked: the preferred model's family
+    first, then the smallest, since the reading is a coarse classification of a
+    few frames and the model has to load beside whatever else is resident.
+    """
+    try:
+        tags = httpx.get(f"{ollama_url}/api/tags", timeout=timeout_s)
+        tags.raise_for_status()
+        installed = tags.json().get("models") or []
+    except (httpx.HTTPError, ValueError) as e:
+        return None, f"Ollama did not answer at {ollama_url} ({e.__class__.__name__})"
+    names = [m.get("name") or m.get("model") or "" for m in installed]
+    if preferred and preferred in names:
+        return preferred, ""
+
+    family = (preferred or "").split(":")[0]
+    seeing = []
+    for entry, name in zip(installed, names):
+        if not name:
+            continue
+        try:
+            shown = httpx.post(f"{ollama_url}/api/show", json={"model": name}, timeout=timeout_s)
+            shown.raise_for_status()
+            capabilities = shown.json().get("capabilities") or []
+        except (httpx.HTTPError, ValueError):
+            continue
+        if "vision" in capabilities:
+            seeing.append((name.split(":")[0] != family, entry.get("size") or 0, name))
+    if not seeing:
+        return None, "no installed Ollama model can read pictures; install one with vision (for example gemma4) on the Models page"
+    return sorted(seeing)[0][2], ""
 
 
 # Allowed enum values — keep these in sync with the prompt schema below.
@@ -79,10 +118,11 @@ def analyze_frames(
 
     Returns the dict shape that ClipAnalysis expects (subject, energy,
     dominant_palette, motion, mood, recommended_filter, best_section_fit).
-    Never raises — failure returns the neutral default with a logged warning.
+    Never raises: a clip that could not be watched returns the neutral reading
+    with `problem` saying why.
     """
     if not frame_paths:
-        return _neutral_defaults()
+        return _not_watched("no frames could be taken from it")
 
     encoded = []
     for p in frame_paths:
@@ -91,7 +131,7 @@ def analyze_frames(
         except OSError as e:
             logger.warning("could not read frame %s: %s", p, e)
     if not encoded:
-        return _neutral_defaults()
+        return _not_watched("its sampled frames could not be read")
 
     prompt = build_prompt(len(encoded), available_filter_slugs)
     payload = {
@@ -109,13 +149,16 @@ def analyze_frames(
         body = response.json()
     except (httpx.HTTPError, ValueError) as e:
         logger.warning("Art Director Ollama call failed: %s", e)
-        return _neutral_defaults()
+        status = getattr(getattr(e, "response", None), "status_code", None)
+        if status == 404:
+            return _not_watched(f"the model {model} is not installed in Ollama")
+        return _not_watched(f"the model {model} did not answer ({e.__class__.__name__})")
 
     raw = (body.get("response") or "").strip()
     parsed = _parse_response_json(raw)
     if parsed is None:
         logger.warning("Art Director response was not parseable as JSON: %r", raw[:200])
-        return _neutral_defaults()
+        return _not_watched(f"the model {model} did not answer in the form asked for")
 
     return _normalize(parsed, available_filter_slugs)
 
@@ -173,6 +216,10 @@ def _normalize(parsed: dict[str, Any], available_filter_slugs: list[str]) -> dic
         "recommended_filter": rec_filter_str,
         "best_section_fit":   cleaned_sections,
     }
+
+
+def _not_watched(why: str) -> dict[str, Any]:
+    return {**_neutral_defaults(), "problem": why}
 
 
 def _neutral_defaults() -> dict[str, Any]:

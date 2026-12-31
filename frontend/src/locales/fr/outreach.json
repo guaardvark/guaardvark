@@ -1,4 +1,41 @@
 {
+  "inbox": {
+    "title": "Occasions",
+    "conversation": "Discussion",
+    "help": "Trouvez des discussions à examiner avant de rédiger une réponse. La recherche utilise votre profil et vos cibles enregistrées.",
+    "platform": "Plateforme",
+    "topic": "Sujet (facultatif)",
+    "find": "Rechercher",
+    "task": "Suivre la recherche nº {{id}} dans les tâches",
+    "filter": "Filtrer par sujet, auteur ou communauté",
+    "all": "Toutes",
+    "saved": "Enregistrées",
+    "muted": "Masquées ({{count}})",
+    "unmute": "Réafficher",
+    "empty": "Aucune discussion pour le moment. Lancez une recherche ci-dessus pour afficher les résultats ici.",
+    "noMatches": "Aucune discussion ne correspond aux filtres.",
+    "held": "Bloquée",
+    "select": "Sélectionnez une discussion pour lire le message et décider si vous souhaitez répondre.",
+    "score": "Potentiel {{score}}/100",
+    "found": "Trouvée {{age}}",
+    "open": "Ouvrir la discussion originale",
+    "why": "Détail du classement",
+    "fit": "Pertinence {{n}}/70",
+    "unchecked": "Pertinence non vérifiée",
+    "age": "Actualité {{n}}/15",
+    "unknown": "Date inconnue",
+    "question": "Question {{n}}/15",
+    "feature": "Sujet correspondant · {{feature}}",
+    "replyTip": "Répondez au commentaire du spectateur en indiquant le passage pertinent de la vidéo.",
+    "answerTip": "Répondez d’abord à la question. Si vous recommandez votre produit, précisez votre lien avec celui-ci.",
+    "discussTip": "Donnez un exemple concret ou posez une question utile. Si le problème est résolu, inutile de répondre.",
+    "auto": "Une tâche planifiée peut rédiger une réponse. Enregistrez la discussion pour la traiter manuellement.",
+    "draft": "Rédiger une réponse",
+    "save": "Enregistrer",
+    "unsave": "Retirer des favoris",
+    "dismiss": "Écarter",
+    "mute": "Masquer la communauté dans la boîte de réception"
+  },
   "limits": {
     "reddit": "commentaire Reddit",
     "redditShare": "titre Reddit",
@@ -106,6 +143,8 @@
     "empty": "Rien à promouvoir pour le moment. Les brouillons, le partage automatique et les extraits restent vides jusqu'à ce que vous ajoutiez un nom et un argument."
   },
   "queue": {
+    "changed": "Ce brouillon a été modifié ailleurs. Le recharger efface les modifications non enregistrées.",
+    "loadMore": "Charger plus de brouillons",
     "title": "File d'attente ({{count}})",
     "newTooltip": "Commencer un nouveau brouillon à partir de zéro",
     "new": "Nouveau",
@@ -127,7 +166,7 @@
     "emptyDraft": "(brouillon vide)",
     "rejectAll": "Tout rejeter ({{count}})",
     "rejectAllTooltip": "Rejeter tous les brouillons ici, en attente ou approuvés, pour qu'aucun d'entre eux ne soit publié",
-    "approvedEditNote": "Approuvé et dans la file de publication. Il peut encore être réécrit ici jusqu'au début de la publication ; Enregistrer les modifications conserve sa place dans la file.",
+    "approvedEditNote": "La version approuvée peut être publiée tant que vous n’avez pas enregistré vos modifications. Après enregistrement, une nouvelle approbation est nécessaire.",
     "postTo": "publier sur {{account}}",
     "newDraft": "Répondre ou partager un brouillon",
     "newPost": "Publier sur un compte"
@@ -168,6 +207,7 @@
     "insert": "Insérer la citation"
   },
   "preflight": {
+    "ungraded": "Non évalué",
     "title": "Pré-vol",
     "draftPresent": "Brouillon présent",
     "lengthOk": "Longueur OK",
@@ -175,10 +215,13 @@
     "noCap": "(pas de limite plateforme)",
     "linksOk": "Liens valides",
     "none": "(aucun)",
-    "gradeOk": "Auto-évaluation ≥ 0.7",
+    "gradeOk": "Note ≥ 0,7",
     "noDraftSelected": "(aucun brouillon sélectionné)"
   },
   "action": {
+    "saveForReview": "Enregistrer pour validation",
+    "regrade": "Réévaluer le brouillon enregistré",
+    "reload": "Recharger le brouillon",
     "title": "Action",
     "approve": "Approuver pour publication",
     "fixWarnings": "Corriger les avertissements de pré-vol (longueur / note / brouillon vide) avant d'approuver.",

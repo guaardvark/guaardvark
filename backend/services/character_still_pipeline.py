@@ -100,6 +100,7 @@ def _loras_and_lock(
     subject_ids: Sequence[int] | None,
     lora_paths: Sequence[str] | None,
     include_bible: bool,
+    full_body: bool = False,
 ) -> tuple[list[str], str]:
     from backend.services.cast_lock import apply_lock, subjects_to_lock
 
@@ -109,7 +110,7 @@ def _loras_and_lock(
     if subject_ids and not subjs:
         subjs = _subjects_from_ids(subject_ids)
     if subjs:
-        paths, lock = subjects_to_lock(subjs, include_bible=include_bible)
+        paths, lock = subjects_to_lock(subjs, include_bible=include_bible, full_body=full_body)
     if lora_paths:
         for p in lora_paths:
             p = (p or "").strip()
@@ -120,11 +121,12 @@ def _loras_and_lock(
 
 
 def _cast_route(paths: list, subjs: list) -> tuple[dict, Optional[str]]:
-    """Family and engine a cast render takes: from the LoRA files, with the
-    first member's explicit train base winning. The error is set only when the
-    files' family cannot be read and there is no member to fall back on."""
+    """Family and engine a cast render takes: from the LoRA files, or from the
+    first member's train base when no file tells its own. The error is set only
+    when the files' family cannot be read and there is no member to fall back on."""
     from backend.services.media_model_registry import (
         get_profile,
+        lora_file_base,
         resolve_inference_for_loras,
         subject_base_model_id,
     )
@@ -143,8 +145,11 @@ def _cast_route(paths: list, subjs: list) -> tuple[dict, Optional[str]]:
         except Exception as e:
             if not subjs:
                 return route, str(e)
-    # Explicit train base on the subject wins (fixes missing LoRA sidecar → false
-    # sdxl-legacy when the character was trained on Z-Image).
+    # Train LoRA on says what the next training uses, which may not be what the
+    # current file was trained on, so a file that tells its base is followed.
+    if path_route and any(lora_file_base(p) for p in paths):
+        return route, None
+    # The member's train base wins over a guess (an unreadable file counts as SDXL).
     if subjs:
         try:
             raw = getattr(subjs[0], "training_settings_json", None) or {}
@@ -175,6 +180,92 @@ def _cast_route(paths: list, subjs: list) -> tuple[dict, Optional[str]]:
             pass
 
     return route, None
+
+
+def still_base_need(*, offline_key: Optional[str] = None, comfy_tag: Optional[str] = None) -> Optional[dict]:
+    """Why the base model a cast still renders on cannot render here, or None.
+
+    ``{"message", "model", "install"}``: the sentence a request is refused
+    with, the catalog key of the model, and how a page installs it
+    (``{"kind", "body"}`` as frontend/src/stores/useModelDownloadsStore.js
+    names the downloaders; None when installing would not help, as for a
+    license Commercial-safe models refuses). Give the offline pipeline's key or
+    the ComfyUI graph's tag, whichever the route renders on. Z-Image through
+    ComfyUI is not checked: its files are the operator's own.
+    """
+    from backend.services.offline_image_generator import get_image_generator
+    gen = get_image_generator()
+    if offline_key:
+        message = gen.missing_model_message(offline_key)
+        if not message:
+            return None
+        licence = getattr(gen, "license_refusal", lambda _key: None)(offline_key)
+        install = None if licence else {"kind": "image", "body": {"model_path": offline_key}}
+        return {"message": str(message), "model": offline_key, "install": install}
+    tag = (comfy_tag or "").strip().lower()
+    if not tag or tag == "zimage":
+        return None
+    if tag in ("sdxl", "sdxl-lora"):
+        from backend.services.comfyui_image_generator import sdxl_lora_graph_problem
+        why = sdxl_lora_graph_problem(tag)
+        if not why:
+            return None
+        return {"message": str(why), "model": "sd-xl", "install": {"kind": "image", "body": {"model_path": "sd-xl"}}}
+    licence = getattr(gen, "license_refusal", lambda _key: None)(tag)
+    if licence:
+        return {"message": str(licence), "model": tag, "install": None}
+    missing = gen.missing_files_for(tag)
+    if not missing:
+        return None
+    in_catalog = tag in (getattr(gen, "available_models", None) or {})
+    label = ((getattr(gen, "model_meta", None) or {}).get(tag) or {}).get("label")
+    if not label:
+        from backend.services.video_model_registry import VIDEO_MODEL_REGISTRY
+        label = (VIDEO_MODEL_REGISTRY.get(tag) or {}).get("name") or tag
+    files = ", ".join(name.split(":", 1)[-1] for name in missing[:4]) + (" and more" if len(missing) > 4 else "")
+    from backend.services.job_types import RenderErrorKind, RenderFailure
+    message = RenderFailure(RenderErrorKind.MODEL_NOT_INSTALLED, (
+        f"{label} is not installed: {len(missing)} of its files are missing ({files}). "
+        f"Install it in {'Manage Image Models' if in_catalog else 'Manage Video Models'}, then try again. "
+        "Generating never downloads a model on its own."
+    ))
+    # A model outside the Images catalog (FLUX.1 Schnell) installs through the video downloader.
+    install = ({"kind": "image", "body": {"model_path": tag}} if in_catalog
+               else {"kind": "video", "body": {"model_id": tag}})
+    return {"message": message, "model": tag, "install": install}
+
+
+def cast_base_need(subject_ids: Sequence[int] | None, lora_paths: Sequence[str] | None = None,
+                   image_model: Optional[str] = None) -> Optional[dict]:
+    """still_base_need for the base a render of these Cast members or LoRA
+    files takes, resolved as render_character_still resolves it. None when
+    nothing resolves or the members hold no LoRA for ``image_model``: those
+    refusals are the render's own. Needs an app context for ``subject_ids``."""
+    subjs = _subjects_from_ids(subject_ids)
+    paths = [p.strip() for p in (lora_paths or []) if (p or "").strip()]
+    if subjs:
+        try:
+            from backend.services.cast_lora_selection import select_cast_loras, selected_lora_paths
+            selection = select_cast_loras(subjs, image_model, pin_paths=list(paths))
+            if not selection.legacy:
+                subjs = selection.subjects
+                paths = list(selected_lora_paths(selection)) or paths
+        except Exception as e:  # noqa: BLE001 - a refusal is the render's to report
+            log.debug("cast base need: selection skipped (%s)", e)
+            return None
+        if not paths:
+            paths = [s.lora_path for s in subjs if getattr(s, "lora_path", None)]
+    if not paths:
+        return None
+    route, err = _cast_route(paths, subjs)
+    if err:
+        return None
+    family = (route.get("family") or "zimage").lower()
+    if family == "zimage" and _zimage_via_comfyui_enabled():
+        return None
+    if family == "zimage" or (route.get("inference_engine") or "offline") == "offline":
+        return still_base_need(offline_key=route.get("offline_model_key") or "zimage-turbo")
+    return still_base_need(comfy_tag=route.get("comfy_model_tag") or ("flux-dev" if family == "flux" else "sdxl"))
 
 
 def _strength_model(route: dict) -> str:
@@ -261,6 +352,7 @@ def render_character_still(
     """
     from backend.services.cast_lock import (
         apply_lock,
+        full_body_lora_strength,
         resolve_lora_strength,
         stacked_lora_strength,
     )
@@ -300,6 +392,8 @@ def render_character_still(
                 if (p or "").strip() not in selection.member_paths
             ]
 
+    from backend.services.character_generator_service import asks_full_body
+    full_body = asks_full_body(base)
     paths: list[str] = []
     lock = ""
     if apply_subject_loras:
@@ -308,6 +402,7 @@ def render_character_still(
             subject_ids=None,
             lora_paths=lora_paths,
             include_bible=include_bible,
+            full_body=full_body,
         )
     elif lora_paths:
         # Explicit paths only when caller forces adapters without subject lock.
@@ -330,7 +425,7 @@ def render_character_still(
             },
         )
 
-    final_prompt = apply_lock(base, lock) if lock else base
+    final_prompt = apply_lock(base, lock, full_body=full_body) if lock else base
     if not final_prompt:
         return StillResult(success=False, error="Empty prompt after sanitize", metadata={"source": source})
 
@@ -368,6 +463,8 @@ def render_character_still(
         # A strength the caller set is used as given; the default is shared out
         # when several LoRAs stack.
         strength = stacked_lora_strength(strength_model, strength, cast_count)
+        if full_body:
+            strength = full_body_lora_strength(strength_model, strength)
 
     from backend.services.image_render_limits import resolve_canvas, strict_limits_enabled
     strict = strict_limits_enabled()

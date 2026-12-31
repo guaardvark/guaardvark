@@ -236,6 +236,16 @@ def test_sanitize_is_idempotent():
     assert "ANTHROPIC_API_KEY=sk-ant-real-key" in twice
 
 
+def test_code_release_can_be_read_by_whoever_is_handed_it(app):
+    """A code release is carried to another machine; a data backup stays with its owner."""
+    with app.app_context():
+        path = backup_service.create_code_release()
+    assert oct(os.stat(path).st_mode & 0o777) == "0o644"
+    private = Path(path).with_name("owner_only_check.zip")
+    backup_service._private_zip(private).close()
+    assert oct(private.stat().st_mode & 0o777) == "0o600"
+
+
 def test_code_release_includes_cluster_middleware(app):
     """Regression: cluster proxy middleware must ship in code-release zips."""
     with app.app_context():
@@ -246,6 +256,28 @@ def test_code_release_includes_cluster_middleware(app):
         assert "backend/middleware/cluster_proxy_middleware.py" in names
         assert "backend/middleware/__init__.py" in names
         assert meta["backup_type"] == "code_release"
+
+
+def test_code_release_carries_everything_the_interconnector_syncs(app):
+    """A release unpacked on a fresh machine must start: every file the sync
+    list names, and that exists here, is in the zip."""
+    from backend.services.interconnector_file_sync_service import InterconnectorFileSyncService
+    root = Path(backup_service.__file__).parent.parent.parent
+    with app.app_context():
+        path = backup_service.create_code_release()
+    with zipfile.ZipFile(path, "r") as zf:
+        names = set(zf.namelist())
+    wanted = [p for p in InterconnectorFileSyncService().default_sync_paths
+              if not p.endswith("/") and (root / p).is_file()]
+    wanted += ["extensions/__init__.py", "data/agent/self_knowledge.md", "CHANGELOG.md"]
+    # A source folder named like a weights folder is still source.
+    wanted += [p for p in ("frontend/src/components/models/CommercialBlock.jsx",
+                           "backend/tests/models/test_production_models.py") if (root / p).is_file()]
+    assert [p for p in wanted if p not in names] == []
+    assert not [n for n in names if n.endswith((".safetensors", ".gguf", ".ckpt"))]
+    # What one install added to a plugin for itself is not part of a release.
+    assert not [n for n in names if n.startswith("plugins/") and n.split("/")[2:3] == ["local"]]
+    assert "backend/profiles/__init__.py" in names or not (root / "backend/profiles/__init__.py").exists()
 
 
 def test_code_release_includes_platform_and_docker_essentials(app):
@@ -357,3 +389,13 @@ def test_data_backup_does_not_sweep_the_real_install(tmp_path, app):
         assert size_mb < 5, f"test backup is {size_mb:.0f}MB — real data is being packed"
         with zipfile.ZipFile(path, "r") as zf:
             assert not any(n.startswith("data/agent/") for n in zf.namelist())
+
+
+@pytest.mark.parametrize("url, expected", [
+    ("postgresql://us%40er:p%2Fw@db.local:5544/shop", ("db.local", "5544", "us@er", "p/w", "shop")),
+    ("postgresql://me@db.local/shop", ("db.local", "5432", "me", "", "shop")),
+    ("postgresql://me@/shop?host=/run/postgresql&port=5433", ("/run/postgresql", "5433", "me", "", "shop")),
+])
+def test_a_dump_connects_to_the_address_the_app_uses(url, expected):
+    params = backup_service._parse_database_url(url)
+    assert tuple(params[k] for k in ("host", "port", "user", "password", "dbname")) == expected

@@ -2,10 +2,14 @@
 import React, { useEffect, useState } from "react";
 import { getOutsideAgents, setOutsideAgents } from "../../api/settingsService";
 import { Cluster, Hint, Line, SettingChip } from "./ui";
+import { hasStudio } from "../../config/profile";
+import { useAppStore } from "../../stores/useAppStore";
 import { useUiTranslation } from "../../i18n";
 
 const payloadOf = (result) => result?.data ?? result ?? {};
 const SWITCHES = ["chat", "self_improvement", "agent_tasks"];
+// Screen tasks and self-improvement are not in an install without the studio.
+const CHAT_SWITCHES = ["chat"];
 
 /**
  * Settings → Agents: what outside agents (MCP clients such as Claude Code or
@@ -15,6 +19,7 @@ const SWITCHES = ["chat", "self_improvement", "agent_tasks"];
  */
 const OutsideAgentsSetting = ({ showMessage }) => {
   const { t } = useUiTranslation();
+  const studio = useAppStore((state) => hasStudio(state.profile));
   const [switches, setSwitches] = useState(null);
   const [saving, setSaving] = useState(false);
 
@@ -48,7 +53,7 @@ const OutsideAgentsSetting = ({ showMessage }) => {
       help={t("settingsSections.outsideAgents.help")}
     >
       <Line>
-        {SWITCHES.map((name) => (
+        {(studio ? SWITCHES : CHAT_SWITCHES).map((name) => (
           <SettingChip
             key={name}
             label={t(`settingsSections.outsideAgents.${name}.chip`)}

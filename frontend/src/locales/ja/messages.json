@@ -296,6 +296,8 @@
     "approveFailed": "承認失敗: {{reason}}",
     "rerenderFailedStatus": "再レンダリング失敗: HTTP {{status}}",
     "rerendering": "{{newBatchId}}として再レンダリング中。保留中のクリップは{{batchId}}に残ります。",
+    "renderingFull": "{{newBatchId}} としてフルレンダリング中。クイック版のクリップは {{batchId}} に残ります。",
+    "renderingCinema": "{{newBatchId}} として大きいサイズを作成中。今のクリップは {{batchId}} に残ります。",
     "rerenderFailed": "再レンダリング失敗: {{reason}}",
     "pausing": "処理中のクリップが終わると、バッチは一時停止します。",
     "pauseFailed": "一時停止に失敗しました：{{reason}}。",
@@ -428,7 +430,11 @@
       "rejectedBusy": "トレーニングの実行が拒否されました: {{reason}} — キルスイッチを使用するか、現在の実行が終わるまでお待ちください。",
       "rejected": "トレーニングの実行が拒否されました: {{reason}}",
       "unknownError": "不明なエラー",
-      "failed": "トレーニングの実行に失敗しました: {{reason}}"
+      "failed": "トレーニングの実行に失敗しました: {{reason}}",
+      "installingDisplay": "エージェント画面に未インストールのパッケージ（{{packages}}）が必要です。現在インストール中です。完了後、トレーニングを開始します。",
+      "installingDisplayPassword": "エージェント画面に未インストールのパッケージ（{{packages}}）が必要です。デスクトップ上のパスワード入力を承認してください。インストール完了後、トレーニングを開始します。",
+      "displayManual": "エージェント画面のパッケージはシステムパッケージであるため、Guaardvarkからこのコンピュータのパスワードを要求することはできません。コンピュータ本体のターミナルで以下を実行し、再度コマンドを送信してください：`{{command}}`",
+      "displayInstallFailed": "エージェント画面のパッケージのインストールに失敗しました：{{reason}}"
     },
     "rule": {
       "failedDetails": "{{name}} が失敗しました: {{reason}} ({{details}})",
@@ -457,6 +463,7 @@
       "exitFailed": "エージェントモードの終了に失敗しました: {{reason}}"
     },
     "commandFailed": "コマンドに失敗しました: {{reason}}",
+    "notInProfile": "{{command}} は {{profile}} には含まれていません。",
     "plan": {
       "needsSession": "/plan を実行するにはチャットが必要です。まずチャットを「開く」か、作成してください。",
       "switchFailed": "プランモードの切り替えに失敗しました: {{reason}}",

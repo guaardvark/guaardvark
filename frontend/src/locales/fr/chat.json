@@ -71,6 +71,7 @@
     "placeholderAgent": "Décrire une action d'écran — chaque message est une tâche en mode agent",
     "placeholderImage": "Poser une question sur cette image...",
     "placeholder": "Tapez votre message, collez une image ou utilisez la voix...",
+    "placeholderNoVoice": "Tapez votre message ou collez une image...",
     "sendNote": "Envoyer la note à l'agent (il continue de travailler)",
     "stop": "Arrêter (Esc)",
     "preparingImage": "Préparation de l'image...",
@@ -170,6 +171,20 @@
     "stopping": "Note à l'agent — arrêt de l'exécution",
     "late": "L'agent avait déjà terminé, il n'a donc pas vu ceci. Renvoyez-le si vous le souhaitez toujours.",
     "failed": "Note non délivrée à l'agent"
+  },
+  "recovery": {
+    "modelMissing": "Le modèle de chat {{model}} n'est pas encore installé. Installez-le et votre message sera répondu une fois prêt.",
+    "visionMissing": "Aucun modèle installé ne peut lire les images. Installez {{model}} et votre image sera lue lorsqu'il sera prêt.",
+    "install": "Installer {{model}}",
+    "installing": "Installation de {{model}}. Votre message sera répondu une fois terminé.",
+    "installFailed": "{{model}} n'a pas pu être installé : {{error}}",
+    "progress": "{{progress}}%",
+    "ollamaDown": "Ollama n'est pas en cours d'exécution. Démarrez-le et votre message sera répondu.",
+    "start": "Démarrer Ollama",
+    "starting": "Démarrage d'Ollama. Votre message sera répondu une fois activé.",
+    "startFailed": "Ollama n'a pas pu démarrer : {{error}}",
+    "sendAgain": "Renvoyer",
+    "noReason": "aucune raison n'a été donnée"
   },
   "floating": {
     "openShortcut": "Ouvrir le chat (Ctrl+Maj+C)",
@@ -446,6 +461,21 @@
       "project": "Projet",
       "client": "Client",
       "other": "Élément"
+    },
+    "passages": {
+      "label": "Depuis vos Fichiers :",
+      "chip_one": "{{name}} · {{count}} passage",
+      "chip_other": "{{name}} · {{count}} passages",
+      "show": "Afficher la source de la réponse dans {{name}}",
+      "hide": "Masquer les passages de {{name}}",
+      "page": "page {{page}}",
+      "relevance": "pertinence {{score}}",
+      "similarity": "similitude {{score}}",
+      "legs": {
+        "both": "Trouvé par sens et par mot-clé.",
+        "meaning": "Trouvé par sens.",
+        "keyword": "Trouvé par mot-clé."
+      }
     }
   }
 }

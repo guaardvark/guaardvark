@@ -140,30 +140,63 @@ class UnifiedFileGenerationService:
                 error_message=str(e)
             )
     
+    def _csv_template(self, request: GenerationRequest):
+        """(name, columns) of the template a request asks for. A request that
+        names none ("generic", the default) gets the one its description fits."""
+        templates = self.csv_formatter.templates
+        name = (request.template_name or "generic").strip().lower()
+        if name == "generic":
+            columns = self.csv_formatter.detect_csv_template("", request.content_spec.get('description', ''))
+            return next(key for key, value in templates.items() if value is columns), columns
+        if name not in templates:
+            raise ValueError(f"template_name must be one of {sorted(templates)}, not '{request.template_name}'")
+        return name, templates[name]
+
     def _handle_csv_batch(self, request: GenerationRequest) -> GenerationResult:
-        """Handle batch CSV generation with templates"""
+        """Write a CSV table with a template's columns, through the generate_csv
+        tool: the same parts, retries and row count, saved under csv/ in the
+        outputs folder. A table long enough to run as a job returns its job_id."""
         try:
-            # Use CSV formatter for proper template handling
-            template = self.csv_formatter.templates.get(
-                request.template_name, 
-                self.csv_formatter.templates['general']
+            from backend.tools.generation_tools import CSVGeneratorTool
+
+            spec = request.content_spec
+            description = str(spec.get('description') or '').strip()
+            if not description:
+                return GenerationResult(
+                    success=False,
+                    error_message="content_spec['description'] is required: say what the rows hold"
+                )
+            template_name, columns = self._csv_template(request)
+            names = [col.name for col in columns]
+            about = "; ".join(
+                f"{col.name} ({col.description}" + (f", {col.max_length} characters at most" if col.max_length else "")
+                + ("" if col.required else ", may be empty") + ")"
+                for col in columns
             )
-            
-            # Generate structured prompt
-            user_request = request.content_spec.get('description', 'Generate CSV content')
-            prompt = self.csv_formatter.generate_structured_csv_prompt(user_request, template)
-            
-            # This would integrate with LLM generation
-            # For now, return success with template info
-            return GenerationResult(
-                success=True,
-                metadata={
-                    "template_used": request.template_name,
-                    "prompt_generated": True,
-                    "prompt_length": len(prompt)
-                }
+            result = CSVGeneratorTool().execute(
+                filename=request.output_filename,
+                data_description=f"{description}\nThe table has exactly these {len(names)} columns, named exactly "
+                                 f"like this and in this order: {','.join(names)}\nWhat each holds: {about}",
+                row_count=spec.get('row_count', 10),
             )
-            
+            written = result.output if isinstance(result.output, dict) else {}
+            metadata = {**(result.metadata or {}), "template_used": template_name}
+            if not result.success:
+                return GenerationResult(success=False, error_message=result.error, metadata=metadata)
+            if metadata.get("queued"):
+                return GenerationResult(success=True, job_id=str(metadata["task_id"]), metadata=metadata)
+
+            metadata["columns"] = written.get("columns") or []
+            if [name.strip().lower() for name in metadata["columns"]] != [name.lower() for name in names]:
+                return GenerationResult(
+                    success=False,
+                    output_path=written.get("output_path"),
+                    error_message=f"The model wrote the columns {metadata['columns']}, not the {template_name} "
+                                  f"template's {names}. The file is kept.",
+                    metadata=metadata
+                )
+            return GenerationResult(success=True, output_path=written["output_path"], metadata=metadata)
+
         except Exception as e:
             logger.error(f"Batch CSV generation failed: {e}")
             return GenerationResult(

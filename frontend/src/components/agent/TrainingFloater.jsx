@@ -188,6 +188,7 @@ export default function TrainingFloater({ open, onClose, _onNavigateAway }) {
   const poll = useCallback(async () => {
     try {
       const { data } = await axios.get(`${API_BASE}/status`);
+      if (data.success === false) return; // not read this time; next tick will retry
       setAttempt(data.attempt || null);
       setLastAttempt(data.last_attempt || null);
       setMode((current) => {

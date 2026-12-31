@@ -22,9 +22,19 @@ def parse(url: str):
     ("postgres://u:p@h/db", ("u", "p", "h", "", "db")),
     ("postgresql+psycopg2://u:p%40x@h:5432/db", ("u", "p%40x", "h", "5432", "db")),
     ("postgresql://u@h:5432/db", ("u", "", "h", "5432", "db")),
+    ("postgresql://u@h/db", ("u", "", "h", "", "db")),
+    ("postgresql://u@/db?sslmode=disable&host=/run/postgresql&port=5433", ("u", "", "/run/postgresql", "5433", "db")),
 ])
 def test_parses_role_db_host_port(url, expected):
     assert parse(url) == expected
+
+
+@pytest.mark.parametrize("written,plain", [
+    ("s3cret", "s3cret"), ("p%40ss%2Fw", "p@ss/w"), ("100%", "100%"), ("a%zzb%25", "a%zzb%"), ("a\\nb", "a\\nb"), ("", ""),
+])
+def test_decodes_percent_encoding(written, plain):
+    script = f'. "{LIB}"; pg_url_decode "$1"'
+    assert subprocess.run(["bash", "-c", script, "bash", written], capture_output=True, text=True, check=True).stdout == plain
 
 
 @pytest.mark.parametrize("url", ["mysql://u:p@h/db", "postgresql://h:5432/", "not a url", ""])

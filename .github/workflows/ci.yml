@@ -392,6 +392,9 @@ jobs:
           source backend/venv/bin/activate
           python -m pytest --timeout=900 -q \
             backend/tests/test_profiles.py \
+            backend/tests/test_agent_preload_vision_model.py \
+            backend/tests/test_privileged_apt_root.py \
+            backend/tests/test_agent_type_refusal_address_bar.py \
             backend/tests/test_plugin_health_non_json.py \
             backend/tests/test_demo_steps_keep_coordinates.py \
             backend/tests/test_cast_training_settings_keep_identity.py \
@@ -408,6 +411,8 @@ jobs:
             backend/tests/test_screenshot_links.py \
             backend/tests/test_auth_api.py \
             backend/tests/test_tool_endpoint_protection.py \
+            backend/tests/test_chat_tool_arg_validation.py \
+            backend/tests/test_mcp_client.py \
             backend/tests/test_system_mapper_git_listing.py \
             backend/tests/utils/test_path_safety_sensitive_names.py \
             backend/tests/test_extensions_loader.py \
@@ -442,6 +447,7 @@ jobs:
             backend/tests/test_acestep_install_complete.py \
             backend/tests/test_audio_status_plugin_stopped.py \
             backend/tests/test_mcp_generate_speech_jobs.py \
+            backend/tests/test_mcp_music_lyrics_and_wait.py \
             backend/tests/test_voice_routing_consistency.py \
             backend/tests/test_voice_clone_consent.py \
             backend/tests/services/test_audio_foundry_offline.py \
@@ -450,12 +456,16 @@ jobs:
             backend/tests/services/test_music3_length_limit.py \
             backend/tests/services/test_song_display_names.py \
             backend/tests/services/test_zimage_comfyui_admission_price.py \
+            backend/tests/services/test_auto_zimage_follows_comfyui_route.py \
+            backend/tests/services/test_dit_attention_backend.py \
+            backend/tests/services/test_flux3_klein_admission_price.py \
             backend/tests/test_mcp_generate_speech_voices.py \
             backend/tests/test_audit_batch2_security.py \
             backend/tests/utils/test_media_inputs.py \
             backend/tests/utils/test_alloc_conf.py \
             backend/tests/test_context_window_rule.py \
             backend/tests/test_mcp_media_tools.py \
+            backend/tests/test_mcp_finished_pictures.py \
             backend/tests/services/test_animation_model_choice.py \
             backend/tests/services/test_connections_safety.py \
             backend/tests/services/test_resource_hardening.py \
@@ -513,6 +523,8 @@ jobs:
             backend/tests/services/test_ltx25_gguf.py \
             backend/tests/services/test_pulid_backend_packages.py \
             backend/tests/services/test_also_link_readiness.py \
+            backend/tests/services/test_model_library_hf_cache_paths.py \
+            backend/tests/services/test_model_library_zimage_comfyui.py \
             backend/tests/tasks/test_lora_usable_once_saved.py \
             backend/tests/tasks/test_cast_sheet_db_outage.py \
             backend/tests/services/test_lora_move_external_comfyui.py \
@@ -520,6 +532,7 @@ jobs:
             backend/tests/test_search_result_scores.py \
             backend/tests/test_knowledge_tools_same_name.py \
             backend/tests/test_vector_table_lookup.py \
+            backend/tests/unit/test_pg_url_parse.py \
             backend/tests/test_csv_quote_repair.py \
             backend/tests/test_generation_reply_validation.py \
             backend/tests/services/test_image_render_limits.py \
@@ -536,6 +549,7 @@ jobs:
             backend/tests/unit/test_web_search_public_only.py \
             backend/tests/unit/test_web_search_sitemap.py \
             backend/tests/unit/test_process_file_failure_reasons.py \
+            backend/tests/unit/test_document_part_readers.py \
             backend/tests/unit/test_process_file_upload_paths.py \
             backend/tests/unit/test_web_search_sources.py \
             backend/tests/unit/test_web_fetch_limits.py \
@@ -572,6 +586,13 @@ jobs:
             backend/tests/test_api_outputs_record_refusal.py \
             backend/tests/unit/test_decision_sets.py \
             backend/tests/unit/test_decision_data.py \
+            backend/tests/unit/test_decide.py \
+            backend/tests/unit/test_chat_rag_failure_visible.py \
+            backend/tests/unit/test_mcp_search_in_backend.py \
+            backend/tests/services/test_chat_image_tools.py \
+            backend/tests/services/test_ollama_booking_keeps_model.py \
+            backend/tests/services/test_image_batch_interrupted_on_restart.py \
+            backend/tests/tasks/test_production_swarm_tasks.py \
             plugins/discord/tests/test_api_client.py \
             plugins/discord/tests/test_chat_streamer.py \
             plugins/discord/tests/test_public_mode.py \

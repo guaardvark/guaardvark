@@ -13,6 +13,8 @@
 #                        release, with no signature check. For development:
 #                        GUAARDVARK_BRANCH=main installs the tip of main.
 #   GUAARDVARK_NO_START  set to 1 to clone/update only, without launching
+#   GUAARDVARK_PROFILE   chat installs Guaardvark Chat: chat, memory, documents
+#                        and planning, without the media studio
 #
 # Everything lives inside main(), called on the last line — a truncated
 # download can never execute a half-script.
@@ -47,6 +49,7 @@ ensure_git() {
                 || fail "Could not install git. Install it manually (sudo apt-get install -y git) and re-run."
         else
             sudo -n apt-get install -y git \
+                || { sudo -n apt-get update -qq && sudo -n apt-get install -y git; } \
                 || fail "Could not install git non-interactively. Install it manually and re-run."
         fi
     elif command -v dnf >/dev/null 2>&1 && [ ! -e /run/ostree-booted ]; then
@@ -78,6 +81,7 @@ ensure_libatomic() {
             || warn "Could not install libatomic1. If the Node.js step fails, run: sudo apt-get install -y libatomic1"
     else
         sudo -n apt-get install -y libatomic1 \
+            || { sudo -n apt-get update -qq && sudo -n apt-get install -y libatomic1; } \
             || warn "Could not install libatomic1 non-interactively. If the Node.js step fails, run: sudo apt-get install -y libatomic1"
     fi
 }
@@ -291,14 +295,17 @@ main() {
 
     info "Handing off to start.sh — first run installs everything and can take a while."
     cd "$DEST"
+    # GUAARDVARK_PROFILE=chat installs Guaardvark Chat; start.sh keeps the choice in .env.
+    set --
+    [ -z "${GUAARDVARK_PROFILE:-}" ] || set -- --profile "$GUAARDVARK_PROFILE"
     # Under `curl | bash`, stdin is the script pipe. start.sh (and sudo/apt
     # inside it) must talk to the real terminal, so reattach stdin to /dev/tty
     # when one exists; headless runs proceed with stdin at /dev/null.
     if ( : < /dev/tty ) 2>/dev/null; then
-        exec ./start.sh < /dev/tty
+        exec ./start.sh "$@" < /dev/tty
     else
         warn "No controlling terminal — running start.sh non-interactively."
-        exec ./start.sh < /dev/null
+        exec ./start.sh "$@" < /dev/null
     fi
 }
 

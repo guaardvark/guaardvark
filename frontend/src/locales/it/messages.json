@@ -296,6 +296,8 @@
     "approveFailed": "Approvazione fallita: {{reason}}",
     "rerenderFailedStatus": "Re-render fallito: HTTP {{status}}",
     "rerendering": "Riren-derizzazione come {{newBatchId}}. La clip trattenuta rimane in {{batchId}}.",
+    "renderingFull": "Rendering completo in corso come {{newBatchId}}. La clip veloce rimane in {{batchId}}.",
+    "renderingCinema": "Creazione di una versione più grande come {{newBatchId}}. La tua clip rimane in {{batchId}}.",
     "rerenderFailed": "Re-render fallito: {{reason}}",
     "pausing": "Il batch va in pausa dopo la clip in corso.",
     "pauseFailed": "Pausa non riuscita: {{reason}}.",
@@ -433,7 +435,11 @@
       "rejectedBusy": "Addestramento rifiutato: {{reason}} — usa l'interruttore di emergenza o attendi l'esecuzione corrente.",
       "rejected": "Addestramento rifiutato: {{reason}}",
       "unknownError": "errore sconosciuto",
-      "failed": "Addestramento fallito: {{reason}}"
+      "failed": "Addestramento fallito: {{reason}}",
+      "installingDisplay": "La Schermata Agente ha bisogno di pacchetti non ancora installati ({{packages}}). Li sta installando ora, poi inizierà l'Addestramento.",
+      "installingDisplayPassword": "La Schermata Agente ha bisogno di pacchetti non ancora installati ({{packages}}). Approva la richiesta di password sul tuo desktop; l'Addestramento inizierà quando saranno installati.",
+      "displayManual": "I pacchetti della Schermata Agente sono pacchetti di Sistema e Guaardvark non può richiedere la password di questo computer da qui. Esegui questo in un terminale sul computer stesso, poi invia di nuovo il comando: `{{command}}`",
+      "displayInstallFailed": "I pacchetti della Schermata Agente non sono stati installati: {{reason}}"
     },
     "rule": {
       "failedDetails": "{{name}} fallito: {{reason}} ({{details}})",
@@ -462,6 +468,7 @@
       "exitFailed": "Impossibile uscire dalla modalità agente: {{reason}}"
     },
     "commandFailed": "Comando fallito: {{reason}}",
+    "notInProfile": "{{command}} non fa parte di {{profile}}.",
     "plan": {
       "needsSession": "/plan richiede una chat; aprine una prima.",
       "switchFailed": "Impossibile cambiare la modalità del piano: {{reason}}",

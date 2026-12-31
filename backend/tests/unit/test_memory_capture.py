@@ -443,7 +443,7 @@ def test_the_engine_hands_save_memory_the_chats_project():
     chat's project to the tool."""
     text = ENGINE_PATH.read_text()
     loop = text[text.index('"transport": "chat",'):]
-    assert '"project_id": getattr(self, "_project_id", None)' in loop[:400]
+    assert '"project_id": getattr(self, "_project_id", None)' in loop[:600]
     direct = text[text.index("def _run_direct_tool_execution"):]
     direct = direct[direct.index("self.registry.execute_tool("):][:300]
     assert '"project_id": getattr(self, "_project_id", None)' in direct

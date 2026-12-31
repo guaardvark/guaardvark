@@ -158,6 +158,10 @@ class ComfyUIProgressBridge:
         self._reported = False
         self._process_type = "video_render"
         self._message_prefix = ""
+        # time.monotonic() of the last sampler step or node start heard from
+        # ComfyUI; None before the first. The caller's wait reads it to tell a
+        # slow render from a stuck one.
+        self.last_step_at: Optional[float] = None
 
     def start(
         self,
@@ -178,6 +182,7 @@ class ComfyUIProgressBridge:
         self._process_type = process_type
         self._message_prefix = message_prefix
         self._last_preview_emit = 0.0
+        self.last_step_at = None
         # Build node_id -> friendly label map from the workflow we're about to queue.
         # Wan MoE: two KSamplerAdvanced nodes in step order → high/low noise labels
         # so UnifiedProgress shows which expert is running (architecture visibility).
@@ -289,6 +294,7 @@ class ComfyUIProgressBridge:
                 data = msg.get("data", {}) or {}
 
                 if mtype == "progress":
+                    self.last_step_at = time.monotonic()
                     value = data.get("value", 0)
                     total = data.get("max", 0) or 0
                     node = str(data.get("node", ""))
@@ -329,6 +335,7 @@ class ComfyUIProgressBridge:
                     if data.get("node") is None:
                         logger.debug(f"ws progress bridge: ComfyUI idle for {process_id}, stopping")
                         break
+                    self.last_step_at = time.monotonic()
         finally:
             try:
                 if self._ws is not None:

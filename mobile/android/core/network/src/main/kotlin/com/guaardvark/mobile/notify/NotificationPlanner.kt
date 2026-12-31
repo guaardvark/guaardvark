@@ -15,6 +15,8 @@ data class MachineWatch(
     /** Last status seen per job id; terminal jobs are kept until they age out. */
     val jobs: Map<String, String> = emptyMap(),
     val approvalsWaiting: Int? = null,
+    /** Ids of the voice team's approvals already told about. */
+    val voiceApprovals: Set<String> = emptySet(),
     val agentRunKey: String? = null,
     val lastReachableAt: Long? = null,
     val unreachableSince: Long? = null,
@@ -30,12 +32,16 @@ data class Observation(
     val jobs: List<JobDto>? = null,
     val approvalsWaiting: Int? = null,
     val agent: AgentResultDto? = null,
+    /** The voice team's waiting approvals: id to the milliseconds each still has. */
+    val voiceApprovals: Map<String, Long>? = null,
 )
 
 sealed interface NotificationRequest {
     data class JobDone(val job: JobDto) : NotificationRequest
     data class JobFailed(val job: JobDto) : NotificationRequest
     data class ApprovalsWaiting(val count: Int, val added: Int) : NotificationRequest
+    /** An assistant on the voice team waits for a fingerprint; the last of its requests lapses in [timeLeftMs]. */
+    data class VoiceTeamWaiting(val timeLeftMs: Long) : NotificationRequest
     data class AgentProblem(val reason: String?) : NotificationRequest
     /** Sent once when polling stops for a machine that stopped answering. */
     data class StoppedChecking(val unreachableSinceMs: Long) : NotificationRequest
@@ -91,13 +97,20 @@ fun plan(prev: MachineWatch, obs: Observation): Pair<MachineWatch, List<Notifica
         if (before != null && count > before) out += NotificationRequest.ApprovalsWaiting(count, count - before)
         approvals = count
     }
+    // A request lapses within minutes, so one seen on the first contact is news too.
+    var voice = prev.voiceApprovals
+    obs.voiceApprovals?.let { seen ->
+        val open = seen.filterValues { it > 0 }
+        if (open.keys.any { it !in prev.voiceApprovals }) out += NotificationRequest.VoiceTeamWaiting(open.values.max())
+        voice = seen.keys
+    }
     var agentKey = prev.agentRunKey
     obs.agent?.let { r ->
         val key = r.runId ?: "${r.reason}|${r.steps}|${r.time}"
         if (prev.agentRunKey != null && key != prev.agentRunKey && !r.success) out += NotificationRequest.AgentProblem(r.reason)
         agentKey = key
     }
-    return MachineWatch(jobs, approvals, agentKey, obs.now, null, false) to out
+    return MachineWatch(jobs, approvals, voice, agentKey, obs.now, null, false) to out
 }
 
 /**

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="conn_access_title">您的电脑尚未允许其他设备连接</string>
+    <string name="conn_access_body_local">在电脑上打开 Guaardvark，进入“设置”中的“网络访问”，选择“本地网络”。然后重试。</string>
+    <string name="conn_access_body_internet">在电脑上打开 Guaardvark，进入“设置”中的“网络访问”，选择“互联网”。然后重试。此手机不在电脑所在的网络中。</string>
+    <string name="conn_try_again">重试</string>
+    <string name="conn_name_not_found">找不到使用该名称的电脑。请使用它的数字地址，例如 192.168.1.20。</string>
+    <string name="conn_mobile_data">此手机正在使用移动数据。请连接到与电脑相同的 Wi-Fi，或开启 Tailscale。</string>
+    <string name="conn_refused">该地址上没有运行 Guaardvark。请在电脑上启动它。</string>
+    <string name="conn_no_answer">没有响应。电脑可能已关机、处于睡眠状态或更换了地址。请检查此手机是否在同一 Wi-Fi 中。</string>
+    <string name="conn_bad_numbers">该地址无效。需要四个 0 到 255 之间的数字，例如 192.168.1.20。</string>
+    <string name="conn_bad_port">该端口无效。端口是 1 到 65535 之间的数字。</string>
+    <string name="conn_bad_address">该地址无效。请输入电脑的数字地址，例如 192.168.1.20。</string>
+    <string name="conn_find_address">在哪里可以找到地址？</string>
+    <string name="conn_find_address_body">请在运行 Guaardvark 的电脑上查看。Windows：设置、网络和 Internet、您的连接、IPv4 地址。Mac：系统设置、网络、您的连接、详细信息。Linux：在终端中输入 hostname -I。</string>
+    <string name="conn_more_options">更多选项</string>
+    <string name="conn_scan_heading">或扫描 QR 码</string>
+    <string name="conn_allow_network">允许访问您的网络</string>
+    <string name="conn_key_not_saved">此手机无法安全保存密钥。请重启手机后重试。</string>
+    <string name="conn_pair_not_saved">此手机无法安全保存其密钥。请重启手机，然后在电脑上显示新的 QR 码并扫描。</string>
+</resources>

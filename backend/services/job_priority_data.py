@@ -78,6 +78,7 @@ JOB_TYPES: dict[str, dict] = {
     "music_video": {"class": PriorityClass.YOURS, "label": "Music video clip", "requeues": True},
     "song": {"class": PriorityClass.YOURS, "label": "Song"},
     "video_render": {"class": PriorityClass.YOURS, "label": "Video render", "requeues": True},
+    "long_take": {"class": PriorityClass.YOURS, "label": "Long take"},
     "upscale": {"class": PriorityClass.YOURS, "label": "Upscale"},
     "lora_train": {"class": PriorityClass.YOURS, "label": "LoRA training"},
     "training": {"class": PriorityClass.YOURS, "label": "Model training"},
@@ -113,6 +114,7 @@ OP_ID_PREFIX_TYPES: tuple[tuple[str, str], ...] = (
     ("mv_", "music_video"),
     ("video:music3:", "song"),
     ("editor_", "video_render"),
+    ("long_shot_", "long_take"),         # pictures, clips, mouths, vocals and smoothing of a take
     ("router:", "video_render"),
     ("upscale:", "upscale"),
 )

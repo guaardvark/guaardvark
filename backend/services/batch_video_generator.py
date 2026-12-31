@@ -41,6 +41,9 @@ except ImportError:
 
 logger = logging.getLogger(__name__)
 
+# The still model a Keyframe → I2V clip is drawn with when the request names none.
+DEFAULT_KEYFRAME_MODEL = "flux-schnell"
+
 
 _I2V_CAPTION_PROMPT = (
     "Describe this image for a video generator in 1-2 sentences: the subject's "
@@ -141,12 +144,22 @@ ITEM_METADATA_KEYS = ("ref_images", "ref_videos", "ref_audios")
 
 # Render options the generate routes store on the batch's metadata that the
 # clip graph reads from each clip's request metadata. An item's own value wins.
+# One batch_metadata.json write at a time across threads of this process.
+_METADATA_WRITE_LOCK = threading.Lock()
+
 BATCH_RENDER_OPTIONS = ("upscale", "teacache_threshold", "feta_weight", "steps_explicit")
 
 # Batch metadata flag: each clip is a start image speaking its voice guide,
 # rendered by the talking model (film_talking_shots). Also the key of the
 # lip-sync record on each result's metadata.
 LIP_SYNC_OPTION = "lip_sync"
+# The clip is drawn again at the talking model's ``redraw`` size once it is
+# rendered; with a finished clip under LIP_SYNC_TAKE, only that is done.
+LIP_SYNC_CINEMA = "lip_sync_cinema"
+LIP_SYNC_TAKE = "lip_sync_take"
+# Render the seed given and no other; the value holds the model frames that seed
+# was rendered at ({"frames": n or None}).
+LIP_SYNC_ONE_TAKE = "lip_sync_one_take"
 
 
 def _finished_results(raw_results, item_ids, batch_dir) -> List["BatchVideoResult"]:
@@ -905,14 +918,17 @@ class BatchVideoGenerator:
         return result
 
     def rerender_item(self, batch_id: str, item_id: str, *, seed: Optional[int] = None,
-                      mark_review: bool = True) -> Optional[BatchVideoStatus]:
+                      mark_review: bool = True, better: Optional[str] = None) -> Optional[BatchVideoStatus]:
         """Render one clip again as a new batch, with the batch's saved settings.
 
         A held clip's re-render (the default) takes a fresh seed and marks the
         original "rerendered". The Media page's Regenerate passes
         ``mark_review=False``, and ``seed`` when the same take is wanted.
+        ``better`` is one of the clip's ``better_renders``: a lip-sync clip made
+        again on its own seed, in full or at the larger size.
 
-        Raises ValueError when the batch kept no settings to render from.
+        Raises ValueError when the batch kept no settings to render from, or
+        when the clip has no such better render.
         Returns None when the batch or clip is unknown.
         """
         status, result = self._find_result(batch_id, item_id)
@@ -924,7 +940,14 @@ class BatchVideoGenerator:
             raise ValueError("this batch did not keep the settings to re-render one clip")
         index = ids.index(item_id)
         params = dict(rd.get("params") or {})
-        params["seed"] = seed  # None: a new seed, since the same one renders the same clip
+        if better:
+            params.update(self._better_render_params(status, result, better))
+            mark_review = False
+        else:
+            params["seed"] = seed  # None: a new seed, since the same one renders the same clip
+            # These belong to the seed the clip was made with.
+            params["metadata"] = {k: v for k, v in (params.get("metadata") or {}).items()
+                                  if k not in (LIP_SYNC_TAKE, LIP_SYNC_ONE_TAKE)}
         params["metadata"] = {**dict(params.get("metadata") or {}),
                               "rerender_of": {"batch_id": batch_id, "item_id": item_id}}
         for key in ("guides", "last_frame_paths"):
@@ -949,6 +972,68 @@ class BatchVideoGenerator:
                              "rerendered_at": datetime.now().isoformat()}
             self._save_metadata(status)
         return new_status
+
+    @staticmethod
+    def better_renders(params: Dict, result: "BatchVideoResult") -> List[str]:
+        """What a finished lip-sync clip can still be made into, on the same
+        picture, voice and seed: "full" (a quick clip at the talking model's
+        ``full_render`` settings) and "cinema" (that take drawn again at its
+        ``redraw`` size). Empty for every other clip."""
+        from backend.services.film_talking_shots import TalkingShotGenerator
+        from backend.services.video_model_registry import VIDEO_MODEL_REGISTRY
+
+        made, asked = result.metadata or {}, params.get("metadata") or {}
+        entry = VIDEO_MODEL_REGISTRY.get(params.get("model")) or {}
+        if not (result.success and result.video_path and asked.get(LIP_SYNC_OPTION)) or made.get("seed") is None:
+            return []
+        if (made.get("cinema") or {}).get("width"):
+            return []
+        steps = made.get("steps") or TalkingShotGenerator(
+            speed_profile=params.get("speed_profile"),
+            steps=params.get("num_inference_steps") if asked.get("steps_explicit") else None).render_steps()
+        out = []
+        if entry.get("full_render") and steps < int(entry.get("min_steps") or 0):
+            out.append("full")
+        if entry.get("redraw"):
+            out.append("cinema")
+        return out
+
+    def _better_render_params(self, status: "BatchVideoStatus", result: "BatchVideoResult", better: str) -> Dict:
+        """The changes to a clip's saved settings that make it into ``better``,
+        with the page's own fields, so Adjust & Retry shows what ran. A clip
+        that is already a full render is drawn larger as it is; a quick one
+        renders in full first."""
+        from backend.services.video_model_registry import VIDEO_MODEL_REGISTRY
+
+        params = (status.retry_data or {}).get("params") or {}
+        can = self.better_renders(params, result)
+        if better not in can:
+            raise ValueError("this clip has no such better render")
+        seed = int(result.metadata["seed"])
+        metadata = {k: v for k, v in (params.get("metadata") or {}).items()
+                    if k not in (LIP_SYNC_TAKE, LIP_SYNC_CINEMA)}
+        metadata[LIP_SYNC_ONE_TAKE] = {"frames": result.metadata.get("take_frames")}
+        changes: Dict = {"seed": seed}
+        panel = params.get("ui_config")
+        panel = dict(panel) if isinstance(panel, dict) else None
+        if panel is not None:
+            panel["advancedParams"] = {**(panel.get("advancedParams") or {}), "seed": str(seed)}
+        if "full" in can:
+            spec = VIDEO_MODEL_REGISTRY[params["model"]]["full_render"]
+            changes.update(speed_profile=spec["speed_profile"], num_inference_steps=int(spec["steps"]))
+            metadata["steps_explicit"] = True
+            if panel is not None:
+                panel.update(lipSyncProfile=spec["speed_profile"], lipSyncSteps=str(spec["steps"]))
+        if better == "cinema":
+            metadata[LIP_SYNC_CINEMA] = True
+            if "full" not in can:
+                metadata[LIP_SYNC_TAKE] = str(Path(status.output_dir) / result.video_path)
+            if panel is not None:
+                panel["lipSyncProfile"] = "cinema"
+        changes["metadata"] = metadata
+        if panel is not None:
+            changes["ui_config"] = panel
+        return changes
 
     @staticmethod
     def _expected_output(gen_request: VideoGenerationRequest) -> Dict:
@@ -1020,11 +1105,14 @@ class BatchVideoGenerator:
             if batch_status.end_time:
                 serializable["end_time"] = batch_status.end_time.isoformat()
             # Written to a temp file and swapped in, so the page polling this
-            # file never reads it half-written.
-            tmp_file = metadata_file.with_suffix(".json.tmp")
-            with open(tmp_file, "w") as f:
-                json.dump(serializable, f, indent=2)
-            os.replace(tmp_file, metadata_file)
+            # file never reads it half-written. The render thread and a request
+            # (pause, cancel, rename) can save the same batch at once: each
+            # writes its own temp file, one at a time.
+            tmp_file = metadata_file.with_suffix(f".json.{threading.get_ident()}.tmp")
+            with _METADATA_WRITE_LOCK:
+                with open(tmp_file, "w") as f:
+                    json.dump(serializable, f, indent=2)
+                os.replace(tmp_file, metadata_file)
 
             try:
                 from backend.socketio_instance import socketio
@@ -1197,6 +1285,8 @@ class BatchVideoGenerator:
             {talking.LIP_SYNC_CHECK_KEY: bool(batch_meta.get(talking.LIP_SYNC_CHECK_KEY)),
              video_adapter_choices.ENCODER_KEY: batch_request.text_encoder},
             metadata={k: meta[k] for k in ("item_id", "batch_id", "comfy_owner", "batch_controlled") if k in meta},
+            speed_profile=batch_request.speed_profile,
+            steps=batch_request.num_inference_steps if batch_meta.get("steps_explicit") else None,
         )
         item_dir = Path(batch_dir) / item.id
         out = item_dir / "videos" / f"lip_sync_{item.id[:8]}.mp4"
@@ -1204,12 +1294,21 @@ class BatchVideoGenerator:
         seed = batch_request.seed
         if seed is None:
             seed = int.from_bytes(os.urandom(4), "big") & 0x7FFFFFFF
+        shared = dict(image_path=item.image_path, prompt=item.prompt or "", voice_path=voice, output_path=str(out),
+                      adapters=list(batch_request.adapters or []), seed=seed, work_dir=str(work),
+                      cancelled=(cancel_event.is_set if cancel_event is not None else None))
+        take = batch_meta.get(LIP_SYNC_TAKE)
+        cinema = bool(batch_meta.get(LIP_SYNC_CINEMA))
         try:
-            generator.talking_clip(
-                image_path=item.image_path, prompt=item.prompt or "", voice_path=voice, duration_seconds=0.0,
-                output_path=str(out), adapters=list(batch_request.adapters or []), seed=seed, with_voice=True,
-                work_dir=str(work), cancelled=(cancel_event.is_set if cancel_event is not None else None),
-            )
+            if take:
+                if not Path(take).is_file():
+                    raise RuntimeError("The clip to draw larger was deleted. Render the line again in Cinema quality.")
+                generator.redraw_clip(take, **shared)
+            else:
+                one_take = batch_meta.get(LIP_SYNC_ONE_TAKE)
+                generator.talking_clip(duration_seconds=0.0, with_voice=True, redraw=cinema,
+                                       one_take=one_take is not None,
+                                       take_frames=(one_take or {}).get("frames"), **shared)
         finally:
             # The renders the clip was cut from, and the ones a check passed over.
             shutil.rmtree(work, ignore_errors=True)
@@ -1218,6 +1317,13 @@ class BatchVideoGenerator:
         result_meta = {k: v for k, v in meta.items() if k in ("source", "image_path", "item_id", "batch_id",
                                                               "caption", "caption_empty")}
         result_meta["seed"] = (record or {}).get("seed", seed)
+        result_meta["steps"] = generator.render_steps()
+        result_meta["take_frames"] = generator.rendered_frames.get(str(out))
+        if cinema:
+            size = generator.entry.get("redraw") or {}
+            problem = generator.redraw_problems.get(str(out))
+            result_meta["cinema"] = ({"problem": problem} if problem
+                                     else {"width": size.get("width"), "height": size.get("height")})
         result_meta[LIP_SYNC_OPTION] = record or {
             "state": lip_sync_score.NOT_SCORED, "checked": bool(batch_meta.get(talking.LIP_SYNC_CHECK_KEY)),
             "reason": "the lip-sync score could not be made for this clip"}
@@ -1257,6 +1363,10 @@ class BatchVideoGenerator:
 
         Character LoRAs bake identity into THIS still (Wan/Cog cannot apply them).
         Prefer subject_ids so identity core + train base match Cast generate.
+
+        Returns the still's path. A still that cannot be drawn raises
+        RuntimeError with the reason; the clip is never rendered as plain
+        text-to-video in its place.
         """
         try:
             from backend.services.gpu_resource_policy import free_comfyui_vram
@@ -1283,7 +1393,7 @@ class BatchVideoGenerator:
             if image_loras:
                 from backend.services import image_lora_choices
                 families, refusal = image_lora_choices.request_families(
-                    keyframe_model or "flux-schnell", sids, lora_list, default_family=None)
+                    keyframe_model or DEFAULT_KEYFRAME_MODEL, sids, lora_list, default_family=None)
                 if refusal:
                     raise RuntimeError(refusal)
                 family = families[0] if families else None
@@ -1317,11 +1427,7 @@ class BatchVideoGenerator:
                         (still_res.metadata or {}).get("lock_prefix"),
                         (still_res.metadata or {}).get("family"),
                     )
-                    if require_cast or extras:
-                        raise RuntimeError(
-                            still_res.error or "Cast keyframe still failed — refusing T2V fallback"
-                        )
-                    still = None
+                    raise RuntimeError(still_res.error or "The Cast keyframe still was not drawn.")
                 else:
                     still = still_res.image_path
                     logger.info(
@@ -1332,9 +1438,12 @@ class BatchVideoGenerator:
                     )
             else:
                 from backend.services.comfyui_image_generator import ComfyUIImageGenerator
-                model = keyframe_model or "flux-schnell"
+                model = keyframe_model or DEFAULT_KEYFRAME_MODEL
                 if str(model).lower() in ("from-lora", "from_lora", "auto"):
-                    model = "flux-schnell"
+                    model = DEFAULT_KEYFRAME_MODEL
+                blocked = keyframe_refusal({"cinematic_keyframe": True, "metadata": {"keyframe_model": model}})
+                if blocked:
+                    raise RuntimeError(blocked["error"])
                 steps = 8 if "flux" in model.lower() else 30
                 still = ComfyUIImageGenerator(lora_strength=lora_strength).generate_image(
                     prompt=prompt,
@@ -1351,16 +1460,20 @@ class BatchVideoGenerator:
                     free_comfyui_vram()
                 except Exception:
                     pass
-            return still if still and Path(still).exists() else None
+            if not still or not Path(still).exists():
+                raise RuntimeError(
+                    "The keyframe still was not drawn (the image render returned no picture), so this "
+                    "clip was not rendered. Turn Keyframe → I2V off to render it from the prompt alone.")
+            return still
         except RuntimeError:
             raise
         except Exception as e:  # noqa: BLE001
             if require_cast:
                 raise
-            logger.warning(
-                f"Cinematic keyframe generation failed ({e}); falling back to text-to-video"
-            )
-            return None
+            logger.warning("Keyframe still failed: %s", e)
+            raise RuntimeError(
+                f"The keyframe still could not be drawn ({e}), so this clip was not rendered. "
+                "Turn Keyframe → I2V off to render it from the prompt alone.") from e
 
     def _run_batch(self, batch_request: BatchVideoRequest, status: BatchVideoStatus) -> None:
         # Serial background queue: retry a busy/resident refusal with backoff
@@ -1726,19 +1839,17 @@ class BatchVideoGenerator:
                                         error_kind=classify_render_exception(e).value,
                                     )
                                     return (br, 0, 1, False)
-                                if kf:
-                                    meta["image_path"] = kf
-                                    meta["cinematic_keyframe"] = True
-                                    item_model = self._to_i2v_model(batch_request.model)
-                                elif _cast_ids or cast_lora_paths:
+                                if not kf:
                                     br = BatchVideoResult(
                                         item_id=item.id,
                                         success=False,
-                                        error="Cast keyframe still missing — refusing plain T2V",
+                                        error="The keyframe still is missing, so this clip was not rendered.",
                                         error_kind=RenderErrorKind.OUTPUT_MISSING.value,
                                     )
                                     return (br, 0, 1, False)
-                                # else: non-cast keyframe failed -> fall through to T2V
+                                meta["image_path"] = kf
+                                meta["cinematic_keyframe"] = True
+                                item_model = self._to_i2v_model(batch_request.model)
 
                         # I2V with no user prompt: caption the source image so the
                         # text conditioning describes what's actually in the frame.
@@ -1859,8 +1970,8 @@ class BatchVideoGenerator:
                 # (keep_warm), evict it ONCE, then let the per-item animate phase below
                 # reuse them with the Wan animator staying warm — turning 2N model loads
                 # (FLUX→evict→Wan, per item) into 2 (one FLUX, one Wan) for an N-clip batch.
-                # Any per-keyframe failure simply falls back to the lazy path in
-                # _process_item, so this is a pure optimization.
+                # A keyframe that fails here is drawn again by the lazy path in
+                # _process_item, which fails that clip with the reason.
                 _warm_cinematic = bool(getattr(batch_request, "cinematic_keyframe", False) or cast_lora_paths)
                 if _warm_cinematic and not cast_keyframe_image:
                     self._set_stage(status, "keyframe")
@@ -3136,6 +3247,75 @@ class BatchVideoGenerator:
 
 
 _batch_video_generator_instance: Optional[BatchVideoGenerator] = None
+
+
+def keyframe_refusal(params: dict) -> Optional[dict]:
+    """Why a text batch that draws a keyframe still for each clip (Keyframe →
+    I2V, or a Cast) cannot run on this machine, or None.
+
+    ``{"error", "model", "install"}``: the refusal, the model that is missing,
+    and how a page installs it (``{"kind", "body"}`` as
+    frontend/src/stores/useModelDownloadsStore.js names the downloaders; None
+    when installing would not help). Checked on the request and again before
+    the still is drawn. ``params`` are a batch's saved settings; without a
+    ``model`` the animator is not checked.
+
+    Not checked: a Cast with an approved still picked as the start frame (no
+    still is drawn), and a still with the person's own image LoRAs and no
+    Cast, which renders on the base those LoRA files name.
+    """
+    from backend.services.job_types import RenderFailure, failure_kind
+    meta = params.get("metadata") or {}
+    subject_ids = [int(s) for s in (params.get("subject_ids") or []) if str(s).strip()]
+    if not (params.get("cinematic_keyframe") or subject_ids):
+        return None
+
+    model = params.get("model") or ""
+    if model:
+        from backend.services.video_model_registry import (
+            VIDEO_MODEL_REGISTRY, i2v_model_for, preflight_video_model)
+        animator = i2v_model_for(model)
+        if animator and animator != model:
+            ready, why = preflight_video_model(animator)
+            if not ready and failure_kind(why) == RenderErrorKind.MODEL_NOT_INSTALLED:
+                name = (VIDEO_MODEL_REGISTRY.get(animator) or {}).get("name") or animator
+                return {
+                    "error": RenderFailure(RenderErrorKind.MODEL_NOT_INSTALLED, (
+                        f"Keyframe → I2V animates each still with {name}, which is not installed. "
+                        "Install it in Manage Video Models, or turn Keyframe → I2V off.")),
+                    "model": animator,
+                    "install": {"kind": "video", "body": {"model_id": animator}},
+                }
+
+    if subject_ids:
+        if meta.get("keyframe_sample_id"):
+            return None
+        from backend.services.character_still_pipeline import cast_base_need
+        need = cast_base_need(subject_ids)
+        if not need:
+            return None
+        return {
+            "error": RenderFailure(RenderErrorKind.MODEL_NOT_INSTALLED, (
+                f"The Cast's keyframe still cannot be drawn: {need['message']}")),
+            "model": need["model"], "install": need["install"],
+        }
+    if meta.get("image_loras"):
+        return None
+
+    key = str(meta.get("keyframe_model") or DEFAULT_KEYFRAME_MODEL).strip().lower()
+    if key in ("from-lora", "from_lora", "auto"):
+        key = DEFAULT_KEYFRAME_MODEL
+    from backend.services.music_video_service import keyframe_model_rows
+    row = next((r for r in keyframe_model_rows() if r["id"] == key), None)
+    if row is None or row["installed"] is not False:
+        return None
+    where = "Manage Video Models" if row["install"]["kind"] == "video" else "Manage Image Models"
+    return {
+        "error": RenderFailure(RenderErrorKind.MODEL_NOT_INSTALLED, (
+            f"The keyframe model {row['name']} is not installed, so the Keyframe → I2V still cannot be drawn. "
+            f"Install it in {where}, pick an installed keyframe model, or turn Keyframe → I2V off.")),
+        "model": row["id"], "install": row["install"],
+    }
 
 
 def get_batch_video_generator() -> BatchVideoGenerator:

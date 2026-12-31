@@ -247,6 +247,12 @@ SHIPPED_EYE_JUDGE = {
     "llava-phi3:latest": {"digest": "c7edd7b87593", "both_rate": 0.0, "n": 25, "ms_median": 313},
 }
 
+# The model offered for install when a picture arrives and no installed model
+# can read one. gemma4:e4b: the smallest model in SHIPPED_EYE_JUDGE that judged
+# 25 of 25, and the eye the screen agent already falls back to
+# (servo_knowledge_store._DEFAULT_VISION_CONFIG).
+INSTALL_VISION_MODEL = "gemma4:e4b"
+
 # The correction loop runs only for an eye measured to judge at least this
 # well; an unmeasured eye still runs it. At 0.76 gemma4:e2b's loop left its
 # clicks where they were (median 237px before and after, 30 targets); at

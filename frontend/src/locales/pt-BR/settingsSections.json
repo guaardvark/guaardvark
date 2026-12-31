@@ -136,6 +136,7 @@
     "locked": "O perfil é definido por <code>GUAARDVARK_PROFILE</code> em <code>.env</code>, que este servidor não pode gravar. Edite o arquivo ou inicie com <code>./start.sh --profile NOME</code>.",
     "restartNeeded": "Reinicie o Guaardvark para aplicar o novo perfil. Executando agora: {{name}}."
   },
+  "gettingLibraries": "Primeiro são baixadas as bibliotecas necessárias; isso pode levar alguns minutos.",
   "reranker": {
     "installStartFailed": "Não foi possível iniciar a instalação: {{error}}",
     "size": "{{size}} GB",
@@ -349,6 +350,13 @@
     "microphone": "Microfone",
     "narrateButtons": "Narrar Botões",
     "voiceNotInstalled": "{{name}} (não instalado)",
+    "pressToInstallVoice": "Pressione para instalar {{name}} e depois fale com ele.",
+    "voiceInstalling": "{{name}} (instalando {{percent}}%)",
+    "voiceInstallFailed": "{{name}} não pôde ser instalado: {{error}}",
+    "voiceInstallNotReady": "{{name}} foi baixado, mas ainda não está utilizável. Abrir Gerenciar modelos de voz para ver o estado.",
+    "pressToStartAudioFoundry": "Pressione para iniciar o Audio Foundry e depois fale com esta voz.",
+    "audioFoundryStarting": "{{name}} (iniciando Audio Foundry)",
+    "audioFoundryStartFailed": "Audio Foundry não pôde ser iniciado para {{name}}: {{error}}",
     "test": "Testar",
     "quality": "Qualidade",
     "low": "Baixa",

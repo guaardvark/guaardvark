@@ -28,6 +28,14 @@
      "CLIPLoaderGGUF"
     ],
     "comfyui_version": "0.48.0"
+   },
+   {
+    "captured": "2026-12-25",
+    "classes": [
+     "ImageScale",
+     "VAEEncodeTiled"
+    ],
+    "comfyui_version": "0.50.0"
    }
   ]
  },
@@ -5547,6 +5555,141 @@
     "CLIP"
    ],
    "python_module": "custom_nodes.ComfyUI-GGUF"
+  },
+  "ImageScale": {
+   "input": {
+    "required": {
+     "crop": [
+      [
+       "disabled",
+       "center"
+      ]
+     ],
+     "height": [
+      "INT",
+      {
+       "default": 512,
+       "max": 16384,
+       "min": 0,
+       "step": 1
+      }
+     ],
+     "image": [
+      "IMAGE"
+     ],
+     "upscale_method": [
+      [
+       "nearest-exact",
+       "bilinear",
+       "area",
+       "bicubic",
+       "lanczos"
+      ]
+     ],
+     "width": [
+      "INT",
+      {
+       "default": 512,
+       "max": 16384,
+       "min": 0,
+       "step": 1
+      }
+     ]
+    }
+   },
+   "input_order": {
+    "required": [
+     "image",
+     "upscale_method",
+     "width",
+     "height",
+     "crop"
+    ]
+   },
+   "output": [
+    "IMAGE"
+   ],
+   "output_is_list": [
+    false
+   ],
+   "output_name": [
+    "IMAGE"
+   ],
+   "python_module": "nodes"
+  },
+  "VAEEncodeTiled": {
+   "input": {
+    "required": {
+     "overlap": [
+      "INT",
+      {
+       "advanced": true,
+       "default": 64,
+       "max": 4096,
+       "min": 0,
+       "step": 32
+      }
+     ],
+     "pixels": [
+      "IMAGE"
+     ],
+     "temporal_overlap": [
+      "INT",
+      {
+       "advanced": true,
+       "default": 8,
+       "max": 4096,
+       "min": 4,
+       "step": 4,
+       "tooltip": "Only used for video VAEs: Amount of frames to overlap."
+      }
+     ],
+     "temporal_size": [
+      "INT",
+      {
+       "advanced": true,
+       "default": 64,
+       "max": 4096,
+       "min": 8,
+       "step": 4,
+       "tooltip": "Only used for video VAEs: Amount of frames to encode at a time."
+      }
+     ],
+     "tile_size": [
+      "INT",
+      {
+       "advanced": true,
+       "default": 512,
+       "max": 4096,
+       "min": 64,
+       "step": 64
+      }
+     ],
+     "vae": [
+      "VAE"
+     ]
+    }
+   },
+   "input_order": {
+    "required": [
+     "pixels",
+     "vae",
+     "tile_size",
+     "overlap",
+     "temporal_size",
+     "temporal_overlap"
+    ]
+   },
+   "output": [
+    "LATENT"
+   ],
+   "output_is_list": [
+    false
+   ],
+   "output_name": [
+    "LATENT"
+   ],
+   "python_module": "nodes"
   }
  }
 }

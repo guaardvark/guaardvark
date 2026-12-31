@@ -76,6 +76,17 @@ def is_full_body(angle: str = "", framing: str = "") -> bool:
     return ("full-body" in (angle or "").lower()) or ((framing or "").strip().lower() == "full-body")
 
 
+_ASKS_FULL_BODY_RE = re.compile(
+    r"\b(full|whole|entire)[- ](body|figure)\b|\bfull[- ]length\b(?! (?:(?!(?:shot|photo|portrait|picture|image|view|figure|pose|of|in|with|wearing)\b)[\w-]+ ){0,2}(?:mirrors?|gowns?|dress(?:es)?|skirts?|coats?|sleeves?|curtains?|windows?)\b)|\bhead[- ]to[- ](toes?|feet|foot|shoes|boots)\b",
+    re.IGNORECASE,
+)
+
+
+def asks_full_body(text: str) -> bool:
+    """True when a prompt a person wrote asks for a head-to-toe figure."""
+    return bool(_ASKS_FULL_BODY_RE.search(text or ""))
+
+
 # Emphatic full-length directive. For full-body slots this LEADS the prompt (before the bible) so
 # the framing isn't drowned by the ~195-token, face-saturated identity bible that follows.
 _FULL_BODY_LEAD = (
@@ -92,6 +103,8 @@ _FACE_MICRO_RE = re.compile(
     r"wrinkles?|stubble|blemish(?:es)?|birthmarks?|beauty\s+marks?|crow'?s\s+feet)\b",
     re.IGNORECASE,
 )
+# A clause that only says where the clause before it sits.
+_PLACE_ONLY_RE = re.compile(r"(on|in|at|near|below|above|beside|just|under)\b", re.IGNORECASE)
 # A clause survives even if it names a minutia, when it ALSO carries coarse body/hair/wardrobe
 # identity (so we never strip the build/outfit/hair the full-body shot most needs to stay on-model).
 _KEEP_RE = re.compile(
@@ -108,7 +121,12 @@ def _soften_face_detail(bible: str) -> str:
     is dropped only when it matches _FACE_MICRO_RE and NOT _KEEP_RE. Never returns empty (falls
     back to the full bible) so identity is never wiped out."""
     frags = [f.strip() for f in re.split(r"(?<=[.;,])\s+", bible) if f.strip()]
-    kept = [f for f in frags if not (_FACE_MICRO_RE.search(f) and not _KEEP_RE.search(f))]
+    kept, dropped = [], False
+    for f in frags:
+        # "a beauty mark on her cheek, on the right side of the picture": the place goes with its mark.
+        dropped = (bool(_FACE_MICRO_RE.search(f)) or (dropped and bool(_PLACE_ONLY_RE.match(f)))) and not _KEEP_RE.search(f)
+        if not dropped:
+            kept.append(f)
     return " ".join(kept).strip() or bible.strip()
 
 
@@ -215,6 +233,7 @@ def generate_character_sheet(
     prefer_vision_bible: bool = False,
     include_bible_in_prompts: bool = True,
     invent_bible: bool = True,
+    allow_empty_bible: bool = False,
     class_token: str | None = None,
     identity_marks: str | None = None,
 ) -> dict:
@@ -225,6 +244,8 @@ def generate_character_sheet(
 
     When refs exist and ``prefer_vision_bible`` is set, reuse ``existing_bible`` or
     vision-ground from photos instead of BibleDesigner inventing a look.
+    ``allow_empty_bible`` plans from the trigger and class alone when the bible is
+    empty, instead of describing the photos or inventing a look.
     When ``include_bible_in_prompts`` is False (LoRA generate), prompts are
     identity core (photo of trigger + class + short marks) + variation.
     """
@@ -256,7 +277,7 @@ def generate_character_sheet(
         invent_bible = False
 
     # Prefer vision when refs exist and bible is empty / prefer_vision_bible.
-    if not bible and refs and (prefer_vision_bible or not invent_bible):
+    if not bible and not allow_empty_bible and refs and (prefer_vision_bible or not invent_bible):
         _try_vision_bible()
 
     if invent_bible and not bible:
@@ -278,7 +299,7 @@ def generate_character_sheet(
             }
         bible = binv.output.bible.strip()
         trigger = (trigger_word or binv.output.trigger_word or _fallback_trigger(name)).strip()
-    elif not bible:
+    elif not bible and not allow_empty_bible:
         return {
             "bible": "", "trigger_word": trigger, "n_requested": n, "shots": [],
             "error": (

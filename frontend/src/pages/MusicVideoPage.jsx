@@ -51,6 +51,7 @@ import {
   listMusicVideos,
   getMusicVideo,
   createMusicVideo,
+  installMusicVideoMelt,
   uploadMusicVideoPhoto,
   approveMusicVideo,
   deleteMusicVideo,
@@ -88,6 +89,7 @@ import LiveLatentPreview from "../components/videogen/LiveLatentPreview";
 import CutQualityList from "../components/videogen/CutQualityList";
 import { formatUiError } from "../utils/uiError";
 import { handleResponse } from "../api/apiClient";
+import { offerNetworkAccess } from "../api/networkAccess";
 import { dispatchWarning } from "../api/taskQueue";
 import ChangedElsewhereNotice from "../components/common/ChangedElsewhereNotice";
 import useServerSyncedForm from "../hooks/useServerSyncedForm";
@@ -97,6 +99,7 @@ import { useOpeningSettings, useSaveSettings } from "../hooks/useSavedSettings";
 import { clearSavedSettings } from "../utils/savedSettings";
 import { CardWorkspace } from "../components/board";
 import ShareExportButton from "../components/share/ShareExportButton";
+import { useModelDownloadsStore, useDownloadStatus, useModelsChanged } from "../stores/useModelDownloadsStore";
 
 const POLL_MS = 5000;
 const DEFAULT_KEYFRAME_MODEL = "flux-schnell";
@@ -1457,7 +1460,7 @@ const MusicVideoPage = () => {
             { value: "sdxl", label: t("musicVideo.create.keyframeSdxlNoLora") },
             { value: "sdxl-lora", label: "SDXL + LoRAs" },
           ].map((opt) => (keyframeRows?.find((row) => row.id === opt.value)?.installed === false
-            ? { ...opt, label: t("musicVideo.create.notInstalledName", { name: opt.label }) }
+            ? { ...opt, label: t("musicVideo.create.keyframeInstallsOnPick", { name: opt.label }) }
             : opt)),
     [useLoraConsistency, keyframeRows, defaultKeyframe, t, language],
   );
@@ -1620,16 +1623,20 @@ const MusicVideoPage = () => {
       ready: m.ready,
     }]))
     : FALLBACK_I2V_MODEL_OPTIONS;
-  useEffect(() => {
-    let alive = true;
+  // How many times the keyframe list has been read; an install waits for a
+  // read made after its download ended.
+  const [keyframeLoads, setKeyframeLoads] = useState(0);
+  const loadKeyframeModels = useCallback((first = false) =>
     fetch("/api/music-video/keyframe-models")
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
-        if (!alive || !Array.isArray(data?.models)) return;
+        if (!Array.isArray(data?.models)) return;
         const fallback = data.default || DEFAULT_KEYFRAME_MODEL;
         setKeyframeRows(data.models);
         setLipSyncBlock(data.lip_sync_check_unavailable || null);
         setDefaultKeyframe(fallback);
+        setKeyframeLoads((n) => n + 1);
+        if (!first) return;
         // A restored pick stands while its model is installed (or its state is
         // unknown); one that is no longer installed gives way to the default.
         const restored = opening.keyframeModel && plainKeyframe.current === opening.keyframeModel;
@@ -1639,12 +1646,140 @@ const MusicVideoPage = () => {
         }
         if (!keyframeTouched.current) setKeyframeModel(fallback);
       })
-      .catch(() => {})
-      .finally(() => { if (alive) setStillsChecked(true); });
+      .catch(() => {}), []);
+  useEffect(() => {
+    let alive = true;
+    loadKeyframeModels(true).finally(() => { if (alive) setStillsChecked(true); });
     return () => {
       alive = false;
     };
   }, []);
+  useModelsChanged("image", loadKeyframeModels);
+  useModelsChanged("video", loadKeyframeModels);
+
+  // A keyframe model that is not installed is installed by the click that
+  // asks for it, through the model downloader the Images and Video pages use,
+  // and the click then carries on: the picker selects it, or the request that
+  // needed it (Create, Approve, the storyboards) is sent again.
+  // { id, name, kind, purpose: "select" | "create" | "request" }
+  const [keyframeInstall, setKeyframeInstall] = useState(null);
+  const keyframeInstallSeen = useRef(null);
+  // True from the press to the end of the install; read by handlers, which a
+  // finished install calls before the cleared state has rendered.
+  const keyframeInstalling = useRef(false);
+  const afterKeyframeInstall = useRef(null);
+  const imageDownload = useDownloadStatus("image", null);
+  const videoDownload = useDownloadStatus("video", null);
+  const downloadRefusals = useModelDownloadsStore((st) => st.refusals);
+  const downloadVersions = useModelDownloadsStore((st) => st.versions);
+  const installKeyframeModel = (row, purpose, then = null) => {
+    const { kind, body } = row.install;
+    const store = useModelDownloadsStore.getState();
+    // The downloader's status is its last download's until this one starts, so
+    // a failure counts only once this one was seen running; a start it refused
+    // (Network Access off, another download) is counted from the press.
+    keyframeInstallSeen.current = {
+      running: false,
+      refusals: store.refusals[kind]?.n || 0,
+      version: store.versions[kind] || 0,
+      ended: false,
+      reread: false,
+    };
+    afterKeyframeInstall.current = then;
+    keyframeInstalling.current = true;
+    setError(null);
+    setKeyframeInstall({ id: row.id, name: row.name || row.id, kind, purpose });
+    store.installAll(kind, [
+      { body, name: row.name || row.id, status: { current_model: body.model_id || body.model_path } },
+    ]);
+  };
+  useEffect(() => {
+    if (!keyframeInstall) return;
+    const { id, name, kind } = keyframeInstall;
+    const seen = keyframeInstallSeen.current;
+    const stop = (message) => {
+      afterKeyframeInstall.current = null;
+      keyframeInstalling.current = false;
+      setKeyframeInstall(null);
+      if (message) setError(message);
+    };
+    if (keyframeRows?.find((row) => row.id === id)?.installed) {
+      const then = afterKeyframeInstall.current;
+      stop(null);
+      if (keyframeInstall.purpose !== "request") {
+        keyframeTouched.current = true;
+        setKeyframeModel(id);
+      }
+      then?.(id);
+      return;
+    }
+    const refusal = downloadRefusals[kind];
+    if ((refusal?.n || 0) > seen.refusals) {
+      stop(t("musicVideo.create.keyframeInstallFailed", { name, error: refusal.message || "" }));
+      return;
+    }
+    const status = kind === "video" ? videoDownload : imageDownload;
+    if (status?.is_downloading) {
+      seen.running = true;
+      return;
+    }
+    if (seen.running && status?.status === "failed") {
+      stop(t("musicVideo.create.keyframeInstallFailed", { name, error: status.error || "" }));
+      return;
+    }
+    // The download ended (or the downloader says the files are there): the
+    // list is read again, and a list read after that still without the model
+    // means its files are present but the model cannot render.
+    if ((downloadVersions[kind] || 0) > seen.version) {
+      if (!seen.ended) {
+        seen.ended = true;
+        loadKeyframeModels().finally(() => {
+          seen.reread = true;
+          setKeyframeLoads((n) => n + 1);
+        });
+      } else if (seen.reread) {
+        stop(t("musicVideo.create.keyframeInstallNotReady", { name }));
+      }
+    }
+  }, [keyframeInstall, keyframeRows, keyframeLoads, imageDownload, videoDownload, downloadRefusals, downloadVersions]);
+  // melt assembles the finished video. A request refused for want of it shows
+  // an Install button, and a finished install sends the request again.
+  // { message, again }
+  const [meltNeeded, setMeltNeeded] = useState(null);
+  const [meltInstalling, setMeltInstalling] = useState(false);
+  const meltRefusal = (e, again) => {
+    const data = e?.response?.data;
+    if (data?.missing !== "melt") return false;
+    setError(null);
+    setMeltNeeded({ message: formatUiError(data.error), again });
+    return true;
+  };
+  const installMelt = async () => {
+    const again = meltNeeded?.again;
+    setMeltInstalling(true);
+    setError(null);
+    try {
+      await installMusicVideoMelt();
+      setMeltNeeded(null);
+      again?.();
+    } catch (e) {
+      if (!offerNetworkAccess(e, installMelt)) {
+        setError(formatUiError(e?.response?.data?.error) || e.message || t("musicVideo.create.meltInstallFailed"));
+      }
+    } finally {
+      setMeltInstalling(false);
+    }
+  };
+  /** A request the backend refused for a keyframe model that is not installed:
+   *  install it and send the request again. False when the refusal is another. */
+  const installForRefusal = (e, again) => {
+    const data = e?.response?.data;
+    if (!data?.install?.kind || !data?.keyframe_model) return false;
+    const row = keyframeRows?.find((r) => r.id === data.keyframe_model);
+    installKeyframeModel(
+      { id: data.keyframe_model, name: row?.name || data.keyframe_model, install: data.install }, "request", again);
+    return true;
+  };
 
   useEffect(() => {
     let alive = true;
@@ -1741,6 +1876,13 @@ const MusicVideoPage = () => {
       setError(t("musicVideo.page.createRequired"));
       return;
     }
+    if (keyframeInstalling.current) return;
+    const pickedKeyframe = !useLoraConsistency && !photos.length
+      ? keyframeRows?.find((row) => row.id === keyframeModel) : null;
+    if (pickedKeyframe?.installed === false && pickedKeyframe.install) {
+      installKeyframeModel(pickedKeyframe, "create", () => createRef.current?.());
+      return;
+    }
     setBusy(true);
     try {
       // 1) upload the song → Document id. /api/docs/upload resolves the raw body
@@ -1802,11 +1944,15 @@ const MusicVideoPage = () => {
       setSelectedId(mv.id);
       noteDispatch(mv.id, mv);
     } catch (e) {
+      if (installForRefusal(e, () => createRef.current?.()) || meltRefusal(e, () => createRef.current?.())) return;
       setError(formatUiError(e?.response?.data?.error) || e.message || t("musicVideo.page.createFailed"));
     } finally {
       setBusy(false);
     }
   };
+  // The create that runs after an install is the one of the render it ends in.
+  const createRef = useRef(null);
+  createRef.current = handleCreate;
 
   const handleContinueAnalyze = async () => {
     if (!detail) return;
@@ -1836,11 +1982,17 @@ const MusicVideoPage = () => {
       showDetail(updated);
       await refreshList();
     } catch (e) {
+      if (installForRefusal(e, () => approveRef.current?.()) || meltRefusal(e, () => approveRef.current?.())) return;
       setError(formatUiError(e?.response?.data?.error) || e.message || t("musicVideo.page.approveFailed"));
     } finally {
       setBusy(false);
     }
   };
+  const approveRef = useRef(null);
+  approveRef.current = handleApprove;
+  // The storyboard handlers as last rendered, for the same reason.
+  const storyboardsRef = useRef(null);
+  const regenStoryboardRef = useRef(null);
 
   // A cut the quality check held: keep it, or render it again.
   const handleHeldCut = async (index, action) => {
@@ -1854,12 +2006,16 @@ const MusicVideoPage = () => {
       noteDispatch(detail.id, updated);
       showDetail(updated);
     } catch (e) {
+      if (meltRefusal(e, () => heldCutRef.current?.(index, action))) return;
       setError(formatUiError(e?.response?.data?.error) || e.message
         || (action === "approve" ? t("musicVideo.page.approveFailed") : t("musicVideo.page.rerenderFailed")));
     } finally {
       setBusy(false);
     }
   };
+
+  const heldCutRef = useRef(null);
+  heldCutRef.current = handleHeldCut;
 
   const handleReassemble = async () => {
     if (!detail) return;
@@ -1870,11 +2026,15 @@ const MusicVideoPage = () => {
       noteDispatch(detail.id, updated);
       showDetail(updated);
     } catch (e) {
+      if (meltRefusal(e, () => reassembleRef.current?.())) return;
       setError(formatUiError(e?.response?.data?.error) || e.message || t("musicVideo.page.reassembleFailed"));
     } finally {
       setBusy(false);
     }
   };
+
+  const reassembleRef = useRef(null);
+  reassembleRef.current = handleReassemble;
 
   // --- Saving / editing the video as a project ---------------------------------
   const runUpdate = async (fn, failText) => {
@@ -2402,10 +2562,19 @@ const MusicVideoPage = () => {
                       label={t("musicVideo.create.keyframeModel")}
                       value={keyframeModel}
                       onChange={(e) => {
+                        const picked = keyframeRows?.find((row) => row.id === e.target.value);
+                        if (picked?.installed === false && picked.install) {
+                          // Installed first; the picker moves to it when it is ready.
+                          installKeyframeModel(picked, "select");
+                          return;
+                        }
                         keyframeTouched.current = true;
                         setKeyframeModel(e.target.value);
                       }}
-                      helperText={t("musicVideo.create.keyframeModelHelp")}
+                      disabled={Boolean(keyframeInstall)}
+                      helperText={keyframeInstall?.purpose === "select"
+                        ? t("musicVideo.create.keyframeInstalling", { name: keyframeInstall.name })
+                        : t("musicVideo.create.keyframeModelHelp")}
                       sx={{ mt: 1 }}
                     >
                       {keyframeModelOptions.map((opt) => (
@@ -2417,6 +2586,27 @@ const MusicVideoPage = () => {
               </Collapse>
 
               {error && <Alert severity="error" onClose={() => setError(null)}>{formatUiError(error)}</Alert>}
+              {meltNeeded && (
+                <Alert
+                  severity="warning"
+                  onClose={meltInstalling ? undefined : () => setMeltNeeded(null)}
+                  action={(
+                    <Button color="inherit" size="small" disabled={meltInstalling} onClick={installMelt}>
+                      {meltInstalling ? <CircularProgress size={16} color="inherit" /> : t("musicVideo.create.meltInstall")}
+                    </Button>
+                  )}
+                >
+                  {meltNeeded.message}
+                  {meltInstalling ? ` ${t("musicVideo.create.meltInstalling")}` : ""}
+                </Alert>
+              )}
+              {keyframeInstall && keyframeInstall.purpose !== "request" && (
+                <Alert severity="info" icon={<CircularProgress size={18} />}>
+                  {keyframeInstall.purpose === "create"
+                    ? t("musicVideo.create.keyframeInstallingThenCreate", { name: keyframeInstall.name })
+                    : t("musicVideo.create.keyframeInstalling", { name: keyframeInstall.name })}
+                </Alert>
+              )}
               <GpuGateBanner gpuBusy={gpuBusy} blockReason={blockReason} blockDetail={blockDetail} queueMode needsGpu="musicVideo" />
               {hasActiveGeneration && (
                 <Typography variant="caption" sx={{ color: "text.secondary", mt: 0.5 }}>
@@ -2680,6 +2870,11 @@ const MusicVideoPage = () => {
                   {notice.text}
                 </Alert>
               )}
+              {keyframeInstall?.purpose === "request" && (
+                <Alert severity="info" sx={{ mb: 2 }} icon={<CircularProgress size={18} />}>
+                  {t("musicVideo.create.keyframeInstallingThenCarryOn", { name: keyframeInstall.name })}
+                </Alert>
+              )}
 
               {needsAnalysis(detail) && !isAnalysisRunning(detail) && (
                 <Stack spacing={1.5} sx={{ mb: 2 }}>
@@ -2764,7 +2959,7 @@ const MusicVideoPage = () => {
                       if (!quiet) setBusy(false);
                     }
                   }}
-                  onGenerateStoryboards={async () => {
+                  onGenerateStoryboards={(storyboardsRef.current = async () => {
                     storyboardWaitRef.current?.abort();
                     const wait = new AbortController();
                     storyboardWaitRef.current = wait;
@@ -2779,24 +2974,27 @@ const MusicVideoPage = () => {
                       }
                     } catch (e) {
                       if (wait.signal.aborted) return;
+                      if (installForRefusal(e, () => storyboardsRef.current?.())) return;
                       setError(formatUiError(e?.response?.data?.error) || e.message || t("musicVideo.detail.storyboardsFailed"));
                     } finally {
                       if (storyboardWaitRef.current === wait) storyboardWaitRef.current = null;
                       setBusy(false);
                     }
-                  }}
-                  onRegenStoryboard={async (index, data = {}) => {
+                  })}
+                  onRegenStoryboard={(regenStoryboardRef.current = async (index, data = {}) => {
                     try {
                       setBusy(true);
                       await regenMusicVideoStoryboard(detail.id, index, data);
                       await refreshDetail(detail.id);
                     } catch (e) {
+                      // The model is installed and the picture drawn again; the cut shows no error meanwhile.
+                      if (installForRefusal(e, () => regenStoryboardRef.current?.(index, data).catch(() => {}))) return;
                       setError(formatUiError(e?.response?.data?.error) || e.message || t("musicVideo.detail.regenStoryboardFailed"));
                       throw e;  // re-throw so local handler in PlanViewer can show per-cut error and still bump version for re-fetch
                     } finally {
                       setBusy(false);
                     }
-                  }}
+                  })}
                   onRegeneratePlan={async (feedback, mode, dmodel) => {
                     try {
                       setBusy(true);

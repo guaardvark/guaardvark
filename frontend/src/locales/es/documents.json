@@ -150,6 +150,16 @@
     "folderNameTooLong": "El nombre de la carpeta es demasiado largo. La longitud máxima es de {{max}} caracteres.",
     "fileNameTooLong": "El nombre del archivo es demasiado largo. La longitud máxima es de {{max}} caracteres."
   },
+  "vision": {
+    "needed_one": "{{count}} imagen está indexada solo por su nombre: ningún modelo instalado puede leer imágenes. Instala {{model}} y será leída e indexada.",
+    "needed_other": "{{count}} imágenes están indexadas solo por sus nombres: ningún modelo instalado puede leer imágenes. Instala {{model}} y serán leídas e indexadas.",
+    "install": "Instalar {{model}}",
+    "installing": "Instalando {{model}}. Las imágenes se indexarán cuando esté listo.",
+    "indexing_one": "{{model}} está instalado. Indexando {{count}} imagen.",
+    "indexing_other": "{{model}} está instalado. Indexando {{count}} imágenes.",
+    "installFailed": "{{model}} no se instaló: {{error}}",
+    "noReason": "no se dio ninguna razón"
+  },
   "indexing": {
     "nothing": "Nada que indexar",
     "alreadyIndexedOne": "Ya indexado; el archivo no ha cambiado",

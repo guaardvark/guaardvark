@@ -20,7 +20,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Dict, List, Optional
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, unquote, urlparse
 from zipfile import ZIP_DEFLATED, ZipFile
 
 from flask import Flask, current_app, has_app_context
@@ -87,6 +87,19 @@ CODE_RELEASE_SKIP_PATHS = (
     "plugins/lora_trainer/ai-toolkit",
 )
 
+
+def _stays_out_of_release(rel: str) -> bool:
+    """CODE_RELEASE_SKIP_PATHS, plus plugins/<id>/local, which one install adds to a plugin for itself."""
+    parts = rel.split("/")
+    return rel in CODE_RELEASE_SKIP_PATHS or (len(parts) == 3 and parts[0] == "plugins" and parts[2] == "local")
+
+
+# Source trees where a folder called "models" (or another name the ignore list
+# reserves for downloads and build output) is code: the weights rule dropped
+# frontend/src/components/models, which three pages import, and backend/tests/models.
+SOURCE_TREES = ("frontend/src", "backend/tests")
+SOURCE_FOLDER_NAMES = frozenset({"models", "checkpoints", "cache", "build", "env"})
+
 # Same as GLOBAL_IGNORE_PATTERNS but WITHOUT database file exclusions (*.db, *.sqlite, *.sqlite3)
 # Used when copying data directories.
 # pg_restore runs in one transaction, so a run stopped by either limit changes nothing.
@@ -145,6 +158,23 @@ def _data_ignore(project_root) -> callable:
     return ignore
 
 
+def _keep_source_folders(ignore, project_root) -> callable:
+    """Wrap a shutil ignore function so SOURCE_FOLDER_NAMES survive under SOURCE_TREES."""
+    root = Path(project_root).resolve()
+
+    def keep(dirname, names):
+        ignored = set(ignore(dirname, names))
+        try:
+            rel = Path(dirname).resolve().relative_to(root).as_posix()
+        except ValueError:
+            return ignored
+        if any(rel == tree or rel.startswith(tree + "/") for tree in SOURCE_TREES):
+            ignored -= {n for n in names if n in SOURCE_FOLDER_NAMES and os.path.isdir(os.path.join(dirname, n))}
+        return ignored
+
+    return keep
+
+
 def _staging_dir() -> str:
     """Where a backup is assembled before it is zipped.
 
@@ -165,14 +195,19 @@ def _private_backup_dir() -> None:
         logger.warning("Could not restrict %s to its owner: %s", config.BACKUP_DIR, e)
 
 
-def _private_zip(zip_path) -> ZipFile:
+def _private_zip(zip_path, mode: int = 0o600) -> ZipFile:
     """A new backup zip that only its owner can read, from the first byte."""
-    os.close(os.open(zip_path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600))
+    os.close(os.open(zip_path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, mode))
     try:
-        os.chmod(zip_path, 0o600)
+        os.chmod(zip_path, mode)
     except OSError as e:
-        logger.warning("Could not restrict %s to its owner: %s", zip_path, e)
+        logger.warning("Could not set the permissions of %s: %s", zip_path, e)
     return ZipFile(zip_path, "w", ZIP_DEFLATED)
+
+
+# A code release is made to be carried to another machine, often by another
+# account or over a share, so whoever is handed the file can read it.
+CODE_RELEASE_ZIP_MODE = 0o644
 
 
 _ALL_COMPONENTS = [
@@ -462,12 +497,13 @@ def _create_plugin_ignore_function(project_root=None):
 def _parse_database_url(db_url: str) -> dict:
     """Parse a PostgreSQL DATABASE_URL into connection components."""
     parsed = urlparse(db_url)
+    options = parse_qs(parsed.query)  # ?host= names a socket folder
     return {
-        "host": parsed.hostname or "localhost",
-        "port": str(parsed.port or 5432),
-        "user": parsed.username or "guaardvark",
-        "password": parsed.password or "",
-        "dbname": parsed.path.lstrip("/") or "guaardvark",
+        "host": options.get("host", [""])[0] or unquote(parsed.hostname or "") or "localhost",
+        "port": options.get("port", [""])[0] or str(parsed.port or 5432),
+        "user": unquote(parsed.username or "") or "guaardvark",
+        "password": unquote(parsed.password or ""),
+        "dbname": unquote(parsed.path.lstrip("/")) or "guaardvark",
     }
 
 
@@ -1373,16 +1409,7 @@ def create_full_backup(name: str | None = None) -> str:
                 "backend/tools/voice/piper"
             ]
 
-            # Everything the Interconnector syncs is what a running install
-            # needs; its list is kept complete by a test, where this hand
-            # list missed backend files the app imports at start.
-            try:
-                from backend.services.interconnector_file_sync_service import InterconnectorFileSyncService
-                for synced in InterconnectorFileSyncService().default_sync_paths:
-                    if synced not in critical_files:
-                        critical_files.append(synced)
-            except Exception as e:
-                logger.warning("Code release: the Interconnector's file list was not read: %s", e)
+            _add_synced_paths(critical_files)
 
             # Copy critical files and directories
             for file_path in critical_files:
@@ -1423,7 +1450,7 @@ def create_full_backup(name: str | None = None) -> str:
                             shutil.copytree(
                                 src_path,
                                 dest_dir,
-                                ignore=ignore_func
+                                ignore=_keep_source_folders(ignore_func, project_root)
                             )
                             logger.info("Copied directory: %s", file_path)
                         except Exception as e:
@@ -1554,6 +1581,35 @@ The startup script handles everything: dependencies, database, frontend build, a
             except Exception:
                 pass
             ctx.pop()
+
+
+def _add_synced_paths(critical_files: list) -> None:
+    """Add what the Interconnector syncs to a backup's hand-kept file list.
+
+    Everything the Interconnector syncs is what a running install needs; its
+    list is kept complete by a test, where the hand lists missed backend
+    files the app imports at start.
+    """
+    try:
+        from backend.services.interconnector_file_sync_service import InterconnectorFileSyncService
+        for synced in InterconnectorFileSyncService().default_sync_paths:
+            if synced not in critical_files:
+                critical_files.append(synced)
+    except Exception as e:
+        logger.warning("Backup: the Interconnector's file list was not read: %s", e)
+
+
+def _add_shipped_extras(critical_files: list) -> None:
+    """Add what a fresh machine needs that no sync carries: the tracked part of
+    extensions/ and the agent knowledge files that ship with the product."""
+    try:
+        from backend.services.agent_knowledge import SHIPPED_FILES
+        from backend.services.interconnector_file_sync_service import EXTENSIONS_SCAFFOLD
+        for extra in (*EXTENSIONS_SCAFFOLD, *(f"data/agent/{name}" for name in SHIPPED_FILES)):
+            if extra not in critical_files:
+                critical_files.append(extra)
+    except Exception as e:
+        logger.warning("Code release: the shipped extras were not read: %s", e)
 
 
 def create_code_release(name: str | None = None) -> str:
@@ -1745,6 +1801,8 @@ def create_code_release(name: str | None = None) -> str:
                 # GitHub configuration
                 ".github/",
             ]
+            _add_synced_paths(critical_files)
+            _add_shipped_extras(critical_files)
 
             # Empty directories to create (for runtime use on new machine)
             empty_dirs = [
@@ -1794,7 +1852,7 @@ def create_code_release(name: str | None = None) -> str:
                                                 ignored.add(name)
                                     rel_parent = Path(dirname).resolve().relative_to(project_root.resolve())
                                     ignored |= {name for name in names
-                                                if (rel_parent / name).as_posix() in CODE_RELEASE_SKIP_PATHS}
+                                                if _stays_out_of_release((rel_parent / name).as_posix())}
                                     return ignored | _external_symlinks(dirname, names, project_root)
 
                                 ignored = set(shutil.ignore_patterns(
@@ -1815,7 +1873,7 @@ def create_code_release(name: str | None = None) -> str:
                             shutil.copytree(
                                 src_path,
                                 dest_dir,
-                                ignore=ignore_func
+                                ignore=_keep_source_folders(ignore_func, project_root)
                             )
                             logger.info("Copied directory: %s", file_path)
                         except Exception as e:
@@ -1956,7 +2014,7 @@ To restore existing data, use a separate Guaardvark data backup.
                 logger.info("Created empty directory with README: %s", dir_name)
             
             # Create ZIP archive
-            with _private_zip(zip_path) as zf:
+            with _private_zip(zip_path, CODE_RELEASE_ZIP_MODE) as zf:
                 for root, _dirs, filenames in os.walk(tmp):
                     for name in filenames:
                         file_path = Path(root) / name
@@ -2465,6 +2523,19 @@ def restore_backup(zip_file: str) -> Dict[str, int]:
     return summary
 
 
+# Manifest backup_type -> the type the listing shows.
+_LISTED_TYPES = {"full": "full", "code_release": "code", "data": "data"}
+
+
+def _manifest_type(zip_path: str) -> Optional[str]:
+    """The backup_type a zip's manifest records, or None when it cannot be read."""
+    try:
+        with ZipFile(zip_path) as zf:
+            return json.loads(zf.read("guaardvark_backup.json")).get("backup_type")
+    except Exception:
+        return None
+
+
 def list_backups() -> list:
     """Return list of backup entries with metadata (name, size, type, date)."""
     if not os.path.isdir(config.BACKUP_DIR):
@@ -2483,7 +2554,7 @@ def list_backups() -> list:
             size = 0
             mtime = 0
 
-        # Detect backup type from filename
+        # The file name tells the type, except for a backup the person named.
         if "full_backup" in f or "system_backup" in f:
             btype = "full"
         elif "code_release" in f:
@@ -2491,7 +2562,7 @@ def list_backups() -> list:
         elif "auto_daily" in f:
             btype = "auto"
         else:
-            btype = "data"
+            btype = _LISTED_TYPES.get(_manifest_type(path), "data")
 
         entries.append({
             "name": f,

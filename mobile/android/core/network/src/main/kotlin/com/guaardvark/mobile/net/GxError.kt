@@ -11,6 +11,7 @@ import java.io.IOException
  * Refusal codes the backend sends. Sources: backend/utils/auth_guard.py
  * (local_only … screenshot_link_invalid), backend/utils/host_check.py
  * (host_not_allowed), backend/utils/cross_site_guard.py (cross_site_request),
+ * backend/utils/network_access.py (network_access_device_refused),
  * backend/api/auth_api.py:sign_in (no_key, wrong_key, key_missing, json_required).
  */
 enum class RefusalCode(val wire: String) {
@@ -26,6 +27,8 @@ enum class RefusalCode(val wire: String) {
     WRONG_KEY("wrong_key"),
     KEY_MISSING("key_missing"),
     JSON_REQUIRED("json_required"),
+    /** Network Access on the computer keeps other devices out; a new install starts that way. */
+    NETWORK_ACCESS_DEVICE_REFUSED("network_access_device_refused"),
     UNKNOWN("");
 
     /** True when adding or replacing the key on this phone is the way forward. */
@@ -49,6 +52,8 @@ sealed class GxError(message: String, cause: Throwable? = null) : IOException(me
         val serverMessage: String,
         val credentialRejected: Boolean,
         val machine: String?,
+        /** For [RefusalCode.NETWORK_ACCESS_DEVICE_REFUSED]: the Network Access setting that would let this phone in, "local" or "internet". */
+        val needed: String? = null,
     ) : GxError(serverMessage)
 
     /** The route does not exist on this machine: it runs an older (or newer) backend. */
@@ -72,7 +77,9 @@ sealed class GxError(message: String, cause: Throwable? = null) : IOException(me
     class HomeNetworkOnly(cause: HomeNetworkOnlyException) : GxError(cause.message ?: "", cause)
 
     /** Nothing answered: off, asleep, another network, wrong port. */
-    class Unreachable(cause: Throwable) : GxError(cause.message ?: "unreachable", cause)
+    class Unreachable(cause: Throwable) : GxError(cause.message ?: "unreachable", cause) {
+        val reason: UnreachableReason = UnreachableReason.of(cause)
+    }
 
     /**
      * Something answered over https but did not prove it is the machine: for a paired machine's
@@ -92,6 +99,34 @@ sealed class GxError(message: String, cause: Throwable? = null) : IOException(me
             is IOException -> (t.cause as? HomeNetworkOnlyException)?.let { HomeNetworkOnly(it) } ?: Unreachable(t)
             is kotlinx.serialization.SerializationException, is IllegalArgumentException -> Malformed(t)
             else -> Unreachable(t)
+        }
+    }
+}
+
+/** Why nothing answered, as far as the failed connection tells. */
+enum class UnreachableReason {
+    /** No computer goes by that name. */
+    NAME_NOT_FOUND,
+    /** The computer answered that nothing listens on that port. */
+    REFUSED,
+    /** The connection attempt got no answer at all. */
+    NO_ANSWER,
+    OTHER;
+
+    companion object {
+        /** OkHttp and Android wrap the socket's own error, so the whole cause chain is read. */
+        fun of(t: Throwable): UnreachableReason {
+            val chain = generateSequence(t) { it.cause }.take(8).toList()
+            val text = chain.joinToString(" ") { it.message.orEmpty() }
+            fun says(vararg words: String) = words.any { text.contains(it, ignoreCase = true) }
+            return when {
+                chain.any { it is java.net.UnknownHostException } -> NAME_NOT_FOUND
+                chain.none { it is java.net.SocketException || it is java.net.SocketTimeoutException } -> OTHER
+                says("ECONNREFUSED", "connection refused") -> REFUSED
+                chain.any { it is java.net.NoRouteToHostException } || says("EHOSTUNREACH", "ETIMEDOUT", "connection timed out", "connect timed out") -> NO_ANSWER
+                chain.any { it is java.net.SocketTimeoutException } && says("failed to connect") -> NO_ANSWER
+                else -> OTHER
+            }
         }
     }
 }
@@ -118,6 +153,7 @@ object RefusalParser {
                 serverMessage = error ?: "Refused ($status)",
                 credentialRejected = obj?.get("credential_rejected")?.jsonPrimitive?.booleanOrNull ?: false,
                 machine = obj?.str("machine"),
+                needed = obj?.str("needed"),
             )
         }
         return GxError.Server(status, error, code, obj)

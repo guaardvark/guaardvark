@@ -36,14 +36,14 @@ def test_an_exception_is_a_warning_and_in_the_trace(engine, monkeypatch, caplog)
 
 
 def test_a_search_that_could_not_run_is_a_failure(engine, monkeypatch):
-    _search(monkeypatch, lambda q, project_id=None, with_trace=False: {
+    _search(monkeypatch, lambda q, project_id=None, with_trace=False, profile=None: {
         "results": [], "trace": {"error": "embedding_model_mismatch", "degraded": True}})
     engine._retrieve_rag_context("q")
     assert engine._prov["rag_error"] == "embedding_model_mismatch"
 
 
 def test_finding_nothing_is_not_a_failure(engine, monkeypatch):
-    _search(monkeypatch, lambda q, project_id=None, with_trace=False: {"results": [], "trace": {"error": None}})
+    _search(monkeypatch, lambda q, project_id=None, with_trace=False, profile=None: {"results": [], "trace": {"error": None}})
     engine._retrieve_rag_context("q")
     assert "rag_error" not in engine._prov and engine._rag_failure_note() == ""
 

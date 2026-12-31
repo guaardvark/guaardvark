@@ -65,8 +65,11 @@ def test_classify_hf_download_error_needs_token(monkeypatch):
         RuntimeError("401 Client Error: Unauthorized"),
         repo_id="Lightricks/LTX-2.5",
     )
+    # Without a token both steps are needed: a token alone is refused until the
+    # account has accepted the repository's terms.
     assert "HF_TOKEN" in msg
-    assert "Agree" not in msg
+    assert "Agree and access" in msg
+    assert "https://huggingface.co/Lightricks/LTX-2.5" in msg
 
 
 def test_classify_hf_download_error_needs_licence(monkeypatch):
@@ -97,7 +100,8 @@ def test_ltx23_distilled_lora_is_not_offered():
 
 def test_verify_registry_flags_a_lora_without_targets(monkeypatch):
     lora = {"name": "x", "type": "lora", "local_subdir": "loras",
-            "files": [{"dst": "x.safetensors"}], "check_files": ["loras/x.safetensors"]}
+            "files": [{"dst": "x.safetensors"}], "check_files": ["loras/x.safetensors"],
+            "license": {"name": "MIT", "commercial": "yes"}}
     mid = "test-lora-no-scope"
     monkeypatch.setitem(vmr.VIDEO_MODEL_REGISTRY, mid, dict(lora))
     assert any(f"{mid}: LoRA must list" in p for p in vmr.verify_registry())

@@ -296,6 +296,8 @@
     "approveFailed": "Approve failed: {{reason}}",
     "rerenderFailedStatus": "Re-render failed: HTTP {{status}}",
     "rerendering": "Re-rendering as {{newBatchId}}. The held clip stays in {{batchId}}.",
+    "renderingFull": "Rendering in full as {{newBatchId}}. The quick clip stays in {{batchId}}.",
+    "renderingCinema": "Making a larger version as {{newBatchId}}. The clip you have stays in {{batchId}}.",
     "rerenderFailed": "Re-render failed: {{reason}}",
     "pausing": "The batch pauses after the clip in progress.",
     "pauseFailed": "Pause failed: {{reason}}.",
@@ -433,7 +435,11 @@
       "rejectedBusy": "Training run rejected: {{reason}} — use kill switch or wait for current run.",
       "rejected": "Training run rejected: {{reason}}",
       "unknownError": "unknown error",
-      "failed": "Training run failed: {{reason}}"
+      "failed": "Training run failed: {{reason}}",
+      "installingDisplay": "The Agent Screen needs packages that are not installed yet ({{packages}}). Installing them now, then the training run starts.",
+      "installingDisplayPassword": "The Agent Screen needs packages that are not installed yet ({{packages}}). Approve the password prompt on your desktop; the training run starts when they are in.",
+      "displayManual": "the Agent Screen's packages are system packages, and Guaardvark cannot ask for this computer's password from here. Run this in a terminal on the computer itself, then send the command again: `{{command}}`",
+      "displayInstallFailed": "the Agent Screen's packages were not installed: {{reason}}"
     },
     "rule": {
       "failedDetails": "{{name}} failed: {{reason}} ({{details}})",
@@ -462,6 +468,7 @@
       "exitFailed": "Failed to exit agent mode: {{reason}}"
     },
     "commandFailed": "Command failed: {{reason}}",
+    "notInProfile": "{{command}} is not part of {{profile}}.",
     "plan": {
       "needsSession": "/plan needs a chat; open one first.",
       "switchFailed": "Could not switch plan mode: {{reason}}",

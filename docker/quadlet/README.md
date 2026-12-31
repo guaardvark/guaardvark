@@ -202,8 +202,11 @@ TI2V-5B and 14B Q5_K).
 ## Screen agent (optional)
 
 The agent desktop (Settings -> Agents) needs Xvfb, x11vnc, an XFCE session, dbus,
-xdotool, scrot, lsof and a browser. They are not part of the default image. Build
-with the `SCREEN_AGENT` argument to include them (several hundred MB more):
+xdotool, scrot, lsof and a browser. They are not part of the default image. The
+Install button there puts them into the running container (about 1 GB, Firefox ESR
+as the browser); they live in the container's own layer, so a new image or a
+recreated container needs the Install again. Or build with the `SCREEN_AGENT`
+argument to include them (several hundred MB more):
 
 ```
 podman build -f docker/Dockerfile.backend --build-arg TORCH_CHANNEL=rocm6.3 --build-arg SCREEN_AGENT=1 -t guaardvark-backend
@@ -235,7 +238,7 @@ Tested on AMD (RX 7900 XTX, ROCm, rootless Podman) with an image built with
 | Swarm Orchestrator, Upscaling | start (no job was run in the container) |
 | LoRA Trainer | starts (no training was run) |
 | Code Search | needs its in-app Install step first, then starts |
-| Video Editor | starts; `melt` is not in the image, so rendering to MP4 returns an error |
+| Video Editor | starts (tested before `melt` was in the image; it is now, and no render has been run on it) |
 | Audio Foundry | times out after 150 s on the first start; it builds its own environments |
 | GPU Embedding | does not start: it inherits `FLASK_RUN_FROM_CLI` from the backend (`flask run`), so its `app.run()` is skipped and port 8204 never opens. Started by hand without that variable it answers HTTP 503 ("degraded", `gpu_available: false`): its GPU check only runs `nvidia-smi`, and the plugin manager accepts only HTTP 200 |
 | Vision Pipeline | does not start: "Required dependency 'ollama' is not running" although Ollama runs outside the container (the plugin manager builds service URLs as `http://localhost:<port>`, which inside the container is not the host) |

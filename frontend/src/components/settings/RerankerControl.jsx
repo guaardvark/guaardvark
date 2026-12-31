@@ -1,30 +1,20 @@
 // The search reranker (Settings > Knowledge): whether it is installed, and the
 // Install that is the only way its weights reach this machine. Searches run
 // without reranking until it is installed; they never download it themselves.
+// Where it would be too slow to help, the server says it is not offered and
+// nothing is shown, the heading included.
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { Line, Hint, StatusPill, ActionButton } from "./ui";
+import { Cluster, Line, Hint, StatusPill, ActionButton } from "./ui";
 import { getRerankerStatus, installReranker } from "../../api/settingsService";
+import { offerNetworkAccess } from "../../api/networkAccess";
 import { useUiTranslation } from "../../i18n";
+import { useOwnInstall } from "../../stores/useModelDownloadsStore";
 
-const RerankerControl = ({ showMessage }) => {
+const RerankerInstall = ({ status, load, setStatus, showMessage }) => {
   const { t } = useUiTranslation();
-  const [status, setStatus] = useState(null);
   const timer = useRef(null);
-
-  const load = useCallback(async () => {
-    try {
-      setStatus(await getRerankerStatus());
-    } catch {
-      setStatus(null);
-    }
-  }, []);
-
-  useEffect(() => {
-    load();
-    return () => clearTimeout(timer.current);
-  }, [load]);
-
   const running = status?.install?.state === "running";
+  useOwnInstall("reranker", running, load);
   useEffect(() => {
     if (!running) return undefined;
     timer.current = setTimeout(load, 2000);
@@ -35,11 +25,11 @@ const RerankerControl = ({ showMessage }) => {
     try {
       setStatus(await installReranker());
     } catch (e) {
+      if (offerNetworkAccess(e, install)) return;
       showMessage?.(t("settingsSections.reranker.installStartFailed", { error: e.message || e }), "error");
     }
   };
 
-  if (!status) return null;
   const size = status.size_gb ? t("settingsSections.reranker.size", { size: status.size_gb }) : "";
   const job = status.install || {};
 
@@ -81,8 +71,35 @@ const RerankerControl = ({ showMessage }) => {
           {size ? t("settingsSections.reranker.installWithSize", { size }) : t("settingsSections.reranker.install")}
         </ActionButton>
       )}
+      {running && status.libraries_gb > 0 && <Hint>{t("settingsSections.gettingLibraries")}</Hint>}
       {job.state === "failed" && <Hint>{t("settingsSections.reranker.installFailed", { error: job.error })}</Hint>}
     </Line>
+  );
+};
+
+const RerankerControl = ({ showMessage, label, help }) => {
+  const [status, setStatus] = useState(null);
+
+  const load = useCallback(async () => {
+    try {
+      setStatus(await getRerankerStatus());
+    } catch {
+      setStatus(null);
+    }
+  }, []);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  if (!status || status.offered === false) return null;
+  const control = <RerankerInstall status={status} load={load} setStatus={setStatus} showMessage={showMessage} />;
+  return label ? (
+    <Cluster label={label} help={help}>
+      {control}
+    </Cluster>
+  ) : (
+    control
   );
 };
 

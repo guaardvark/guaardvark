@@ -261,6 +261,72 @@ def _rife_installed_for_render_tests(request, monkeypatch):
     except Exception:
         return
     monkeypatch.setattr(video_model_registry, "interpolation_refusal", lambda multiplier: None)
+    # The same for the 2x upscaler, which CI does not hold either.
+    monkeypatch.setattr(video_model_registry, "upscale_refusal", lambda wanted: None)
+
+
+# A music video is refused up front when its keyframe model or melt is not on
+# the machine, and CI holds neither. Tests of the checks themselves call the
+# real functions, which they import by name before this runs.
+@pytest.fixture(autouse=True)
+def _music_video_installs_for_tests(monkeypatch):
+    try:
+        from backend.services import music_video_service
+    except Exception:
+        return
+    monkeypatch.setattr(music_video_service, "keyframe_install_problem", lambda settings, rows=None: None)
+    monkeypatch.setattr(music_video_service, "melt_problem", lambda: None)
+
+
+# A Cast sheet, and an Images or Video render with a Cast, are refused up front
+# when the base model the stills render on is not installed, and CI holds none.
+# Tests of the check itself call the real function, which they import by name
+# before this runs.
+@pytest.fixture(autouse=True)
+def _cast_base_installed_for_tests(monkeypatch):
+    try:
+        from backend.services import character_still_pipeline
+    except Exception:
+        return
+    monkeypatch.setattr(character_still_pipeline, "still_base_need", lambda **kwargs: None)
+
+
+# CI has no video model and no ComfyUI, and a long take's render is refused
+# without them. Treat the take's model as ready unless a test is marked
+# `real_render_check`.
+@pytest.fixture(autouse=True)
+def _long_take_model_ready_for_tests(request, monkeypatch):
+    if request.node.get_closest_marker("real_render_check"):
+        return
+    try:
+        from backend.services import long_shot
+    except Exception:
+        return
+    monkeypatch.setattr(long_shot, "render_refusal", lambda project_id: None)
+    monkeypatch.setattr(long_shot, "render_refusal_for", lambda model: None)
+
+
+# CI has no Ollama, and a chat turn is refused (after trying to start it)
+# without Ollama and the chat model; a picture needs a model that sees and a
+# screen task starts the agent display. Treat all of it as ready unless a test
+# is marked `real_chat_check`.
+@pytest.fixture(autouse=True)
+def _chat_model_ready_for_tests(request, monkeypatch):
+    if request.node.get_closest_marker("real_chat_check"):
+        return
+    try:
+        from backend.services.unified_chat_engine import UnifiedChatEngine
+    except Exception:
+        return
+    monkeypatch.setattr(UnifiedChatEngine, "_chat_model_blocker", lambda self, emit_fn: None)
+    import backend.services.unified_chat_engine as engine_module
+    monkeypatch.setattr(engine_module, "chat_model_blocker", lambda model, emit_fn: None)
+    monkeypatch.setattr(engine_module, "picture_reader_blocker", lambda model: None)
+    try:
+        from backend.services.agent_brain import AgentBrain
+        monkeypatch.setattr(AgentBrain, "_screen_blocker", staticmethod(lambda emit_fn: None))
+    except Exception:
+        pass
 
 
 @pytest.fixture(autouse=True)

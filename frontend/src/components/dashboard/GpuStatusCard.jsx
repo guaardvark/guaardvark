@@ -15,7 +15,7 @@ import {
   Stack,
 } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
-import DeleteOutlineIcon from "@mui/icons-material/DeleteOutlineOutlined";
+import CloseIcon from "@mui/icons-material/Close";
 import MemoryIcon from "@mui/icons-material/Memory";
 import { openSocket } from "../../api/sharedSocket";
 import { getGpuStatus, setGpuTier, evictGpuModel } from "../../api/gpuService";
@@ -319,7 +319,7 @@ const GpuStatusCard = React.forwardRef(
                           onClick={() => handleEvict(m.slot_id)}
                           sx={{ p: 0.25 }}
                         >
-                          <DeleteOutlineIcon sx={{ fontSize: 14 }} />
+                          <CloseIcon sx={{ fontSize: 14 }} />
                         </IconButton>
                       </Tooltip>
                     )}

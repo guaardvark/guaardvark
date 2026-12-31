@@ -675,7 +675,6 @@ const MemoryManagementSection = ({ title = translate("settingsMemory.title"), ic
                         size="small"
                         aria-label={t("settingsMemory.deleteAria")}
                         onClick={() => handleDelete(memory.id)}
-                        color="error"
                       >
                         <CloseIcon fontSize="small" />
                       </IconButton>

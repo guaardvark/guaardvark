@@ -1,5 +1,8 @@
 import { useEffect, useState } from "react";
 
+import { hasStudio } from "../config/profile";
+import { useAppStore } from "../stores/useAppStore";
+
 export const VOICE_CHAT_ENABLED_KEY = "guaardvark_voiceChatEnabled";
 export const VOICE_CHAT_ENABLED_EVENT = "voiceChatEnabledChanged";
 
@@ -13,9 +16,10 @@ const read = () => {
 
 /**
  * The Settings "Voice chat" switch: when off, the mic buttons are not shown.
- * On unless this browser turned it off.
+ * On unless this browser turned it off or the install has no voice.
  */
 export function useVoiceChatEnabled() {
+  const installed = useAppStore((state) => hasStudio(state.profile));
   const [enabled, setEnabled] = useState(read);
   useEffect(() => {
     const update = () => setEnabled(read());
@@ -29,7 +33,7 @@ export function useVoiceChatEnabled() {
       window.removeEventListener("storage", onStorage);
     };
   }, []);
-  return enabled;
+  return installed && enabled;
 }
 
 export default useVoiceChatEnabled;

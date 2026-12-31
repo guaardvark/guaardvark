@@ -247,6 +247,7 @@ def _run(job: _Job, run: Callable[[], Any], app: Any, for_mcp: bool) -> None:
                 stack.enter_context(app.app_context())
             stack.enter_context(calls_for_mcp_client(for_mcp))
             entry = stack.enter_context(footer_jobs.footer_job(job.footer_type, job.title))
+            entry.on_stop = lambda: request_stop(job.job_id)
             result = run()
             if hasattr(result, "success") and not result.success:
                 entry.fail(f"{job.title}: {getattr(result, 'error', None) or 'failed'}")
@@ -271,6 +272,12 @@ def _run(job: _Job, run: Callable[[], Any], app: Any, for_mcp: bool) -> None:
         job.gpu_wait_mono = None
     job.done.set()
     logger.info("tool job %s (%s) %s", job.job_id, job.tool, job.status)
+
+
+def under_way() -> Optional[str]:
+    """The title of a job that is queued or running, or None."""
+    with _lock:
+        return next((job.title for job in _jobs.values() if job.finished_mono is None), None)
 
 
 def get(job_id: str) -> Optional[Dict[str, Any]]:

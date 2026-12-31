@@ -3,6 +3,8 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 
+// Keep locally installed extensions and their store imports out of card tests.
+vi.mock("../../../extensions", () => ({ extensionStoreSlices: () => [], extensionLogo: () => null }));
 const approvals = vi.hoisted(() => ({ value: null }));
 vi.mock("../../../hooks/usePendingApprovals", () => ({ usePendingApprovals: () => approvals.value }));
 const approveDraft = vi.fn();
@@ -110,7 +112,7 @@ describe("recent media", () => {
 });
 
 describe("Waiting for You card", () => {
-  const draft = { id: 41, platform: "reddit", action: "comment", draft_text: "Try the local build.", target_url: "https://example.com/t/1", created_at: "2026-11-01T10:00:00" };
+  const draft = { id: 41, revision: "reviewed", platform: "reddit", action: "comment", draft_text: "Try the local build.", target_url: "https://example.com/t/1", created_at: "2026-11-01T10:00:00" };
 
   it("says nothing is waiting when every queue is empty", () => {
     renderCard(<ApprovalsCard id="approvals" />);
@@ -124,7 +126,7 @@ describe("Waiting for You card", () => {
     expect(screen.getByText("Try the local build.")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Approve" }));
     await waitFor(() => expect(approvals.value.refresh).toHaveBeenCalled());
-    expect(approveDraft).toHaveBeenCalledWith(41, null);
+    expect(approveDraft).toHaveBeenCalledWith(41, null, "reviewed");
     expect(rejectDraft).not.toHaveBeenCalled();
     expect(await screen.findByText("Approved. Start the post from Approvals.")).toBeInTheDocument();
   });

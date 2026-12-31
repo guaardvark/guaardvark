@@ -26,6 +26,7 @@ import Tooltip from "@mui/material/Tooltip";
 import IconButton from "@mui/material/IconButton";
 import { BrandLogo } from "../branding";
 import { useAppStore } from "../../stores/useAppStore";
+import { hasStudio } from "../../config/profile";
 import { BASE_URL } from "../../api/apiClient";
 import AgentResultDisplay from "./AgentResultDisplay";
 import { StatusChip } from "../../utils/familyColors";
@@ -99,6 +100,7 @@ const MessageItem = ({ message, sessionId: sessionIdProp, onOrchestratorUpdate }
     return { showNarrate: true, voice: 'libritts' };
   };
 
+  const studio = useAppStore((state) => hasStudio(state.profile));
   const [showNarrate, setShowNarrate] = useState(() => readVoiceSettings().showNarrate);
   const [selectedVoice, setSelectedVoice] = useState(() => readVoiceSettings().voice);
 
@@ -803,8 +805,8 @@ const MessageItem = ({ message, sessionId: sessionIdProp, onOrchestratorUpdate }
             {t("chat.message.unverified")}
           </Typography>
         )}
-        {/* What the reply looked up in earlier chats, outputs, memories and rules */}
-        {message.role === "assistant" && <ContextUsedChips items={message.contextUsed} />}
+        {/* What the reply looked up in earlier chats, outputs, memories and rules, and the document passages it was given */}
+        {message.role === "assistant" && <ContextUsedChips items={message.contextUsed} passages={message.passages} />}
         {/* Feedback + narrate for assistant replies (not system/command rows) */}
         {message.role === "assistant" && !isCommand && !isProgress && message.content && typeof message.content === 'string' && message.content.length > 10 && (
           <>
@@ -857,7 +859,7 @@ const MessageItem = ({ message, sessionId: sessionIdProp, onOrchestratorUpdate }
                 )}
               </IconButton>
             </Tooltip>
-            {showNarrate && <NarrateButton text={message.content} voice={selectedVoice} size="small" />}
+            {studio && showNarrate && <NarrateButton text={message.content} voice={selectedVoice} size="small" />}
           </Box>
           {taughtNote && (
             <Typography variant="caption" sx={{ display: "block", textAlign: "right", fontSize: "0.65rem", color: "text.secondary", mt: 0.25 }}>
@@ -962,6 +964,7 @@ MessageItem.propTypes = {
     verified: PropTypes.bool,
     extra_data: PropTypes.object,
     contextUsed: PropTypes.array,
+    passages: PropTypes.object,
     message_id: PropTypes.number,
     request_id: PropTypes.string,
   }).isRequired,

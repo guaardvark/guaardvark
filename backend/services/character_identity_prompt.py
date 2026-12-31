@@ -121,16 +121,23 @@ def strip_transient_marks(marks: str | None) -> str:
 
 
 def short_marks_from_subject(subject: Any = None, *, max_chars: int = 120) -> str:
-    """Compact identity marks from vision-grounded subject settings (not full bible)."""
+    """Compact identity marks: the photo scan's, or the person's own description's
+    opening clauses once they have edited it."""
     if subject is None:
         return ""
     cfg = getattr(subject, "training_settings_json", None) or {}
-    marks = (cfg.get("bible_identity_marks") or "").strip()
-    if not marks and cfg.get("bible_vision_tags"):
+    own = bool(cfg.get("bible_manual_override"))
+    if own:
+        from backend.services.character_bible_from_refs import marks_from_bible
+        marks = marks_from_bible(getattr(subject, "bible", None) or "")
+    else:
+        marks = (cfg.get("bible_identity_marks") or "").strip()
+    if not marks and not own and cfg.get("bible_vision_tags"):
         marks = ", ".join(str(t) for t in cfg["bible_vision_tags"][:12])
     marks = strip_transient_marks(marks)
     if len(marks) > max_chars:
-        marks = marks[:max_chars].rsplit(",", 1)[0].strip()
+        cut = marks[:max_chars + 1]
+        marks = cut.rsplit("," if "," in cut else " ", 1)[0].strip()
     return marks
 
 

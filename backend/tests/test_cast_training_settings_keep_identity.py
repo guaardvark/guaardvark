@@ -157,8 +157,17 @@ def test_training_a_grounded_member_keeps_its_identity_and_settings(client, visi
     assert db.session.get(Subject, sid).bible == "bible from an earlier vision sync"
 
 
-def test_training_an_ungrounded_member_still_syncs_identity_first(client, vision_syncs):
+def test_training_keeps_a_description_the_person_wrote(client, vision_syncs):
     sid = _subject(client, bible_manual_override=True, bible_vision_grounded=False)
+    resp = client.post(f"/api/cast-library/subjects/{sid}/train", json={"training_settings": SETTINGS})
+    assert resp.status_code == 202
+    assert vision_syncs == []
+    assert db.session.get(Subject, sid).bible == "bible from an earlier vision sync"
+    assert _stored(sid)["bible_manual_override"] is True
+
+
+def test_training_an_ungrounded_member_still_syncs_identity_first(client, vision_syncs):
+    sid = _subject(client, bible_manual_override=False, bible_vision_grounded=False)
     resp = client.post(f"/api/cast-library/subjects/{sid}/train", json={"training_settings": SETTINGS})
     assert resp.status_code == 202
     assert vision_syncs == [sid]

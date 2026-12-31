@@ -157,7 +157,15 @@
     "dock": "Zurück ins Guaardvark-Fenster",
     "reconnecting": "Bild verloren, Verbindung wird neu aufgebaut…",
     "pause": "Bild pausieren",
-    "resume": "Bild fortsetzen"
+    "resume": "Bild fortsetzen",
+    "install": {
+      "needs": "Der Agentenbildschirm benötigt Pakete, die auf diesem Computer noch nicht installiert sind: {{packages}}.",
+      "button": "Installieren und starten",
+      "manual": "Dies sind Systempakete, und Guaardvark kann das Passwort für diesen Computer von hier aus nicht abfragen. Führe dies in einem Terminal auf dem Computer selbst aus und drücke dann auf „Erneut versuchen“.",
+      "retry": "Erneut versuchen",
+      "copied": "Kopiert",
+      "noReason": "kein Grund angegeben"
+    }
   },
   "keyboard": {
     "forwardingOn": "Tastatur → Agent: AN (klicken zum Stoppen)",

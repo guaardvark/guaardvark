@@ -1,4 +1,41 @@
 {
+  "inbox": {
+    "title": "Oportunidades",
+    "conversation": "Conversa",
+    "help": "Encontre conversas para avaliar antes de escrever. A busca usa seu perfil e os destinos salvos.",
+    "platform": "Plataforma",
+    "topic": "Tema (opcional)",
+    "find": "Buscar conversas",
+    "task": "Acompanhar busca nº {{id}} em Tarefas",
+    "filter": "Filtrar por tema, autor ou comunidade",
+    "all": "Todas",
+    "saved": "Salvas",
+    "muted": "Silenciadas ({{count}})",
+    "unmute": "Reativar",
+    "empty": "Ainda não há conversas. Inicie uma busca acima para ver os resultados aqui.",
+    "noMatches": "Nenhuma conversa corresponde aos filtros.",
+    "held": "Bloqueada",
+    "select": "Selecione uma conversa para ler o original e decidir se deseja responder.",
+    "score": "Oportunidade {{score}}/100",
+    "found": "Encontrada {{age}}",
+    "open": "Abrir conversa original",
+    "why": "Como a pontuação foi calculada",
+    "fit": "Relevância {{n}}/70",
+    "unchecked": "Relevância não verificada",
+    "age": "Atualidade {{n}}/15",
+    "unknown": "Data desconhecida",
+    "question": "Pergunta {{n}}/15",
+    "feature": "Tema correspondente · {{feature}}",
+    "replyTip": "Responda ao comentário específico do espectador e indique a parte relevante do vídeo.",
+    "answerTip": "Responda à pergunta primeiro. Se recomendar seu produto, explique sua relação com ele.",
+    "discussTip": "Dê um exemplo concreto ou faça uma pergunta útil. Se a questão já foi resolvida, pule a resposta.",
+    "auto": "Uma tarefa agendada pode criar um rascunho. Salve a conversa para analisá-la manualmente.",
+    "draft": "Criar rascunho",
+    "save": "Salvar",
+    "unsave": "Remover das salvas",
+    "dismiss": "Descartar",
+    "mute": "Silenciar comunidade na caixa de entrada"
+  },
   "limits": {
     "reddit": "Comentário no Reddit",
     "redditShare": "Título no Reddit",
@@ -106,6 +143,8 @@
     "empty": "Nada para promover ainda. Rascunhos, compartilhamentos próprios e trechos permanecem vazios até que você adicione um nome e um pitch."
   },
   "queue": {
+    "changed": "Este rascunho foi alterado em outro lugar. Recarregar descarta as alterações não salvas.",
+    "loadMore": "Carregar mais rascunhos",
     "title": "Fila ({{count}})",
     "newTooltip": "Iniciar um novo rascunho do zero",
     "new": "Novo",
@@ -127,7 +166,7 @@
     "emptyDraft": "(rascunho vazio)",
     "rejectAll": "Rejeitar tudo ({{count}})",
     "rejectAllTooltip": "Rejeite todos os rascunhos aqui, em espera ou aprovados, para que nenhum deles seja postado",
-    "approvedEditNote": "Aprovado e na fila de postagem. Ainda pode ser reescrito aqui até que a postagem comece; Salvar edições mantém seu lugar na fila.",
+    "approvedEditNote": "A versão aprovada pode ser publicada até você salvar as alterações. Depois disso, será preciso aprová-la novamente.",
     "postTo": "postar em {{account}}",
     "newDraft": "Rascunho de resposta ou compartilhamento",
     "newPost": "Postar em uma conta"
@@ -168,6 +207,7 @@
     "insert": "Inserir citação"
   },
   "preflight": {
+    "ungraded": "Sem avaliação",
     "title": "Pré-voo",
     "draftPresent": "Rascunho presente",
     "lengthOk": "Comprimento OK",
@@ -175,10 +215,13 @@
     "noCap": "(sem limite de plataforma)",
     "linksOk": "Links bem formatados",
     "none": "(nenhum)",
-    "gradeOk": "Autoavaliação ≥ 0.7",
+    "gradeOk": "Nota ≥ 0,7",
     "noDraftSelected": "(nenhum rascunho selecionado)"
   },
   "action": {
+    "saveForReview": "Salvar para revisão",
+    "regrade": "Reavaliar rascunho salvo",
+    "reload": "Recarregar rascunho",
     "title": "Ação",
     "approve": "Aprovar para postagem",
     "fixWarnings": "Corrigir avisos de pré-voo (comprimento / nota / rascunho vazio) antes de aprovar.",

@@ -29,7 +29,7 @@ import {
   MoreVert,
   Add,
   CreateNewFolder,
-  Delete,
+  Close,
   DriveFileRenameOutline,
   Storage,
   KeyboardArrowUp,
@@ -784,7 +784,7 @@ const FileTreeCard = React.forwardRef(
           {selectedItem && selectedItem.source !== 'document' && (
             <MenuItem onClick={handleDelete}>
               <ListItemIcon>
-                <Delete fontSize="small" />
+                <Close fontSize="small" />
               </ListItemIcon>
               <ListItemText>{t("codeEditor.fileTree.delete")}</ListItemText>
             </MenuItem>

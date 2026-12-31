@@ -24,6 +24,7 @@ import {
   deleteSample, trainSubject, cancelTrainSubject, importSubjectLora, makeDefaultSubjectLora,
   setSubjectCover,
 } from '../api/productionService';
+import { getMediaModels } from '../api/settingsService';
 import { SubjectThumb } from '../components/filmcrew/CastLibraryView';
 import DragDropImageUpload from '../components/filmcrew/DragDropImageUpload';
 import RefProcessingStatus, { refProcessingActive, useRefProcessing } from '../components/filmcrew/RefProcessingStatus';
@@ -41,6 +42,7 @@ import { CardWorkspace } from '../components/board';
 import PageLayout from '../components/layout/PageLayout';
 import PageStatus from '../components/layout/PageStatus';
 import { translate, useUiTranslation, Trans } from '../i18n';
+import { useModelDownloadsStore, useModelsChanged } from '../stores/useModelDownloadsStore';
 
 const ImageModelsModal = React.lazy(() => import('../components/modals/ImageModelsModal'));
 
@@ -71,6 +73,15 @@ const BASE_MODEL_LABELS = {
   'zimage-turbo': 'Z-Image Turbo',
   'flux-dev': 'FLUX.1 Dev',
 };
+
+// Wording for the bases that have their own; any other base shows its registry name.
+const TRAIN_BASE_LABELS = {
+  'zimage-turbo': 'cast.trainingData.baseZimage',
+  'flux-dev': 'cast.trainingData.baseFlux',
+  'sdxl-legacy': 'cast.trainingData.baseSdxl',
+};
+// Shown until the server's list arrives, or when it cannot be read.
+const FALLBACK_TRAIN_BASES = Object.keys(TRAIN_BASE_LABELS).map((id) => ({ id }));
 
 const overviewFromSubject = (subject) => ({
   name: subject.name || '',
@@ -207,6 +218,15 @@ const CastMemberPage = () => {
   // Keep the reference photos' face (PuLID) on a FLUX base sheet; not stored (#533).
   const [faceFromPhotos, setFaceFromPhotos] = useState(true);
   const [installPackId, setInstallPackId] = useState(null);
+  const [trainBases, setTrainBases] = useState(FALLBACK_TRAIN_BASES);
+  useEffect(() => {
+    let live = true;
+    getMediaModels().then((result) => {
+      const rows = (result?.data ?? result)?.train_profiles;
+      if (live && rows?.length) setTrainBases(rows);
+    });
+    return () => { live = false; };
+  }, []);
   const pollCount = useRef(0);
   const [regenTarget, setRegenTarget] = useState(null); // sample being regenerated
   const [regenPrompt, setRegenPrompt] = useState('');
@@ -548,6 +568,17 @@ const CastMemberPage = () => {
     overview.setField(key, value);
   };
 
+  // A number still at the old base's recipe follows to the new base's; one the
+  // person changed stays.
+  const pickTrainBase = (id) => {
+    const recipe = (baseId) => trainBases.find((b) => b.id === baseId)?.train_defaults || {};
+    const from = recipe(trainingSettings.base_model_id || 'zimage-turbo');
+    const to = recipe(id);
+    ['resolution', 'rank', 'alpha'].forEach((key) => {
+      if (to[key] && Number(trainingSettings[key]) === from[key]) editTraining(key, to[key]);
+    });
+    editTraining('base_model_id', id);
+  };
   const editTraining = (key, value) => {
     setTrainingSettingsSaved(false);
     trainingForm.setField(key, value);
@@ -630,7 +661,56 @@ const CastMemberPage = () => {
     }
   };
 
-  const handleGenerate = async () => {
+  // The model that draws the sheet may not be installed. Generate and
+  // Regenerate are then refused with the model to install: Manage Image Models
+  // opens on its row and starts the install, and when that download ends the
+  // press is sent again. `after` is that press; a second refusal is shown with
+  // the reason the download gave (a gated repository, Network Access off).
+  const afterSheetInstall = useRef(null);
+  const sheetModelRefusal = (e, again, afterInstall) => {
+    const data = e?.response?.data;
+    if (data?.error !== 'sheet_model_missing') return false;
+    if (!afterInstall && data.install?.kind === 'image' && data.install_model) {
+      afterSheetInstall.current = again;
+      // The reason stays on the page behind the dialog until the press goes through.
+      setError(data.message);
+      setInstallPackId(data.install_model);
+      return true;
+    }
+    const { statuses } = useModelDownloadsStore.getState();
+    const failed = [statuses.image, statuses.video].find((st) => st?.status === 'failed' && st.error);
+    setError(afterInstall && failed
+      ? t('cast.errors.sheetModelInstallFailed', { message: data.message, error: failed.error })
+      : data.message);
+    return true;
+  };
+  const resumeAfterSheetInstall = () => {
+    const again = afterSheetInstall.current;
+    if (!again) return;
+    afterSheetInstall.current = null;
+    again();
+  };
+  // FLUX files come through the video downloader, the rest through the image one.
+  useModelsChanged('image', resumeAfterSheetInstall);
+  useModelsChanged('video', resumeAfterSheetInstall);
+
+  // "Draw sheet with" a model that is not installed: the pick is kept and its install starts.
+  const SHEET_CATALOG_KEY = { 'zimage-turbo': 'zimage-turbo', 'flux-dev': 'flux-dev', 'sdxl-legacy': 'sd-xl' };
+  const pickSheetModel = async (value) => {
+    editTraining('sheet_model_id', value);
+    const key = SHEET_CATALOG_KEY[value];
+    if (!key) return;
+    try {
+      const res = await fetch('/api/batch-image/models');
+      const rows = (await res.json())?.data?.models || [];
+      const row = rows.find((m) => m.id === key);
+      if (row && row.is_downloaded === false && row.availability !== 'license') setInstallPackId(key);
+    } catch {
+      // Not knowing is not a reason to stop the pick; Generate checks again.
+    }
+  };
+
+  const handleGenerate = async ({ afterInstall = false } = {}) => {
     setBusy(true); setError(null);
     try {
       // Append a new batch onto the curated set (keeps approved keepers, stacks the
@@ -642,6 +722,7 @@ const CastMemberPage = () => {
         ...(subject.face_from_photos?.available ? { face_from_photos: faceFromPhotos } : {}),
       };
       const res = await generateSamples(subjectId, options);
+      if (afterInstall) setInstallPackId(null);
       setGenerateActive(true);
       await loadSamples();
       if (res?.job_id) {
@@ -650,12 +731,35 @@ const CastMemberPage = () => {
       startPolling();
     } catch (e) {
       setGenerateActive(false);
-      setError(e.response?.data?.message || formatUiError(e.response?.data?.error)
-        || t('cast.errors.generateFailed'));
+      if (!sheetModelRefusal(e, () => generateNow.current({ afterInstall: true }), afterInstall)) {
+        setError(e.response?.data?.message || formatUiError(e.response?.data?.error)
+          || t('cast.errors.generateFailed'));
+      }
     } finally {
       setBusy(false);
     }
   };
+  const generateNow = useRef(handleGenerate);
+  generateNow.current = handleGenerate;
+
+  const sendRegen = async (sid, body, afterInstall = false) => {
+    setError(null);
+    try {
+      const res = await regenerateSample(subjectId, sid, body);
+      if (afterInstall) setInstallPackId(null);
+      setGenerateActive(true);
+      await loadSamples();
+      if (res?.job_id) console.debug('[CastMemberPage] regen job', res.job_id);
+      startPolling();
+    } catch (e) {
+      setGenerateActive(false);
+      if (!sheetModelRefusal(e, () => regenNow.current(sid, body, true), afterInstall)) {
+        setError(e.response?.data?.message || formatUiError(e.response?.data?.error) || t('cast.errors.regenerateFailed'));
+      }
+    }
+  };
+  const regenNow = useRef(sendRegen);
+  regenNow.current = sendRegen;
 
   const submitRegen = async () => {
     const sid = regenTarget.id;
@@ -665,17 +769,7 @@ const CastMemberPage = () => {
       ...(subject?.face_from_photos?.available ? { face_from_photos: faceFromPhotos } : {}),
     };
     setRegenTarget(null); setRegenPrompt('');
-    setError(null);
-    try {
-      const res = await regenerateSample(subjectId, sid, body);
-      setGenerateActive(true);
-      await loadSamples();
-      if (res?.job_id) console.debug('[CastMemberPage] regen job', res.job_id);
-      startPolling();
-    } catch (e) {
-      setGenerateActive(false);
-      setError(formatUiError(e.response?.data?.error) || t('cast.errors.regenerateFailed'));
-    }
+    await sendRegen(sid, body);
   };
 
   const toggleApprove = async (sample) => {
@@ -853,6 +947,9 @@ const CastMemberPage = () => {
     );
   }
 
+  // Emptied before any training, the description comes from the photos again.
+  const ownDescription = subject.bible_manual_override && Boolean(subject.bible || subject.lora_path);
+
   // Generate Character sheet excludes samples already promoted into Training Data
   // after a successful train. Until promotion, approved gens show on BOTH tabs.
   const sheetSamples = samples.filter(isOnGenerateSheet);
@@ -986,8 +1083,8 @@ const CastMemberPage = () => {
                 {t('cast.overview.bibleHelp')}
               </Typography>
               {(subject.ref_image_paths || []).length > 0 && !subject.bible_vision_grounded && (
-                <Alert severity="warning" sx={{ mb: 1 }}>
-                  {subject.bible_manual_override
+                <Alert severity={ownDescription ? 'info' : 'warning'} sx={{ mb: 1 }}>
+                  {ownDescription
                     ? <Trans i18nKey="cast.overview.manualEditWarning" components={{ bold: <strong /> }} />
                     : <Trans i18nKey="cast.overview.mismatchWarning" components={{ bold: <strong /> }} />}
                 </Alert>
@@ -1002,7 +1099,7 @@ const CastMemberPage = () => {
                 helperText={
                   subject.bible_vision_grounded
                     ? t('cast.overview.bibleGrounded')
-                    : subject.bible_manual_override
+                    : ownDescription
                       ? t('cast.overview.bibleManual')
                       : t('cast.overview.bibleNotSynced')
                 }
@@ -1105,15 +1202,17 @@ const CastMemberPage = () => {
                 size="small"
                 fullWidth
                 value={trainingSettings.base_model_id || 'zimage-turbo'}
-                onChange={(e) => editTraining('base_model_id', e.target.value)}
+                onChange={(e) => pickTrainBase(e.target.value)}
                 helperText={t('cast.trainingData.trainBaseHelp')}
                 slotProps={{
                   select: { native: true }
                 }}
               >
-                <option value="zimage-turbo">{t('cast.trainingData.baseZimage')}</option>
-                <option value="flux-dev">{t('cast.trainingData.baseFlux')}</option>
-                <option value="sdxl-legacy">{t('cast.trainingData.baseSdxl')}</option>
+                {trainBases.map((base) => (
+                  <option key={base.id} value={base.id}>
+                    {TRAIN_BASE_LABELS[base.id] ? t(TRAIN_BASE_LABELS[base.id]) : base.name || base.id}
+                  </option>
+                ))}
               </TextField>
             </Grid>
             <Grid size={{ xs: 12, sm: 8 }}>
@@ -1123,7 +1222,7 @@ const CastMemberPage = () => {
                 size="small"
                 fullWidth
                 value={trainingSettings.sheet_model_id || ''}
-                onChange={(e) => editTraining('sheet_model_id', e.target.value)}
+                onChange={(e) => pickSheetModel(e.target.value)}
                 helperText={t('cast.trainingData.sheetModelHelp')}
                 slotProps={{
                   select: { native: true },
@@ -1282,7 +1381,7 @@ const CastMemberPage = () => {
                 </Button>
               </span>
             </Tooltip>
-            <Button variant="contained" startIcon={<AutoAwesomeIcon />} onClick={handleGenerate}
+            <Button variant="contained" startIcon={<AutoAwesomeIcon />} onClick={() => handleGenerate()}
                     disabled={busy || planning || generateActive || sheetSamples.some(isPending)
                       || !(sheetSamples.length || subject.lora_path || subject.bible || samples.length)}>
               {t(generateButtonKey(subject))}
@@ -1360,8 +1459,8 @@ const CastMemberPage = () => {
             )}
           </Typography>
           {(subject.ref_image_paths || []).length > 0 && !subject.bible_vision_grounded && (
-            <Alert severity="warning" sx={{ mb: 2 }}>
-              {subject.bible_manual_override
+            <Alert severity={ownDescription ? 'info' : 'warning'} sx={{ mb: 2 }}>
+              {ownDescription
                 ? <Trans i18nKey="cast.generate.manualEditWarning" components={{ bold: <strong /> }} />
                 : <Trans i18nKey="cast.generate.mismatchWarning" components={{ bold: <strong /> }} />}
             </Alert>
@@ -1773,7 +1872,14 @@ const CastMemberPage = () => {
           <ImageModelsModal
             open
             installModelId={installPackId}
-            onClose={() => { setInstallPackId(null); loadSubject(); }}
+            onClose={() => {
+              setInstallPackId(null);
+              // Closed with no download under way: the held press is dropped.
+              // A download that is running finishes without the dialog, and the press follows it.
+              const { statuses } = useModelDownloadsStore.getState();
+              if (!statuses.image?.is_downloading && !statuses.video?.is_downloading) afterSheetInstall.current = null;
+              loadSubject();
+            }}
           />
         )}
       </React.Suspense>

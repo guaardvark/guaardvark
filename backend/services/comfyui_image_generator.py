@@ -846,8 +846,9 @@ class ComfyUIImageGenerator:
         sentence every tool gives for a stopped service
         (plugin_bridge.service_down_message), as a COMFYUI_DOWN failure.
 
-        With GUAARDVARK_JOB_SERVICE_START on, ComfyUI is started first through
-        the image stage; the reason a start did not help is added to the error.
+        ComfyUI is started first through the image stage, unless
+        GUAARDVARK_JOB_SERVICE_START=0, the person turned the plugin off or runs
+        their own ComfyUI; the reason a start did not help is added to the error.
         """
         if self._available():
             return
@@ -855,7 +856,8 @@ class ComfyUIImageGenerator:
             job_service_start_enabled, service_down_message, start_for_job,
         )
         why = ""
-        if job_service_start_enabled():
+        if job_service_start_enabled("image"):
+            logger.info("ComfyUI is stopped; starting it for this picture")
             ok, why = start_for_job("image", "generating", is_up=self._available)
             if ok:
                 return
@@ -1289,19 +1291,28 @@ class ComfyUIImageGenerator:
     RENDER_TIMEOUT_S = 900
     # Seconds a prompt may sit behind other prompts before it starts.
     QUEUE_TIMEOUT_S = 3600
+    # A prompt past its limit goes on while its last step is this recent, up to
+    # the ceiling (the one video renders have). A 3D run sharing the card with
+    # a chat model was at step 2 of 12 of its last stage at 900 s.
+    STEP_GAP_S = 600
+    RENDER_CEILING_S = 10800
 
-    def _wait(self, prompt_id: str, timeout: int = RENDER_TIMEOUT_S, should_stop=None) -> Optional[dict]:
+    def _wait(self, prompt_id: str, timeout: int = RENDER_TIMEOUT_S, should_stop=None,
+              bridge=None) -> Optional[dict]:
         """Poll for the prompt's outputs; None on timeout. ``timeout`` counts
         only while the prompt runs: time spent waiting behind other prompts in
-        ComfyUI's queue does not use it up. When ``should_stop`` answers True
-        the prompt is cancelled and RenderStopped is raised."""
+        ComfyUI's queue does not use it up. ``bridge`` (_step_bridge) hears the
+        prompt's steps: while they keep coming the prompt is slow, not stuck,
+        and may run on to RENDER_CEILING_S. When ``should_stop`` answers True,
+        or the work is stopped from the progress footer, the prompt is
+        cancelled and RenderStopped is raised."""
+        from backend.services.gpu_resource_policy import RenderStopped, stop_asked
         start = time.time()
         queued_s = 0.0
         last = start
-        while time.time() - start - queued_s < timeout:
-            if should_stop is not None and should_stop():
+        while self._may_run_on(time.time() - start - queued_s, timeout, bridge):
+            if stop_asked(should_stop):
                 self._cancel(prompt_id)
-                from backend.services.gpu_resource_policy import RenderStopped
                 raise RenderStopped(f"while ComfyUI rendered prompt {prompt_id}")
             try:
                 resp = requests.get(f"{self.comfy_url}/history/{prompt_id}", timeout=5)
@@ -1326,6 +1337,14 @@ class ComfyUIImageGenerator:
         # The caller gives up and releases the GPU; the prompt must not keep rendering.
         self._cancel(prompt_id)
         return None
+
+    def _may_run_on(self, ran_s: float, timeout: float, bridge) -> bool:
+        """Whether a prompt that has run ``ran_s`` seconds gets more time."""
+        if ran_s < timeout:
+            return True
+        step_at = getattr(bridge, "last_step_at", None)
+        return (ran_s < self.RENDER_CEILING_S and step_at is not None
+                and time.monotonic() - step_at < self.STEP_GAP_S)
 
     def _prompt_pending(self, prompt_id: str) -> bool:
         """True while the prompt waits in ComfyUI's queue behind others, not yet
@@ -2196,7 +2215,7 @@ class ComfyUIImageGenerator:
             bridge.client_id = _uuid_hex()
             bridge.start(
                 client_id=bridge.client_id, process_id=entry.process_id, comfy_url=self.comfy_url,
-                workflow=workflow, max_seconds=1800, process_type=entry.process_type,
+                workflow=workflow, max_seconds=self.QUEUE_TIMEOUT_S + self.RENDER_CEILING_S, process_type=entry.process_type,
                 message_prefix=f"{entry.title}: ",
             )
             return bridge
@@ -2223,7 +2242,7 @@ class ComfyUIImageGenerator:
                 prompt_id = self._queue(workflow, client_id=bridge.client_id if bridge else None)
                 if not prompt_id:
                     raise RuntimeError(_failure(K.NODE_ERROR, "ComfyUI did not accept the image workflow"))
-                outputs = self._wait(prompt_id, timeout=timeout, should_stop=should_stop)
+                outputs = self._wait(prompt_id, timeout=timeout, should_stop=should_stop, bridge=bridge)
             finally:
                 if bridge is not None:
                     bridge.stop(wait=True)
@@ -2508,7 +2527,7 @@ class ComfyUIImageGenerator:
                 prompt_id = self._queue(workflow, client_id=bridge.client_id if bridge else None)
                 if not prompt_id:
                     raise RuntimeError(_failure(K.NODE_ERROR, "ComfyUI did not accept the 3D workflow"))
-                outputs = self._wait(prompt_id, timeout=timeout, should_stop=should_stop)
+                outputs = self._wait(prompt_id, timeout=timeout, should_stop=should_stop, bridge=bridge)
             finally:
                 if bridge is not None:
                     bridge.stop(wait=True)

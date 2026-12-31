@@ -19,7 +19,6 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.BasicTextField
 import android.net.Uri
-import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -45,6 +44,7 @@ import androidx.compose.material.icons.filled.AttachFile
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -58,6 +58,7 @@ import androidx.compose.material3.InputChip
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -67,7 +68,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -92,6 +92,7 @@ import com.guaardvark.mobile.data.ChatRepository
 import com.guaardvark.mobile.data.ChatSessionEntity
 import com.guaardvark.mobile.data.MachineStore
 import com.guaardvark.mobile.data.SavedMachine
+import com.guaardvark.mobile.ui.common.edgeFade
 import com.guaardvark.mobile.ui.common.pickable
 import com.guaardvark.mobile.i18n.tr
 import com.guaardvark.mobile.net.GxError
@@ -101,7 +102,6 @@ import com.guaardvark.mobile.ui.common.StrongAuthResult
 import com.guaardvark.mobile.ui.common.errorText
 import com.guaardvark.mobile.ui.common.rememberStrongAuth
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -110,7 +110,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 @HiltViewModel
@@ -134,6 +133,10 @@ class ChatsViewModel @Inject constructor(
     private val _error = kotlinx.coroutines.flow.MutableStateFlow<GxError?>(null)
     val error: StateFlow<GxError?> = _error
 
+    private val _loaded = kotlinx.coroutines.flow.MutableStateFlow(false)
+    /** True once the machine answered, or refused, or there is none to ask. */
+    val loaded: StateFlow<Boolean> = _loaded
+
     private var loading: kotlinx.coroutines.Job? = null
     val pulls = com.guaardvark.mobile.ui.common.PullRefresh(viewModelScope)
 
@@ -146,8 +149,9 @@ class ChatsViewModel @Inject constructor(
         return viewModelScope.launch {
             val m = machine.value
                 ?: combine(store.machines, store.selectedId) { l, s -> l.firstOrNull { x -> x.id == s } ?: l.firstOrNull() }.first()
-                ?: return@launch
+                ?: run { _loaded.value = true; return@launch }
             _error.value = try { repo.refreshSessions(m); null } catch (e: GxError) { e }
+            _loaded.value = true
         }.also { loading = it }
     }
 
@@ -168,6 +172,7 @@ class ChatsViewModel @Inject constructor(
 /** What the chat list can do; the screen is stateless for its tests. */
 data class ChatsActions(
     val open: (String) -> Unit = {},
+    val create: () -> Unit = {},
     val refresh: () -> Unit = {},
     val addKey: () -> Unit = {},
     val archive: (Collection<String>, Boolean) -> Unit = { _, _ -> },
@@ -182,13 +187,15 @@ fun ChatsScreen(onOpen: (String) -> Unit, onAddKey: (String) -> Unit, vm: ChatsV
     val error by vm.error.collectAsStateWithLifecycle()
     val machine by vm.machine.collectAsStateWithLifecycle()
     val pulling by vm.pulls.refreshing.collectAsStateWithLifecycle()
+    val loaded by vm.loaded.collectAsStateWithLifecycle()
     LaunchedEffect(machine?.id) { vm.refresh() }
     ChatsContent(
         sessions, archived, error, pulling,
         ChatsActions(
-            open = onOpen, refresh = { vm.pull() }, addKey = { machine?.let { onAddKey(it.id) } },
+            open = onOpen, create = { onOpen("new") }, refresh = { vm.pull() }, addKey = { machine?.let { onAddKey(it.id) } },
             archive = vm::setArchived, delete = { vm.delete(it) },
         ),
+        loaded,
     )
 }
 
@@ -205,6 +212,8 @@ fun ChatsContent(
     error: GxError?,
     pulling: Boolean,
     actions: ChatsActions,
+    /** False until the machine answered once, so an empty list is not called empty too early. */
+    loaded: Boolean = true,
 ) {
     var showArchived by rememberSaveable { mutableStateOf(false) }
     var picked by rememberSaveable { mutableStateOf(emptySet<String>()) }
@@ -230,7 +239,7 @@ fun ChatsContent(
                 com.guaardvark.mobile.ui.common.SelectionAction(
                     stringResource(if (showArchived) R.string.chat_unarchive else R.string.chat_archive), "archivePicked",
                 ) { move(livePicked) }
-                com.guaardvark.mobile.ui.common.SelectionAction(com.guaardvark.mobile.ui.common.deleteWord(), "deletePicked", danger = true) { confirmDelete = livePicked }
+                com.guaardvark.mobile.ui.common.SelectionAction(com.guaardvark.mobile.ui.common.deleteWord(), "deletePicked") { confirmDelete = livePicked }
             }
         } else if (showArchived || archived.any { id -> sessions.any { it.sessionId == id } }) {
             // Chats and Archived: shown once something is archived, so a first-time list stays plain.
@@ -253,6 +262,12 @@ fun ChatsContent(
                     }
                     if (showArchived && shown.isEmpty()) item {
                         Text(stringResource(R.string.chat_archived_empty), Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    if (loaded && !showArchived && shown.isEmpty() && error == null) item {
+                        Column(Modifier.fillMaxWidth().padding(32.dp).testTag("chatsEmpty"), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            if (sessions.isEmpty()) Text(stringResource(R.string.chats_empty), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Button(onClick = actions.create, modifier = Modifier.testTag("newChat")) { Text(stringResource(R.string.chats_new)) }
+                        }
                     }
                     items(shown, key = { it.sessionId }) { s ->
                         com.guaardvark.mobile.ui.common.SwipeToArchive(showArchived, enabled = livePicked.isEmpty(), onSwipe = { move(setOf(s.sessionId)) }) {
@@ -296,7 +311,7 @@ fun ChatsContent(
             text = { Text(androidx.compose.ui.res.pluralStringResource(R.plurals.chats_delete_body, ids.size, ids.size)) },
             confirmButton = {
                 TextButton(onClick = { actions.delete(ids); picked = emptySet(); confirmDelete = null }, modifier = Modifier.testTag("confirmDeleteChats")) {
-                    Text(com.guaardvark.mobile.ui.common.deleteWord(), color = MaterialTheme.colorScheme.error)
+                    Text(com.guaardvark.mobile.ui.common.deleteWord())
                 }
             },
             dismissButton = { TextButton(onClick = { confirmDelete = null }) { Text(tr("common.cancel")) } },
@@ -320,6 +335,9 @@ data class ChatActions(
     val dismissError: () -> Unit = {},
     val addKey: () -> Unit = {},
     val consumePrefill: () -> Unit = {},
+    val consumeUnsent: () -> Unit = {},
+    /** Opens the screen that adds a computer. */
+    val addMachine: () -> Unit = {},
     /** Opens the live connection again after it was [SocketState.Lost]. */
     val reconnect: () -> Unit = {},
 )
@@ -361,7 +379,6 @@ fun ChatScreen(onAddKey: (String) -> Unit, voiceMode: Boolean = false, vm: ChatV
         com.guaardvark.mobile.ui.voice.VoiceSettingsSheet(voiceState, voiceSettings, voiceActions, onClose = { voiceSheet = false })
     }
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     val strongAuth = rememberStrongAuth()
     var authMessage by remember { mutableStateOf<String?>(null) }
     val authTitle = stringResource(R.string.strong_auth_title)
@@ -374,29 +391,14 @@ fun ChatScreen(onAddKey: (String) -> Unit, voiceMode: Boolean = false, vm: ChatV
         machine?.let { m -> com.guaardvark.mobile.ui.gallery.mediaCaches(context).imageLoader(m.id, vm.client(m)) }
     }
     val images = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(ATTACHMENT_MAX_IMAGES)) { uris ->
-        uris.forEach { uri ->
-            scope.launch {
-                val bytes = withContext(Dispatchers.IO) { context.contentResolver.openInputStream(uri)?.use { it.readBytes() } } ?: return@launch
-                vm.addImage(displayName(context, uri) ?: "image", bytes)
-            }
-        }
+        uris.forEach { uri -> vm.addPicture(pickedFile(context, uri).name) { readAll(context, uri) } }
     }
     val document = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri ?: return@rememberLauncherForActivityResult
-        val name = displayName(context, uri) ?: "document"
-        val size = context.contentResolver.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)?.use { c ->
-            if (c.moveToFirst()) c.getLong(0) else -1L
-        } ?: -1L
-        val mime = context.contentResolver.getType(uri)
-        if (mime?.startsWith("image/") == true) {
-            scope.launch {
-                val bytes = withContext(Dispatchers.IO) { context.contentResolver.openInputStream(uri)?.use { it.readBytes() } } ?: return@launch
-                vm.addImage(name, bytes)
-            }
-        } else {
-            vm.addDocumentStream(name, size.takeIf { it >= 0 }, mime) {
-                context.contentResolver.openInputStream(uri) ?: throw java.io.FileNotFoundException(name)
-            }
+        val f = pickedFile(context, uri)
+        if (f.mime?.startsWith("image/") == true) vm.addPicture(f.name) { readAll(context, uri) }
+        else vm.addDocumentStream(f.name, f.size, f.mime) {
+            context.contentResolver.openInputStream(uri) ?: throw java.io.FileNotFoundException(f.name)
         }
     }
 
@@ -407,10 +409,10 @@ fun ChatScreen(onAddKey: (String) -> Unit, voiceMode: Boolean = false, vm: ChatV
         if (state.sessionId == null) return@LaunchedEffect
         val share = com.guaardvark.mobile.share.ShareInbox.take(m.id) ?: return@LaunchedEffect
         share.text?.let { vm.prefill(it) }
+        // take() changes pendingShare and so ends this effect: the reading belongs to the view model.
         share.files.forEach { f ->
             if (f.mime?.startsWith("image/") == true) {
-                val bytes = withContext(Dispatchers.IO) { runCatching { context.contentResolver.openInputStream(f.uri)?.use { it.readBytes() } }.getOrNull() }
-                if (bytes != null) vm.addImage(f.name, bytes)
+                vm.addPicture(f.name) { readAll(context, f.uri) }
             } else {
                 vm.addDocumentStream(f.name, f.size, f.mime) { context.contentResolver.openInputStream(f.uri) ?: throw java.io.FileNotFoundException(f.name) }
             }
@@ -464,6 +466,14 @@ fun ChatScreen(onAddKey: (String) -> Unit, voiceMode: Boolean = false, vm: ChatV
         dismissError = vm::dismissError,
         addKey = { machine?.let { onAddKey(it.id) } },
         consumePrefill = vm::consumePrefill,
+        consumeUnsent = vm::consumeUnsent,
+        addMachine = {
+            context.startActivity(
+                android.content.Intent(context, com.guaardvark.mobile.MainActivity::class.java)
+                    .addFlags(android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP or android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                    .putExtra(com.guaardvark.mobile.notify.Notifier.EXTRA_ROUTE, "machines/add"),
+            )
+        },
         reconnect = vm::reconnect,
     )
     val media = com.guaardvark.mobile.ui.gallery.rememberMachineMedia(machine?.id, machine?.let { vm.client(it) })
@@ -483,10 +493,13 @@ fun ChatScreen(onAddKey: (String) -> Unit, voiceMode: Boolean = false, vm: ChatV
     }
 }
 
-private fun displayName(context: android.content.Context, uri: Uri): String? =
-    context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
-        if (c.moveToFirst()) c.getString(0) else null
-    }
+/** What the system says about a picked file; an app that refuses to say still leaves a name to show. */
+private fun pickedFile(context: android.content.Context, uri: Uri): com.guaardvark.mobile.data.LocalFile =
+    runCatching { com.guaardvark.mobile.data.describe(context, uri) }
+        .getOrElse { com.guaardvark.mobile.data.LocalFile(uri, "file", null, null) }
+
+private fun readAll(context: android.content.Context, uri: Uri): ByteArray? =
+    context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
 
 /** The conversation, stateless, so it can be tested with any state. */
 @Composable
@@ -498,6 +511,24 @@ fun ChatContent(state: ChatUiState, actions: ChatActions, voice: VoiceSlots? = n
             input = TextFieldValue(it, TextRange(it.length))
             actions.consumePrefill()
             runCatching { composer.requestFocus() }
+        }
+    }
+    LaunchedEffect(state.unsent) {
+        state.unsent?.let {
+            val text = if (input.text.isBlank()) it else it + "\n" + input.text
+            input = TextFieldValue(text, TextRange(text.length))
+            actions.consumeUnsent()
+        }
+    }
+    // Set by a send with no computer saved: the text stays and the line above the composer says why.
+    var needsMachine by rememberSaveable { mutableStateOf(false) }
+    fun send(text: String) {
+        if (state.sessionId != null) {
+            actions.send(text)
+            input = TextFieldValue("")
+        } else {
+            input = TextFieldValue(text, TextRange(text.length))
+            needsMachine = state.noMachine
         }
     }
     val list = rememberLazyListState()
@@ -533,6 +564,9 @@ fun ChatContent(state: ChatUiState, actions: ChatActions, voice: VoiceSlots? = n
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (state.loading && state.items.isEmpty()) item { CircularProgressIndicator() }
+            if (!state.loading && state.items.isEmpty() && state.live == null && state.attachments.isEmpty() && input.text.isBlank() && voice?.panel != true) {
+                item(key = "starters") { Starters(::send) }
+            }
             items(state.items, key = { it.key }) { item ->
                 when (item) {
                     is ChatItem.User -> UserBubble(item)
@@ -551,7 +585,8 @@ fun ChatContent(state: ChatUiState, actions: ChatActions, voice: VoiceSlots? = n
         }
         state.uploading?.let { Text(tr("chat.input.uploading", "name" to it), style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 12.dp)) }
         if (state.attachments.isNotEmpty()) {
-            LazyRow(Modifier.padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            val strip = rememberLazyListState()
+            LazyRow(Modifier.padding(horizontal = 8.dp).edgeFade(strip), state = strip, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 items(state.attachments, key = { it.id }) { a ->
                     InputChip(selected = false, onClick = { actions.removeAttachment(a.id) },
                         label = { Text("${a.name} · ${a.byteLength / 1024} KB") },
@@ -559,8 +594,25 @@ fun ChatContent(state: ChatUiState, actions: ChatActions, voice: VoiceSlots? = n
                 }
             }
         }
+        if (needsMachine && state.noMachine) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp).testTag("needsMachine"), verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.chat_add_computer_first), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                TextButton(onClick = actions.addMachine, modifier = Modifier.testTag("addComputer")) { Text(stringResource(R.string.chat_add_computer)) }
+            }
+        }
         voice?.let { com.guaardvark.mobile.ui.voice.VoiceStrip(it.state, it.actions, showPhase = !it.panel) }
-        Composer(state, actions, voice, input, { input = it }, composer)
+        Composer(state, actions, voice, input, { input = it }, ::send, composer)
+    }
+}
+
+/** What a new chat can be asked, each sent with a tap. */
+@Composable
+private fun Starters(onSend: (String) -> Unit) {
+    Column(Modifier.testTag("chatStarters"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        listOf(R.string.chat_starter_what, R.string.chat_starter_picture, R.string.chat_starter_week).forEach { id ->
+            val text = stringResource(id)
+            SuggestionChip(onClick = { onSend(text) }, label = { Text(text, Modifier.padding(vertical = 8.dp)) })
+        }
     }
 }
 
@@ -576,6 +628,7 @@ private fun Composer(
     voice: VoiceSlots?,
     input: TextFieldValue,
     onInput: (TextFieldValue) -> Unit,
+    onSend: (String) -> Unit,
     focus: FocusRequester,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -627,7 +680,7 @@ private fun Composer(
                 Icons.Default.ArrowUpward, tr("chat.input.send"),
                 if (canSend) colors.primary else colors.surfaceContainer, if (canSend) colors.onPrimary else colors.onSurfaceVariant,
                 "send", enabled = canSend,
-            ) { actions.send(input.text); onInput(TextFieldValue("")) }
+            ) { onSend(input.text) }
         }
     }
 }

@@ -34,7 +34,6 @@ import {
   Close as CloseIcon,
   Refresh as RefreshIcon,
   Search as SearchIcon,
-  DeleteOutlineOutlined as DeleteIcon,
 } from "@mui/icons-material";
 import {
   listActiveJobs,
@@ -381,8 +380,7 @@ const JobsList = ({ title: _title, subtitle: _subtitle, kinds }) => {
               <Box>
                 <Button
                   size="small"
-                  color="error"
-                  startIcon={<DeleteIcon />}
+                  startIcon={<CloseIcon />}
                   onClick={(e) => setClearMenuAnchorEl(e.currentTarget)}
                 >
                   {t("jobs.list.clearHistory")}

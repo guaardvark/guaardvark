@@ -68,6 +68,7 @@ import com.guaardvark.mobile.ui.common.RefreshBox
 import com.guaardvark.mobile.ui.common.RefusalNotice
 import com.guaardvark.mobile.ui.common.SearchField
 import com.guaardvark.mobile.ui.common.errorText
+import com.guaardvark.mobile.ui.common.sideScroll
 import com.guaardvark.mobile.ui.library.Msg
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -109,7 +110,7 @@ fun ToolsScreen(onAddKey: (String) -> Unit, vm: ToolsViewModel = hiltViewModel()
             contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             item {
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.sideScroll(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(section == "tools", { section = "tools" }, { Text(tr("tools.tabs.tools", "count" to state.tools.size)) })
                     FilterChip(section == "schemas", { section = "schemas" }, { Text(tr("tools.tabs.schemas")) })
                     FilterChip(section == "categories", { section = "categories" }, { Text(tr("tools.tabs.categories")) })

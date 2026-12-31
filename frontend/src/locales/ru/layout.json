@@ -80,18 +80,15 @@
     "noGpuTools": "НЕТ ИНСТРУМЕНТОВ GPU"
   },
   "taskQueue": {
-    "fetchFailed": "Ошибка получения данных очереди",
-    "summary": "Очередь задач: {{running}} выполняется, {{pending}} в ожидании",
+    "title": "Задания",
+    "summary": "Задания: выполняется {{running}}, ожидает {{waiting}}",
     "runningCount": "{{count}} выполняется",
-    "title": "Очередь задач",
-    "runningChip": "{{count}} Выполняется",
-    "pendingChip": "{{count}} Ожидание",
-    "todayChip": "{{count}} Сегодня",
-    "failedChip": "{{count}} Ошибки",
-    "activeTasks": "Активные задачи",
-    "nextScheduled": "Следующая по расписанию: {{handler}} в {{time}}",
-    "byHandler": "По обработчику",
-    "empty": "Нет активных задач в очереди"
+    "waiting": "Ожидает",
+    "stopping": "Останавливается",
+    "cannotCancel": "Нельзя отменить отсюда",
+    "cancelNamed": "Отменить: {{name}}",
+    "fetchFailed": "Не удалось прочитать список заданий.",
+    "empty": "Ничего не выполняется и не ожидает"
   },
   "windowControls": {
     "closeHint": "Чтобы закрыть приложение, нажмите Alt+F4 или используйте элементы управления Системы.",

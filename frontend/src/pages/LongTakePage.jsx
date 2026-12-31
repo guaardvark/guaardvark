@@ -14,6 +14,7 @@
 // ?take=<id> opens a take.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
+import axios from "axios";
 import {
   Alert,
   Box,
@@ -34,6 +35,7 @@ import {
   MenuItem,
   Select,
   Stack,
+  Switch,
   TextField,
   ToggleButton,
   ToggleButtonGroup,
@@ -58,12 +60,16 @@ import LongTakeFilmstrip from "../components/longtake/LongTakeFilmstrip";
 import LongTakeJoinSettings from "../components/longtake/LongTakeJoinSettings";
 import TakeTitleBar from "../components/longtake/TakeTitleBar";
 import ClipRow from "../components/longtake/ClipRow";
-import { lengthText, makeCount, needsConfirm, sizeText } from "../components/longtake/clips";
+import TakeSong from "../components/longtake/TakeSong";
+import TakeTimeline, { clipTimes } from "../components/longtake/TakeTimeline";
+import { canMakeClip, dropPlace, lengthText, makeCount, needsConfirm, sizeText, songClipCount, songTime, sortDropped } from "../components/longtake/clips";
+import { uploadDroppedMedia } from "../components/videoeditor/useExternalDrop";
 import ScheduleRequestButton from "../components/jobs/ScheduleRequestButton";
 import { orderAfterMove } from "../components/longtake/keyframeOrder";
 import VideoLoraPanel, { loraChoicePayload, offeredFor, useVideoModelRows } from "../components/videogen/VideoLoraPanel";
 import ImageLoraPanel, { imageLoraPayload, useImageLoraRows, useKeyframeLoraFamilies } from "../components/images/ImageLoraPanel";
 import useContextMenu from "../hooks/useContextMenu";
+import useFileDropZone from "../hooks/useFileDropZone";
 import {
   changeLongTakeHistory,
   createLongTake,
@@ -98,6 +104,7 @@ import {
   writeLongTakeNotes,
 } from "../api/longTakeService";
 import { formatUiError } from "../utils/uiError";
+import MissingModelAlert, { missingModelOf } from "../components/longtake/MissingModelAlert";
 import { useUiTranslation } from "../i18n";
 
 const LIGHTNING = "lightx2v-4";
@@ -130,6 +137,13 @@ const pictureName = (doc) => doc?.filename || doc?.title || doc?.name || `#${doc
 
 // The marks under the player: keyframe joins and the hardest jumps measured in
 // the take. A click plays from just before that frame.
+// The stretch of the take the joined video shows, in seconds from the start: all of it, or the clips joined so far.
+const joinedSpan = (take, rows) => {
+  const joined = Number(take?.finish?.clips);
+  const last = rows[joined > 0 && joined < rows.length ? joined - 1 : rows.length - 1];
+  return last.start + last.length;
+};
+
 const JumpTimeline = ({ seams, videoRef, duration }) => {
   const { t } = useUiTranslation();
   const frames = Number(seams?.frames) || 0;
@@ -342,14 +356,20 @@ const LongTakePage = () => {
   // Aspect ratios a take is offered at; the choice shows once there is more than one.
   const [canvases, setCanvases] = useState({});
   const [newRatio, setNewRatio] = useState("");
-  const [newSize, setNewSize] = useState("full");
+  // No size chosen yet: the largest the shape is offered at, or draft for a take that sings.
+  const [newSize, setNewSize] = useState("");
   // null until the backend says whether the Lightning LoRAs are on disk.
   const [lightningInstalled, setLightningInstalled] = useState(null);
+  const [singerModels, setSingerModels] = useState([]);
   const [tool, setTool] = useState(null);
   const [take, setTake] = useState(null);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
+  // A press held for a model that is not installed: {message, model, install, again}.
+  const [needModel, setNeedModel] = useState(null);
+  // The stock picture model when it is not installed ({id, label}); another installed one stands in.
+  const [modelWanted, setModelWanted] = useState(null);
 
   const [brief, setBrief] = useState("");
   // The name typed for a take not made yet; it goes with the take when it is planned.
@@ -384,6 +404,22 @@ const LongTakePage = () => {
   const [replanAnchor, setReplanAnchor] = useState(null);
   const [deleteTakeAnchor, setDeleteTakeAnchor] = useState(null);
   const videoRef = useRef(null);
+  // What the timeline reads and drives (see playerLink.current below): the same object for the life of the page.
+  const playerLink = useRef({ timeOf: () => null, seek: () => {} });
+  const takePlayer = useMemo(() => ({ timeOf: () => playerLink.current.timeOf(), seek: (s) => playerLink.current.seek(s) }), []);
+  // The take time the playhead last had, and the seek still waiting for a video that is loading (0..1 of it).
+  const headAt = useRef(null);
+  const pendingSeek = useRef(null);
+  // True once the timeline has put a clip in the player: it then plays on into the clip after it instead of
+  // looping, so a join can be watched before the take is joined. A clip picked by itself loops as before.
+  const [throughTake, setThroughTake] = useState(false);
+  const playOnLoad = useRef(false);
+  const pickClip = useCallback((position) => {
+    pendingSeek.current = null;
+    playOnLoad.current = false;
+    setThroughTake(false);
+    setSelectedClip(position);
+  }, []);
   const [videoDuration, setVideoDuration] = useState(null);
   const [now, setNow] = useState(() => Date.now());
 
@@ -400,16 +436,45 @@ const LongTakePage = () => {
   const isClips = take?.method === "clips";
   // A new take starts from pictures unless the person asks to describe it instead.
   const [fromBrief, setFromBrief] = useState(false);
+  // A song for a new take from pictures: every clip sings its part of it (lip sync).
+  const [newSong, setNewSong] = useState(null);
+  const [songPickerOpen, setSongPickerOpen] = useState(false);
+  // The picked song's length in seconds, from the library's record or read by the browser; null until known.
+  const [newSongLength, setNewSongLength] = useState(null);
   const [newPictures, setNewPictures] = useState([]);
+  useEffect(() => {
+    setNewSongLength(null);
+    if (!newSong) return undefined;
+    const known = Number(newSong.metadata?.duration_seconds ?? newSong.metadata?.duration);
+    if (known > 0) {
+      setNewSongLength(known);
+      return undefined;
+    }
+    let alive = true;
+    const audio = new Audio();
+    audio.preload = "metadata";
+    audio.onloadedmetadata = () => { if (alive && Number.isFinite(audio.duration)) setNewSongLength(audio.duration); };
+    audio.src = longTakeFileUrl(`/api/files/document/${newSong.id}/download`);
+    return () => {
+      alive = false;
+      audio.removeAttribute("src");
+    };
+  }, [newSong]);
   // The clip picked in the row to watch on its own; null plays the stitched take.
   const [selectedClip, setSelectedClip] = useState(null);
   // A change waiting for the person's yes: { preview: {clips_to_remake, pictures_to_remake}, run, text?, go? }.
   const [wideConfirm, setWideConfirm] = useState(null);
   // The pair of pictures a new one is about to be painted between: { index, direction }.
   const [betweenFor, setBetweenFor] = useState(null);
-  // A stitch still marked running after ten minutes is taken to have been lost, and Finish can be pressed again.
+  // A finish is taken to have been lost, and Finish can be pressed again, when its beat is ten minutes old;
+  // a backend that sends no beat is judged by when the finish started.
   const finishing = take?.finish?.status === "running"
-    && Date.now() / 1000 - Number(take.finish.started_at || 0) < 600;
+    && (typeof take.finish.beat_age_s === "number"
+      ? take.finish.beat_age_s < 600
+      : Date.now() / 1000 - Number(take.finish.started_at || 0) < 600);
+  const finishPhase = finishing && take.finish.phase
+    ? t(`longTake.progress.phase.${take.finish.phase}`, { defaultValue: "" })
+    : "";
   const navigate = useNavigate();
   // The hand-over button shows only where the Video Editor answers.
   const [editorThere, setEditorThere] = useState(false);
@@ -443,7 +508,9 @@ const LongTakePage = () => {
       if (typeof data.lightning_installed === "boolean") setLightningInstalled(data.lightning_installed);
       setKeyframeModels(data.keyframe_models || []);
       setCast(data.cast || []);
+      setSingerModels(data.singer_models || []);
       if (data.default_keyframe_model) setNewModel((current) => current || data.default_keyframe_model);
+      setModelWanted(data.keyframe_model_wanted || null);
       if (data.segment_model) setSegmentModel(data.segment_model);
     } catch (e) {
       setError(apiError(e) || t("longTake.errors.list"));
@@ -493,7 +560,7 @@ const LongTakePage = () => {
   }, [running, queueActive, finishing, take?.id, refreshList]);
 
   useEffect(() => setPlayUrl(null), [take?.id, take?.final_path]);
-  useEffect(() => setSelectedClip(null), [take?.id]);
+  useEffect(() => { setSelectedClip(null); headAt.current = null; pendingSeek.current = null; playOnLoad.current = false; setThroughTake(false); }, [take?.id]);
 
   // Each text box follows its own saved value, so a save that comes back for one box
   // never wipes what is being typed in another.
@@ -592,9 +659,14 @@ const LongTakePage = () => {
       } else await Promise.all([...pendingSaves.current.values()]);
       const data = await call();
       showTake(data);
+      setNeedModel(null);
       return data;
     } catch (e) {
-      setError(apiError(e));
+      // A model the press needs is not installed: nothing was started, so the
+      // page offers the install and sends the same press again when it ends.
+      const need = missingModelOf(e);
+      if (need) setNeedModel({ ...need, again: () => apply(call, { flush }) });
+      else setError(apiError(e));
       return null;
     } finally {
       setSaving(false);
@@ -604,7 +676,7 @@ const LongTakePage = () => {
   // A change to the whole take (size, speed, look, LoRAs, picture model). On a
   // clip-by-clip take it is asked as a dry run first; when it would remake
   // clips or pictures that are ready, the person is told how many and decides.
-  const patchWide = async (patch) => {
+  const patchWide = async (patch, text = "", go = "") => {
     if (!isClips) return apply(() => patchLongTakePlan(take.id, patch));
     let preview = null;
     try {
@@ -614,7 +686,7 @@ const LongTakePage = () => {
       return null;
     }
     if (needsConfirm(preview)) {
-      setWideConfirm({ preview, run: () => apply(() => patchLongTakePlan(take.id, patch)) });
+      setWideConfirm({ preview, text, go, run: () => apply(() => patchLongTakePlan(take.id, patch)) });
       return null;
     }
     return apply(() => patchLongTakePlan(take.id, patch));
@@ -651,11 +723,12 @@ const LongTakePage = () => {
   // The video sizes of the take's shape (quick, draft, full); a take whose size was set by hand has no switch.
   const sizes = canvases[take ? take.aspect_ratio : newRatio || Object.keys(canvases)[0]] || {};
   // A new take falls back to the largest size its shape is offered at.
-  const formSize = sizes[newSize] ? newSize : ["full", "draft", "quick"].find((name) => sizes[name]) || "";
+  const formSize = sizes[newSize] ? newSize
+    : (newSong && !fromBrief && sizes.draft ? "draft" : ["full", "draft", "quick"].find((name) => sizes[name]) || "");
   const size = take ? take.size : formSize;
   const changeSize = (_e, value) => {
     if (!value || value === size) return;
-    if (take) patchWide({ settings: { size: value } });
+    if (take) patchWide({ settings: { size: value } }, t("longTake.size.confirm", { size: t(`longTake.size.${value}`) }));
     else setNewSize(value);
   };
 
@@ -683,6 +756,7 @@ const LongTakePage = () => {
   const handleCreateFromPictures = async () => {
     const data = await apply(() => createLongTakeFromPictures({
       title: newTitle.trim(), pictures: newPictures.map((doc) => String(doc.id)), style: look.trim(),
+      song: newSong ? String(newSong.id) : null,
       speedProfile: newSpeed, aspectRatio: newRatio, size: formSize,
       keyframeModel: newModel, subjectIds: newCast, pictureEditor: newEditor,
       loras: {
@@ -695,6 +769,7 @@ const LongTakePage = () => {
     if (data?.id) {
       setNewTitle("");
       setNewPictures([]);
+      setNewSong(null);
       openTake(data.id);
       refreshList();
     }
@@ -765,8 +840,10 @@ const LongTakePage = () => {
   const speed = take ? (take.settings?.speed_profile === STANDARD ? STANDARD : LIGHTNING) : newSpeed;
   const changeSpeed = (_e, value) => {
     if (!value || value === speed) return;
-    if (take) patchWide({ settings: { speed_profile: value } });
-    else setNewSpeed(value);
+    if (take) {
+      const label = t(value === STANDARD ? "longTake.speed.standard" : "longTake.speed.lightning");
+      patchWide({ settings: { speed_profile: value } }, t("longTake.clips.speedConfirm", { speed: label }));
+    } else setNewSpeed(value);
   };
 
   const loraModels = useMemo(
@@ -781,7 +858,7 @@ const LongTakePage = () => {
   );
   const changeLoras = (next) => {
     if (take) {
-      patchWide({ settings: { video_adapters: next.adapters || [], video_text_encoder: next.text_encoder || "" } });
+      patchWide({ settings: { video_adapters: next.adapters || [], video_text_encoder: next.text_encoder || "" } }, t("longTake.clips.loraConfirm"));
     } else setNewLoras(next);
   };
 
@@ -926,7 +1003,6 @@ const LongTakePage = () => {
         icon: <CloseIcon fontSize="small" />,
         dividerBefore: true,
         disabled: locked || keyframes.length <= 2,
-        color: "error.main",
         onClick: () => setDeleteFor({ index: k.index, hasFile: Boolean(k.path), anchorEl: cardEls.current[k.index] || null }),
       },
     ];
@@ -991,6 +1067,10 @@ const LongTakePage = () => {
       submitLabel: t("longTake.clips.fromPreviousGo"),
     });
   };
+  // The clip goes straight on from the last frame of the clip before it, in place of its own picture.
+  const carryOn = (index) => {
+    patchWide({ keyframes: [{ index, source: "carry" }] });
+  };
   // The picture redrawn in the take's style by the image editor; it comes back to use or discard.
   const restylePicture = (index) => {
     if (editInfo.installed === false) {
@@ -1006,18 +1086,142 @@ const LongTakePage = () => {
     text: t("longTake.clips.deleteConfirm", { number: index + 1, length: lengthWith(keyframes.length - 1) }),
     go: t("longTake.clips.deletePicture"),
   });
-  const moveClipPicture = (order) => editRow({ order }, () => apply(() => reorderLongTakeKeyframes(take.id, order)));
+  const moveClipPicture = (order) => {
+    const movedPos = order.findIndex((origIdx, pos) => origIdx !== keyframes[pos]?.index);
+    const num = movedPos >= 0 ? movedPos + 1 : 1;
+    editRow({ order }, () => apply(() => reorderLongTakeKeyframes(take.id, order)), {
+      text: t("longTake.clips.moveConfirm", { number: num }),
+    });
+  };
+  // A finished video brought in as a clip; the clip before it now lands on the video's first frame.
+  const addVideo = ({ at, video, thenLastFrame }) => editRow(
+    { insert: { at, video, then_last_frame: thenLastFrame } },
+    () => apply(() => insertLongTakeKeyframe(take.id, { at, video, thenLastFrame })));
+
+  // Picture, song and video files dropped on the page from the computer. They are stored in Files like
+  // a picked upload, then go where a picked one goes: pictures into the row at the card they were
+  // dropped on (the end of the row anywhere else), a song under the take, a video in as a clip.
+  const [dropNote, setDropNote] = useState(null);
+  const [dropHover, setDropHover] = useState(null);
+  const [droppedMedia, setDroppedMedia] = useState(null);
+  // A row can grow at its end while its clips are being made; every other edit waits.
+  const growsOnly = Boolean(take) && isClips && running;
+  const dropFiles = async (files, event) => {
+    const place = dropPlace(event);
+    setDropHover(null);
+    const { image, audio, video, other } = sortDropped(files);
+    const notes = [];
+    if (other.length) notes.push(t("longTake.drop.notMedia", { names: other.map((f) => f.name).join(", ") }));
+    let pictures = image;
+    let songs = audio.slice(0, 1);
+    let videos = video.slice(0, 1);
+    if (take ? !isClips : fromBrief) {
+      if (songs.length || videos.length) notes.push(t("longTake.drop.clipsOnly"));
+      songs = [];
+      videos = [];
+    } else {
+      if (audio.length > 1) notes.push(t("longTake.drop.oneSong", { name: audio[0].name }));
+      if (!take && videos.length) {
+        notes.push(t("longTake.drop.videoNeedsTake"));
+        videos = [];
+      } else if (video.length > 1) notes.push(t("longTake.drop.oneVideo", { name: video[0].name }));
+    }
+    const end = keyframes.length;
+    let at = place == null ? end : Math.min(place, end);
+    if (take && locked) {
+      if (!growsOnly) notes.push(t("longTake.drop.busy"));
+      else if (songs.length || videos.length) notes.push(t("longTake.drop.busySongVideo"));
+      songs = [];
+      videos = [];
+      if (!growsOnly) pictures = [];
+      else if (pictures.length && at < end) {
+        at = end;
+        notes.push(t("longTake.drop.busyEnd"));
+      }
+    }
+    // A described take that is not made yet: its opening picture, then its closing one.
+    const slots = [!startPicture && setStartPicture, !endPicture && setEndPicture].filter(Boolean);
+    if (!take && fromBrief && pictures.length > slots.length) {
+      notes.push(t("longTake.drop.briefPictures"));
+      pictures = pictures.slice(0, slots.length);
+    }
+
+    const wanted = [...pictures, ...songs, ...videos];
+    let docs = [];
+    if (wanted.length) {
+      setError(null);
+      setDropNote({ text: t("longTake.drop.uploading"), severity: "info" });
+      try {
+        // Inputs to a render, not documents to search: no index pass, as on the Video page.
+        docs = await uploadDroppedMedia(wanted, { http: axios, autoIndex: false });
+      } catch (e) {
+        setDropNote(null);
+        setError(apiError(e));
+        return;
+      }
+    }
+    setDropNote(notes.length ? { text: notes.join(" "), severity: "warning" } : null);
+    const pics = docs.filter((d) => d.kind === "image");
+    const song = docs.find((d) => d.kind === "audio");
+    const clip = docs.find((d) => d.kind === "video");
+
+    if (!take) {
+      if (fromBrief) pics.forEach((doc, n) => slots[n](doc));
+      else {
+        if (pics.length) setNewPictures((rows) => [...rows, ...pics.filter((d) => !rows.some((row) => row.id === d.id))]);
+        if (song) setNewSong(song);
+      }
+      return;
+    }
+    if (song || clip) setDroppedMedia({ song, video: clip, at: place == null ? 0 : Math.min(place, end) });
+    if (!pics.length) return;
+    // One after the other from the place they were dropped at, in the order they came.
+    const insertAll = async () => {
+      let latest = null;
+      for (const [n, d] of pics.entries()) latest = await insertLongTakeKeyframe(take.id, { at: at + n, image: String(d.id) });
+      return latest;
+    };
+    if (!isClips) await apply(insertAll);
+    else if (at >= end) await addPicture(insertAll);
+    // Between two pictures: the clip before now lands on the new picture, so a ready one is asked about.
+    else await editRow({ insert: { at, image: String(pics[0].id) } }, () => apply(insertAll));
+  };
+  const fileDrop = useFileDropZone({ onFiles: dropFiles });
+  // A dialog opened from a card is the cards' child to React, so a drag over it bubbles here; it is not the page's.
+  const onPage = (handler, also) => (e) => {
+    if (e.target?.closest?.(".MuiModal-root")) return;
+    handler(e);
+    also?.(e);
+  };
+  const dropProps = {
+    onDragEnter: onPage(fileDrop.dropProps.onDragEnter),
+    onDragLeave: onPage(fileDrop.dropProps.onDragLeave),
+    onDragOver: onPage(fileDrop.dropProps.onDragOver, (e) => setDropHover(dropPlace(e))),
+    onDrop: onPage(fileDrop.dropProps.onDrop),
+  };
+  let dropHint;
+  if (!take) dropHint = t(fromBrief ? "longTake.drop.hintBrief" : "longTake.drop.hintNew");
+  else if (locked && !growsOnly) dropHint = t("longTake.drop.busy");
+  else if (!growsOnly && dropHover != null && dropHover < keyframes.length) dropHint = t("longTake.drop.hintAt", { number: dropHover + 1 });
+  // While clips are being made only pictures are taken, so a song or a video is not offered.
+  else dropHint = t(isClips && !growsOnly ? "longTake.drop.hintEnd" : "longTake.drop.hintSmoothEnd");
+
+  // One clip made by itself; the pictures it needs, and a clip it carries on from, are made first.
+  const makeOneClip = (position) => apply(() => makeLongTakeClips(take.id, { only: [position] }));
+
   // The right-click menu of a picture in a clip-by-clip take.
   const clipMenuActions = (k, position) => {
     const seg = segments[position] || {};
     const moved = (step) => orderAfterMove(keyframes.length, position, step);
     return [
-      seg.url && { label: t("longTake.clips.playClip"), onClick: () => setSelectedClip(position) },
+      seg.url && { label: t("longTake.clips.playClip"), onClick: () => pickClip(position) },
       { label: t("longTake.menu.changePicture"), disabled: locked, onClick: () => setPickerFor(k.index) },
       k.url && { label: t("longTake.clips.restyle"), disabled: locked, onClick: () => restylePicture(k.index) },
       !k.url && position > 0 && { label: t("longTake.clips.fromPrevious"), disabled: locked, onClick: () => fromPrevious(k.index) },
-      !k.url && k.frame && { label: t("longTake.clips.drawPicture"), disabled: locked, onClick: drawPictures },
-      seg.url && { label: t("longTake.clips.redoClip"), disabled: locked, onClick: () => apply(() => makeLongTakeClips(take.id, { redo: position })) },
+      position > 0 && k.source !== "carry" && !seg.own && { label: t("longTake.clips.carryOn"), disabled: locked, onClick: () => carryOn(k.index) },
+      !k.url && k.frame && k.source !== "carry" && { label: t("longTake.clips.drawPicture"), disabled: locked, onClick: drawPictures },
+      canMakeClip(seg) && { label: t("longTake.clips.makeOne"), disabled: locked, onClick: () => makeOneClip(position) },
+      seg.url && !seg.own && { label: t("longTake.clips.redoClip"), disabled: locked, onClick: () => apply(() => makeLongTakeClips(take.id, { redo: position })) },
       {
         label: t("longTake.menu.moveEarlier"),
         dividerBefore: true,
@@ -1031,15 +1235,16 @@ const LongTakePage = () => {
       },
       {
         label: t("longTake.clips.deletePicture"),
+        icon: <CloseIcon fontSize="small" />,
         dividerBefore: true,
         disabled: locked || keyframes.length <= 1,
-        color: "error.main",
         onClick: () => deleteClipPicture(k.index),
       },
     ];
   };
   const onAddPicture = (source) => {
     if (source === "library") setPickerFor("add");
+    else if (source === "carry") addPicture(() => insertLongTakeKeyframe(take.id, { at: keyframes.length, carry: true }));
     else if (source === "continue") fromPrevious(keyframes.length, keyframes.length);
     else {
       setTextDialog({
@@ -1154,6 +1359,15 @@ const LongTakePage = () => {
   if (!queued && take?.stage === "keyframes" && keyframes.length) progressValue = (havePicture / keyframes.length) * 100;
   else if (!queued && renderEstimateS) progressValue = Math.min(99, (elapsedS / renderEstimateS) * 100);
 
+  // What a new take with a song will be, in one sentence: the clip count when the song's length is known.
+  const newSongClips = songClipCount(newPictures.length, newSongLength, limits.song_clip_s);
+  let newSongCaption = t("longTake.song.makesUnknown");
+  if (newSongClips) {
+    newSongCaption = t("longTake.song.makes", { count: newSongClips, length: songTime(newSongLength) });
+    if (newPictures.length > 0 && newSongClips > newPictures.length) {
+      newSongCaption += ` ${t("longTake.song.reuse", { number: newPictures.length })}`;
+    }
+  }
   // The estimate for the length and speed typed into the new-take form.
   const formLength = limits.lengths?.find((row) => row.segments === Math.max(1, Math.ceil(Math.round((durationNumber / limits.segment_s) * 1000) / 1000)));
   const formEstimate = durationValid ? formLength?.estimates?.[newRatio || Object.keys(canvases)[0]]?.[formSize]?.[newSpeed] : null;
@@ -1214,9 +1428,9 @@ const LongTakePage = () => {
       rows={imageLoraRows}
       value={take ? take.settings?.image_loras || [] : newImageLoras}
       disabled={locked}
-      title={t("imagesBatch.keyframeLoras.title")}
+      title={t(isClips || (!take && !fromBrief) ? "longTake.settings.pictureLoras" : "imagesBatch.keyframeLoras.title")}
       onChange={(next) => {
-        if (take) patchWide({ settings: { image_loras: next } });
+        if (take) patchWide({ settings: { image_loras: next } }, t("longTake.clips.loraConfirm"));
         else setNewImageLoras(next);
       }}
     />
@@ -1230,7 +1444,7 @@ const LongTakePage = () => {
     <Box>
       <Box sx={{ display: "flex", gap: 1.25 }}>
         <FormControl variant="filled" size="small" disabled={locked} sx={{ flex: 1, minWidth: 0 }}>
-          <InputLabel>{t("longTake.keyframeModel.label")}</InputLabel>
+          <InputLabel>{t(isClips || (!take && !fromBrief) ? "longTake.settings.pictureModel" : "longTake.keyframeModel.label")}</InputLabel>
           <Select value={keyframeModel} onChange={(e) => chooseKeyframes(e.target.value, castIds)}>
             {modelRows.map((m) => {
               const noLora = Boolean(castModels) && !castModels.includes(m.id);
@@ -1272,13 +1486,20 @@ const LongTakePage = () => {
           </Select>
         </FormControl>
       </Box>
+      {modelWanted && keyframeModel && keyframeModel !== modelWanted.id && (
+        <Typography variant="caption" data-testid="take-model-stands-in" sx={{ display: "block", mt: 0.5, opacity: 0.7 }}>
+          {t("longTake.keyframeModel.standsIn", { wanted: modelWanted.label, model: modelLabel(keyframeModel) })}
+        </Typography>
+      )}
       {take?.nest_model && (
         <Typography variant="caption" sx={{ display: "block", mt: 0.5, opacity: 0.7 }}>
           {t("longTake.keyframeModel.nestNote", { model: modelLabel(keyframeModel), painter: modelLabel(take.nest_model) })}
         </Typography>
       )}
       {castIds.length > 0 && (
-        <Typography variant="caption" sx={{ display: "block", mt: 0.5, opacity: 0.7 }}>{t("longTake.cast.note")}</Typography>
+        <Typography variant="caption" sx={{ display: "block", mt: 0.5, opacity: 0.7 }}>
+          {t(isClips || (!take && !fromBrief) ? "longTake.settings.castNote" : "longTake.cast.note")}
+        </Typography>
       )}
     </Box>
   );
@@ -1312,7 +1533,7 @@ const LongTakePage = () => {
     }
   };
   const fork = async (body) => {
-    const draft = await apply(() => forkLongTake(take.id, body));
+    const draft = await apply(() => forkLongTake(take.id, body), { flush: body.mode === "song_preview" });
     if (draft?.id) {
       setTool(null);
       openTake(draft.id);
@@ -1333,7 +1554,7 @@ const LongTakePage = () => {
     }
   };
   const clipsExtraActions = editorThere && (
-    <Tooltip title={t("longTake.clips.openInEditorHelp")}>
+    <Tooltip title={!(take?.clips?.ready > 0) ? t("longTake.clips.openInEditorNeedClip") : t("longTake.clips.openInEditorHelp")}>
       <span>
         <Button color="inherit" disabled={saving || !(take?.clips?.ready > 0)} onClick={openInEditor} sx={{ textTransform: "none" }}>
           {t("longTake.clips.openInEditor")}
@@ -1369,15 +1590,137 @@ const LongTakePage = () => {
             disabled={locked}
             onChange={(e) => (take ? setLookDraft(e.target.value) : setLook(e.target.value))}
             onBlur={() => {
-              if (take && lookDraft.trim() !== (plan?.look || "").trim()) patchWide({ look: lookDraft.trim() }).then((done) => { if (!done) setLookDraft(plan?.look || ""); });
+              if (take && lookDraft.trim() !== (plan?.look || "").trim()) {
+                patchWide({ look: lookDraft.trim() }, t("longTake.clips.lookConfirm")).then((done) => { if (!done) setLookDraft(plan?.look || ""); });
+              }
             }}
           />
-          {speedSwitch}
+          {/* A take made before the field existed has no `who`, and its clips say nothing about it. */}
+          {plan && "who" in plan && plan.who !== null && (
+            <TextField
+              key={`${take.id}-${plan.who}`}
+              variant="filled"
+              size="small"
+              fullWidth
+              multiline
+              maxRows={4}
+              label={t("longTake.settings.who")}
+              helperText={t("longTake.settings.whoHelp")}
+              defaultValue={plan.who}
+              disabled={locked}
+              inputProps={{ maxLength: 400 }}
+              onBlur={(e) => {
+                const field = e.target;
+                if (field.value.trim() !== plan.who.trim()) {
+                  patchWide({ who: field.value.trim() }).then((done) => { if (!done) field.value = plan.who; });
+                }
+              }}
+            />
+          )}
+          {!(take && isClips) && speedSwitch}
           <Typography variant="subtitle2">{t("longTake.settings.video")}</Typography>
           {loraPanel}
+          {take && isClips && (
+            <Box>
+              <FormControlLabel
+                control={<Switch size="small" checked={Boolean(take.settings?.post_rife)} disabled={locked}
+                  onChange={(e) => {
+                    // Read before apply waits: the switch shows the saved value again by then.
+                    const smooth = e.target.checked;
+                    apply(() => patchLongTakePlan(take.id, { settings: { post_rife: smooth } }));
+                  }} />}
+                label={t("longTake.settings.postRife")}
+              />
+              <Typography variant="caption" sx={{ display: "block", opacity: 0.7 }}>
+                {t("longTake.settings.postRifeHelp")}
+              </Typography>
+            </Box>
+          )}
+          {take && isClips && take.song && (
+            <Stack spacing={1}>
+              {singerModels.length > 1 && (
+                <FormControl variant="filled" size="small" fullWidth disabled={locked}>
+                  <InputLabel>{t("longTake.settings.singerModel")}</InputLabel>
+                  <Select
+                    value={take.settings?.singer_model || singerModels[0]?.id || ""}
+                    onChange={(e) => patchWide({ settings: { singer_model: e.target.value } })}
+                  >
+                    {singerModels.map((m) => (
+                      <MenuItem key={m.id} value={m.id} disabled={!m.installed}>
+                        <ListItemText primary={m.name} secondary={!m.installed ? t("common.notInstalled", { defaultValue: "Not installed" }) : null} />
+                      </MenuItem>
+                    ))}
+                  </Select>
+                </FormControl>
+              )}
+              <Box>
+                <FormControlLabel
+                  control={<Switch size="small" checked={Boolean(take.settings?.lip_sync_check)} disabled={locked}
+                    onChange={(e) => patchWide({ settings: { lip_sync_check: e.target.checked } })} />}
+                  label={t("longTake.settings.lipSyncCheck")}
+                />
+                <Typography variant="caption" sx={{ display: "block", opacity: 0.7 }}>
+                  {t("longTake.settings.lipSyncCheckHelp")}
+                </Typography>
+                {take.settings?.lip_sync_check && (
+                  <TextField select size="small" fullWidth sx={{ mt: 1.5 }} disabled={locked}
+                    label={t("longTake.settings.attempts")}
+                    value={take.settings.lip_sync_max_tries ?? 3}
+                    onChange={(e) => patchWide({ settings: { lip_sync_max_tries: Number(e.target.value) } })}>
+                    {[1, 2, 3].map((n) => <MenuItem key={n} value={n}>{n}</MenuItem>)}
+                  </TextField>
+                )}
+              </Box>
+              <Box>
+                <FormControlLabel
+                  control={<Switch size="small" checked={Boolean(take.settings?.sing_travel)} disabled={locked}
+                    onChange={(e) => patchWide({ settings: { sing_travel: e.target.checked } })} />}
+                  label={t("longTake.settings.singTravel")}
+                />
+                <Typography variant="caption" sx={{ display: "block", opacity: 0.7 }}>
+                  {t("longTake.settings.singTravelHelp")}
+                </Typography>
+              </Box>
+            </Stack>
+          )}
           <Typography variant="subtitle2">{t("longTake.settings.pictures")}</Typography>
           <Typography variant="caption" sx={{ opacity: 0.7, mt: "0 !important" }}>{t("longTake.settings.picturesHelp")}</Typography>
           {keyframeChoice}
+          {take && isClips && chainable && (
+            <Box>
+              <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap" }}>
+                <Typography variant="caption" sx={{ fontWeight: "bold" }}>{t("longTake.settings.pictures")}</Typography>
+                <ToggleButtonGroup size="small" exclusive value={chain} disabled={locked}
+                  onChange={(_, value) => { if (value && value !== chain) patchWide({ settings: { keyframe_chain: value } }); }}>
+                  <ToggleButton value="draw" sx={{ py: 0.25, textTransform: "none" }}>{t("longTake.chain.draw")}</ToggleButton>
+                  <ToggleButton value="edit" sx={{ py: 0.25, textTransform: "none" }}>{t("longTake.chain.edit")}</ToggleButton>
+                </ToggleButtonGroup>
+              </Box>
+              <Typography variant="caption" sx={{ display: "block", mt: 0.5, opacity: 0.7 }}>
+                {t(chain === "edit" ? "longTake.chain.editHelp" : "longTake.chain.drawHelp")}
+              </Typography>
+              {!editInfo.installed && (
+                <Typography variant="caption" color="warning.main" sx={{ display: "block", mt: 0.5 }}>
+                  {t("longTake.chain.missing")}
+                </Typography>
+              )}
+            </Box>
+          )}
+          {take && isClips && (
+            <Box>
+              <FormControlLabel
+                control={<Switch size="small" checked={take.settings?.hold_face !== false} disabled={locked}
+                  onChange={(e) => patchWide({ settings: { hold_face: e.target.checked } })} />}
+                label={t("longTake.settings.holdFace")}
+              />
+              <Typography variant="caption" sx={{ display: "block", opacity: 0.7 }}>
+                {t("longTake.settings.holdFaceHelp")}
+              </Typography>
+              {take.settings?.hold_face !== false && take.face_check_problem && (
+                <Typography variant="caption" color="warning.main" sx={{ display: "block" }}>{take.face_check_problem}</Typography>
+              )}
+            </Box>
+          )}
           {editors.filter((e) => e.installed || e.id === pictureEditor).length > 1 && (
             <FormControl variant="filled" size="small" fullWidth disabled={locked}>
               <InputLabel>{t("longTake.settings.editor")}</InputLabel>
@@ -1402,9 +1745,14 @@ const LongTakePage = () => {
   );
 
   // The take card of a take made clip by clip: where it stands, Make clips and
-  // Finish, and everything else folded away.
+  // Join video, and everything else folded away.
   const clipCounts = take?.clips || { total: 0, ready: 0, to_make: 0, out_of_date: 0, failed: 0 };
   const toMake = makeCount(take);
+  // Count contiguous ready clips from the start so we can warn upfront if a gap exists.
+  const firstGap = segments.findIndex((seg) => seg?.state !== "ready");
+  const contiguousReady = firstGap === -1 ? segments.length : firstGap;
+  const hasReadyGap = clipCounts.ready > contiguousReady && contiguousReady > 0;
+  const smoothTooLong = Number(take?.duration_s || 0) > limits.max_s;
   const clipsCard = take && isClips && (
     <>
       {take.status === "failed" && take.error && <Alert severity="error">{take.error}</Alert>}
@@ -1438,15 +1786,16 @@ const LongTakePage = () => {
           />
         </Box>
       )}
+      {speedSwitch}
       <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 1, "& .MuiButton-root": { whiteSpace: "nowrap", flexShrink: 0 } }}>
-        <Tooltip title={t("longTake.clips.makeClipsHelp")}>
+        <Tooltip title={toMake === 0 ? t("longTake.clips.makeClipsDone") : t("longTake.clips.makeClipsHelp")}>
           <span>
             <Button variant="contained" disabled={locked || toMake === 0} onClick={() => apply(() => makeLongTakeClips(take.id))}>
               {toMake ? t("longTake.clips.makeClips", { count: toMake }) : t("longTake.clips.makeClipsNone")}
             </Button>
           </span>
         </Tooltip>
-        <Tooltip title={t("longTake.clips.finishHelp")}>
+        <Tooltip title={clipCounts.ready === 0 ? t("longTake.clips.finishNeedClip") : t("longTake.clips.finishHelp")}>
           <span>
             <Button
               variant="outlined"
@@ -1454,13 +1803,20 @@ const LongTakePage = () => {
               startIcon={finishing ? <CircularProgress size={16} color="inherit" /> : null}
               onClick={() => addPicture(() => finishLongTake(take.id))}
             >
-              {finishing ? t("longTake.clips.finishing") : t("longTake.clips.finish")}
+              {finishing
+                ? `${t("longTake.clips.finishing")}${finishPhase ? ` · ${finishPhase}` : ""}`
+                : t("longTake.clips.finish")}
             </Button>
           </span>
         </Tooltip>
         {clipsExtraActions}
         {settingsButton}
       </Box>
+      {hasReadyGap && (
+        <Typography variant="caption" color="warning.main">
+          {t("longTake.clips.finishGap", { ready: contiguousReady })}
+        </Typography>
+      )}
       {toMake > 0 && take.clip_estimate && (
         <Typography variant="caption" sx={{ opacity: 0.8 }}>
           {t("longTake.clips.eachClip", { time: span(take.clip_estimate.seconds) })}
@@ -1478,7 +1834,7 @@ const LongTakePage = () => {
             fullWidth
             multiline
             maxRows={4}
-            label={t("longTake.form.brief")}
+            label={t("longTake.clips.descriptionLabel")}
             helperText={t("longTake.clips.briefHelp")}
             value={briefDraft}
             disabled={locked}
@@ -1487,23 +1843,29 @@ const LongTakePage = () => {
             slotProps={{ htmlInput: { "data-take-field": "brief" } }}
           />
           <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1, alignItems: "center", "& .MuiButton-root": { whiteSpace: "nowrap", textTransform: "none" } }}>
-            <Button color="inherit" disabled={locked || !(take.brief || "").trim()} onClick={(e) => setReplanAnchor(e.currentTarget)}>
-              {t("longTake.actions.replan")}
-            </Button>
-            <Tooltip title={t("longTake.clips.wandAllHelp")}>
+            <Tooltip title={!(take.brief || "").trim() ? t("longTake.clips.fillMissingNeedText") : ""}>
+              <span>
+                <Button color="inherit" disabled={locked || !(take.brief || "").trim()} onClick={(e) => setReplanAnchor(e.currentTarget)}>
+                  {t("longTake.clips.fillMissing")}
+                </Button>
+              </span>
+            </Tooltip>
+            <Tooltip title={keyframes.length < 2 ? t("longTake.clips.wandAllNeedPictures") : t("longTake.clips.wandAllHelp")}>
               <span>
                 <Button color="inherit" disabled={locked || wandBusy || keyframes.length < 2}
-                  // Every note between two pictures may change, so every ready clip but the ending's may be remade.
-                  onClick={() => askFirst(readyAmong(segments.slice(0, -1).map((_seg, i) => i)), runWandAll,
+                  // Every note between two pictures may change, and an empty ending note is written, so those ready clips may be remade.
+                  onClick={() => askFirst(readyAmong(segments.map((_seg, i) => i).filter((i) => i < segments.length - 1 || !(segments[i].motion || "").trim())), runWandAll,
                     { text: t("longTake.clips.wandConfirm") })}
                   startIcon={wandAll ? <CircularProgress size={16} /> : <AutoFixHighIcon fontSize="small" />}>
                   {t("longTake.clips.wandAll")}
                 </Button>
               </span>
             </Tooltip>
-            <Tooltip title={t("longTake.clips.smoothHelp")}>
+            <Tooltip title={smoothTooLong ? t("longTake.clips.smoothTooLong") : t("longTake.clips.smoothHelp")}>
               <span>
-                <Button color="inherit" disabled={locked || keyframes.length < 2} onClick={() => fork({ mode: "smooth" })}>
+                <Button color="inherit" disabled={locked || keyframes.length < 2 || smoothTooLong}
+                  onClick={() => askFirst({ clips_to_remake: [], pictures_to_remake: [] }, () => fork({ mode: "smooth" }),
+                    { always: true, text: t("longTake.clips.smoothConfirm"), go: t("longTake.clips.smoothGo") })}>
                   {t("longTake.clips.smooth")}
                 </Button>
               </span>
@@ -1544,11 +1906,25 @@ const LongTakePage = () => {
         />
 
         {error && <Alert severity="error" onClose={() => setError(null)}>{error}</Alert>}
+        {needModel && (
+          <MissingModelAlert
+            need={needModel}
+            onClose={() => setNeedModel(null)}
+            onInstalled={() => {
+              const { again } = needModel;
+              setNeedModel(null);
+              refreshList();
+              again?.();
+            }}
+          />
+        )}
 
         {!takeId && !fromBrief && (
           <Stack spacing={1.25}>
             <Typography variant="subtitle2">{t("longTake.clips.newTitle")}</Typography>
-            <Typography variant="body2" sx={{ opacity: 0.8 }}>{t("longTake.clips.newHelp")}</Typography>
+            <Typography variant="body2" sx={{ opacity: 0.8 }}>
+              {newSong ? t("longTake.clips.newHelpSong") : t("longTake.clips.newHelp", { seconds: trimSeconds(clipSeconds) })}
+            </Typography>
             <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.75, alignItems: "center" }}>
               {newPictures.map((doc, n) => (
                 <Chip
@@ -1561,6 +1937,22 @@ const LongTakePage = () => {
               <Button variant="outlined" onClick={() => setPickerFor("new")} sx={{ textTransform: "none" }}>
                 {t("longTake.clips.newPick")}
               </Button>
+            </Box>
+            <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.75, alignItems: "center" }}>
+              {newSong ? (
+                <Chip
+                  label={t("longTake.song.chip", { name: newSong.filename || newSong.name || String(newSong.id) })}
+                  onDelete={() => setNewSong(null)}
+                  deleteIcon={<CloseIcon aria-label={t("longTake.song.remove")} />}
+                />
+              ) : (
+                <Button variant="outlined" onClick={() => setSongPickerOpen(true)} sx={{ textTransform: "none" }}>
+                  {t("longTake.song.pick")}
+                </Button>
+              )}
+              <Typography variant="caption" sx={{ opacity: 0.8, flex: "1 1 240px" }}>
+                {newSong ? newSongCaption : t("longTake.song.help")}
+              </Typography>
             </Box>
             <Box sx={columns}>
               <TextField
@@ -1592,7 +1984,7 @@ const LongTakePage = () => {
               </Button>
               {settingsButton}
               <Box sx={{ flex: 1 }} />
-              {newPictures.length > 0 && (
+              {newPictures.length > 0 && !newSong && (
                 <Typography variant="caption" sx={{ opacity: 0.8 }}>
                   {t("longTake.clips.newLength", { count: newPictures.length, length: lengthWith(newPictures.length) })}
                 </Typography>
@@ -2018,6 +2410,50 @@ const LongTakePage = () => {
 
   const changeHistory = (action, version) => finishTool(() => changeLongTakeHistory(take.id, action, version));
   const clipUrl = isClips && selectedClip != null ? longTakeFileUrl(segments[selectedClip]?.url) : null;
+  // The timeline's playhead and the player, kept together. Take time is read from whatever the player
+  // shows: one clip (its own stretch of the take) or the joined video (the whole of it). A seek goes to
+  // the joined video while it is current, and otherwise to the clip under the playhead.
+  // A clip the timeline's playhead is on that has no video yet: the player shows its opening picture.
+  const stillClip = isClips && throughTake && selectedClip != null && segments[selectedClip] && !segments[selectedClip].url;
+  playerLink.current = {
+    timeOf: () => {
+      const video = videoRef.current;
+      const rows = clipTimes(take);
+      if (!rows.length) return null;
+      // While a video loads or seeks, and where the player shows a picture, the head stays at the last moment known.
+      if (stillClip || pendingSeek.current != null || !video || !(video.duration > 0) || video.seeking) return headAt.current;
+      if (clipUrl) headAt.current = rows[selectedClip] ? rows[selectedClip].start + (video.currentTime / video.duration) * rows[selectedClip].length : null;
+      // A joined video made before the take changed no longer lines up with the clips, so it has no place on the row.
+      else headAt.current = take.final_stale ? null : (video.currentTime / video.duration) * joinedSpan(take, rows);
+      return headAt.current;
+    },
+    seek: (seconds) => {
+      const rows = clipTimes(take);
+      if (!rows.length) return;
+      headAt.current = seconds;
+      const covered = joinedSpan(take, rows);
+      const video = videoRef.current;
+      const go = (shown, fraction) => {
+        if (shown && video && video.duration > 0) {
+          pendingSeek.current = null;
+          video.currentTime = Math.min(video.duration - 0.02, Math.max(0, fraction * video.duration));
+        } else pendingSeek.current = fraction;
+      };
+      if (finalUrl && !take.final_stale && seconds <= covered) {
+        const shown = selectedClip == null && !playUrl;
+        setSelectedClip(null);
+        setPlayUrl(null);
+        go(shown, covered > 0 ? seconds / covered : 0);
+        return;
+      }
+      let i = rows.length - 1;
+      while (i > 0 && rows[i].start > seconds) i -= 1;
+      setThroughTake(true);
+      setSelectedClip(i);
+      if (!segments[i]?.url) pendingSeek.current = null;
+      else go(selectedClip === i && Boolean(clipUrl), (seconds - rows[i].start) / rows[i].length);
+    },
+  };
   const playerCard = (
     <Box sx={{ p: 1.5, height: "100%", display: "flex", flexDirection: "column", gap: 1, boxSizing: "border-box" }}>
       {plan && <Stack direction="row" gap={0.5} flexWrap="wrap" alignItems="center"
@@ -2026,17 +2462,26 @@ const LongTakePage = () => {
         {!isClips && (!notesArePrompts || (finalUrl && !take.final_stale)) &&
           <Button size="small" disabled={locked} onClick={() => setTool("fork")}>{t("longTake.tools.fork")}</Button>}
         {(finalUrl || take.versions?.length > 0) && <Button size="small" onClick={() => { videoRef.current?.pause(); setTool("review"); }}>
-          {t("longTake.tools.review")}</Button>}
-        {["undo", "redo"].map((action) => <Button key={action} size="small" disabled={locked || !take["can_" + action]}
+          {t(isClips ? "longTake.clips.earlierJoined" : "longTake.tools.review")}</Button>}
+        {!isClips && ["undo", "redo"].map((action) => <Button key={action} size="small" disabled={locked || !take["can_" + action]}
           onClick={() => changeHistory(action)}>{t("longTake.tools." + action)}</Button>)}
       </Stack>}
-      {clipUrl && (
+      {(clipUrl || stillClip) && (
         <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-          <Typography variant="caption" sx={{ flex: 1 }}>{t("longTake.clips.selectedClip", { number: selectedClip + 1 })}</Typography>
+          <Typography variant="caption" sx={{ flex: 1 }} data-testid="player-clip-label">
+            {t(stillClip ? "longTake.clips.notMadeYet" : "longTake.clips.selectedClip", { number: selectedClip + 1 })}
+          </Typography>
           {finalUrl && <Button size="small" onClick={() => setSelectedClip(null)} sx={{ textTransform: "none" }}>{t("longTake.clips.showWhole")}</Button>}
         </Box>
       )}
-      {(clipUrl || finalUrl) ? (
+      {stillClip ? (
+        <Box data-testid="player-still" sx={{ flex: 1, minHeight: 0, borderRadius: 2, overflow: "hidden", bgcolor: "#000" }}>
+          {keyframes[selectedClip]?.url && (
+            <img src={longTakeFileUrl(keyframes[selectedClip].url)} alt={t("longTake.clips.notMadeYet", { number: selectedClip + 1 })}
+              style={{ width: "100%", height: "100%", objectFit: "contain", display: "block" }} />
+          )}
+        </Box>
+      ) : (clipUrl || finalUrl) ? (
         <>
           <Box sx={{ flex: 1, minHeight: 0, borderRadius: 2, overflow: "hidden", bgcolor: "#000" }}>
             <video
@@ -2044,9 +2489,27 @@ const LongTakePage = () => {
               key={clipUrl || playUrl || finalUrl}
               src={clipUrl || playUrl || finalUrl}
               controls
-              loop
-              muted
-              onLoadedMetadata={(e) => setVideoDuration(Number.isFinite(e.currentTarget.duration) ? e.currentTarget.duration : null)}
+              loop={!(clipUrl && throughTake)}
+              onError={() => { pendingSeek.current = null; playOnLoad.current = false; }}
+              onEnded={() => {
+                if (!clipUrl || !throughTake || !segments[selectedClip + 1]?.url) return;
+                pendingSeek.current = 0;
+                playOnLoad.current = true;
+                headAt.current = clipTimes(take)[selectedClip + 1]?.start ?? headAt.current;
+                setSelectedClip(selectedClip + 1);
+              }}
+              // A singer take's whole video carries its song; a single clip is silent.
+              muted={!(take?.song && !clipUrl)}
+              // A clip being played gets the clip's own menu; the whole take keeps the browser's.
+              onContextMenu={(e) => { if (clipUrl && keyframes[selectedClip]) menu.open(e, keyframes[selectedClip].index); }}
+              onLoadedMetadata={(e) => {
+                const length = Number.isFinite(e.currentTarget.duration) ? e.currentTarget.duration : null;
+                setVideoDuration(length);
+                if (pendingSeek.current != null && length) e.currentTarget.currentTime = Math.min(length - 0.02, Math.max(0, pendingSeek.current * length));
+                pendingSeek.current = null;
+                if (playOnLoad.current) e.currentTarget.play().catch(() => {});
+                playOnLoad.current = false;
+              }}
               style={{ width: "100%", height: "100%", objectFit: "contain", display: "block" }} />
           </Box>
           {!clipUrl && <JumpTimeline seams={take?.seams} videoRef={videoRef} duration={videoDuration} />}
@@ -2060,6 +2523,17 @@ const LongTakePage = () => {
                   ? t("longTake.clips.finishedAll", { of: take.finish.of })
                   : t("longTake.clips.finishedPart", { clips: take.finish.clips, of: take.finish.of })}
               </Typography>
+            )}
+            {!clipUrl && isClips && take?.finish?.status === "done" && take.finish.unsmoothed && (
+              <Alert severity="warning" sx={{ py: 0 }}>
+                {t("longTake.clips.unsmoothed", { reason: take.finish.unsmoothed })}
+              </Alert>
+            )}
+            {!clipUrl && isClips && take?.finish?.status === "done" && take.finish.mouth?.reason
+              && !take.finish.mouth.kept && (take.finish.mouth.waits_on || take.finish.mouth.ran) && (
+              <Alert severity="warning" sx={{ py: 0 }}>
+                {t("longTake.clips.mouthSkipped", { reason: take.finish.mouth.reason })}
+              </Alert>
             )}
             {!clipUrl && take?.final_stale && (
               <>
@@ -2111,12 +2585,23 @@ const LongTakePage = () => {
     );
   };
 
+  // A clip's length, dragged on the timeline or typed in its dialog; asked about first when it remakes a clip.
+  const setClipLength = (index, seconds) => patchWide({ segments: [{ index, span_s: seconds }] },
+    t("longTake.clips.spanConfirm", { number: index + 1, seconds }));
+
+  // A heading on a clip or a bridge point where it begins; null takes it off. The clips whose wording changes are made again.
+  const directionName = (kind, name) => (name ? t(`longTake.directions.${kind}.${name}`) : t("longTake.directions.none"));
+  const setClipHeading = (index, name) => patchWide({ segments: [{ index, heading: name }] },
+    t("longTake.directions.headingConfirm", { number: index + 1, name: directionName("heading", name) }));
+  const setClipBridge = (index, name) => patchWide({ segments: [{ index, bridge_point: name }] },
+    t("longTake.directions.bridgeConfirm", { before: index, number: index + 1, name: directionName("bridge", name) }));
+
   const clipRow = isClips && keyframes.length > 0 && (
     <ClipRow
       take={take}
       locked={locked}
       selected={selectedClip}
-      onSelect={setSelectedClip}
+      onSelect={pickClip}
       onNote={(index, text) => apply(() => patchLongTakePlan(take.id, { segments: [{ index, motion: text }] }))}
       onAddPicture={onAddPicture}
       onReplacePicture={(index) => setPickerFor(index)}
@@ -2124,12 +2609,28 @@ const LongTakePage = () => {
       onMove={moveClipPicture}
       onMenu={(e, index) => menu.open(e, index)}
       onFromPrevious={(index) => fromPrevious(index)}
+      onCarryOn={carryOn}
       onDraw={drawPictures}
       onRestyle={restylePicture}
+      onSing={(index, sing) => patchWide({ segments: [{ index, sing }] }, t("longTake.clips.singConfirm", { number: index + 1 }))}
       noteTools={wandTool}
       suggestions={suggestions}
       onRedo={(index) => apply(() => makeLongTakeClips(take.id, { redo: index }))}
-      onPick={(index, version) => apply(() => pickLongTakeClip(take.id, index, version))}
+      onMakeOne={makeOneClip}
+      onLength={setClipLength}
+      onHeading={setClipHeading}
+      onBridge={setClipBridge}
+      onPick={(index, version) => {
+        const run = () => apply(() => pickLongTakeClip(take.id, index, version));
+        // A version made at another length moves the clips after it in time; said before it happens.
+        const full = Number(take?.clip_length?.max_s) || clipSeconds;
+        const was = Number(segments[index]?.length_s) || full;
+        const kept = segments[index]?.versions?.find((v) => v.id === version);
+        const then = Number(kept?.length_s) || full;
+        if (segments[index]?.own || segments[index]?.sing || Math.abs(then - was) < 0.01) return run();
+        return askFirst({ clips_to_remake: [], pictures_to_remake: [] }, run,
+          { always: true, text: t("longTake.clips.useLengthConfirm", { number: index + 1, seconds: trimSeconds(then) }), go: t("longTake.clips.versionUse") });
+      }}
       onDeleteVersion={(index, version) => askFirst({ clips_to_remake: [], pictures_to_remake: [] },
         () => apply(() => deleteLongTakeClipVersion(take.id, index, version)),
         { always: true, text: t("longTake.clips.deleteVersionConfirm", { number: index + 1 }), go: t("longTake.clips.deleteVersionGo") })}
@@ -2145,12 +2646,45 @@ const LongTakePage = () => {
             { text: t("longTake.clips.restyleConfirm", { number: (after ?? 0) + 1 }) });
         }
         // The picture lands after the one it was painted from: the clip that opens there gets a new ending.
-        return askFirst(readyAmong(after == null ? [] : [after]), run, { text: t("longTake.clips.useProposalConfirm") });
+        return askFirst(readyAmong(after == null ? [] : [after]), run,
+          { text: t("longTake.clips.useProposalConfirm", { seconds: trimSeconds(clipSeconds) }) });
       }}
     />
   );
 
-  const stripCard = clipRow || (keyframes.length ? (
+  // A clip-by-clip take's row, with its song, Undo/Redo, clips row, and timeline.
+  const clipCard = clipRow && (
+    <Box sx={{ height: "100%", display: "flex", flexDirection: "column", overflow: "auto" }}>
+      <Box sx={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 0.5, pr: 1 }}>
+        <Box sx={{ flex: "1 1 auto", minWidth: 0 }}>
+          <TakeSong take={take} locked={locked} running={running} run={(call) => apply(call, { flush: true })} onAddVideo={addVideo} onDraft={fork}
+            dropped={droppedMedia} onDroppedTaken={() => setDroppedMedia(null)} />
+        </Box>
+        <Box sx={{ display: "flex", alignItems: "center", gap: 0.25, pt: 0.75, flexShrink: 0 }}>
+          {["undo", "redo"].map((action) => (
+            <Button key={action} size="small" disabled={locked || !take?.["can_" + action]}
+              onClick={() => changeHistory(action)} sx={{ minWidth: 0, textTransform: "none" }}>
+              {t("longTake.tools." + action)}
+            </Button>
+          ))}
+        </Box>
+      </Box>
+      <Box sx={{ flex: "1 0 auto", minHeight: 150 }}>{clipRow}</Box>
+      <TakeTimeline
+        take={take}
+        locked={locked}
+        onMove={moveClipPicture}
+        onSpan={setClipLength}
+        onHeading={setClipHeading}
+        onBridge={setClipBridge}
+        onSelect={pickClip}
+        onMenu={(e, index) => menu.open(e, index)}
+        player={takePlayer}
+      />
+    </Box>
+  );
+
+  const stripCard = clipCard || (keyframes.length ? (
     <Box sx={{ height: "100%", display: "flex", flexDirection: "column" }}>
       <Box sx={{ display: "flex", alignItems: "center", gap: 1, px: 1.5, pt: 0.75 }}>
         <Typography variant="caption" sx={{ flex: 1, opacity: 0.6 }}>
@@ -2208,16 +2742,30 @@ const LongTakePage = () => {
         </DialogContent>
         <DialogActions><Button onClick={() => setTool(null)}>{t("longTake.tools.close")}</Button></DialogActions>
       </Dialog>}
-      <CardWorkspace
-        boardKey="long-take"
-        version={2}
-        cards={[
-          { id: "take", title: t("longTake.cards.take"), layout: { x: 0, y: 0, w: 95, h: 50 }, body: takeCard },
-          { id: "player", title: t("longTake.cards.player"), layout: { x: 95, y: 0, w: 80, h: 50 }, body: playerCard },
-          { id: "filmstrip", title: t(isClips || (!take && !fromBrief) ? "longTake.cards.pictures" : "longTake.cards.filmstrip"),
-            layout: { x: 0, y: 50, w: 175, h: 36 }, body: stripCard },
-        ]}
-      />
+      <Box {...dropProps} sx={{ position: "relative" }}>
+        {dropNote && (
+          <Alert severity={dropNote.severity} onClose={() => setDropNote(null)} sx={{ mb: 1 }}>{dropNote.text}</Alert>
+        )}
+        <CardWorkspace
+          boardKey="long-take"
+          version={3}
+          cards={[
+            { id: "take", title: t("longTake.cards.take"), layout: { x: 0, y: 0, w: 78, h: 42, minW: 45, minH: 24 }, body: takeCard },
+            { id: "player", title: t("longTake.cards.player"), layout: { x: 78, y: 0, w: 97, h: 42, minW: 45, minH: 24 }, body: playerCard },
+            { id: "filmstrip", title: t(isClips || (!take && !fromBrief) ? "longTake.cards.pictures" : "longTake.cards.filmstrip"),
+              layout: { x: 0, y: 42, w: 175, h: 46, minW: 60, minH: 28 }, body: stripCard },
+          ]}
+        />
+        {fileDrop.isDragActive && (
+          <Box data-testid="take-drop-overlay"
+            sx={{ position: "absolute", inset: 0, zIndex: 1200, pointerEvents: "none", display: "flex", justifyContent: "center", alignItems: "flex-start",
+              border: "2px dashed", borderColor: "primary.main", borderRadius: 2 }}>
+            <Typography variant="subtitle2" sx={{ mt: 1, px: 1.5, py: 0.5, borderRadius: 1, bgcolor: "primary.main", color: "primary.contrastText" }}>
+              {dropHint}
+            </Typography>
+          </Box>
+        )}
+      </Box>
 
       <EntityContextMenu
         anchorPosition={menu.anchorPosition}
@@ -2227,6 +2775,14 @@ const LongTakePage = () => {
       {settingsDialog}
       <TextDialog dialog={textDialog} onClose={() => setTextDialog(null)} onSubmit={submitText} />
       <TurnDialog dialog={turnDialog} onClose={() => setTurnDialog(null)} onSubmit={submitTurn} />
+      <MediaPickerDialog
+        open={songPickerOpen}
+        kind="audio"
+        max={1}
+        title={t("longTake.song.pickTitle")}
+        onPick={(docs) => { if (docs?.[0]) setNewSong(docs[0]); }}
+        onClose={() => setSongPickerOpen(false)}
+      />
       <MediaPickerDialog
         open={pickerFor != null}
         kind="image"
@@ -2267,7 +2823,7 @@ const LongTakePage = () => {
               <ToggleButton key={name} value={name}>{t(`longTake.clips.direction.${name}`)}</ToggleButton>
             ))}
           </ToggleButtonGroup>
-          <Typography variant="body2" sx={{ mt: 1.5, opacity: 0.8 }}>{t("longTake.clips.betweenHelp")}</Typography>
+          <Typography variant="body2" sx={{ mt: 1.5, opacity: 0.8 }}>{t("longTake.clips.betweenHelp", { seconds: trimSeconds(clipSeconds) })}</Typography>
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setBetweenFor(null)}>{t("longTake.tools.close")}</Button>

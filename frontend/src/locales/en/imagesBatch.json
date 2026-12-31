@@ -52,6 +52,7 @@
     "noModelSized": "No image model is installed yet. Install {{model}} (about {{size}} GB) for Auto to use.",
     "noModel": "No image model is installed yet. Install {{model}} for Auto to use.",
     "startOff": "Start is off: {{model}} is not installed.",
+    "startOffCast": "Start is off: {{model}}, which this character renders on, is not installed.",
     "noModelShort": "No image model is installed yet."
   },
   "dimensions": {

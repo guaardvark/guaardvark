@@ -15,7 +15,8 @@ import subprocess
 import sys
 from pathlib import Path, PurePosixPath
 
-from .models import MergeResult, SwarmTask, SwarmStatus
+from .models import INTEGRATIONS, MergeResult, SwarmTask, SwarmStatus
+from .worktree_manager import branch_is_integrated
 
 logger = logging.getLogger("swarm.merge")
 
@@ -52,6 +53,11 @@ class MergeManager:
 
     Call check_conflicts() first to see if it'll be clean,
     then attempt_merge() to actually do it.
+
+    ``integration`` is how a branch comes in: "merge" makes one merge commit a
+    task; "cherry-pick" replays the task's own commits on the base branch, all
+    of them or none, and leaves a conflict for a person even when the merger
+    agent is on.
     """
 
     def __init__(
@@ -59,8 +65,14 @@ class MergeManager:
         repo_path: str | Path, 
         base_branch: str,
         enable_merger_agent: bool = False,
-        backend_url: str | None = None
+        backend_url: str | None = None,
+        integration: str = "merge",
     ):
+        if integration not in INTEGRATIONS:
+            raise ValueError(f"Unknown integration '{integration}' (use one of: {', '.join(INTEGRATIONS)})")
+        self.integration = integration
+        # Every task of the run, so a pick can check the work it builds on.
+        self._tasks: dict[str, SwarmTask] = {}
         self.repo_path = Path(repo_path).resolve()
         self.base_branch = base_branch
         self.enable_merger_agent = enable_merger_agent
@@ -128,9 +140,9 @@ class MergeManager:
         """
         task_id = branch_name.split("/")[-1] if "/" in branch_name else branch_name
 
-        off_base = self._off_base_branch()
-        if off_base:
-            return MergeResult(task_id=task_id, success=False, error=off_base)
+        not_ready = self._checkout_not_ready()
+        if not_ready:
+            return MergeResult(task_id=task_id, success=False, error=not_ready)
 
         # try a dry-run merge
         result = self._git(
@@ -173,6 +185,11 @@ class MergeManager:
                 error="No branch name — task was never launched",
             )
 
+        # Nothing is wrong with the task here, so it stays ready to merge.
+        not_ready = self._checkout_not_ready()
+        if not_ready:
+            return MergeResult(task_id=task.id, success=False, error=not_ready)
+
         # Read what the branch brings in before its tests run its code or the
         # conflict check writes it into the checkout.
         refused = self._inbound_check(task)
@@ -197,6 +214,9 @@ class MergeManager:
             if not targets:
                 logger.info(f"No tests cover the files {task.id} changed; merging without a test run")
 
+        if self.integration == "cherry-pick":
+            return self._cherry_pick(task)
+
         # check for conflicts first
         check = self.check_conflicts(task.branch_name)
         
@@ -209,9 +229,9 @@ class MergeManager:
             return check
 
         # actually merge
-        off_base = self._off_base_branch()
-        if off_base:
-            return MergeResult(task_id=task.id, success=False, error=off_base)
+        not_ready = self._checkout_not_ready()
+        if not_ready:
+            return MergeResult(task_id=task.id, success=False, error=not_ready)
 
         result = self._git(
             "merge", "--no-ff", task.branch_name,
@@ -233,6 +253,72 @@ class MergeManager:
                 error=result.stderr.strip(),
             )
 
+    def _cherry_pick(self, task: SwarmTask) -> MergeResult:
+        """Replay the task's own commits on the base branch, all or none.
+
+        ``-x`` writes the source commit into each new one: the copies have
+        other hashes, and cleanup reads that line to know the branch's work is
+        in. A commit the base already has is skipped.
+        """
+        def refuse(reason: str, conflicts: list[str] | None = None, review: bool = True) -> MergeResult:
+            if review:
+                task.status = SwarmStatus.NEEDS_REVIEW
+            return MergeResult(task_id=task.id, success=False, conflict_files=conflicts or [], error=reason)
+
+        # The commit the agent started on. Without it (a result saved by an
+        # older version), everything the base does not have.
+        start = task.tags.get("base_head") or self._git(
+            "merge-base", self.base_branch, task.branch_name, check=False).stdout.strip()
+        if not start or self._git("merge-base", "--is-ancestor", start, task.branch_name, check=False).returncode != 0:
+            return refuse("The branch no longer contains the commit the task started from, so its own "
+                          "commits cannot be told apart; merge it by hand")
+
+        # A merge brings the work a task builds on along with it; a pick does not.
+        for dep_id in task.dependencies:
+            dep = self._tasks.get(dep_id)
+            if dep is None or not dep.branch_name or dep.status == SwarmStatus.MERGED:
+                continue
+            if not branch_is_integrated(self.repo_path, self.base_branch, dep.branch_name, dep.tags.get("base_head")):
+                return refuse(f"Not picked: it builds on '{dep_id}', which is not in {self.base_branch} yet",
+                              review=False)
+
+        own = self._git("rev-list", "--reverse", "--first-parent", f"{start}..{task.branch_name}").stdout.split()
+        before = self._git("rev-parse", "HEAD").stdout.strip()
+        if own:
+            try:
+                # -m 1: a merge commit the agent made is replayed as its change
+                # to the task's branch; ordinary commits are unaffected.
+                result = self._git("cherry-pick", "-x", "--allow-empty", "-m", "1", *own, check=False)
+                while result.returncode != 0:
+                    conflicts = self._get_conflict_files()
+                    already_in = (not conflicts and self._in_progress("CHERRY_PICK_HEAD")
+                                  and self._git("diff", "--cached", "--quiet", check=False).returncode == 0)
+                    if not already_in:
+                        return refuse(self._undo_pick(before, result.stderr.strip() or "Cherry-pick failed"),
+                                      conflicts)
+                    result = self._git("cherry-pick", "--skip", check=False)
+            except subprocess.SubprocessError as exc:
+                return refuse(self._undo_pick(before, f"Cherry-pick failed: {exc}"))
+
+        task.status = SwarmStatus.MERGED
+        logger.info(f"Picked {len(own)} commit(s) of {task.branch_name} onto {self.base_branch}")
+        return MergeResult(task_id=task.id, success=True)
+
+    def _undo_pick(self, before: str, reason: str) -> str:
+        """Put the base branch back where it was; the reason to report."""
+        self._git("cherry-pick", "--abort", check=False)
+        now = self._git("rev-parse", "HEAD", check=False).stdout.strip()
+        if now != before or self._in_progress("CHERRY_PICK_HEAD"):
+            reason += (f". The pick could not be undone: {self.base_branch} was at {before[:12]} "
+                       f"and is at {now[:12]}")
+            logger.error(reason)
+        return reason
+
+    def _in_progress(self, name: str) -> bool:
+        """Whether git has ``name`` (MERGE_HEAD, CHERRY_PICK_HEAD, ...) open in this checkout."""
+        path = self._git("rev-parse", "--git-path", name, check=False).stdout.strip()
+        return bool(path) and (self.repo_path / path).exists()
+
     def _merge_with_resolution(
         self,
         task: SwarmTask,
@@ -249,9 +335,9 @@ class MergeManager:
         leaves the task for review.
         """
         logger.info(f"Conflict detected for {task.id}, invoking MergerAgent...")
-        off_base = self._off_base_branch()
-        if off_base:
-            return MergeResult(task_id=task.id, success=False, error=off_base)
+        not_ready = self._checkout_not_ready()
+        if not_ready:
+            return MergeResult(task_id=task.id, success=False, error=not_ready)
         try:
             self._git("merge", "--no-ff", "--no-commit", task.branch_name, check=False)
             conflicts = self._get_conflict_files() or check.conflict_files
@@ -347,6 +433,7 @@ class MergeManager:
         then tasks that depended on them, etc. This minimizes the
         chance of conflicts since foundational changes land first.
         """
+        self._tasks = {t.id: t for t in tasks}
         # only merge tasks that are done
         mergeable = [t for t in tasks if t.status == SwarmStatus.DONE and t.branch_name]
 
@@ -428,10 +515,15 @@ class MergeManager:
             raise RuntimeError(f"git {' '.join(args)} failed: {result.stderr}")
         return result
 
-    def _off_base_branch(self) -> str | None:
-        """Why a merge cannot run here, or None. The checkout is the running
-        install: its branch is the person's to change, never switched for a
-        merge."""
+    def _checkout_not_ready(self) -> str | None:
+        """Why nothing can be merged here now, or None. The checkout is the
+        running install: its branch is the person's to change, never switched
+        for a merge, and a merge they have open is never aborted for one."""
+        for name, what in (("MERGE_HEAD", "merge"), ("CHERRY_PICK_HEAD", "cherry-pick"),
+                           ("REVERT_HEAD", "revert"), ("rebase-merge", "rebase"), ("rebase-apply", "rebase")):
+            if self._in_progress(name):
+                return (f"The repository is in the middle of a {what}. Finish or abort it and merge again; "
+                        f"the task branches are kept.")
         current = self._git("rev-parse", "--abbrev-ref", "HEAD", check=False).stdout.strip()
         if current == self.base_branch:
             return None

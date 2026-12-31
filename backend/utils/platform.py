@@ -126,18 +126,19 @@ def lora_train_time_budgets(
     Pure so the non-Darwin numbers can be asserted in tests on any host.
     ``train`` is the ceiling for one train call; on CUDA the trainer gives each
     run a tighter budget from its step count (RealLoraTrainer._train_budget_s).
-    The CUDA ceiling covers 3000 steps at 1024 px at the measured 3.6 s a step
-    (16 GB NVIDIA card, 2026-11-19) with a third to spare.
+    The CUDA ceiling covers 2200 steps at 1024 px on a card half as fast as the
+    16 GB NVIDIA card they were measured on (6 s a step, 2026-12-29). A run that
+    is stuck ends long before it (RealLoraTrainer._TRAIN_STALL_S).
     """
     load = 3600 if apple_silicon else 900       # model load from disk
-    train = 10800 if apple_silicon else 14400   # per train call
+    train = 10800 if apple_silicon else 28800   # per train call
     if apple_silicon:
         task_soft = load + train + 300   # 245 min: leaves room for teardown
         task_hard = load + train + 900   # 255 min: > 3h train + 1h load
     else:
         # Also covers the wait for the card (CAST_TRAIN_GPU_WAIT_S, 10 min).
-        task_soft = 600 + load + train + 300   # 270 min
-        task_hard = 600 + load + train + 900   # 280 min
+        task_soft = 600 + load + train + 300   # 510 min
+        task_hard = 600 + load + train + 900   # 520 min
     reap = task_hard + 900               # never a false positive
     return load, train, task_soft, task_hard, reap
 

@@ -66,6 +66,7 @@
     "placeholderAgent": "화면 동작 설명 — 에이전트 모드에서는 모든 메시지가 작업으로 처리됩니다.",
     "placeholderImage": "이 이미지에 대해 물어보세요...",
     "placeholder": "메시지 입력, 이미지 붙여넣기 또는 음성 사용...",
+    "placeholderNoVoice": "메시지 입력 또는 이미지 붙여넣기...",
     "sendNote": "에이전트에게 메모 전송 (계속 작업 진행)",
     "stop": "중지 (Esc)",
     "preparingImage": "이미지 준비 중...",
@@ -163,6 +164,20 @@
     "stopping": "에이전트에게 메모 — 실행 중단",
     "late": "에이전트가 이미 작업을 마쳤으므로 이를 확인하지 못했습니다. 계속 필요하다면 다시 보내주세요.",
     "failed": "에이전트에게 메모가 전달되지 않았습니다."
+  },
+  "recovery": {
+    "modelMissing": "채팅 모델 {{model}}이(가) 아직 설치되지 않았습니다. 설치를 완료하면 메시지에 대한 답변을 받을 수 있습니다.",
+    "visionMissing": "설치된 모델 중 이미지를 읽을 수 있는 모델이 없습니다. {{model}}을 설치하면 이미지를 읽을 수 있습니다.",
+    "install": "{{model}} 설치",
+    "installing": "{{model}} 설치 중입니다. 설치가 완료되면 메시지에 대한 답변을 받을 수 있습니다.",
+    "installFailed": "{{model}} 설치 실패: {{error}}",
+    "progress": "{{progress}}%",
+    "ollamaDown": "Ollama가 실행 중이 아닙니다. 실행하면 메시지에 대한 답변을 받을 수 있습니다.",
+    "start": "Ollama 시작",
+    "starting": "Ollama를 시작하는 중입니다. 실행이 완료되면 메시지에 대한 답변을 받을 수 있습니다.",
+    "startFailed": "Ollama를 시작할 수 없습니다: {{error}}",
+    "sendAgain": "다시 보내기",
+    "noReason": "제시된 이유 없음"
   },
   "floating": {
     "openShortcut": "채팅 열기 (Ctrl+Shift+C)",
@@ -438,6 +453,20 @@
       "project": "프로젝트",
       "client": "클라이언트",
       "other": "항목"
+    },
+    "passages": {
+      "label": "파일에서 추출된 내용:",
+      "chip_other": "{{name}} · {{count}}개 구절",
+      "show": "{{name}}의 답변 출처 표시",
+      "hide": "{{name}}의 구절 숨기기",
+      "page": "{{page}} 페이지",
+      "relevance": "관련성 {{score}}",
+      "similarity": "유사도 {{score}}",
+      "legs": {
+        "both": "의미 및 키워드로 검색됨",
+        "meaning": "의미로 검색됨",
+        "keyword": "키워드로 검색됨"
+      }
     }
   }
 }

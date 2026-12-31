@@ -84,7 +84,9 @@ import com.guaardvark.mobile.net.FileDto
 import com.guaardvark.mobile.ui.common.RefreshBox
 import com.guaardvark.mobile.ui.common.RefusalNotice
 import com.guaardvark.mobile.ui.common.SearchField
+import com.guaardvark.mobile.ui.common.edgeFade
 import com.guaardvark.mobile.ui.common.errorText
+import com.guaardvark.mobile.ui.common.sideScroll
 import kotlinx.coroutines.launch
 
 @Composable
@@ -135,7 +137,7 @@ fun CodeEditorScreen(nav: CodeNav, vm: CodeEditorViewModel = hiltViewModel()) {
             onDismissRequest = { confirmClose = null },
             title = { Text(tr("codeEditor.unsaved.title")) },
             text = { Text(tr("codeEditor.unsaved.message", "name" to t.name.ifEmpty { tr("codeEditor.tabs.untitled") })) },
-            confirmButton = { TextButton(onClick = { vm.close(t.id); confirmClose = null }) { Text(tr("codeEditor.unsaved.discard"), color = MaterialTheme.colorScheme.error) } },
+            confirmButton = { TextButton(onClick = { vm.close(t.id); confirmClose = null }) { Text(tr("codeEditor.unsaved.discard")) } },
             dismissButton = { TextButton(onClick = { confirmClose = null }) { Text(tr("codeEditor.actions.cancel")) } },
         )
     }
@@ -263,14 +265,15 @@ private fun EditorPanel(state: CodeEditorUiState, tab: CodeTab, vm: CodeEditorVi
     ) {
         state.notice?.let { n -> Box(Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) { NoticeCard(n, vm::clearNotice) } }
         if (state.tabs.size > 1) {
-            LazyRow(Modifier.padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            val strip = rememberLazyListState()
+            LazyRow(Modifier.padding(horizontal = 8.dp).edgeFade(strip), state = strip, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 itemsIndexed(state.tabs, key = { _, t -> t.id }) { i, t ->
                     FilterChip(i == state.active, { vm.select(i) }, label = { Text((if (t.dirty) "● " else "") + t.name.ifEmpty { tr("codeEditor.tabs.untitled") }, maxLines = 1) })
                 }
             }
         }
         // QuickActionsCard: Run, Format, Debug, Build.
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().sideScroll().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             val ready = tab.loadState == CodeTab.LOADED && tab.content.isNotEmpty() && state.busy == null
             AssistChip(onClick = { vm.run { lang -> runLabel.replace("{{language}}", lang) }; outputOpen = true }, enabled = ready, label = { Text(tr("codeEditor.quickActions.run")) }, leadingIcon = { Icon(Icons.Default.PlayArrow, null, Modifier.size(16.dp)) })
             AssistChip(onClick = { vm.format() }, enabled = ready && tab.editable, label = { Text(tr("codeEditor.quickActions.format")) }, leadingIcon = { Icon(Icons.Default.FormatAlignLeft, null, Modifier.size(16.dp)) })

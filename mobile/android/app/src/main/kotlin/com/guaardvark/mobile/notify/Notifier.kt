@@ -100,18 +100,23 @@ object Notifier {
             is NotificationRequest.JobFailed -> return postJob(context, machine, request.job, true, settings, quiet, followed)
             is NotificationRequest.ApprovalsWaiting -> if (!settings.notifyApprovals) return else
                 Quad(CHANNEL_APPROVALS, context.resources.getQuantityString(R.plurals.notify_approvals, request.count, request.count), machine.name, "approvals")
+            is NotificationRequest.VoiceTeamWaiting -> if (!settings.notifyApprovals) return else
+                Quad(CHANNEL_APPROVALS, context.getString(R.string.notify_voice_team), machine.name, "approvals")
             is NotificationRequest.AgentProblem -> if (!settings.notifyAgent) return else
                 Quad(CHANNEL_AGENT, context.getString(R.string.notify_agent_problem), machine.name, "agent")
             is NotificationRequest.StoppedChecking ->
                 Quad(CHANNEL_STATUS, context.getString(R.string.notify_stopped_checking, machine.name), context.getString(R.string.notify_stopped_checking_body), "machines")
         }
-        val id = (machine.id + channel).hashCode()
+        val voice = request as? NotificationRequest.VoiceTeamWaiting
+        val id = (machine.id + channel + if (voice != null) "voice" else "").hashCode()
         val n = builder(context, channel)
             .setContentTitle(title)
             .setContentText(text)
             .setAutoCancel(true)
             .setSilent(quiet)
             .setContentIntent(openIntent(context, route, machine.id))
+            // Nothing is left to approve once the request has lapsed.
+            .apply { if (voice != null) setTimeoutAfter(voice.timeLeftMs) }
             .build()
         @Suppress("MissingPermission")
         NotificationManagerCompat.from(context).notify(id, n)
@@ -126,7 +131,7 @@ object Notifier {
     private fun postJob(context: Context, machine: SavedMachine, job: JobDto, failed: Boolean, settings: AppSettings, quiet: Boolean, followed: Boolean) {
         if (!settings.notifyJobs || !shouldNotifyJob(job, failed, settings.jobAlerts, followed)) return
         val kind = kindName(context, job.kind)
-        val label = job.title.let { if (it.length > MAX_LABEL) it.take(MAX_LABEL - 1).trimEnd() + "…" else it }.ifBlank { kind }
+        val label = job.name.let { if (it.length > MAX_LABEL) it.take(MAX_LABEL - 1).trimEnd() + "…" else it }.ifBlank { kind }
         val titleRes = if (failed) R.string.notify_job_failed else R.string.notify_job_done
         val cause = if (failed) failureCause(job.errorMessage)?.let { causeText(context, it) } else null
         val group = "jobs:${machine.id}"

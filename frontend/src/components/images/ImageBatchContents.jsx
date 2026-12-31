@@ -292,7 +292,7 @@ const ImageBatchContents = ({ batch, onFeedback }) => {
         </Typography>
         <Box sx={{ flexGrow: 1 }} />
         {imageSelectMode && selectedImages.size > 0 && (
-          <Button size="small" color="error" startIcon={<CloseIcon />} onClick={bulkDelete} sx={{ textTransform: 'none', fontSize: '0.7rem' }}>
+          <Button size="small" startIcon={<CloseIcon />} onClick={bulkDelete} sx={{ textTransform: 'none', fontSize: '0.7rem' }}>
             {t('images.batchContents.deleteSelected', { count: selectedImages.size })}
           </Button>
         )}
@@ -421,8 +421,8 @@ const ImageBatchContents = ({ batch, onFeedback }) => {
           <ListItemIcon><RenameIcon fontSize="small" /></ListItemIcon>
           <ListItemText>{t('images.shared.rename')}</ListItemText>
         </MenuItem>
-        <MenuItem onClick={() => handleMenuAction('delete')} sx={{ color: 'error.main' }}>
-          <ListItemIcon><CloseIcon fontSize="small" color="error" /></ListItemIcon>
+        <MenuItem onClick={() => handleMenuAction('delete')}>
+          <ListItemIcon><CloseIcon fontSize="small" /></ListItemIcon>
           <ListItemText>{t('images.shared.delete')}</ListItemText>
         </MenuItem>
       </Menu>

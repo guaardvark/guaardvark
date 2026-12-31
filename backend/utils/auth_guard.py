@@ -555,6 +555,8 @@ MUTATION_PROTECTED_PREFIXES = (
     '/api/claude/',
     # Persists the product profile into .env.
     '/api/settings/profile',
+    # Removing a model deletes its weights; the list stays readable.
+    '/api/settings/model-library',
     # Starting, stopping, installing and updating plugins, and their config:
     # a plugin's service_url decides where chat and renders are sent, and the
     # Discord token is written to .env. The list and status stay readable.
@@ -583,13 +585,21 @@ MUTATION_PROTECTED_PREFIXES = (
     '/api/training/libraries/',
     # Downloading or deleting a training base model; the list stays readable.
     '/api/training/base-models/',
+    # Installing melt or Shotcut runs apt as root.
+    '/api/video-editor/install-',
+    '/api/music-video/install-melt',
+    # Installing the agent's browser puts a program on this machine.
+    '/api/agent-browser/install',
 )
 
-# Mutation-only protection for routes whose id sits mid-path: (prefix, suffix).
+# Mutation-only protection matched at both ends of the path: (prefix, suffix).
 # Importing a Cast LoRA writes a file of up to a few GB and replaces the member's
 # LoRA, so it is closed to other hosts; train/generate/upload-refs stay LAN-usable.
 MUTATION_PROTECTED_SUFFIXES = (
     ('/api/cast-library/subjects/', '/import-lora'),
+    # Installs build packages as root, then clones and compiles whisper.cpp. A
+    # suffix, so downloading a speech model (/install-whisper-model) stays open.
+    ('/api/voice', '/install-whisper'),
 )
 
 

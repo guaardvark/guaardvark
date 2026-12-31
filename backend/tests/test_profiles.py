@@ -217,3 +217,39 @@ def test_set_env_value_writes_through_a_symlinked_env(tmp_path):
     assert (root / ".env").is_symlink()
     assert (state / ".env").read_text() == "GUAARDVARK_A=1\nGUAARDVARK_B=2\n"
     assert not list(root.glob(".env.tmp*"))
+
+
+def test_chat_profile_carries_its_tools_and_small_install(env):
+    env["GUAARDVARK_PROFILE"] = "chat"
+    profile = P.load_profile(environ=env)
+    assert not profile.warnings and not profile.fallback_reason
+    P.apply_env(profile, env)
+    assert env["GUAARDVARK_INSTALL_SET"] == "chat" and "GUAARDVARK_DEFAULT_LLM" not in env
+    tools = env["GUAARDVARK_CHAT_TOOLS"].split(",")
+    assert tools == profile.chat_tools and "search_knowledge_base" in tools
+    from backend.tools.tool_registry_init import initialize_all_tools
+    registered = set(initialize_all_tools().list_tools())
+    assert [t for t in tools if t not in registered] == []
+
+
+def test_the_small_install_set_brings_its_profile(env):
+    env["GUAARDVARK_INSTALL_SET"] = "chat"
+    assert P.requested_name(env) == "chat"
+    env[P.PROFILE_ENV] = "creator"
+    assert P.requested_name(env) == "creator"
+
+
+def test_a_restart_can_take_back_what_the_last_profile_set(env):
+    env["GUAARDVARK_SELF_IMPROVEMENT"] = "true"  # the person's own choice stays theirs
+    P.apply_env(P.load_profile("chat", environ=env), env)
+    kept = env[P.SET_KEYS_ENV].split(",")
+    assert "GUAARDVARK_INSTALL_SET" in kept and "GUAARDVARK_SELF_IMPROVEMENT" not in kept
+    assert P.shell_exports(P.load_profile("chat", environ={}), {})[-1].startswith(f"export {P.SET_KEYS_ENV}=")
+    for key in kept:
+        env.pop(key)
+    assert not P.chat_install(env) and env["GUAARDVARK_SELF_IMPROVEMENT"] == "true"
+
+
+def test_start_script_takes_the_keys_back_before_env_is_read():
+    text = (P.repo_root() / "start.sh").read_text(encoding="utf-8")
+    assert text.index("for _key in $(printf '%s' \"${GUAARDVARK_PROFILE_SET_KEYS:-}\"") < text.index('. "$SCRIPT_DIR/.env"')

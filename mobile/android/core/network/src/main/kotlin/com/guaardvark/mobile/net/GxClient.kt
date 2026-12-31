@@ -164,6 +164,11 @@ class GxClient(
 
     val notes: NotesApi = retrofit.create(NotesApi::class.java)
 
+    /** McBeak's approvals: an answer and an enrollment code each work once, so they go out once. */
+    val mcbeak: McBeakApi = retrofit.newBuilder()
+        .callFactory { request -> (if (request.method == "GET") http else httpOnce).newCall(request) }
+        .build().create(McBeakApi::class.java)
+
     /** Bulk Import: starting an import and making a folder go out once; a repeat would start a second import. */
     val bulkImport: BulkImportApi = retrofit.newBuilder()
         .callFactory { request -> (if (request.method == "GET") http else httpOnce).newCall(request) }
@@ -349,6 +354,11 @@ class GxClient(
     val videoGif: VideoGifApi = retrofit.newBuilder()
         .callFactory { request -> (if (request.method == "GET") http else httpOnceSlow).newCall(request) }
         .build().create(VideoGifApi::class.java)
+
+    /** 3D: a run takes the graphics card for minutes, so it goes out once. */
+    val imageTo3d: ImageTo3dApi = retrofit.newBuilder()
+        .callFactory { request -> (if (request.method == "GET") http else httpOnce).newCall(request) }
+        .build().create(ImageTo3dApi::class.java)
 
     /**
      * Self-Improvement. Applying a fix and reverting a self-edit run the machine's checks before

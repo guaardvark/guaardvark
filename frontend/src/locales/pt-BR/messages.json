@@ -296,6 +296,8 @@
     "approveFailed": "Aprovar falhou: {{reason}}",
     "rerenderFailedStatus": "Re-render falhou: HTTP {{status}}",
     "rerendering": "Re-renderizando como {{newBatchId}}. O clipe retido permanece em {{batchId}}.",
+    "renderingFull": "Renderizando completo como {{newBatchId}}. O clipe rápido permanece em {{batchId}}.",
+    "renderingCinema": "Criando uma versão maior como {{newBatchId}}. Seu clipe permanece em {{batchId}}.",
     "rerenderFailed": "Re-render falhou: {{reason}}",
     "pausing": "O lote pausa depois do clipe em andamento.",
     "pauseFailed": "Falha ao pausar: {{reason}}.",
@@ -433,7 +435,11 @@
       "rejectedBusy": "Execução de Treinamento rejeitada: {{reason}} — use o interruptor de emergência ou aguarde a execução atual.",
       "rejected": "Execução de Treinamento rejeitada: {{reason}}",
       "unknownError": "erro desconhecido",
-      "failed": "Falha na execução de Treinamento: {{reason}}"
+      "failed": "Falha na execução de Treinamento: {{reason}}",
+      "installingDisplay": "A Tela do Agente precisa de pacotes que ainda não estão instalados ({{packages}}). Instalando-os agora, depois a execução do Treinamento começa.",
+      "installingDisplayPassword": "A Tela do Agente precisa de pacotes que ainda não estão instalados ({{packages}}). Aprove o prompt de senha na sua área de trabalho; a execução do Treinamento começa quando eles estiverem instalados.",
+      "displayManual": "os pacotes da Tela do Agente são pacotes do Sistema, e o Guaardvark não pode solicitar a senha deste computador por aqui. Execute isso em um terminal no próprio computador, depois envie o comando novamente: `{{command}}`",
+      "displayInstallFailed": "os pacotes da Tela do Agente não foram instalados: {{reason}}"
     },
     "rule": {
       "failedDetails": "{{name}} falhou: {{reason}} ({{details}})",
@@ -462,6 +468,7 @@
       "exitFailed": "Falha ao sair do modo agente: {{reason}}"
     },
     "commandFailed": "Comando falhou: {{reason}}",
+    "notInProfile": "{{command}} não faz parte do {{profile}}.",
     "plan": {
       "needsSession": "/plan precisa de um chat; abra um primeiro.",
       "switchFailed": "Não foi possível alternar o modo do plano: {{reason}}",

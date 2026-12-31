@@ -51,6 +51,8 @@ def services(monkeypatch):
     import backend.services.gpu_memory_orchestrator as gmo
     monkeypatch.setattr(gmo, "get_orchestrator", lambda: SimpleNamespace(prepare_for_stage=lambda c, s: {}))
     monkeypatch.setattr(plugin_bridge, "_stage_wait_s", lambda c, s: 0.0)
+    # This machine's Plugins page choices are not under test.
+    monkeypatch.setattr(plugin_bridge, "job_plugin_blocker", lambda plugin_id: None)
     monkeypatch.delenv(JOB_SERVICE_START_ENV, raising=False)
     monkeypatch.delenv("GUAARDVARK_PLUGIN_AUTO_ORCHESTRATOR", raising=False)
     monkeypatch.delenv("GUAARDVARK_MCP_PROCESS", raising=False)
@@ -75,6 +77,17 @@ def test_each_job_context_names_a_real_plugin(context, plugin):
 # ── start_for_job ──────────────────────────────────────────────────────────
 
 def test_off_by_default_starts_nothing(services):
+    ok, why = start_for_job("audio", "generating", is_up=lambda: "audio_foundry" in services.up)
+    assert ok is False and JOB_SERVICE_START_ENV in why
+    assert services.started == []
+
+
+def test_a_picture_starts_comfyui_by_default_and_the_switch_turns_it_off(services, monkeypatch):
+    assert start_for_job("image", "generating", is_up=lambda: "comfyui" in services.up) == (True, "")
+    assert services.started == ["comfyui"]
+    services.started.clear()
+    services.up.clear()
+    monkeypatch.setenv(JOB_SERVICE_START_ENV, "0")
     ok, why = start_for_job("image", "generating", is_up=lambda: "comfyui" in services.up)
     assert ok is False and JOB_SERVICE_START_ENV in why
     assert services.started == []
@@ -152,7 +165,8 @@ def comfy(services, monkeypatch):
     return cig.ComfyUIImageGenerator(comfy_url="http://127.0.0.1:8188")
 
 
-def test_image_down_and_start_off_keeps_the_old_error(comfy, services):
+def test_image_down_and_start_off_keeps_the_old_error(comfy, services, monkeypatch):
+    monkeypatch.setenv(JOB_SERVICE_START_ENV, "0")
     with pytest.raises(RuntimeError) as err:
         comfy._require_up("ComfyUI not reachable at http://127.0.0.1:8188 — cannot edit image")
     # The old error still leads; the sentence every tool gives for a stopped
@@ -164,8 +178,7 @@ def test_image_down_and_start_off_keeps_the_old_error(comfy, services):
     assert services.started == []
 
 
-def test_image_down_and_start_on_starts_comfyui(comfy, services, monkeypatch):
-    _on(monkeypatch)
+def test_image_down_starts_comfyui_without_any_setting(comfy, services):
     comfy._require_up("down")
     assert services.started == ["comfyui"]
 
@@ -301,10 +314,13 @@ def test_upscale_down_and_start_off_is_the_old_503(upscaler, services, monkeypat
     assert r.status_code == 503 and services.started == [] and posted == []
 
 
-def test_upscale_starts_by_default_and_image_does_not(services):
+def test_upscale_and_image_start_by_default_and_audio_does_not(services, monkeypatch):
     assert plugin_bridge.job_service_start_enabled("upscale") is True
-    assert plugin_bridge.job_service_start_enabled("image") is False
+    assert plugin_bridge.job_service_start_enabled("image") is True
+    assert plugin_bridge.job_service_start_enabled("audio") is False
     assert plugin_bridge.job_service_start_enabled() is False
+    monkeypatch.setenv(JOB_SERVICE_START_ENV, "0")
+    assert plugin_bridge.job_service_start_enabled("image") is False
 
 
 def test_upscale_job_starts_the_upscaler(upscaler, services):
@@ -366,3 +382,132 @@ def test_editor_starts_comfyui_for_its_model(rendering_production, services, mon
     db.session.refresh(prod)
     assert services.started == ["comfyui"]
     assert prod.error_blob["error"] == "No approved shots"
+
+
+# ── Film Crew sound ────────────────────────────────────────────────────────
+
+def _shot(line=None, on_camera=False):
+    return SimpleNamespace(dialogue_text=line, speaker_on_camera=on_camera)
+
+
+def _sound_client(services):
+    return SimpleNamespace(available=lambda: "audio_foundry" in services.up)
+
+
+def test_film_sound_names_a_real_plugin_and_starts_by_default(services):
+    assert plugin_bridge.plugins_for_stage("film-sound", "rendering") == ["audio_foundry"]
+    assert plugin_bridge.job_service_start_enabled("film-sound") is True
+    # Opening the Film Crew page prepares film-crew/rendering; sound is not part of that.
+    assert "audio_foundry" not in plugin_bridge.plugins_for_stage("film-crew", "rendering")
+
+
+def test_every_film_needs_the_score_and_a_spoken_line_needs_a_voice():
+    from backend.tasks.production_swarm_tasks import _film_sound_needs
+    assert _film_sound_needs([_shot()], {}, False) == ["the score"]
+    assert _film_sound_needs([_shot("Hello"), _shot("Again"), _shot()], {}, False) == [
+        "the voice for 2 spoken lines", "the score"]
+    assert _film_sound_needs([_shot("Hello", on_camera=True)], {"lip_sync": True}, False) == [
+        "the voice for 1 spoken line", "lip sync", "the score"]
+    # A scene-window model speaks the lines itself; the score is still Audio Foundry's.
+    assert _film_sound_needs([_shot("Hello", on_camera=True)], {"lip_sync": True}, True) == ["the score"]
+
+
+def test_film_sound_starts_audio_foundry_when_it_is_stopped(services):
+    from backend.tasks.production_swarm_tasks import _start_film_sound
+    assert _start_film_sound(_sound_client(services), ["the score"]) is None
+    assert services.started == ["audio_foundry"]
+
+
+def test_film_sound_leaves_a_running_audio_foundry_alone(services):
+    from backend.tasks.production_swarm_tasks import _start_film_sound
+    services.up.add("audio_foundry")
+    assert _start_film_sound(_sound_client(services), ["the score"]) is None
+    assert services.started == []
+
+
+def test_film_sound_that_cannot_start_says_what_the_film_needs_and_why(services):
+    from backend.services.job_types import RenderErrorKind, failure_kind
+    from backend.tasks.production_swarm_tasks import _start_film_sound
+    services.refuse["audio_foundry"] = "could not start 'audio_foundry': port 8206 is taken"
+    problem = _start_film_sound(_sound_client(services), ["the voice for 2 spoken lines", "lip sync", "the score"])
+    assert failure_kind(problem) == RenderErrorKind.SERVICE_DOWN
+    assert problem.startswith("Nothing was rendered. This film needs Audio Foundry for "
+                              "the voice for 2 spoken lines, lip sync and the score.")
+    assert "port 8206 is taken" in problem and "/api/plugins/audio_foundry/start" in problem
+    assert problem.endswith("Then press Retry stage.")
+
+
+def test_film_sound_with_the_plugin_turned_off_names_the_switch_to_turn(services, monkeypatch):
+    from backend.tasks.production_swarm_tasks import _start_film_sound
+    monkeypatch.setattr(plugin_bridge, "job_plugin_blocker", lambda pid: (
+        "The Audio Foundry plugin is turned off", "Turn it on from the Plugins page"))
+    problem = _start_film_sound(_sound_client(services), ["the score"])
+    assert "The Audio Foundry plugin is turned off. Turn it on from the Plugins page, then press Retry stage." in problem
+    assert services.started == []
+
+
+def test_film_sound_with_the_start_switched_off_names_the_setting(services, monkeypatch):
+    from backend.tasks.production_swarm_tasks import _start_film_sound
+    monkeypatch.setenv(JOB_SERVICE_START_ENV, "0")
+    problem = _start_film_sound(_sound_client(services), ["the score"])
+    assert f"{JOB_SERVICE_START_ENV}=1" in problem
+    assert services.started == []
+
+
+def test_editor_stops_before_rendering_when_sound_cannot_start(rendering_production, services, monkeypatch):
+    from backend.models import ProductionShot
+    from backend.services.swarm import clients
+    from backend.tasks import production_swarm_tasks as pst
+    db, prod = rendering_production
+    services.up.add("comfyui")
+    services.refuse["audio_foundry"] = "could not start 'audio_foundry': its venv is missing"
+    db.session.add(ProductionShot(
+        production_id=prod.id, scene_number=1, shot_number=1, description="Wide",
+        dialogue_text="We ride at dawn.", storyboard_image_path="/nowhere/i.png", approved=True))
+    db.session.commit()
+    monkeypatch.setattr(clients.AudioFoundryClient, "available", lambda self: "audio_foundry" in services.up)
+    rendered = []
+    monkeypatch.setattr(pst.Editor, "render", lambda self, **kw: rendered.append(kw))
+
+    pst.run_editor(prod.id, i2v=object(), ffmpeg=object())
+
+    db.session.refresh(prod)
+    assert prod.status == "failed_rendering"
+    assert prod.error_blob["error_kind"] == "service_down"
+    assert "the voice for 1 spoken line and the score" in prod.error_blob["error"]
+    assert "its venv is missing" in prod.error_blob["error"]
+    assert services.started == ["audio_foundry"] and rendered == []
+
+
+def test_a_film_is_made_silent_with_a_note_when_the_person_turned_sound_off(services, monkeypatch):
+    from backend.tasks.production_swarm_tasks import _film_sound_turned_off
+    client = _sound_client(services)
+    assert _film_sound_turned_off(client, ["the score"]) is None
+    monkeypatch.setattr(plugin_bridge, "job_plugin_blocker", lambda pid: (
+        "The Audio Foundry plugin is turned off", "Turn it on from the Plugins page"))
+    note = _film_sound_turned_off(client, ["the voice for 2 spoken lines", "the score"])
+    assert note.startswith("This film was made without the voice for 2 spoken lines and the score: "
+                           "the Audio Foundry plugin is turned off.")
+    assert "render again for sound" in note and services.started == []
+
+
+def test_a_film_is_made_silent_with_a_note_when_job_service_starts_are_off(services, monkeypatch):
+    from backend.tasks.production_swarm_tasks import _film_sound_turned_off
+    monkeypatch.setenv(JOB_SERVICE_START_ENV, "0")
+    note = _film_sound_turned_off(_sound_client(services), ["the score"])
+    assert "set not to start services for a job" in note and services.started == []
+
+
+def test_a_service_stopped_from_outside_is_started_again(services, monkeypatch):
+    """This process still calls it running; a chat message then waited for it and nothing started it."""
+    from backend.plugins.plugin_base import PluginStatus
+    pm = SimpleNamespace(
+        registry=SimpleNamespace(get_plugin=lambda plugin_id: SimpleNamespace(type="service", config=None)),
+        _plugin_status={"ollama": PluginStatus.RUNNING}, _check_service_running=lambda meta: False)
+    monkeypatch.setattr(plugin_bridge, "_plugin_manager", lambda: pm)
+    monkeypatch.setattr(plugin_bridge, "_plugin_status", pm._plugin_status.get)
+    plugin_bridge._forget_if_down("ollama")
+    assert pm._plugin_status["ollama"] == PluginStatus.STOPPED
+    pm._plugin_status["ollama"], pm._check_service_running = PluginStatus.RUNNING, lambda meta: True
+    plugin_bridge._forget_if_down("ollama")
+    assert pm._plugin_status["ollama"] == PluginStatus.RUNNING

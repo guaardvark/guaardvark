@@ -146,7 +146,7 @@ private fun BackupRow(b: JsonObject, state: MachineSettingsUi, vm: MachineSettin
         }, enabled = !state.isBusy("pin:$name")) { Text(if (pinned) tr("backups.manageBackups.unpin") else tr("backups.manageBackups.pin"), maxLines = 1) }
         TextButton(onClick = { vm.downloadBackup(name) }, enabled = !state.isBusy("dl:$name")) { Text(tr("dialogs.shared.download")) }
         TextButton(onClick = { onRestore(name) }, enabled = !state.isBusy("restore")) { Text(tr("backups.restoreBackup.restore")) }
-        TextButton(onClick = { onDelete(name) }, enabled = !pinned && !state.isBusy("del:$name")) { Text(tr("dialogs.shared.delete"), color = if (pinned) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error) }
+        TextButton(onClick = { onDelete(name) }, enabled = !pinned && !state.isBusy("del:$name")) { Text(tr("dialogs.shared.delete")) }
     }
     if (pinned) Hint(tr("backups.manageBackups.unpinFirst"))
 }
@@ -314,13 +314,13 @@ fun DangerSection(state: MachineSettingsUi, vm: MachineSettingsViewModel, nav: S
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Cluster(tr("settings.dangerPanel.title"), null) {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Act(tr("settings.dangerPanel.clearChat"), { scope.launch { counts = vm.read(P.CHAT_COUNTS); dialog = "chat" } }, destructive = true, busy = state.isBusy("clearChat"))
-                Act(tr("settings.dangerPanel.deleteHistory"), { scope.launch { counts = vm.read(P.HISTORY); dialog = "history" } }, destructive = true, busy = state.isBusy("history"))
-                Act(tr("settings.dangerPanel.clearMemory"), { dialog = "memory" }, enabled = (memoryCount ?: 0) > 0, destructive = true, busy = state.isBusy("clearMemory"))
-                Act(tr("settings.dangerPanel.rebuildIndex"), { dialog = "rebuild" }, destructive = true, busy = state.isBusy("rebuild"))
-                Act(tr("settings.dangerPanel.clearLearned"), { dialog = "rules" }, destructive = true, busy = state.isBusy("learning"))
+                Act(tr("settings.dangerPanel.clearChat"), { scope.launch { counts = vm.read(P.CHAT_COUNTS); dialog = "chat" } }, busy = state.isBusy("clearChat"))
+                Act(tr("settings.dangerPanel.deleteHistory"), { scope.launch { counts = vm.read(P.HISTORY); dialog = "history" } }, busy = state.isBusy("history"))
+                Act(tr("settings.dangerPanel.clearMemory"), { dialog = "memory" }, enabled = (memoryCount ?: 0) > 0, busy = state.isBusy("clearMemory"))
+                Act(tr("settings.dangerPanel.rebuildIndex"), { dialog = "rebuild" }, busy = state.isBusy("rebuild"))
+                Act(tr("settings.dangerPanel.clearLearned"), { dialog = "rules" }, busy = state.isBusy("learning"))
                 Hint(tr("settings.dangerPanel.clearLearnedTooltip"))
-                Act(tr("settings.dangerPanel.clearLog"), { dialog = "log" }, destructive = true, busy = state.isBusy("learning"))
+                Act(tr("settings.dangerPanel.clearLog"), { dialog = "log" }, busy = state.isBusy("learning"))
                 Hint(tr("settings.dangerPanel.clearLogTooltip"))
                 Divider()
                 Act(tr("settings.dangerPanel.reboot"), { dialog = "reboot" }, destructive = true, enabled = state.restart == null)
@@ -377,7 +377,7 @@ fun DangerSection(state: MachineSettingsUi, vm: MachineSettingsViewModel, nav: S
         "rebuild" -> RebuildIndexDialog(state, vm, onClose = { dialog = null }, onPurge = { dialog = "purge" })
         "purge" -> PurgeIndexDialog(vm) { dialog = null }
         "reboot" -> ConfirmActionDialog(
-            title = tr("$d.rebootTitle"), description = tr("$d.rebootDescription"), confirmLabel = tr("$d.rebootConfirm"), keeps = tr("$d.rebootKeeps"),
+            title = tr("$d.rebootTitle"), description = tr("$d.rebootDescription"), confirmLabel = tr("$d.rebootConfirm"), keeps = tr("$d.rebootKeeps"), red = true,
             onDismiss = { dialog = null },
             onConfirm = { dialog = null; vm.restart() },
         )
@@ -517,7 +517,7 @@ private fun RebuildIndexDialog(state: MachineSettingsUi, vm: MachineSettingsView
                         fail = { Msg.of("$k.failed", "error" to reason(it), error = true) }, ok = { r -> r.str("message")?.let { Msg.raw(it) } ?: Msg.of("$k.clearedAll") })
                 }
             }) {
-                Text(when (scope) { "documents" -> tr("$k.chooseDocuments"); "profile" -> tr("$k.clearIndex"); else -> tr("$k.clearEverything") }, color = if (scope == "documents") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
+                Text(when (scope) { "documents" -> tr("$k.chooseDocuments"); "profile" -> tr("$k.clearIndex"); else -> tr("$k.clearEverything") })
             }
         },
         dismissButton = { TextButton(onClick = onClose) { Text(tr("$k.cancel")) } },
@@ -555,7 +555,7 @@ private fun PurgeIndexDialog(vm: MachineSettingsViewModel, onClose: () -> Unit) 
                 }, reload = listOf(P.PROFILES),
                     fail = { Msg.of("settings.actions.failed", "action" to purgeFailed, "error" to reason(it), error = true) },
                     ok = { r -> r.str("message")?.let { Msg.raw(it) } ?: Msg.of("settings.index.purged") })
-            }) { Text(tr("$k.purge"), color = MaterialTheme.colorScheme.error) }
+            }) { Text(tr("$k.purge")) }
         },
         dismissButton = { TextButton(onClick = onClose) { Text(tr("dialogs.shared.cancel")) } },
     )

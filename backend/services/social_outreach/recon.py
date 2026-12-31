@@ -40,7 +40,7 @@ from backend.utils.settings_utils import web_access_block_reason
 logger = logging.getLogger(__name__)
 
 
-CANDIDATE_DEDUPE_STATUSES = ["candidate", "drafted", "approved", "posted"]
+CANDIDATE_DEDUPE_STATUSES = ["candidate", "opportunity", "saved", "drafting", "dismissed", "drafted", "approved", "posted"]
 """When deduping recon output, treat any of these as "already touched" so we
 don't re-scout the same thread. "rejected" and "aborted" are excluded — those
 are dead-ends and we want them re-scouted in case the rejection was transient."""
@@ -144,6 +144,9 @@ class RecondAgent:
     Stateless — safe to call from a celery task. All state lives in the audit
     rows the pass writes.
     """
+
+    def __init__(self, *, inbox_only=False):
+        self.inbox_only = inbox_only
 
     def scout_reddit(
         self,
@@ -398,6 +401,7 @@ class RecondAgent:
             "relevance_skipped": relevance.get("skipped", False),
         }
         audit_id = audit.log_candidate(
+            inbox_only=self.inbox_only,
             platform="reddit",
             action="comment",
             target_url=thread.permalink,
@@ -555,6 +559,7 @@ class RecondAgent:
             report["reason"] = "post_takes_no_comment"
             return report
         audit_id = audit.log_candidate(
+            inbox_only=self.inbox_only,
             platform="facebook",
             action="comment",
             target_url=post.url,
@@ -628,6 +633,7 @@ class RecondAgent:
             "relevance_skipped": relevance.get("skipped", False),
         }
         audit_id = audit.log_candidate(
+            inbox_only=self.inbox_only,
             platform="facebook",
             action="comment",
             target_url=post.url,
@@ -820,6 +826,7 @@ class RecondAgent:
                 "relevance_skipped": relevance.get("skipped", False),
             }
             audit_id = audit.log_candidate(
+                inbox_only=self.inbox_only,
                 platform="youtube",
                 action="comment",
                 target_url=target_url,

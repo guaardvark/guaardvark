@@ -157,7 +157,15 @@
     "dock": "Terug naar het Guaardvark-venster",
     "reconnecting": "Beeld verloren, opnieuw verbinden…",
     "pause": "Pauzeer het beeld",
-    "resume": "Speel het beeld voort"
+    "resume": "Speel het beeld voort",
+    "install": {
+      "needs": "Het Agenten-scherm heeft pakketten nodig die nog niet op deze computer zijn geïnstalleerd: {{packages}}.",
+      "button": "Installeren en starten",
+      "manual": "Dit zijn Systeem-pakketten en Guaardvark kan vanaf hier niet om het wachtwoord van deze computer vragen. Voer dit uit in een terminal op de computer zelf, en druk daarna op 'Probeer opnieuw'.",
+      "retry": "Probeer opnieuw",
+      "copied": "Gekopieerd",
+      "noReason": "geen reden opgegeven"
+    }
   },
   "keyboard": {
     "forwardingOn": "Toetsenbord → Agent: AAN (klik om te stoppen)",

@@ -17,7 +17,7 @@ import sys
 import threading
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Optional
+from typing import Literal, Optional
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -29,7 +29,7 @@ from service.deps_check import collect_dependency_status
 from service.models import generate_swarm_id
 from service.orchestrator import SwarmOrchestrator
 from service.plan_parser import parse_plan, predict_conflicts, auto_serialize_conflicts
-from service.worktree_manager import WorktreeManager
+from service.worktree_manager import WorktreeManager, remove_all_swarms
 
 logging.basicConfig(
     level=logging.INFO,
@@ -108,11 +108,16 @@ class LaunchRequest(BaseModel):
     # The backend for tasks that name none. Unset, such a task runs on the
     # first installed local backend and never on a hosted one.
     default_backend: Optional[str] = None
+    # Unset, each follows the plugin's config.yaml.
+    integration: Optional[Literal["merge", "cherry-pick"]] = None
+    remove_failed_branches: Optional[bool] = None
 
 
 class MergeRequest(BaseModel):
     swarm_id: str
     repo_path: Optional[str] = None
+    # Unset, the one the swarm was launched with.
+    integration: Optional[Literal["merge", "cherry-pick"]] = None
 
 
 class CleanupRequest(BaseModel):
@@ -121,6 +126,9 @@ class CleanupRequest(BaseModel):
     delete_branches: bool = False
     # Also delete branches whose commits were never merged (their only copy).
     discard_unmerged: bool = False
+    # Remove the branches of failed tasks, their work saved first. Unset, what
+    # the swarm was launched with.
+    remove_failed: Optional[bool] = None
     all: bool = False
 
 
@@ -360,6 +368,8 @@ def launch_swarm(req: LaunchRequest):
             max_agents=req.max_agents,
             auto_merge=auto_merge,
             default_backend=default_backend,
+            integration=req.integration,
+            remove_failed_branches=req.remove_failed_branches,
         )
     except ValueError as e:
         # plan parse failed — don't register a broken swarm
@@ -455,6 +465,9 @@ def task_logs(swarm_id: str, task_id: str, lines: int = 50):
             if info and info.worktree_path and os.path.exists(info.worktree_path):
                 logs = _read_worktree_log(info.worktree_path, lines)
                 return {"success": True, "logs": logs, "task_id": task_id}
+            saved = mgr.read_saved(task_id, ".log")
+            if saved is not None:
+                return {"success": True, "logs": "\n".join(saved.splitlines()[-lines:]), "task_id": task_id}
 
     raise HTTPException(404, f"Swarm not found or worktree missing: {swarm_id}")
 
@@ -484,6 +497,9 @@ def task_diff(swarm_id: str, task_id: str):
                         return {"success": True, "diff": res.stdout or "(no changes)", "task_id": task_id}
                     except Exception as e:
                         return {"success": False, "error": str(e)}
+                saved = mgr.read_saved(task_id, ".patch")
+                if saved is not None:
+                    return {"success": True, "diff": saved or "(no changes)", "task_id": task_id}
 
         raise HTTPException(404, f"Swarm not found or worktree missing: {swarm_id}")
 
@@ -567,8 +583,8 @@ def merge_swarm(req: MergeRequest):
     if not orch.merge_mgr or not orch.result:
         raise HTTPException(400, "Swarm has no merge manager or results")
 
-    from service.merge_manager import MergeManager
-
+    if req.integration:
+        orch.merge_mgr.integration = orch.result.integration = req.integration
     merge_queue = orch.merge_mgr.merge_queue(orch.result.tasks)
     results = {}
     for task in merge_queue:
@@ -579,9 +595,12 @@ def merge_swarm(req: MergeRequest):
         )
         results[task.id] = mr.to_dict()
         orch.result.merge_results[task.id] = mr
+    if results:
+        orch._save_result()
 
     return {
         "success": True,
+        "integration": orch.merge_mgr.integration,
         "merged": sum(1 for r in results.values() if r["success"]),
         "conflicts": sum(1 for r in results.values() if not r["success"]),
         "results": results,
@@ -606,16 +625,16 @@ def cleanup_swarm(req: CleanupRequest):
     worktree_base = _config.worktree_base if _config else ".swarm-worktrees"
 
     if req.all:
-        import shutil
-        import subprocess
         swarm_base = repo_path / worktree_base
         if swarm_base.exists():
-            subprocess.run(["git", "-C", str(repo_path), "worktree", "prune"], capture_output=True)
-            shutil.rmtree(swarm_base)
+            kept = remove_all_swarms(repo_path, worktree_base)
             # also remove from active tracking
             with _lock:
                 _active_orchestrators.clear()
-            return {"success": True, "message": "All swarm worktrees cleaned up"}
+            message = "All swarm worktrees cleaned up"
+            if kept:
+                message += f". Kept the saved work of failed tasks in: {', '.join(kept)}"
+            return {"success": True, "message": message, "saved_work_kept": kept}
         return {"success": True, "message": "Nothing to clean up"}
 
     if not req.swarm_id:
@@ -633,7 +652,8 @@ def cleanup_swarm(req: CleanupRequest):
     if not mgr:
         raise HTTPException(404, f"Swarm not found: {req.swarm_id}")
 
-    count = mgr.cleanup_all(delete_branches=req.delete_branches, discard_unmerged=req.discard_unmerged)
+    count = mgr.cleanup_all(delete_branches=req.delete_branches, discard_unmerged=req.discard_unmerged,
+                            remove_failed=req.remove_failed)
 
     with _lock:
         _active_orchestrators.pop(req.swarm_id, None)
@@ -642,11 +662,15 @@ def cleanup_swarm(req: CleanupRequest):
     if mgr.kept_branches:
         message += (f". Kept {len(mgr.kept_branches)} branch(es) with work that was never merged: "
                     f"{', '.join(mgr.kept_branches)}")
+    if mgr.retired:
+        message += (f". Removed {len(mgr.retired)} failed branch(es); their work is saved in "
+                    f"{mgr.retired[0]['folder']}")
     return {
         "success": True,
         "message": message,
         "worktrees_removed": count,
         "branches_kept": mgr.kept_branches,
+        "failed_removed": [r["branch_name"] for r in mgr.retired],
     }
 
 
@@ -825,6 +849,9 @@ def check_connectivity():
         "success": True,
         "online": online,
         "flight_mode": _config.flight_mode if _config else False,
+        # What a launch that does not choose gets.
+        "integration": _config.integration if _config else "merge",
+        "remove_failed_branches": _config.remove_failed_branches if _config else False,
         "backends": available_backends,
     }
 

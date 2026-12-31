@@ -5,7 +5,7 @@ import React from "react";
 import { Menu, MenuItem, ListItemIcon, ListItemText, Divider } from "@mui/material";
 import {
   Edit as EditIcon,
-  Delete as DeleteIcon,
+  Close as CloseIcon,
   FileCopy as CopyIcon,
   DriveFileMove as MoveIcon,
   Info as InfoIcon,
@@ -129,10 +129,9 @@ const FileContextMenu = ({
 
       <MenuItem 
         onClick={() => handleAction("delete")}
-        sx={{ color: "error.main" }}
       >
         <ListItemIcon>
-          <DeleteIcon fontSize="small" color="error" />
+          <CloseIcon fontSize="small" />
         </ListItemIcon>
         <ListItemText>{t("files.menu.delete")}</ListItemText>
       </MenuItem>

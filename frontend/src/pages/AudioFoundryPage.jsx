@@ -16,6 +16,7 @@ import {
   Stack,
   Slider,
   CircularProgress,
+  LinearProgress,
   Card,
   CardContent,
   Chip,
@@ -60,6 +61,7 @@ import { ActionButton, DashboardStrip, DashboardTile } from "../components/setti
 import AlertSnackbar from "../components/common/AlertSnackbar";
 import MyVoices from "../components/audio/MyVoices";
 import SingInMyVoice from "../components/audio/SingInMyVoice";
+import AudioTracks from "../components/audio/AudioTracks";
 import CoverMyRecording from "../components/audio/CoverMyRecording";
 import VoiceConsentDialog from "../components/audio/VoiceConsentDialog";
 import VoiceClipManager from "../components/audio/VoiceClipManager";
@@ -88,6 +90,10 @@ import { useModelsChanged } from "../stores/useModelDownloadsStore";
 const AudioFoundryModelsModal = lazyWithReload(() => import("../components/modals/AudioFoundryModelsModal"));
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || "/api";
+// Audio Foundry job statuses before it finishes (plugins/audio_foundry/service/jobs.py).
+const ACTIVE_JOB_STATUSES = ["queued", "running"];
+// What a job of each intent makes, as an audio.monitor.otherJob key; "sing" makes a song.
+const OTHER_JOB_KIND = { music: "music", sing: "music", voice: "voice", fx: "fx" };
 
 // Start goes through the same route path as opening this page, so a plugin it
 // starts is stopped again when the person leaves Audio Studio.
@@ -484,10 +490,17 @@ const AudioFoundryPage = () => {
   // Set with an error that Commercial-safe models can lift once a license is confirmed.
   const [licenceAsk, setLicenceAsk] = useState(null);
   const [result, setResult] = useState(null);
+  // Bumped when a new track is filed, so the Tracks card lists it.
+  const [tracksVersion, setTracksVersion] = useState(0);
   // Async-job state: a long transcript returns 202 + job_id and we poll.
   const [progress, setProgress] = useState(null);  // {current,total,status} while a job runs
   const [jobId, setJobId] = useState(null);
   const pollRef = useRef(null);
+  const jobIdRef = useRef(null);
+  jobIdRef.current = jobId;
+  // Queued or running Audio Foundry jobs this page did not start (chat, MCP, a schedule).
+  const [otherJobs, setOtherJobs] = useState([]);
+  const [cancellingJobs, setCancellingJobs] = useState([]);
 
   // Form States
   const [voiceText, setVoiceText] = useState(drafts.voiceText);
@@ -576,21 +589,23 @@ const AudioFoundryPage = () => {
     return () => socket.disconnect();
   }, []);
   const [startRequested, setStartRequested] = useState(false);
+  // Resolves to why Audio Foundry did not start, or null once it runs, so a
+  // press that needs it (Arrange) can start it and then carry on.
   const startAudioFoundry = useCallback(async () => {
     setStartRequested(true);
+    let problem = null;
     try {
       const res = await startPluginsForRoute(AUDIO_ROUTE);
-      if (res?.success) {
-        showMessage(t("models.audioFoundryModels.pluginStarted"), "success");
-      } else {
-        showMessage(res?.error || t("models.audioFoundryModels.pluginStartFailed"), "error");
-      }
+      if (!res?.success) problem = res?.error || t("models.audioFoundryModels.pluginStartFailed");
     } catch (err) {
-      showMessage(err?.message || t("models.audioFoundryModels.pluginStartFailed"), "error");
+      problem = err?.message || t("models.audioFoundryModels.pluginStartFailed");
     } finally {
       setStartRequested(false);
       refreshCatalog();
     }
+    if (problem) showMessage(problem, "error");
+    else showMessage(t("models.audioFoundryModels.pluginStarted"), "success");
+    return problem;
   }, [refreshCatalog, showMessage, t]);
   // /audio?models=<id> opens Manage models on that row; the Cast page's voice
   // picker links here for a voice that is not installed.
@@ -1009,7 +1024,29 @@ const AudioFoundryPage = () => {
       );
     } else {
       setResult({ ...data, full_url: `${API_BASE}/files/document/${docId}/download` });
+      setTracksVersion((v) => v + 1);
     }
+  };
+
+  // A track from the Tracks card, shown in the Studio Monitor as if just made.
+  const openTrack = (doc) => {
+    const meta = doc.metadata || {};
+    setError(null);
+    setResult({
+      document_id: doc.id,
+      full_url: `${API_BASE}/files/document/${doc.id}/download`,
+      duration_s: Number(meta.duration_s || meta.requested_duration_s || 0) || undefined,
+      sample_rate: meta.sample_rate,
+      path: doc.path || doc.filename,
+      meta,
+    });
+  };
+
+  // Adjust on a track takes the same road as Adjust & Retry on the Media page.
+  const adjustTrack = (doc) => {
+    const next = new URLSearchParams(searchParams);
+    next.set("retry_doc", String(doc.id));
+    setSearchParams(next, { replace: true });
   };
 
   const beginPolling = (id) => {
@@ -1049,6 +1086,55 @@ const AudioFoundryPage = () => {
         }
       }
     }, 3000);
+  };
+
+  // Jobs started elsewhere are read from the plugin's job list while the page is visible.
+  useEffect(() => {
+    let stopped = false;
+    let timer = null;
+    let followed = new Set();
+    const readJobs = async () => {
+      let jobs;
+      try {
+        const { data } = await axios.get(`${API_BASE}/audio-foundry/jobs`);
+        jobs = Array.isArray(data?.jobs) ? data.jobs : [];
+      } catch (_) {
+        // The plugin is stopped or restarting: nothing to show, and no error for it.
+        if (!stopped) setOtherJobs([]);
+        return;
+      }
+      if (stopped) return;
+      const byId = new Map(jobs.map((j) => [j.id, j]));
+      const active = jobs.filter((j) => ACTIVE_JOB_STATUSES.includes(j.status) && j.id !== jobIdRef.current);
+      const filed = [...followed].some((id) => !byId.has(id) || byId.get(id).status === "done");
+      followed = new Set(active.map((j) => j.id));
+      setOtherJobs(active);
+      setCancellingJobs((ids) => ids.filter((id) => followed.has(id)));
+      if (filed) setTracksVersion((v) => v + 1);
+    };
+    const follow = () => {
+      if (document.visibilityState === "visible") {
+        if (timer === null) { readJobs(); timer = setInterval(readJobs, 5000); }
+      } else if (timer !== null) {
+        clearInterval(timer); timer = null;
+      }
+    };
+    follow();
+    document.addEventListener("visibilitychange", follow);
+    return () => {
+      stopped = true;
+      if (timer !== null) clearInterval(timer);
+      document.removeEventListener("visibilitychange", follow);
+    };
+  }, []);
+
+  const cancelOtherJob = async (id) => {
+    setCancellingJobs((ids) => [...ids, id]);
+    try {
+      await axios.post(`${API_BASE}/audio-foundry/jobs/${encodeURIComponent(id)}/cancel`);
+    } catch (_) {
+      setCancellingJobs((ids) => ids.filter((x) => x !== id));
+    }
   };
 
   const handleCancelJob = async () => {
@@ -1261,10 +1347,14 @@ const AudioFoundryPage = () => {
   const isAce15 = musicModel === "ace-step-1.5";
   const direct = isAce15 && !musicArrange;
   const ace15Polish = direct && musicPolish;
+  // What Direct sends as the style: the box as typed, or the sound the polisher
+  // wrote for a style that names something or gives an instruction.
+  const directStyle = (ace15Polish && polished?.caption?.trim()) || musicExtra.trim();
 
   // ACE-Step 1.5 polish: tempo, key, meter, language, length and the timing
-  // sketch, with the style and words left as typed. A value you set is sent
-  // along and comes back unchanged.
+  // sketch, and for a style that names something or asks for something, the
+  // sound it means (`caption`). The words stay as typed. A value you set is
+  // sent along and comes back unchanged.
   const polishSong = async () => {
     const style = musicExtra.trim();
     if (!style) {
@@ -1299,6 +1389,9 @@ const AudioFoundryPage = () => {
       setFieldOwner((prev) => ({ ...prev, ...owners }));
       setPolished({
         lyrics: data.lyrics || "",
+        caption: data.caption || "",
+        // The caption box stays while it is emptied and typed into again.
+        captionOffered: !!data.caption,
         tagChanges: data.tag_changes || [],
         notes: data.notes || [],
         fallback: !!data.fallback,
@@ -1342,6 +1435,15 @@ const AudioFoundryPage = () => {
     setArranging(true);
     setError(null);
     try {
+      // The planner lives in Audio Foundry: a press with the plugin stopped
+      // starts it, then arranges. The banner's Start stays for a start that failed.
+      if (!pluginRunning) {
+        const problem = await startAudioFoundry();
+        if (problem) {
+          setError(t("audio.page.arrangeNotStarted", { error: problem }));
+          return;
+        }
+      }
       // As in Polish: a length you have not set is the planner's to choose, so the
       // lyrics it writes fit the render; a length you set is sent and kept (#459).
       const res = await axios.post(`${API_BASE}/audio-foundry/plan-music`, {
@@ -1364,6 +1466,9 @@ const AudioFoundryPage = () => {
       setArrangement(next);
     } catch (err) {
       console.error("Music arrange failed:", err);
+      // ACE-Step 1.5 is not installed: the reason, and Manage models open on its row.
+      const needs = err.response?.data?.needs_install;
+      if (needs) openModels(needs);
       const detail = err.response?.data?.detail;
       setError(
         (typeof detail === "string" && detail) ||
@@ -1574,7 +1679,7 @@ const AudioFoundryPage = () => {
   // yet, it only has to be when the job starts.
   const musicPayload = ({ forLater = false } = {}) => {
     const intent = direct
-      ? musicExtra.trim()
+      ? directStyle
       : isAce15
         ? composeAce15Query(musicGenres, musicMoods, musicInstruments, musicExtra)
         : composeMusicIntent(musicGenres, musicMoods, musicInstruments, musicExtra);
@@ -1584,6 +1689,12 @@ const AudioFoundryPage = () => {
     }
     if (isAce15 && !direct && !arrangement?.caption?.trim()) {
       setError(t("audio.page.arrangeFirst"));
+      return null;
+    }
+    // Polish reads the style and sets the tempo before anything is sent,
+    // a scheduled song included.
+    if (ace15Polish && !polished) {
+      setError(t("audio.page.polishFirst"));
       return null;
     }
 
@@ -1645,6 +1756,8 @@ const AudioFoundryPage = () => {
     }
     // The library names the song after it; without one, after its first sung line.
     if (songTitle.trim()) payload.title = songTitle.trim().slice(0, 200);
+    // A song made from a polisher's caption is named for what was asked.
+    else if (direct && directStyle !== musicExtra.trim()) payload.title = musicExtra.trim().slice(0, 200);
     return payload;
   };
 
@@ -1652,7 +1765,7 @@ const AudioFoundryPage = () => {
   // Music tab would send now. The cover runs on ACE-Step 1.5, so its query form.
   const coverFields = () => {
     const style = direct
-      ? musicExtra.trim()
+      ? directStyle
       : (arrangement?.caption?.trim() || composeAce15Query(musicGenres, musicMoods, musicInstruments, musicExtra));
     const words = direct ? (polished ? polished.lyrics : musicLyrics) : (arrangement?.lyrics || musicLyrics);
     return { style, lyrics: musicInstrumental ? "" : (words || "") };
@@ -1664,7 +1777,7 @@ const AudioFoundryPage = () => {
     setError(null);
     return {
       type: "music",
-      name: t("audio.music.scheduledName", { style: (songTitle.trim() || String(payload.style_prompt || "")).slice(0, 80) }),
+      name: t("audio.music.scheduledName", { style: (payload.title || String(payload.style_prompt || "")).slice(0, 80) }),
       request: payload,
     };
   };
@@ -1933,10 +2046,11 @@ const AudioFoundryPage = () => {
           </Alert>
         )}
 
-        {/* Two cards on the shared board: what to make, and what was made. */}
+        {/* Three cards on the shared board: what to make, what was just made, and what was made before. */}
         <Box sx={{ mt: 0.5 }}>
           <CardWorkspace
             boardKey="audio-studio"
+            version={2}
             cards={[
               {
                 id: "create",
@@ -2416,7 +2530,7 @@ const AudioFoundryPage = () => {
                     />
                     {direct && (
                       <Ace15TextCounter
-                        caption={musicExtra}
+                        caption={directStyle}
                         lyrics={instrumental ? "" : (polished ? polished.lyrics : musicLyrics)}
                         bpm={directFields.bpm}
                         keyscale={directFields.keyscale}
@@ -2755,7 +2869,20 @@ const AudioFoundryPage = () => {
                             </Button>
                           </Box>
                           <Typography variant="body2" data-testid="polish-summary">{polishSummary()}</Typography>
-                          <Typography variant="caption" sx={{ color: "text.secondary" }}>{t("audio.music.polishedKeepsWords")}</Typography>
+                          {polished.captionOffered ? (
+                            <TextField
+                              label={t("audio.music.polishedCaptionLabel")}
+                              value={polished.caption}
+                              onChange={(e) => setPolished((prev) => (prev ? { ...prev, caption: e.target.value } : prev))}
+                              helperText={t("audio.music.polishedCaptionHelp")}
+                              multiline
+                              fullWidth
+                              size="small"
+                              slotProps={{ htmlInput: { "data-testid": "polish-caption" } }}
+                            />
+                          ) : (
+                            <Typography variant="caption" sx={{ color: "text.secondary" }}>{t("audio.music.polishedKeepsWords")}</Typography>
+                          )}
                           {polished.tagChanges.length > 0 && (
                             <Box>
                               <Typography variant="caption" sx={{ color: "text.secondary" }}>{t("audio.music.polishedTags")}</Typography>
@@ -2934,7 +3061,7 @@ const AudioFoundryPage = () => {
               {
                 id: "monitor",
                 title: t("audio.monitor.title"),
-                layout: { x: 75, y: 0, w: 100, h: 86 },
+                layout: { x: 75, y: 0, w: 60, h: 86 },
                 body: (
                   <Box sx={{ ...cardBodySx, height: "100%" }}>
             <Paper elevation={0} sx={{ 
@@ -2947,6 +3074,42 @@ const AudioFoundryPage = () => {
               flexDirection: "column"
             }}>
               
+              {otherJobs.filter((job) => job.id !== jobId).map((job) => {
+                const current = job.progress?.current ?? 0;
+                const total = job.progress?.total ?? 0;
+                const percent = total > 0 ? Math.round((current / total) * 100) : null;
+                return (
+                  <Box key={job.id} data-testid="other-audio-job" sx={{ mb: 2 }}>
+                    <Stack direction="row" spacing={2} alignItems="center">
+                      <Typography sx={{ flexGrow: 1, fontWeight: "bold" }}>
+                        {t(`audio.monitor.otherJob.${OTHER_JOB_KIND[job.intent] || "other"}`)}
+                      </Typography>
+                      <Button
+                        size="small"
+                        color="warning"
+                        variant="outlined"
+                        disabled={cancellingJobs.includes(job.id)}
+                        onClick={() => cancelOtherJob(job.id)}
+                      >
+                        {t("audio.monitor.cancel")}
+                      </Button>
+                    </Stack>
+                    <LinearProgress
+                      sx={{ my: 1 }}
+                      variant={percent === null ? "indeterminate" : "determinate"}
+                      value={percent === null ? undefined : percent}
+                    />
+                    <Typography variant="body2" sx={{ color: "text.secondary" }}>
+                      {percent !== null
+                        ? t("audio.monitor.otherJob.progress", { current, total, percent })
+                        : job.status === "queued"
+                          ? t("audio.monitor.queued")
+                          : t("audio.monitor.generating")}
+                    </Typography>
+                  </Box>
+                );
+              })}
+
               {!result && !loading && (
                 <Box sx={{ flexGrow: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", opacity: 0.3 }}>
                   <PlayIcon sx={{ fontSize: 120, mb: 2 }} />
@@ -3007,10 +3170,12 @@ const AudioFoundryPage = () => {
                           <Typography variant="caption" sx={{ display: "block", color: "text.secondary" }}>{t("audio.monitor.backend")}</Typography>
                           <Typography variant="body2" sx={{ fontWeight: "bold" }}>{result.meta?.backend}</Typography>
                         </Grid>
-                        <Grid size={6}>
-                          <Typography variant="caption" sx={{ display: "block", color: "text.secondary" }}>{t("audio.monitor.fidelity")}</Typography>
-                          <Typography variant="body2" sx={{ fontWeight: "bold" }}>{result.sample_rate} Hz</Typography>
-                        </Grid>
+                        {result.sample_rate ? (
+                          <Grid size={6}>
+                            <Typography variant="caption" sx={{ display: "block", color: "text.secondary" }}>{t("audio.monitor.fidelity")}</Typography>
+                            <Typography variant="body2" sx={{ fontWeight: "bold" }}>{result.sample_rate} Hz</Typography>
+                          </Grid>
+                        ) : null}
                         {result.meta?.seed != null && result.meta.seed !== "" && (
                           <Grid size={6}>
                             <Typography variant="caption" sx={{ display: "block", color: "text.secondary" }}>{t("audio.monitor.seed")}</Typography>
@@ -3123,6 +3288,22 @@ const AudioFoundryPage = () => {
                 </Stack>
               )}
             </Paper>
+                  </Box>
+                ),
+              },
+              {
+                id: "tracks",
+                title: t("audio.tracks.title"),
+                layout: { x: 135, y: 0, w: 40, h: 86, minW: 25, minH: 20 },
+                body: (
+                  <Box sx={{ ...cardBodySx, height: "100%", overflow: "auto" }}>
+                    <AudioTracks
+                      tab={activeTab}
+                      refreshKey={tracksVersion}
+                      currentId={result?.document_id}
+                      onOpen={openTrack}
+                      onAdjust={adjustTrack}
+                    />
                   </Box>
                 ),
               },

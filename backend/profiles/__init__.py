@@ -42,6 +42,9 @@ logger = logging.getLogger(__name__)
 
 PROFILE_ENV = "GUAARDVARK_PROFILE"
 PLUGIN_DEFAULTS_ENV = "GUAARDVARK_PROFILE_PLUGIN_DEFAULTS"
+CHAT_TOOLS_ENV = "GUAARDVARK_CHAT_TOOLS"
+# The keys a profile set in this environment, so a restart from inside the app can take them back (start.sh).
+SET_KEYS_ENV = "GUAARDVARK_PROFILE_SET_KEYS"
 DEFAULT_PROFILE = "workstation"
 
 _NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$")
@@ -51,7 +54,7 @@ _ENV_KEY_RE = re.compile(r"^[A-Z][A-Z0-9_]*$")
 # build can read a newer profile.
 KNOWN_KEYS = frozenset({
     "name", "label", "description", "env", "plugins", "startup", "nav",
-    "landing_route", "chat_surfaces", "brand", "default_models",
+    "landing_route", "chat_surfaces", "brand", "default_models", "chat_tools",
 })
 # startup key -> the shell variable start.sh consults when no flag was passed.
 STARTUP_KEYS = {
@@ -75,6 +78,7 @@ class Profile:
     chat_surfaces: Optional[list[str]] = None
     brand: dict[str, Optional[str]] = field(default_factory=dict)
     default_models: dict[str, Optional[str]] = field(default_factory=dict)
+    chat_tools: list[str] = field(default_factory=list)
     source: str = "core"          # "core" | "extension"
     path: Optional[Path] = None
     fallback_reason: Optional[str] = None
@@ -94,11 +98,20 @@ class Profile:
             "hidden_routes": list(self.hidden_routes),
             "landing_route": self.landing_route,
             "chat_surfaces": list(self.chat_surfaces) if self.chat_surfaces is not None else None,
+            "chat_tools": list(self.chat_tools) or None,
+            "studio": self.env.get("GUAARDVARK_INSTALL_SET") != "chat",
             "brand": {k: v for k, v in self.brand.items() if v},
         }
         if self.fallback_reason:
             out["fallback_reason"] = self.fallback_reason
         return out
+
+
+def chat_install(environ: Optional[MutableMapping[str, str]] = None) -> bool:
+    """Whether this is Guaardvark Chat's small install. Plugins and extensions
+    whose manifest says ``studio_only`` are left out of it: the libraries and
+    system packages they need are not there."""
+    return (os.environ if environ is None else environ).get("GUAARDVARK_INSTALL_SET") == "chat"
 
 
 # ─── locating profiles ────────────────────────────────────────────────────────
@@ -135,7 +148,7 @@ def available_profiles(root: Optional[Path] = None) -> dict[str, tuple[str, Path
 
 def requested_name(environ: Optional[MutableMapping[str, str]] = None) -> str:
     env = os.environ if environ is None else environ
-    return (env.get(PROFILE_ENV) or "").strip() or DEFAULT_PROFILE
+    return (env.get(PROFILE_ENV) or "").strip() or ("chat" if chat_install(env) else DEFAULT_PROFILE)
 
 
 # ─── parsing ──────────────────────────────────────────────────────────────────
@@ -200,6 +213,7 @@ def parse_profile(data: dict[str, Any], *, name: str, source: str, path: Optiona
         chat_surfaces=([str(s) for s in chat_surfaces] if isinstance(chat_surfaces, list) else None),
         brand={k: (str(v) if v else None) for k, v in (data.get("brand") or {}).items()},
         default_models=default_models,
+        chat_tools=[str(t) for t in (data.get("chat_tools") or [])],
         source=source,
         path=path,
         warnings=warnings,
@@ -282,6 +296,8 @@ def _effective_env(profile: Profile) -> dict[str, str]:
             env[DEFAULT_MODEL_ENV[key]] = model
     if profile.plugins:
         env[PLUGIN_DEFAULTS_ENV] = plugin_defaults_string(profile)
+    if profile.chat_tools:
+        env[CHAT_TOOLS_ENV] = ",".join(profile.chat_tools)
     for key, value in profile.startup.items():
         env[STARTUP_KEYS[key]] = "1" if value else "0"
     return env
@@ -296,6 +312,8 @@ def apply_env(profile: Profile, environ: Optional[MutableMapping[str, str]] = No
         if key not in env:
             env[key] = value
             applied.append(key)
+    if applied:
+        env[SET_KEYS_ENV] = ",".join(dict.fromkeys(filter(None, [*env.get(SET_KEYS_ENV, "").split(","), *applied])))
     return applied
 
 
@@ -308,9 +326,10 @@ def shell_exports(profile: Profile, environ: Optional[MutableMapping[str, str]] 
     the environment does not already carry, so ``.env`` and flags keep winning."""
     env = os.environ if environ is None else environ
     lines = [f"export GUAARDVARK_PROFILE_ACTIVE={_shell_quote(profile.name)}"]
-    for key, value in _effective_env(profile).items():
-        if key not in env:
-            lines.append(f"export {key}={_shell_quote(value)}")
+    new = {key: value for key, value in _effective_env(profile).items() if key not in env}
+    lines += [f"export {key}={_shell_quote(value)}" for key, value in new.items()]
+    if new:
+        lines.append(f"export {SET_KEYS_ENV}={_shell_quote(','.join(new))}")
     return lines
 
 

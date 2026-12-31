@@ -566,6 +566,7 @@ def example_usage():
         for attempt in range(1, 6):
             # 80% success rate on first try, increasing with retries
             success_rate = 0.8 + (attempt * 0.05)
+            # not-a-fake: a hand-run demo of the row tracker; it prints that it simulates and no app code calls it
             success = random.random() < success_rate
 
             if success:

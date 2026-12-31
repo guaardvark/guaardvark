@@ -450,7 +450,7 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
   // A cast character renders on its own LoRA's base, which only the server
   // knows; LoRAs for that base load beside it. CSV sends neither.
   const castLocked = castSubjectIds.length > 0 && inputMode !== 'csv';
-  const { families: castLoraFamilies } = useKeyframeLoraFamilies({
+  const { families: castLoraFamilies, install: castInstall } = useKeyframeLoraFamilies({
     imageModel: params.model, subjectIds: castSubjectIds, enabled: castLocked,
   });
   const loraFamily = castLocked ? castLoraFamilies[0]?.id : loraFamilyFor(params.model, autoModel);
@@ -536,11 +536,19 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
 
   // Generating never downloads a model. A picked model that is not installed
   // holds Start until Install finishes. A character renders with its own base
-  // model and blueprints use none, so neither waits on the picker.
-  const installNeed = useMemo(
-    () => ((inputMode === 'blueprint' || castLocked) ? null : modelInstallNeed(modelOptions, params.model)),
-    [inputMode, castLocked, modelOptions, params.model],
-  );
+  // model, not the picker's, so it waits on that one (`castInstall`, from the
+  // server, which knows the base); blueprints use none.
+  const installNeed = useMemo(() => {
+    if (inputMode === 'blueprint') return null;
+    if (!castLocked) return modelInstallNeed(modelOptions, params.model);
+    if (!castInstall?.model) return null;
+    const option = modelOptions.find((o) => o.value === castInstall.model)
+      || { value: castInstall.model, name: castInstall.model };
+    return { option, blocks: true, cast: true };
+  }, [inputMode, castLocked, castInstall, modelOptions, params.model]);
+  const installStartOff = installNeed?.blocks
+    ? t(installNeed.cast ? 'imagesBatch.install.startOffCast' : 'imagesBatch.install.startOff', { model: installNeed.option.name })
+    : '';
   const installBlocksStart = !!installNeed?.blocks;
   // Manage models; given a model id, it opens on that row and starts Install.
   const openModels = (installId = null) => {
@@ -1822,7 +1830,7 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
       <PagePrimaryAction>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
         {/* The span takes the tooltip while the button is disabled. */}
-        <Tooltip arrow title={installBlocksStart ? t('imagesBatch.install.startOff', { model: installName }) : ''}>
+        <Tooltip arrow title={installStartOff}>
         <span>
         <Button
           variant="contained"
@@ -1883,6 +1891,7 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
                 installButton={installButton}
                 installName={installName}
                 installNeed={installNeed}
+                installStartOff={installStartOff}
                 isExpanding={isExpanding}
                 loading={loading}
                 lookAndFeel={lookAndFeel}
@@ -1935,6 +1944,7 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
                 installButton={installButton}
                 installName={installName}
                 installNeed={installNeed}
+                installStartOff={installStartOff}
                 installSizeGb={installSizeGb}
                 isFlux={isFlux}
                 isFlux3Klein={isFlux3Klein}

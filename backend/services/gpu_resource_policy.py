@@ -608,13 +608,17 @@ def fit_verdict(estimate_mb: int, *, reserve_mb: int = 0, margin_mb: Optional[in
             ok=True, capacity=False, free_mb=free, total_mb=total, need_mb=need,
             headroom=True,
         )
-    capacity_reason = (
-        f"Not enough free VRAM for {{slot}}: estimate exceeds GPU capacity "
-        f"(~{need}MB needed = est {estimate_mb} + {margin_mb} headroom, "
-        f"card total ~{total}MB, free ~{free}MB). Pick a lighter model"
-        f"{_lighter_model_hint(total)} or lower the estimate."
-    )
-    if total > 0 and estimate_mb > total:
+    # The reserve never becomes free, so an estimate that only fits the card
+    # without it is refused at any level of free memory: 12000 MB on a 12288 MB
+    # card with 800 MB reserved is final, not a wait.
+    if total > 0 and estimate_mb > total - reserve_mb:
+        held_back = f", {reserve_mb}MB of it kept for the desktop" if reserve_mb else ""
+        capacity_reason = (
+            f"Not enough free VRAM for {{slot}}: estimate exceeds GPU capacity "
+            f"(~{need}MB needed = est {estimate_mb} + {margin_mb} headroom, "
+            f"card total ~{total}MB{held_back}, free ~{free}MB). Pick a lighter model"
+            f"{_lighter_model_hint(total)} or lower the estimate."
+        )
         return Fit(
             ok=False, capacity=True, free_mb=free, total_mb=total, need_mb=need,
             reason=capacity_reason,
@@ -626,8 +630,8 @@ def fit_verdict(estimate_mb: int, *, reserve_mb: int = 0, margin_mb: Optional[in
             estimate_mb, total, reserve_mb, need, free,
         )
         return Fit(ok=True, capacity=False, free_mb=free, total_mb=total, need_mb=need)
-    # NOT capacity. Reaching here means the estimate itself fits the card, the
-    # card is not mostly idle, and only estimate+margin overflows — which is a
+    # NOT capacity. Reaching here means the estimate itself fits the card minus
+    # the reserve, the card is not mostly idle, and only estimate+margin overflows — which is a
     # statement about who is resident right now, not about the card. Once they
     # leave, `mostly_free` above admits the identical job. Marking it capacity
     # made it terminal, and callers discard their whole retry deadline on a
@@ -797,7 +801,7 @@ def _reclaim_needed(estimate_mb: int, *, reserve_mb: int = 0, margin_mb: Optiona
 
     Returns False when the estimate already fits with headroom (nothing to
     reclaim) and raises ``GpuCapacityError`` when the estimate alone exceeds
-    the card — in both cases the resident chat model survives. An unavailable
+    the card minus the reserve — in both cases the resident chat model survives. An unavailable
     probe returns True.
 
     Note what this does NOT cover: a job admitted by ``fit_verdict``'s mostly-idle
@@ -810,7 +814,7 @@ def _reclaim_needed(estimate_mb: int, *, reserve_mb: int = 0, margin_mb: Optiona
     fit = fit_verdict(estimate_mb, reserve_mb=reserve_mb, margin_mb=margin_mb)
     # Only the estimate-alone overflow is final before eviction; a margin
     # overflow may still clear once residents leave and the card is mostly idle.
-    if fit.capacity and fit.total_mb > 0 and int(estimate_mb) > fit.total_mb:
+    if fit.capacity:
         _raise_unless_fits(fit, "preflight")
     return not fit.headroom
 
@@ -897,6 +901,7 @@ _FOOTER_TYPES = {
     "character_pictures": "image_generation", "storyboard": "image_generation",
     "video_batch": "video_render", "video_render": "video_render",
     "film_crew": "video_render", "music_video": "video_render",
+    "long_take": "video_render",
     "upscale": "upscale", "lora_train": "training", "training": "training",
 }
 
@@ -1159,9 +1164,18 @@ class RenderStopped(Exception):
     """
 
 
-def raise_if_stopped(should_stop, where: str) -> None:
-    """Raise ``RenderStopped`` when ``should_stop`` is given and says stop."""
+def stop_asked(should_stop=None) -> bool:
+    """Whether the caller's own check says stop, or a person stopped this
+    thread's work from the progress footer."""
     if should_stop is not None and should_stop():
+        return True
+    from backend.services import footer_jobs
+    return footer_jobs.stop_requested()
+
+
+def raise_if_stopped(should_stop, where: str) -> None:
+    """Raise ``RenderStopped`` when ``stop_asked``."""
+    if stop_asked(should_stop):
         raise RenderStopped(f"stopped {where}")
 
 
@@ -1221,7 +1235,7 @@ def gpu_session_when_free(
         deadline = time.monotonic() + max(0.0, float(wait_s))
         backoff = 2.0
         while True:
-            if should_stop and should_stop():
+            if stop_asked(should_stop):
                 raise GpuWaitStopped("stopped while waiting for the GPU")
             stack = contextlib.ExitStack()
             try:
@@ -1251,7 +1265,7 @@ def gpu_session_when_free(
                 end = time.monotonic() + min(POLL_S if queued else backoff, remaining)
                 touched = time.monotonic()
                 while time.monotonic() < end:
-                    if should_stop and should_stop():
+                    if stop_asked(should_stop):
                         raise GpuWaitStopped("stopped while waiting for the GPU") from e
                     time.sleep(max(0.0, min(0.5, end - time.monotonic())))
                     if admission is not None and time.monotonic() - touched >= POLL_S:

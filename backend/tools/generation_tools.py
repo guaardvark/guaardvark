@@ -24,7 +24,16 @@ _FENCE = "```"
 
 # File types whose own content can hold fenced code blocks, so a fence in the
 # model's reply is not proof of a wrapper; and the fence tags that do mark one.
-_PROSE_EXTENSIONS = {"", ".md", ".markdown", ".mdx", ".txt", ".rst"}
+_PROSE_EXTENSIONS = {"", ".md", ".markdown", ".mdx", ".txt", ".rst", ".pdf", ".docx"}
+# Documents generate_file lays out from the model's text, and the package each needs.
+_DOCUMENT_PACKAGES = {".pdf": "reportlab", ".docx": "docx"}
+# Files that are not text: words saved under these names would not open. Each with what does make one.
+_NOT_TEXT = {
+    **dict.fromkeys((".xlsx", ".xls", ".ods"), "A spreadsheet opens a .csv: use that name here, or generate_csv where chat has it."),
+    **dict.fromkeys((".png", ".jpg", ".jpeg", ".webp", ".gif"), "Use generate_image for a picture."),
+    **dict.fromkeys((".mp3", ".wav", ".flac", ".mp4", ".mov", ".webm", ".zip", ".pptx", ".ppt", ".doc", ".odt",
+                     ".epub"), "Ask for a .pdf, .docx, .md or .txt file."),
+}
 _PROSE_FENCE_TAGS = {"markdown", "md", "mdx", "text", "txt", "plaintext", "rst"}
 
 
@@ -40,17 +49,81 @@ def _reply_text(response) -> str:
     return str(content).strip() if content is not None else ""
 
 
-def _streamed(llm, messages, most_chars: int, stopped) -> str:
+# How much of the newest text has to have been written twice before, word for word, to call it going in circles.
+_CIRCLE_CHARS = 400
+# The longest file one description makes, about 20,000 words.
+_MOST_FILE_CHARS = 120_000
+
+
+def _where_it_circles(text: str, prose: bool) -> Optional[int]:
+    """Where ``text`` starts to say again what it has said, once its end has come round for the third time, else
+    None. In prose the numbers are left out of the comparison: a small model past its subject writes the same
+    chapter under a new number. Data and code may repeat with other numbers on purpose."""
+    if len(text) < 3 * _CIRCLE_CHARS:
+        return None
+    if prose:
+        text = re.sub(r"\d", "0", text)
+    tail = text[-_CIRCLE_CHARS:]
+    first = text.find(tail)
+    second = text.find(tail, first + 1)
+    if not 0 <= second < len(text) - _CIRCLE_CHARS:
+        return None
+    while first > 0 and text[first - 1] == text[second - 1]:  # back to where the second round set out
+        first, second = first - 1, second - 1
+    return second
+
+
+# Words in a row with no punctuation at all, to call a paragraph a run of loose words. The longest run in the good
+# files and the documents of this project it was measured on is 29.
+_RAMBLE_WORDS = 80
+
+
+def _where_it_rambles(text: str, _prose: bool = True) -> Optional[int]:
+    """Where the newest paragraph of ``text`` starts, once it has become word after word with no sentence in it,
+    else None. It never repeats and never ends a line, so nothing else would stop it."""
+    start = text.rfind("\n") + 1
+    since = re.split(r"[^\w\s'’*_-]", text[start:])[-1]
+    return start if len(since.split()) >= _RAMBLE_WORDS else None
+
+
+# A long text or a table needs its words again, so nothing marks down the ones already used. Measured on a
+# 3,000-word handbook by qwen3.5:4b, six files each: with the chat settings (repeat 1.1, and the presence penalty
+# of 1.5 the model ships with) all six fell apart into loose words; with neither, none did. gemma4:12b writes
+# whole files both ways, and chat replies of 1,500 words are fine with both.
+_NO_WORD_PENALTIES = {"repeat_penalty": 1.0, "presence_penalty": 0.0, "frequency_penalty": 0.0}
+
+
+def _for_long_text(llm):
+    """``llm`` with the penalties on used words off. The one given keeps its settings."""
+    settings = getattr(llm, "additional_kwargs", None)
+    if not isinstance(settings, dict) or not hasattr(llm, "model_copy"):
+        return llm
+    return llm.model_copy(update={"additional_kwargs": {**settings, **_NO_WORD_PENALTIES}})
+
+
+def _streamed(llm, messages, most_chars: int, stopped, goes_wrong=None, ended=None) -> str:
     """The text of a reply, ended early when it runs past ``most_chars`` or the
-    work is stopped; its last, unfinished line is then left out."""
+    work is stopped; its last, unfinished line is then left out. ``goes_wrong`` says
+    where a text began to repeat itself or to ramble, and it ends there. ``ended``
+    is called when the model had no room left to finish."""
     if not hasattr(llm, "stream_chat"):
         return _reply_text(llm.chat(messages))
-    parts, length = [], 0
-    stream = llm.stream_chat(messages)
+    llm = _for_long_text(llm)
+    from backend.services.unified_chat_engine import _until_stopped
+    parts, length, looked = [], 0, 0
+    chunk = None
+    stream = _until_stopped(llm.stream_chat(messages), stopped)
     try:
         for chunk in stream:
             parts.append(chunk.delta or "")
             length += len(parts[-1])
+            if goes_wrong and ("\n" in parts[-1] or length - looked > _CIRCLE_CHARS):
+                looked = length
+                text = "".join(parts)
+                end = goes_wrong(text)
+                if end is not None:
+                    logger.info("the model lost its way after %d characters; %d kept", len(text), end)
+                    return text[:end].rpartition("\n")[0].strip()
             if length > most_chars or stopped():
                 return "".join(parts).rpartition("\n")[0].strip()
     finally:
@@ -58,6 +131,9 @@ def _streamed(llm, messages, most_chars: int, stopped) -> str:
         close = getattr(stream, "close", None)
         if close:
             close()
+    if ended and (getattr(chunk, "raw", None) or {}).get("done_reason") == "length":
+        ended()
+        return "".join(parts).rpartition("\n")[0].strip()
     return "".join(parts).strip()
 
 
@@ -355,7 +431,7 @@ class FileGeneratorTool(BaseTool):
     description = (
         "Create a brand-NEW output file from a description, written under data/outputs/files "
         "(a file already at that name there is replaced; an empty model reply is an error and "
-        "writes nothing). "
+        "writes nothing). A .pdf or .docx name gives a laid-out document. "
         "It generates from the description ALONE and never reads any existing file. "
         "Do NOT use it to improve, refactor, modify, or produce a new version of an existing or "
         "uploaded file — it cannot see that file and would fabricate. For that, use `codegen` "
@@ -549,6 +625,28 @@ class FileGeneratorTool(BaseTool):
         output_path.parent.mkdir(parents=True, exist_ok=True)
         return str(output_path)
 
+    @staticmethod
+    def _cannot_write(filename: str) -> str:
+        """Why a file of this name cannot be written here, "" when it can."""
+        import importlib.util
+        ext = os.path.splitext(str(filename or ""))[1].lower()
+        if ext in _NOT_TEXT:
+            return f"generate_file writes text and documents, not {ext} files. {_NOT_TEXT[ext]}"
+        package = _DOCUMENT_PACKAGES.get(ext)
+        if package and importlib.util.find_spec(package) is None:
+            return (f"Writing {ext} files needs a part this computer does not have yet ({package}). Restart "
+                    "Guaardvark with ./start.sh to add it, or ask for a .md or .txt file.")
+        return ""
+
+    def _stopped_check(self):
+        """A test for Stop, pressed in the chat this call came from or on the job that runs it."""
+        from backend.services import tool_jobs
+        session = str((self._context or {}).get("chat_session_id") or "")
+        if not session:
+            return tool_jobs.stop_requested
+        from backend.services.unified_chat_engine import is_aborted
+        return lambda: tool_jobs.stop_requested() or is_aborted(session)
+
     def file_effects(self, params) -> list:
         """The file a call writes, replacing one of that name (BaseTool.file_effects)."""
         if not params.get("save_to_disk", True):
@@ -565,7 +663,8 @@ class FileGeneratorTool(BaseTool):
         if not result.success or not output.get("output_path"):
             return []
         check = {"kind": "file_exists", "path": output["output_path"], "written_now": True}
-        if os.linesep == "\n" and isinstance(output.get("content"), str):
+        document = os.path.splitext(output["output_path"])[1].lower() in _DOCUMENT_PACKAGES
+        if os.linesep == "\n" and isinstance(output.get("content"), str) and not document:
             check["bytes"] = len(output["content"].encode("utf-8"))
         return [check]
 
@@ -593,9 +692,16 @@ class FileGeneratorTool(BaseTool):
                     ),
                 )
 
+            reason = self._cannot_write(filename)
+            if reason:
+                return ToolResult(success=False, error=reason)
+
             # Detect file type if auto
             if file_type == "auto":
                 file_type = self._detect_file_type(filename)
+            document = os.path.splitext(str(filename))[1].lower() in _DOCUMENT_PACKAGES
+            laid_out = ("Write it as Markdown (headings, lists, **bold**); it is laid out as the document afterwards.\n"
+                        if document else "")
 
             output_path = None
             if save_to_disk:
@@ -609,7 +715,7 @@ class FileGeneratorTool(BaseTool):
             prompt = f"""You are a file generator. Generate ONLY the file content requested.
 Do not include any explanations, meta-text, or markdown code fences.
 Output the actual file content that should be saved.
-
+{laid_out}
 Filename: {filename}
 File Type: {file_type}
 Request: {content_description}
@@ -618,7 +724,25 @@ Generate the file content now:"""
 
             from backend.utils.llm_service import ChatMessage, MessageRole
             messages = [ChatMessage(role=MessageRole.USER, content=prompt)]
-            reply = _reply_text(llm.chat(messages))
+            # Streamed, because the model's time limit then counts from one piece to the next: waited for whole,
+            # a file that takes a slow computer longer than the limit to write was lost.
+            stopped = self._stopped_check()
+            prose = os.path.splitext(str(filename))[1].lower() in _PROSE_EXTENSIONS
+            cut_short = []
+
+            def goes_wrong(text):
+                for where, why in ((_where_it_circles, "The model began to repeat itself, so the file ends there."),
+                                   (_where_it_rambles, "The model lost its way, so the file ends before that.")):
+                    end = where(text, prose) if prose or where is _where_it_circles else None
+                    if end is not None:
+                        cut_short.append(why)
+                        return end
+                return None
+
+            reply = _streamed(llm, messages, _MOST_FILE_CHARS, stopped, goes_wrong, lambda: cut_short.append(
+                "The model had no room for more, so the file ends there. Ask for the rest as a second file."))
+            if stopped():
+                return ToolResult(success=False, error="Stopped, so nothing was written.")
             if not reply:
                 return ToolResult(
                     success=False,
@@ -634,7 +758,13 @@ Generate the file content now:"""
                     ),
                 )
 
-            if save_to_disk:
+            if save_to_disk and document:
+                from backend.utils.enhanced_file_processor import FileFormat, create_file_processor
+                kind = FileFormat(os.path.splitext(output_path)[1].lower().lstrip("."))
+                if not create_file_processor().generate_file(file_content, output_path, kind):
+                    return ToolResult(success=False, error=f"The text was written but {filename} could not be made. "
+                                                           "Ask for a .md or .txt file instead.")
+            elif save_to_disk:
                 with open(output_path, 'w', encoding='utf-8') as f:
                     f.write(file_content)
 
@@ -645,7 +775,8 @@ Generate the file content now:"""
                     "output_path": output_path,
                     "filename": filename,
                     "file_type": file_type,
-                    "content_length": len(file_content)
+                    "content_length": len(file_content),
+                    **({"note": cut_short[0]} if cut_short else {}),
                 },
                 metadata={
                     "filename": filename,

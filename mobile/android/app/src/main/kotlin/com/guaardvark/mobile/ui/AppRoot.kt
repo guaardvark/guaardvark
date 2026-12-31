@@ -64,6 +64,7 @@ import com.guaardvark.mobile.ui.chat.ChatsScreen
 import com.guaardvark.mobile.ui.create.CreateNav
 import com.guaardvark.mobile.ui.create.ImageCreateScreen
 import com.guaardvark.mobile.ui.create.SoundCreateScreen
+import com.guaardvark.mobile.ui.create.ImageTo3dScreen
 import com.guaardvark.mobile.ui.create.UpscaleScreen
 import com.guaardvark.mobile.ui.create.VideoCreateScreen
 import com.guaardvark.mobile.ui.gallery.GalleryScreen
@@ -162,6 +163,9 @@ object Routes {
     const val CREATE_VIDEO = "create/video?image={image}&name={name}&prompt={prompt}&go={go}"
     const val CREATE_SOUND = "create/sound?prompt={prompt}&doc={doc}"
     const val CREATE_UPSCALE = "create/upscale?doc={doc}&name={name}"
+    /** Studio's 3D page; [cast] is an approved Cast sample to start from, "<subject id>:<sample id>". */
+    const val CREATE_3D = "create/3d?cast={cast}"
+    fun create3d(cast: String) = "create/3d?cast=" + android.net.Uri.encode(cast)
     /** Make a video from a Media picture: that document is the start frame. */
     fun createVideo(imageDoc: Int, name: String) = "create/video?image=$imageDoc&name=" + android.net.Uri.encode(name)
 
@@ -223,6 +227,7 @@ fun AppRoot(
                 PairInbox.peek()?.let { AwayInvite.isAwayCode(it) && AwayInvite.parse(it).isSuccess } == true
         )
     }
+    var getOpen by rememberSaveable { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val workspace = Workspaces.byId(workspaceId)
@@ -277,6 +282,17 @@ fun AppRoot(
 
     val focusPrompt = remember { mutableStateOf(false) }
     val prefillDocument = stringResource(R.string.create_prefill_document)
+    val needComputer = stringResource(R.string.need_computer)
+
+    /** Chat and Create need a computer: with none saved, Home shows the ways to get one instead. True when it did. */
+    fun sentHomeForComputer(): Boolean {
+        if (machines?.isEmpty() != true) return false
+        menuOpen = false
+        show(Workspaces.HOME)
+        scope.launch { snackbar.showSnackbar(needComputer) }
+        return true
+    }
+
     fun create(kind: CreateKind) {
         createOpen = false
         focusPrompt.value = kind == CreateKind.IMAGE || kind == CreateKind.VIDEO || kind == CreateKind.SONG
@@ -344,7 +360,7 @@ fun AppRoot(
                         },
                     )
                     // Leaving goes Home: the screen underneath was showing the demo's samples.
-                    if (machine?.isDemo == true) DemoBar(onLeave = {
+                    if (machine?.isDemo == true) DemoBar(onGet = { getOpen = true }, onLeave = {
                         current.leaveDemo()
                         nav.popBackStack(Routes.HOME, inclusive = false)
                     })
@@ -365,12 +381,12 @@ fun AppRoot(
                         onSelect = { tab ->
                             when (tab) {
                                 BottomTab.HOME -> show(Workspaces.HOME)
-                                BottomTab.CHAT -> show(Workspaces.CHAT)
+                                BottomTab.CHAT -> if (!sentHomeForComputer()) show(Workspaces.CHAT)
                                 BottomTab.MEDIA -> show(Workspaces.LIBRARY, "media")
                                 BottomTab.ACTIVITY -> show(Workspaces.ACTIVITY)
                             }
                         },
-                        onCreate = { menuOpen = false; createOpen = true },
+                        onCreate = { if (!sentHomeForComputer()) { menuOpen = false; createOpen = true } },
                         activityCount = shell.runningJobs,
                     )
                 }
@@ -401,6 +417,7 @@ fun AppRoot(
     // Composed only while open, so each registers after the NavHost's own handler and takes Back first.
     if (menuOpen) BackHandler { menuOpen = false }
     if (createOpen) BackHandler { createOpen = false }
+    if (getOpen) com.guaardvark.mobile.ui.home.GetGuaardvarkDialog(onDismiss = { getOpen = false })
 }
 
 @Composable
@@ -478,6 +495,13 @@ private fun AppNavHost(
     onShowMessage: (String) -> Unit,
 ) {
     val awayAddedText = stringResource(R.string.pair_away_added)
+    val connectedText = stringResource(R.string.connected_message)
+    // A computer that just answered is ready to use: Home, with the first things to do, not its technical page.
+    val connected = {
+        onShowMessage(connectedText)
+        nav.popBackStack(Routes.HOME, inclusive = false)
+        Unit
+    }
     val createNav = CreateNav(
         openMedia = { showWorkspace(Workspaces.LIBRARY, "media") },
         openActivity = { showWorkspace(Workspaces.ACTIVITY, "jobs") },
@@ -507,6 +531,8 @@ private fun AppNavHost(
                 onAddKey = { nav.navigate(Routes.machine(it)) },
                 onOpenMedia = { showWorkspace(Workspaces.LIBRARY, "media") },
                 onOpenJobs = { showWorkspace(Workspaces.ACTIVITY, "jobs") },
+                onStartChat = { nav.navigate(Routes.chat("new")) },
+                onMakePicture = { showWorkspace(Workspaces.STUDIO, "image-gen") },
             )
         }
         composable(Routes.MACHINES) {
@@ -514,13 +540,13 @@ private fun AppNavHost(
         }
         composable(Routes.ADD) {
             AddMachineScreen(
-                onSaved = { id -> nav.navigate(Routes.machine(id)) { popUpTo(Routes.HOME) } },
+                onSaved = { connected() },
                 onScan = { nav.navigate(Routes.PAIR) },
             )
         }
         composable(Routes.PAIR_CONFIRM) {
             com.guaardvark.mobile.pair.PairConfirmScreen(
-                onPaired = { id -> nav.navigate(Routes.machine(id)) { popUpTo(Routes.HOME) } },
+                onPaired = { connected() },
                 onAwayAdded = { id ->
                     onShowMessage(awayAddedText)
                     nav.navigate(Routes.machine(id)) { popUpTo(Routes.HOME) }
@@ -532,12 +558,15 @@ private fun AppNavHost(
         }
         composable(Routes.PAIR) {
             com.guaardvark.mobile.pair.PairScreen(
-                onPaired = { id -> nav.navigate(Routes.machine(id)) { popUpTo(Routes.HOME) } },
+                onPaired = { connected() },
                 onAwayAdded = { id ->
                     onShowMessage(awayAddedText)
                     nav.navigate(Routes.machine(id)) { popUpTo(Routes.HOME) }
                 },
-                onTypeInstead = { nav.popBackStack() },
+                // The scan is also opened from Approvals, where there is no address form to go back to.
+                onTypeInstead = {
+                    if (!nav.popBackStack(Routes.ADD, inclusive = false)) nav.navigate(Routes.ADD) { popUpTo(Routes.PAIR) { inclusive = true } }
+                },
             )
         }
         composable(Routes.MACHINE, arguments = listOf(navArgument("id") { type = NavType.StringType })) {
@@ -582,6 +611,7 @@ private fun AppNavHost(
             JobsScreen(onAddKey = { nav.navigate(Routes.machine(it)) }, showScopes = false, onOpen = { place ->
                 when (place) {
                     com.guaardvark.mobile.ui.jobs.JobPlace.MEDIA -> showWorkspace(Workspaces.LIBRARY, "media")
+                    com.guaardvark.mobile.ui.jobs.JobPlace.MODELS_3D -> showWorkspace(Workspaces.STUDIO, "image-to-3d")
                     com.guaardvark.mobile.ui.jobs.JobPlace.SELF_IMPROVEMENT -> nav.navigate(Routes.SELF_IMPROVEMENT)
                     com.guaardvark.mobile.ui.jobs.JobPlace.AUTORESEARCH -> nav.navigate(Routes.AUTORESEARCH)
                     com.guaardvark.mobile.ui.jobs.JobPlace.MUSIC_VIDEO -> nav.navigate(Routes.MUSIC_VIDEO)
@@ -636,6 +666,10 @@ private fun AppNavHost(
                 navArgument("name") { type = NavType.StringType; nullable = true; defaultValue = null },
             ),
         ) { UpscaleScreen(createNav) }
+        composable(
+            Routes.CREATE_3D,
+            arguments = listOf(navArgument("cast") { type = NavType.StringType; nullable = true; defaultValue = null }),
+        ) { ImageTo3dScreen(createNav) }
         composable(Routes.AGENT) { AgentScreen(onAddKey = { nav.navigate(Routes.machine(it)) }) }
         val directorNav = com.guaardvark.mobile.ui.directors.DirectorNav(openWeb = { nav.navigate(Routes.webPath(it)) }, addKey = addKeyCurrent)
         composable(Routes.FILM_CREW) { com.guaardvark.mobile.ui.directors.FilmCrewScreen(directorNav) }
@@ -646,6 +680,7 @@ private fun AppNavHost(
         val castNav = com.guaardvark.mobile.ui.cast.CastNav(
             openWeb = { nav.navigate(Routes.webPath(it)) },
             addKey = addKeyCurrent,
+            make3d = { cast -> openStudio("image-to-3d", Routes.create3d(cast)) },
             openStudioTab = { id -> com.guaardvark.mobile.ui.nav.WebPages.byId(id)?.nativeRoute?.let { openStudio(id, it) } },
         )
         composable(Routes.CAST) { com.guaardvark.mobile.ui.cast.CastScreen(castNav) }
@@ -757,14 +792,17 @@ private fun AppNavHost(
         composable(Routes.AGENT_MEMORY) { com.guaardvark.mobile.ui.agents.AgentMemoryScreen(onAddKey = { nav.navigate(Routes.machine(it)) }) }
         composable(Routes.STATUS) { StatusScreen(onAddKey = { nav.navigate(Routes.machine(it)) }) }
         composable(Routes.APPROVALS) {
-            ApprovalsScreen(onOpenWeb = { nav.navigate(Routes.web("approvals")) }, onAddKey = { nav.navigate(Routes.machine(it)) })
+            ApprovalsScreen(
+                onOpenWeb = { nav.navigate(Routes.web("approvals")) }, onAddKey = { nav.navigate(Routes.machine(it)) },
+                onPair = { nav.navigate(Routes.PAIR) },
+            )
         }
     }
 }
 
 /** Stays under the title on every screen while the demo is the current machine. */
 @Composable
-private fun DemoBar(onLeave: () -> Unit) {
+private fun DemoBar(onGet: () -> Unit, onLeave: () -> Unit) {
     androidx.compose.foundation.layout.Row(
         Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.tertiaryContainer).padding(start = 12.dp).testTag("demoBar"),
         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
@@ -774,6 +812,9 @@ private fun DemoBar(onLeave: () -> Unit) {
             stringResource(R.string.demo_bar_text), Modifier.weight(1f).padding(horizontal = 10.dp),
             color = MaterialTheme.colorScheme.onTertiaryContainer, style = MaterialTheme.typography.bodySmall, maxLines = 2,
         )
+        androidx.compose.material3.TextButton(onClick = onGet, modifier = Modifier.testTag("getFromDemoBar")) {
+            androidx.compose.material3.Text(stringResource(R.string.get_title))
+        }
         androidx.compose.material3.TextButton(onClick = onLeave, modifier = Modifier.testTag("leaveDemoBar")) {
             androidx.compose.material3.Text(stringResource(R.string.demo_bar_leave))
         }

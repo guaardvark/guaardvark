@@ -11,6 +11,7 @@ import { getChatImageModel, setChatImageModel as persistChatImageModel } from ".
 import { getPlugin } from "../api/pluginsService";
 import { translate } from "../i18n";
 import { setPlanMode } from "../api/planModeService";
+import { displayNeedOf, runDisplayInstall } from "../api/agentDisplayService";
 
 // ============================================================
 // Dispatcher
@@ -996,7 +997,7 @@ async function handleTraining(args, { addMessage }) {
     tempId: `train-user-${Date.now()}`,
   });
 
-  try {
+  const startTraining = async () => {
     const res = await fetch("/api/agent-control/execute", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -1004,12 +1005,42 @@ async function handleTraining(args, { addMessage }) {
     });
     // A refusal (409 "Agent already active") carries JSON the branch below
     // explains; a body that is not JSON (backend offline) still says why.
-    const data = await res.json().catch(() => ({
+    return res.json().catch(() => ({
       success: false,
       error: res.status === 502 || res.status === 504
         ? translate("messages.slash.backendUnreachable")
         : translate("messages.slash.backendAnswered", { status: res.status }),
     }));
+  };
+
+  try {
+    let data = await startTraining();
+    const need = displayNeedOf(data);
+    if (need) {
+      // The agent display's packages are missing: install them (the Settings
+      // install), say so, and start the training that was asked for.
+      addMessage({
+        role: "system",
+        content: need.installMethod === "pkexec"
+          ? translate("messages.slash.training.installingDisplayPassword", { packages: need.packages.join(", ") })
+          : translate("messages.slash.training.installingDisplay", { packages: need.packages.join(", ") }),
+        tempId: `train-install-${Date.now()}`,
+        type: "command",
+      });
+      const installed = need.manualCommand
+        ? { ok: false, manualCommand: need.manualCommand }
+        : await runDisplayInstall();
+      if (installed.ok) {
+        data = await startTraining();
+      } else {
+        data = {
+          success: false,
+          error: installed.manualCommand
+            ? translate("messages.slash.training.displayManual", { command: installed.manualCommand })
+            : translate("messages.slash.training.displayInstallFailed", { reason: installed.error }),
+        };
+      }
+    }
     if (data.success) {
       addMessage({
         role: "system",

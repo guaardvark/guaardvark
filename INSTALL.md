@@ -33,7 +33,7 @@ chmod +x start.sh start-docker.sh
 
 The startup script handles everything: Python 3.12 (auto-installed if needed), dependencies, database, frontend build, and all services.
 
-**Fedora and its derivatives (Nobara, and Bazzite inside a toolbox):** `./start.sh` installs with `dnf` what it installs with `apt` on Ubuntu: Valkey as the Redis service (with `valkey-compat-redis` for the `redis-cli` command), PostgreSQL with pgvector (it creates the cluster with `postgresql-setup --initdb` and lets the app's own role sign in with its password on localhost), Fedora's `ffmpeg-free`, Node.js, Python 3.12 and the build tools. A full FFmpeg from RPM Fusion is used instead when it is already installed. Image-based systems such as Bazzite and Silverblue cannot install packages with `dnf`; run Guaardvark inside a Fedora toolbox or distrobox there, or layer the packages with `rpm-ostree install`.
+**Fedora and its derivatives (Nobara, and Bazzite inside a toolbox):** `./start.sh` installs with `dnf` what it installs with `apt` on Ubuntu: Valkey as the Redis service (with `valkey-compat-redis` for the `redis-cli` command), PostgreSQL with pgvector (it creates the cluster with `postgresql-setup --initdb` and lets the app's own role sign in with its password on localhost), Fedora's `ffmpeg-free`, `mlt` for finished videos, Node.js, Python 3.12 and the build tools. A full FFmpeg from RPM Fusion is used instead when it is already installed. Image-based systems such as Bazzite and Silverblue cannot install packages with `dnf`; run Guaardvark inside a Fedora toolbox or distrobox there, or layer the packages with `rpm-ostree install`.
 
 **Ubuntu 26.04 and other distros with Python 3.13+:** Your system `python3` may be 3.14 — that is fine. `./start.sh` installs Python 3.12 automatically with [uv](https://github.com/astral-sh/uv), inside your home folder, without adding a package source to your system.
 
@@ -45,7 +45,7 @@ The startup script handles everything: Python 3.12 (auto-installed if needed), d
 
 First run may ask for your password once (PostgreSQL, Node.js, or Python packages via apt).
 
-**Optional but recommended — Hugging Face token:** the first image/video generation triggers a one-time multi-GB model download. Without a token these downloads are unauthenticated and may be rate-limited. Create a free token at https://huggingface.co/settings/tokens and add one line to `.env` in the project root:
+**Optional but recommended — Hugging Face token:** installing an image or video model downloads several GB, once. Without a token these downloads are unauthenticated and may be rate-limited. Create a free token at https://huggingface.co/settings/tokens and add one line to `.env` in the project root:
 
 ```bash
 HF_TOKEN=hf_...
@@ -228,7 +228,8 @@ The check asks GitHub (`api.github.com`, then a `git fetch` from `github.com`) a
 turned on in Settings. An update is installed only when its tag is signed with a release key your install already
 carries in `packaging/release-signers`; anything else is refused and nothing changes. A checkout with commits of its
 own is left alone, and the page gives the `git` command to use instead. Edits to tracked files are set aside in a
-`git stash` and listed. The backup taken before each update is kept under `data/updater/backups/`.
+`git stash` and listed. Other files standing where the release puts one of its own are moved to
+`data/updater/set-aside/`. The backup taken before each update is kept under `data/updater/backups/`.
 
 This covers installs made with `install.sh` or `git clone` on Linux, macOS and WSL, including the Guaardvark that the
 Windows desktop app runs. Docker installs update with the commands under [Docker](#alternative-docker-linux). To

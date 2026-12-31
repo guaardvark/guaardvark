@@ -75,7 +75,9 @@
     "needSongDescription": "描述歌曲，或选择流派、情绪或乐器。",
     "noCaption": "规划器未返回标题。",
     "arrangeFailed": "编排失败。Audio Foundry 必须在加载了 ACE-Step 1.5 的情况下运行。",
+    "arrangeNotStarted": "“Arrange” 需要 Audio Foundry，且未启动：{{error}}",
     "arrangeFirst": "请先编排歌曲，然后再进行创作。",
+    "polishFirst": "请先点击“润色与预览”，以便查看音乐模型接收到的内容。",
     "badTempo": "节奏必须是 30 到 300 bpm 之间的整数。",
     "badSeed": "种子必须是 0 到 4294967295 之间的整数。",
     "polishSongFailed": "润色失败。若要按原样发送，请在“高级设置”中关闭“使用 AI 润色”。",
@@ -157,18 +159,20 @@
     "lyricsLabel": "歌词",
     "lyricsEmptyInstrumental": "留空则作为纯音乐。诸如 [Verse] 和 [Chorus] 的段落标签将塑造歌曲结构。",
     "lyricsEmptyPlanner": "留空，由规划器自动生成。",
-    "polishHelpAce15": "自动填充速度、调号、节拍、语言和长度，缩短过长的段落标签并绘制时间轴。您的风格和歌词将按原样传给模型。",
+    "polishHelpAce15": "填充速度、调性、拍号、语言和长度，缩短长片段标签并绘制时间轴。描述声音的风格将按原样发送至模型。命名歌曲、电影、艺术家或提出要求的风格将被转换为对应的声音描述，您可以在作曲前阅读和编辑这些描述。",
     "polishHelpTags": "将您的风格转换为 ACE-Step v1 可识别的标签。",
     "plannerRewrite": "使用 ACE-Step 的规划器重写",
     "plannerRewriteHelp": "如果您留空，规划器将自动生成描述、速度、调号和歌词。相同文本每次生成的反馈可能不同。",
     "polishedSettings": "润色后的设置",
     "polishedKeepsWords": "您的风格和歌词保持不变。",
+    "polishedCaptionLabel": "作为风格发送至音乐模型",
+    "polishedCaptionHelp": "音乐模型识别声音而非名称或请求，因此您的风格已被转换为模型要求的声音描述。您可以在此处编辑，或将其清空以按原样发送您的文字。生成结果是具有此类声音的音乐，而非录音的复制品。",
     "polishedTags": "段落标签已缩短",
     "polishedYours": "您的",
     "polishedNoModel": "对话模型未响应，仅设置了长度和时间轴草图。请在“插件”中开启，或手动设置其余内容。",
     "polishedTooLong": "这些歌词在此速度下需要超过 4 分钟，因此可能会跳过部分行。请缩短歌词或提高速度。",
     "sketchOn": "时间轴草图已开启",
-    "directHint": "内容将原样发送给模型。不会有任何重写，且相同的种子将生成相同的歌曲。",
+    "directHint": "描述声音，或命名您想要的内容：歌曲、电影、艺术家或场合。开启 Polish 后，名称或请求将被转换为声音描述供您在作曲前查看；直接描述则按原样发送至模型。",
     "directFields": "随文本发送",
     "directFieldsHint": "空白的 BPM、Key 或 Meter 将以 N/A 发送给模型。",
     "seed": "种子",
@@ -284,7 +288,14 @@
     "delivery": "强度 / 节奏 / 变化",
     "pauses": "停顿",
     "model": "模型",
-    "useVoiceSeed": "使用此种子"
+    "useVoiceSeed": "使用此种子",
+    "otherJob": {
+      "music": "正在生成一首歌曲。",
+      "voice": "正在生成一段语音。",
+      "fx": "正在生成一个音效。",
+      "other": "正在生成音频。",
+      "progress": "{{current}} / {{total}}（{{percent}}%）"
+    }
   },
   "consent": {
     "fallbackStatement": "我有权克隆此语音：这是我自己的，或者说话的人已同意克隆其语音。",
@@ -514,5 +525,20 @@
     "cancel": "取消",
     "again": "再次翻唱",
     "start": "翻唱"
+  },
+  "tracks": {
+    "title": "曲目",
+    "loading": "正在加载曲目",
+    "loadFailed": "无法加载曲目。",
+    "loadFailedReason": "无法加载曲目：{{reason}}",
+    "retry": "重试",
+    "adjust": "调整",
+    "adjustHelp": "用这首曲目的制作设置填充此标签页，以便修改后重新制作。",
+    "ageAndLength": "{{age}} · {{length}}",
+    "empty": {
+      "voice": "你制作的语音会显示在这里。",
+      "music": "你制作的歌曲会显示在这里。",
+      "fx": "你制作的音效会显示在这里。"
+    }
   }
 }

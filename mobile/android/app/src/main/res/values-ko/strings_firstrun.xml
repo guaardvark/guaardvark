@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="get_title">Guaardvark 받기</string>
+    <string name="get_body">데모는 샘플을 보여 줍니다. 실제로 채팅하고 생성하려면 내 컴퓨터에 Guaardvark를 설치하세요. 무료 오픈 소스입니다.</string>
+    <string name="get_needs">NVIDIA 그래픽 카드(8GB 이상)가 있는 Linux 또는 Windows 11 PC나 Apple 실리콘 Mac에서 실행됩니다.</string>
+    <string name="get_send">내 컴퓨터로 링크 보내기</string>
+    <string name="get_share_text">이 컴퓨터에 Guaardvark 설치: %1$s</string>
+    <string name="connected_message">연결되었습니다. 여기서 시작한 작업은 컴퓨터에서 실행됩니다.</string>
+    <string name="need_computer">먼저 컴퓨터를 추가하거나 데모를 체험해 보세요.</string>
+    <string name="home_start_chat">채팅 시작</string>
+    <string name="home_make_picture">이미지 만들기</string>
+    <string name="demo_sample_note">이것은 샘플입니다. 내 컴퓨터에서는 Guaardvark가 입력한 내용을 만듭니다.</string>
+    <string name="tell_me">완료되면 알려 주기</string>
+    <string name="tell_me_on">완료되면 알림을 받습니다.</string>
+    <string name="tell_me_later">컴퓨터의 목록에 아직 이 작업이 없습니다. 잠시 후 다시 시도하세요.</string>
+    <string name="tell_me_refused">이 앱의 알림이 꺼져 있습니다. 완료 여부는 활동에서 볼 수 있습니다.</string>
+    <string name="rate_body">Guaardvark가 도움이 되었다면 Google Play 평점이 다른 사람들이 앱을 찾는 데 도움이 됩니다.</string>
+    <string name="rate_not_now">나중에</string>
+</resources>

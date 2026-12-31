@@ -43,7 +43,8 @@ everything stays on the machine. Every page of the web UI is reachable from the 
 | Plugins: turn each on or off, the GPU memory budget, cooldowns, the offer to restart Ollama | Native |
 | Film Crew: follow a production, confirm casting, approve the storyboard (with the curator's flagged shots), redraw a shot, retry | Native; casting choices and new productions open the web UI |
 | Music Video: follow a video live (stages, ETA, each cut), approve the plan's cost, cancel, keep or re-render a held cut, watch the finished video and any cut full screen, read the plan, revise, re-render, assemble again, rename, remove | Native; new videos, plan edits and storyboards open the web UI |
-| Cast & LoRA: the cast library, new members with photos from the phone, a member's overview, voice, identity bible, training data, sample sheet, LoRA training and versions, LoRA import | Native; scheduling a training run and 3D models open the web UI |
+| Cast & LoRA: the cast library, new members with photos from the phone, a member's overview, voice, identity bible, training data, sample sheet, LoRA training and versions, LoRA import | Native; scheduling a training run opens the web UI |
+| 3D: a textured 3D model from one picture (camera, phone or Media library) or a cast sample, followed while it is made; every model full screen to turn, zoom and see in clay, or stood in the room through the camera on phones with ARCore; the .glb saved or shared | Native |
 | Swarm and Training: follow progress, cancel a running swarm or training job | Native; launching and datasets open the web UI |
 | Quick-settings tiles and a home-screen widget for New chat, Voice and Create; an optional app lock | Native |
 | Video Editor: projects, the media library, the bin, the master soundtrack, Plan with the Art Director and Director's Notes, Render and Quick Render, preview, save and share of the result; Video Text: pick a video, text, style, nine positions, render | Native |
@@ -118,6 +119,8 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 The debug build is a separate app, `com.guaardvark.mobile.dev`, named "Guaardvark Dev" in the launcher, so it installs beside a released copy without touching its machines, keys or settings. Its pairing links use the scheme `guaardvark-dev://`, so a QR code read by the camera opens the released app; to pair the debug build from a computer, hand it the machine's link directly: `adb shell am start -n com.guaardvark.mobile.dev/com.guaardvark.mobile.pair.PairLinkActivity -a android.intent.action.VIEW -d '<guaardvark://pair?... link>'`.
 
+### Releasing
+
 Release builds are signed only when a properties file with `storeFile`, `storePassword`,
 `keyAlias` and `keyPassword` is found: the path in the Gradle property
 `guaardvarkUploadProperties` (set it in `~/.gradle/gradle.properties`) or in the environment
@@ -135,6 +138,15 @@ newer than the last; `-PversionCode=<n>` pins it. `versionName` is set by hand i
 
 To create the upload key once: `tools/make_upload_key.sh [path]` makes a PKCS12 upload key outside the repository (default `~/.android-keys/guaardvark-mobile-upload.jks`) with a random password, writes `keystore.properties` (mode 600) and prints the certificate's SHA-256, which Play Console shows when you register or reset the upload key. Use Play App Signing, so Google keeps the key that signs what users install, and back up the keystore and `keystore.properties` together, outside this clone. A release build without signing properties is unsigned and says so in one line.
 
+Before a bundle goes to Google Play:
+
+1. Check it with `tools/check_release.py`, next to the last bundle that was uploaded. It stops on the wrong package or version, a missing signature, an unshrunk build, a permission that was added or removed, and code that grew by more than a tenth. It needs Google's [Android CLI](https://developer.android.com/tools/agents/android-cli) (`android`) and Python 3.
+2. Install that same bundle on a phone and open it. The check reads the bundle and never runs it, so a crash at launch only shows here.
+
+```bash
+tools/check_release.py app/build/outputs/bundle/release/app-release.aab --previous last-uploaded.aab
+```
+
 Release builds are shrunk by R8 (code and resources; rules in `app/proguard-rules.pro`). To try the
 shrunk app on a test phone before a release key exists, build the `minified` type: the release
 build signed with the debug key, so it installs over a debug build and keeps its data.
@@ -142,6 +154,19 @@ build signed with the debug key, so it installs over a debug build and keeps its
 ```bash
 ./gradlew assembleMinified                 # APK: app/build/outputs/apk/minified/app-minified.apk
 ```
+
+### Previews
+
+The main screens have previews with the demo's sample data, each in dark, light, large text and German: `app/src/debug/kotlin/com/guaardvark/mobile/ui/preview/ScreenPreviews.kt`. Android Studio shows them beside the code, and the [Android CLI](https://developer.android.com/tools/agents/android-cli) renders them to PNG files without a phone or emulator:
+
+```bash
+android --no-metrics preview list :app
+android --no-metrics preview render :app --fqn=com.guaardvark.mobile.ui.preview.ScreenPreviewsKt.HomePreview --daemon --output=app/build/previews
+```
+
+`--daemon` keeps the renderer running, so the next render is quicker; `android preview release` stops it, and also clears a failure it keeps repeating after the code is fixed. A preview has no machine to talk to, so Save and Share under a picture are missing there, and nothing in it can be tapped.
+
+### Checking against a machine
 
 The live check runs the app's network layer against a real machine and prints what came back:
 
@@ -163,11 +188,12 @@ sentence and the app sends it to `/api/voice/speech-to-text` to be transcribed).
 | [PARITY.md](PARITY.md) | Every web UI page, settings section and global component, and the native screen or WebView that covers it. |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Modules, network layer, storage, navigation, notifications, translations, risks. |
 | `tools/make_fixtures.py` | Rewrites the refusal fixtures of the contract tests from the backend's own message strings. |
+| `tools/make_materials.sh` | Compiles the two Filament materials of the room view with the `matc` of the pinned Filament version. |
 
 ## Dependencies
 
 All pinned in `gradle/libs.versions.toml`. Licences: Apache-2.0 for AndroidX (Compose, Material 3,
 Activity, AppCompat, Core, SplashScreen, Lifecycle, Navigation, Hilt Navigation, DataStore, Room, WebKit, Work,
 Biometric, Media3, CameraX, androidx.test), Dagger/Hilt, Kotlin and kotlinx (coroutines, serialization), OkHttp,
-Retrofit, Tink, Coil, ZXing core and Robolectric; MIT for socket.io-client-java and its engine.io-client; EPL-1.0 for
+Retrofit, Tink, Coil, Filament (with its glTF loader and utilities), ZXing core and Robolectric; the ARCore SDK under Google's own [terms](https://developers.google.com/ar/develop/terms); MIT for socket.io-client-java and its engine.io-client; EPL-1.0 for
 JUnit 4 (tests only, not shipped); org.json comes with Android.

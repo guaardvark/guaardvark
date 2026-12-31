@@ -1,6 +1,5 @@
 package com.guaardvark.mobile.ui.workpages
 
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -11,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Card
@@ -45,6 +43,7 @@ import com.guaardvark.mobile.net.SocialPublishDto
 import com.guaardvark.mobile.notify.machineTimeMs
 import com.guaardvark.mobile.ui.common.PullRefresh
 import com.guaardvark.mobile.ui.common.RefreshBox
+import com.guaardvark.mobile.ui.common.sideScroll
 import com.guaardvark.mobile.ui.jobs.localShortTime
 import com.guaardvark.mobile.ui.library.Msg
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -214,7 +213,7 @@ fun SocialPostsScreen(nav: SocialPostsNav, vm: SocialPostsViewModel = hiltViewMo
                         { c -> vm.setConnection(c?.id) }, tr("social.posts.allAccounts"),
                     )
                     Text(tr("social.posts.status"), style = MaterialTheme.typography.labelMedium)
-                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(Modifier.sideScroll(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         STATUS_FILTERS.forEach { (v, k) -> FilterChip(state.statusFilter == v, { vm.setStatus(v) }, label = { Text(tr(k)) }) }
                     }
                 }
@@ -280,7 +279,7 @@ fun SocialPostsScreen(nav: SocialPostsNav, vm: SocialPostsViewModel = hiltViewMo
                                 }
                                 if (removal.show) {
                                     TextButton(onClick = { vm.askDelete(r) }, enabled = removal.ok && state.busyId != r.id) {
-                                        Text(tr("social.posts.deleteOnPlatform"), color = if (removal.ok) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text(tr("social.posts.deleteOnPlatform"))
                                     }
                                 }
                             }

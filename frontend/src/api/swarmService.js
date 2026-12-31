@@ -27,6 +27,8 @@ export const launchSwarm = async ({
   selfCode = false,
   acknowledgeDirtyTree = false,
   defaultBackend,
+  integration,
+  removeFailedBranches,
 }) => {
   const response = await fetch(`${BASE_URL}/launch`, {
     method: "POST",
@@ -42,6 +44,9 @@ export const launchSwarm = async ({
       acknowledge_dirty_tree: acknowledgeDirtyTree,
       // The backend for tasks that name none; unset leaves it to the service.
       default_backend: defaultBackend || undefined,
+      // Unset, both follow the plugin's config.
+      integration,
+      remove_failed_branches: removeFailedBranches,
     }),
   });
   return handleResponse(response);

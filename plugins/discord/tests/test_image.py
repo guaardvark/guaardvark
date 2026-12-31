@@ -2,7 +2,7 @@
 import pytest
 from unittest.mock import MagicMock, AsyncMock, patch
 
-from commands.image import ImageCog
+from commands.image import IN_LINE, MAX_POLL_ATTEMPTS, PUBLIC_FAILURE, ImageCog
 from core.api_client import APIError
 
 
@@ -43,6 +43,34 @@ class TestImagineCommand:
         assert mock_api_client.get_batch_status.await_count == 2
         call_kwargs = mock_interaction.followup.send.call_args.kwargs
         assert call_kwargs.get("file") is not None
+
+    @pytest.mark.asyncio
+    async def test_imagine_waits_in_line_for_the_graphics_card(self, image_cog, mock_interaction, mock_api_client):
+        """Time in line outlasts the render limit, is announced once, and ends with the picture."""
+        waiting = {"status": "queued", "gpu_wait_reason": "GPU already locked by video_render:x"}
+        done = {"status": "completed", "results": [{"success": True, "image_path": "/tmp/img.png"}]}
+        mock_api_client.get_batch_status.side_effect = [waiting] * (MAX_POLL_ATTEMPTS + 5) + [done]
+
+        with patch("commands.image.asyncio.sleep", new_callable=AsyncMock):
+            await image_cog._handle_imagine(mock_interaction, "a landscape")
+
+        sent = [c.kwargs for c in mock_interaction.followup.send.call_args_list]
+        assert [k.get("content") for k in sent].count(IN_LINE) == 1
+        assert sent[-1].get("file") is not None
+        mock_api_client.cancel_batch.assert_not_awaited()
+
+    @pytest.mark.asyncio
+    async def test_imagine_hides_error_details_in_public_mode(self, image_cog, mock_interaction, mock_api_client):
+        """Strangers get a plain line, never the name of a local job or model."""
+        image_cog.config["security"].update(public_mode="1", public_channels="42")
+        mock_interaction.channel_id = 42
+        mock_api_client.get_batch_status.return_value = {"status": "error", "error": "GPU locked by secret_job"}
+
+        with patch("commands.image.asyncio.sleep", new_callable=AsyncMock), \
+                patch("commands.image.public_mode.mark_job"):
+            await image_cog._handle_imagine(mock_interaction, "a landscape")
+
+        assert mock_interaction.followup.send.call_args.kwargs["content"] == PUBLIC_FAILURE
 
     @pytest.mark.asyncio
     async def test_imagine_handles_generation_failure(self, image_cog, mock_interaction, mock_api_client):

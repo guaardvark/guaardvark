@@ -154,7 +154,7 @@ const BatchHistoryCard = React.memo(function BatchHistoryCard({
               buttonSx={{
                 width: 24, height: 24,
                 bgcolor: 'rgba(0,0,0,0.6)', color: 'white',
-                '&:hover': { bgcolor: 'error.main' },
+                '&:hover': { bgcolor: 'rgba(0,0,0,0.85)' },
               }}
               iconSx={{ fontSize: 16 }}
             />

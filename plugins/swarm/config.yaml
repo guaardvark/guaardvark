@@ -2,6 +2,19 @@ defaults:
   max_concurrent_agents: 5
   worktree_base: ".swarm-worktrees"
   auto_merge: false
+  # How finished work gets into the base branch, for auto_merge and Merge All:
+  #   merge        one merge commit a task
+  #   cherry-pick  the task's own commits, replayed on the base branch; no merge
+  #                commits. All of a task's commits go in or none do, and a
+  #                conflict is left for a person.
+  # A launch can choose the other one.
+  integration: merge
+  # When a swarm ends, remove the worktree and branch of each task that failed,
+  # timed out or changed nothing. Its work is saved first, in
+  # .swarm-worktrees/<swarm>/.failed-work/: a patch that is checked to give back
+  # the same files, the agent's log, and a record. Work that cannot be saved
+  # exactly keeps its branch. A branch waiting for review is never removed.
+  remove_failed_branches: false
   # Autonomous merge-conflict resolution. OFF by default — when on, writes to the
   # Guaardvark repo are routed through guarded_code_service (apply_exact_replacement).
   enable_merger_agent: false

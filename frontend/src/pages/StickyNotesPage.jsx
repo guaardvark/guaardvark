@@ -44,7 +44,6 @@ import {
   ContentCopy,
   ContentPaste,
   SelectAll,
-  Delete,
   Edit as EditIcon,
   Search as SearchIcon,
   CloudDone,
@@ -1464,9 +1463,8 @@ const StickyNotesPage = () => {
             if (contextMenu) setDeleteConfirm({ noteId: contextMenu.noteId, source: "open" });
             setContextMenu(null);
           }}
-          sx={{ color: "error.main" }}
         >
-          <ListItemIcon><Delete fontSize="small" color="error" /></ListItemIcon>
+          <ListItemIcon><Close fontSize="small" /></ListItemIcon>
           <ListItemText>{t("notes.actions.delete")}</ListItemText>
         </MenuItem>
       </Menu>

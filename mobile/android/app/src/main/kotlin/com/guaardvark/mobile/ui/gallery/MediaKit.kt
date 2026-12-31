@@ -13,8 +13,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -73,6 +71,7 @@ import com.guaardvark.mobile.data.SaveFolder
 import com.guaardvark.mobile.data.saveToPhone
 import com.guaardvark.mobile.i18n.tr
 import com.guaardvark.mobile.net.GxClient
+import com.guaardvark.mobile.ui.common.sideScroll
 import com.guaardvark.mobile.ui.library.rememberSaveWithPermission
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -370,7 +369,7 @@ fun MediaStrip(items: List<KitItem>, modifier: Modifier = Modifier, more: Int = 
         }
     } else {
         Row(
-            modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).testTag("mediaStrip"),
+            modifier.fillMaxWidth().sideScroll().testTag("mediaStrip"),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             items.forEachIndexed { i, item ->

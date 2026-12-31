@@ -28,7 +28,6 @@ from typing import Any, Callable
 import psutil
 import requests
 
-from .agent_backends.base_backend import SWARM_OWN_FILES as _SWARM_OWN_FILES
 from .backend_url import backend_api_url
 from .config import SwarmConfig, check_internet
 from .gpu_hold import GpuHoldClient, ollama_model_of
@@ -36,6 +35,7 @@ from .merge_manager import MergeManager
 from .models import (
     AgentStatus,
     ConflictWarning,
+    FAILED_STATUSES,
     SwarmResult,
     SwarmStatus,
     SwarmTask,
@@ -44,7 +44,7 @@ from .models import (
     generate_swarm_id,
 )
 from .plan_parser import auto_serialize_conflicts, parse_plan, predict_conflicts
-from .worktree_manager import WorktreeManager
+from .worktree_manager import WorktreeManager, not_the_agents_work as _not_the_agents_work
 from .resource_monitor import get_resource_monitor
 
 logger = logging.getLogger("swarm.orchestrator")
@@ -86,18 +86,6 @@ def backend_installed(name: str, backend_config) -> bool:
         logger.debug(f"is_available() failed for backend {name}: {e}")
         return False
 
-
-# Caches an agent leaves by running its code or tests. In a repository whose
-# .gitignore does not list them they show as untracked, and a task that had
-# committed its work was sent to review for "uncommitted changes".
-_CACHE_DIRS = frozenset({"__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache"})
-
-
-def _not_the_agents_work(path: str) -> bool:
-    """An untracked path that is bookkeeping or a cache, not something the
-    agent was asked to write."""
-    return (path in _SWARM_OWN_FILES or path.endswith(".pyc")
-            or any(part in _CACHE_DIRS for part in path.split("/")))
 
 # Freeze-guard thresholds for the shared 60GB box. Each spawned agent is a
 # `claude`/`cline` subprocess that can balloon RAM (and carry "shadow RAM"
@@ -204,6 +192,8 @@ class SwarmOrchestrator:
         auto_merge: bool | None = None,
         dry_run: bool = False,
         default_backend: str | None = None,
+        integration: str | None = None,
+        remove_failed_branches: bool | None = None,
     ) -> SwarmResult:
         """
         Launch a swarm synchronously. Blocks until all agents complete.
@@ -215,6 +205,9 @@ class SwarmOrchestrator:
         max_a = max_agents if max_agents is not None else self.config.max_concurrent_agents
         do_merge = auto_merge if auto_merge is not None else self.config.auto_merge
         self._default_backend = default_backend
+        integration = integration or self.config.integration
+        if remove_failed_branches is None:
+            remove_failed_branches = self.config.remove_failed_branches
 
         # Swarm identity. launch_async has already issued one and handed it to
         # the caller, which tracks the swarm under it; keep that id.
@@ -267,6 +260,8 @@ class SwarmOrchestrator:
             tasks=tasks,
             started_at=time.time(),
             flight_mode=fm or not online,
+            integration=integration,
+            remove_failed_branches=remove_failed_branches,
         )
 
         if dry_run:
@@ -284,7 +279,8 @@ class SwarmOrchestrator:
             self.repo_path, 
             self.worktree_mgr.base_branch,
             enable_merger_agent=self.config.enable_merger_agent,
-            backend_url=self._backend_url
+            backend_url=self._backend_url,
+            integration=integration,
         )
 
         # Set up inter-agent communication bus
@@ -316,6 +312,10 @@ class SwarmOrchestrator:
         # merge phase
         if do_merge and self.merge_mgr and not self._cancel_event.is_set():
             self._run_merge_phase(tasks)
+
+        # A cancelled swarm keeps every branch: the person stopped it to look.
+        if remove_failed_branches and not self._cancel_event.is_set():
+            self._retire_failed_tasks(tasks)
 
         # final summary
         logger.info(self.result.summary())
@@ -432,6 +432,8 @@ class SwarmOrchestrator:
             # Why no new agent is being started right now, when that is so.
             "waiting_on": getattr(self, "_waiting_on", None),
             "flight_mode": self.result.flight_mode,
+            "integration": self.result.integration,
+            "remove_failed_branches": self.result.remove_failed_branches,
             "tasks": [t.to_dict() for t in self.result.tasks],
             "tasks_by_status": self.result.tasks_by_status,
             "running_count": len(running),
@@ -446,6 +448,9 @@ class SwarmOrchestrator:
         """Get logs for a specific agent."""
         process = self._processes.get(task_id)
         if not process:
+            saved = self.worktree_mgr.read_saved(task_id, ".log") if self.worktree_mgr else None
+            if saved is not None:
+                return "\n".join(saved.splitlines()[-lines:])
             return f"(no running process for task {task_id})"
 
         backend = self._backends.get(process.backend_name)
@@ -466,6 +471,9 @@ class SwarmOrchestrator:
 
         info = self.worktree_mgr.manifest.worktrees.get(task_id)
         if not info or not info.worktree_path:
+            saved = self.worktree_mgr.read_saved(task_id, ".patch")
+            if saved is not None:
+                return saved or "(no changes in worktree)"
             return f"(no worktree found for task {task_id})"
 
         import subprocess
@@ -655,7 +663,9 @@ class SwarmOrchestrator:
                 timeout=5,
                 check=True,
             ).stdout.strip()
-            task.tags["base_head"] = base_head
+            # Kept across retries: what an attempt committed before it crashed
+            # is the task's own work too.
+            task.tags.setdefault("base_head", base_head)
         except Exception as e:
             logger.debug(f"Could not record base HEAD for {task.id}: {e}")
 
@@ -800,6 +810,8 @@ class SwarmOrchestrator:
             stopped = bool(backend.kill(process))
         except Exception as e:  # noqa: BLE001 - still end the task; say the kill failed
             logger.error(f"Could not stop timed-out agent for '{task_id}': {e}")
+        if not stopped:
+            task.tags["process_left_running"] = "yes"
         task.status = SwarmStatus.TIMED_OUT
         task.completed_at = time.time()
         task.error = (
@@ -889,6 +901,22 @@ class SwarmOrchestrator:
                     "conflict_files": merge_result.conflict_files,
                     "error": merge_result.error,
                 })
+
+    def _retire_failed_tasks(self, tasks: list[SwarmTask]) -> None:
+        """Remove the worktree and branch of each failed task, its work saved first."""
+        for task in tasks:
+            if (task.status not in FAILED_STATUSES or not task.branch_name
+                    or task.tags.get("process_left_running")):
+                continue
+            record = self.worktree_mgr.retire_failed(task.id, task.status.value, task.error)
+            if record is None:
+                task.tags["branch_note"] = "The branch was kept: its work could not be saved exactly."
+                continue
+            task.tags["saved_work"] = record["folder"]
+            task.branch_name = task.worktree_path = None
+            self._emit_event("branch_removed", task.id, {
+                "saved_work": record["folder"], "files": record["files"][:50],
+            })
 
     # -------------------------------------------------------------------
     # Helpers

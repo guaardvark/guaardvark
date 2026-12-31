@@ -2,6 +2,7 @@
 import contextlib
 import logging
 import os
+import warnings
 import re
 import uuid
 import time
@@ -193,6 +194,66 @@ try:
 except ImportError as e:
     face_restoration_available = False
     logger.warning(f"Face restoration service not available: {e}")
+
+class PostProcessFailed(RuntimeError):
+    """Face restoration or background removal was asked for and did not run."""
+
+
+def post_process_refusal(restore_faces: bool, remove_background: bool) -> Optional[str]:
+    """Why the post-processing an image request asks for cannot run on this
+    machine, with what to install, or None. Asked before a request is accepted
+    and again before the render."""
+    if restore_faces:
+        if not face_restoration_available:
+            from backend.services.face_restoration_service import PACKAGES_MISSING_MESSAGE
+            return PACKAGES_MISSING_MESSAGE
+        problem = get_face_restoration_service().problem()
+        if problem:
+            return problem
+    if remove_background:
+        from backend.services import background_removal
+        if background_removal.installed_model() is None:
+            return background_removal._missing_message()
+    return None
+
+
+def apply_post_process(image, *, restore_faces: bool = False, face_restoration_weight: float = 0.5,
+                       remove_background: bool = False):
+    """``(image, face_restoration_metadata)`` after the post-processing asked
+    for. Raises PostProcessFailed when a step that was asked for does not run."""
+    face_meta = None
+    if restore_faces:
+        try:
+            ok, restored, face_meta = get_face_restoration_service().restore_face_from_pil(
+                image=image, weight=face_restoration_weight)
+        except Exception as e:  # noqa: BLE001 - reported as the reason
+            raise PostProcessFailed(f"Face restoration failed: {e}") from e
+        if not ok or restored is None:
+            raise PostProcessFailed(
+                f"Face restoration failed: {(face_meta or {}).get('error') or 'no restored image came back'}")
+        image = restored
+        logger.info("Face restoration applied: %s faces enhanced", face_meta.get("faces_detected", 0))
+    if remove_background:
+        try:
+            from backend.services.background_removal import remove_background as cut_out
+            image = cut_out(image)
+        except Exception as e:  # noqa: BLE001 - reported as the reason
+            raise PostProcessFailed(f"Background removal failed: {e}") from e
+        logger.info("Transparent background applied")
+    return image, face_meta
+
+
+def post_process_file(image_path: str, **wanted) -> Optional[dict]:
+    """apply_post_process on a saved picture, written back in place (PNG keeps
+    the alpha channel). Returns the face restoration metadata."""
+    if not (wanted.get("restore_faces") or wanted.get("remove_background")):
+        return None
+    with Image.open(image_path) as opened:
+        image = opened.convert("RGB")
+    image, face_meta = apply_post_process(image, **wanted)
+    image.save(image_path, "PNG")
+    return face_meta
+
 
 @dataclass
 class ImageGenerationRequest:
@@ -1329,6 +1390,85 @@ class OfflineImageGenerator:
             return 0.0
         return max(0.0, (int(width) * int(height)) / 1_048_576.0 - 1.0)
 
+    # Tried in this order. On NVIDIA cuDNN has to stay first: at 2048² Krea 2
+    # needed 51 GB on the math kernel and 794 MB on cuDNN.
+    _ATTENTION_BACKENDS = ("_native_cudnn", "_native_efficient", "_native_flash")
+
+    @staticmethod
+    def _attention_backend_runs(backend: str, device: Any, dtype: Any) -> Optional[str]:
+        """None when one small masked attention call runs under ``backend``, else why not.
+
+        ``set_attention_backend`` only records the name: on ROCm (torch
+        2.14.1+rocm7.2, 7900 XTX) "_native_cudnn" is accepted and every render
+        then fails with "No available kernel" (issue #687). A call with a bool
+        mask, as the DiT processors pass one, shows whether the kernel exists.
+        """
+        try:
+            from diffusers.models.attention_dispatch import AttentionBackendName, dispatch_attention_fn
+
+            q = torch.randn(1, 16, 2, 64, device=device, dtype=dtype)  # batch, seq, heads, dim
+            mask = torch.ones(1, 1, 16, 16, device=device, dtype=torch.bool)
+            mask[..., -1] = False
+            with warnings.catch_warnings():
+                # torch warns once per refused kernel; the answer is the result.
+                warnings.simplefilter("ignore", UserWarning)
+                out = dispatch_attention_fn(q, q, q, attn_mask=mask, backend=AttentionBackendName(backend))
+            if not bool(torch.isfinite(out).all()):
+                return "the result was not finite"
+            return None
+        except Exception as e:  # noqa: BLE001
+            return f"{type(e).__name__}: {e}"
+
+    def _set_attention_backend(self, transformer: Any, family: str) -> Optional[str]:
+        """Name the first attention backend that can be set and runs; record it.
+
+        Grouped-query DiTs (2026-08-24 incident): Krea 2 is 48 query heads /
+        12 KV heads, and its processor forwards the pipeline's text padding mask
+        into SDPA. On torch 2.5.1 flash refuses a mask and the mem-efficient
+        kernel refuses the GQA head mismatch, so the dispatch silently lands on
+        MATH, which materializes the whole [1, heads, S, S] score matrix. At
+        1024² (S=4609) that is ~3.8GB and survives; at 2048² (S=16897) it is
+        **51.05GB** and the batch dies on denoise step 0. Measured on that box,
+        same shapes: math 51.05GB (OOM) vs cuDNN 794MB vs no-mask flash 499MB.
+        cuDNN takes both the mask and the GQA shape, so it is named first. Z-Image
+        is 30/30 heads (no GQA); setting the backend is harmless there.
+        """
+        self._attention_backend_active = None
+        if transformer is None or not hasattr(transformer, "set_attention_backend"):
+            return None
+        device = getattr(self, "_device", None) or "cpu"
+        dtype = getattr(transformer, "dtype", None)
+        # A backend that can be set but does not run is a fallback worth seeing
+        # in the log (the default level is WARNING); the first choice running
+        # is routine and stays at INFO.
+        fell_through = False
+        for backend in self._ATTENTION_BACKENDS:
+            try:
+                transformer.set_attention_backend(backend)
+            except Exception as e:  # noqa: BLE001
+                logger.debug("Attention backend %s unavailable: %s", backend, e)
+                continue
+            why = self._attention_backend_runs(backend, device, dtype)
+            if why:
+                logger.warning("Attention backend %s can be set but does not run here (%s); trying the next",
+                               backend, why)
+                fell_through = True
+                continue
+            self._attention_backend_active = backend
+            logger.log(logging.WARNING if fell_through else logging.INFO,
+                       "Attention backend set to %s for %s", backend, family)
+            return backend
+        if hasattr(transformer, "reset_attention_backend"):
+            try:
+                transformer.reset_attention_backend()
+            except Exception as e:  # noqa: BLE001
+                logger.debug("Attention backend reset failed: %s", e)
+        logger.warning(
+            "No explicit attention backend could be set for %s; large "
+            "canvases may fall back to the quadratic math kernel", family,
+        )
+        return None
+
     def _uses_grouped_query_attention(self) -> bool:
         """True when the loaded transformer has fewer KV heads than query heads.
 
@@ -1603,8 +1743,7 @@ class OfflineImageGenerator:
         from backend.services.gpu_resource_policy import raise_if_stopped
 
         def _cb(pipe, step, timestep, callback_kwargs):
-            if should_stop is not None:
-                raise_if_stopped(should_stop, f"at denoise step {step}")
+            raise_if_stopped(should_stop, f"at denoise step {step}")
             if entry is not None:
                 done = min(int(step) + 1, int(total_steps))
                 entry.update(f"{entry.title}: step {done} of {total_steps}",
@@ -2495,22 +2634,7 @@ class OfflineImageGenerator:
             # explicitly rather than leaving the choice to a fallback chain that
             # picks the one kernel that cannot do this. Z-Image is 30/30 heads (no
             # GQA) and never hit this; setting the backend is harmless there.
-            self._attention_backend_active = None
-            _transformer = getattr(self._pipeline, "transformer", None)
-            if _transformer is not None and hasattr(_transformer, "set_attention_backend"):
-                for _backend in ("_native_cudnn", "_native_efficient", "_native_flash"):
-                    try:
-                        _transformer.set_attention_backend(_backend)
-                        self._attention_backend_active = _backend
-                        logger.info("Attention backend set to %s for %s", _backend, family)
-                        break
-                    except Exception as e:  # noqa: BLE001
-                        logger.debug("Attention backend %s unavailable: %s", _backend, e)
-                if self._attention_backend_active is None:
-                    logger.warning(
-                        "No explicit attention backend could be set for %s; large "
-                        "canvases may fall back to the quadratic math kernel", family,
-                    )
+            self._set_attention_backend(getattr(self._pipeline, "transformer", None), family)
 
             if hasattr(self._pipeline, "enable_attention_slicing"):
                 # No-op for DiT transformers (it drives UNet set_attention_slice), but
@@ -3162,6 +3286,12 @@ Negative Prompt: {negative_prompt}""",
         fault = self.gpu_fault_message()
         if fault:
             result.error = fault
+            return result
+        # Before the GPU session: a render whose asked-for finish cannot run
+        # would be thrown away.
+        refused = post_process_refusal(request.restore_faces, getattr(request, "remove_background", False))
+        if refused:
+            result.error = refused
             return result
 
         with self._generation_lock:
@@ -3901,50 +4031,22 @@ Negative Prompt: {negative_prompt}""",
 
                 image.save(image_path, "PNG")
 
+                # Faces are restored only when the prompt has a person in it.
+                wants_faces = bool(request.restore_faces and detection
+                                   and (detection.get("has_person") or detection.get("has_face")))
+                wants_cut_out = bool(getattr(request, "remove_background", False))
                 face_restoration_metadata = None
-                if request.restore_faces:
+                if wants_faces or wants_cut_out:
                     try:
-                        face_service = get_face_restoration_service()
-                        service_available = face_service.service_available
-                    except Exception as e:
-                        logger.warning(f"Could not check face restoration availability: {e}")
-                        service_available = False
-
-                    if service_available:
-                        should_restore = detection.get("has_person") or detection.get("has_face") if detection else False
-
-                        if should_restore:
-                            logger.info("Applying GFPGAN face restoration...")
-                            try:
-                                success, restored_pil, restore_meta = face_service.restore_face_from_pil(
-                                    image=image,
-                                    weight=request.face_restoration_weight
-                                )
-
-                                if success and restored_pil:
-                                    image = restored_pil
-                                    image.save(image_path, "PNG")
-                                    face_restoration_metadata = restore_meta
-                                    logger.info(f"Face restoration applied: {restore_meta.get('faces_detected', 0)} faces enhanced")
-                                else:
-                                    logger.warning(f"Face restoration failed: {restore_meta.get('error', 'Unknown error') if restore_meta else 'No metadata'}")
-                            except Exception as e:
-                                logger.error(f"Face restoration error: {e}")
-                        else:
-                            logger.debug("Skipping face restoration - no faces detected in prompt")
-                    else:
-                        logger.debug("Face restoration requested but service not available")
-
-                # Optional: knock out the background → transparent RGBA PNG (icons,
-                # clip-art, logos). Post-process pass; diffusion itself outputs opaque RGB.
-                if getattr(request, "remove_background", False):
-                    try:
-                        from backend.services.background_removal import remove_background
-                        image = remove_background(image)  # RGBA; needs an installed pack
-                        image.save(image_path, "PNG")  # PNG preserves the alpha channel
-                        logger.info("Transparent background applied")
-                    except Exception as e:
-                        logger.error(f"Background removal failed: {e}")
+                        image, face_restoration_metadata = apply_post_process(
+                            image, restore_faces=wants_faces,
+                            face_restoration_weight=request.face_restoration_weight,
+                            remove_background=wants_cut_out)
+                    except PostProcessFailed:
+                        # The picture as rendered stays on disk for the caller.
+                        result.image_path = str(image_path)
+                        raise
+                    image.save(image_path, "PNG")
 
                 result.success = True
                 result.image_path = str(image_path)
@@ -3999,6 +4101,10 @@ Negative Prompt: {negative_prompt}""",
                 _detach_exception(stopped)
                 result.error = "Stopped before the image finished; nothing was saved."
                 result.metadata = {"stopped": True}
+                result.generation_time = time.time() - start_time
+            except PostProcessFailed as e:
+                logger.error("Image rendered, then %s", e)
+                result.error = f"{e} The picture without it is at {result.image_path}."
                 result.generation_time = time.time() - start_time
             except Exception as e:
                 logger.error(f"Image generation failed: {type(e).__name__}: {e}", exc_info=True)
@@ -4514,7 +4620,8 @@ Negative Prompt: {negative_prompt}""",
         negative_prompt: str = "", width: int = 512, height: int = 512,
         num_inference_steps: int = 20, guidance_scale: float = 7.5,
         seed: int = None, model: str = "auto",
-        keep_pipeline_loaded: bool = False
+        keep_pipeline_loaded: bool = False,
+        loras: Optional[List[str]] = None, lora_scale: float = 1.0,
     ) -> ImageGenerationResult:
         """Generate an image using img2img — takes an existing PIL Image and
         produces a variation guided by the prompt and strength parameter.
@@ -4523,6 +4630,7 @@ Negative Prompt: {negative_prompt}""",
             prompt: Text prompt for the output image.
             init_image: PIL.Image input frame.
             strength: How much to change (0.0=identical, 1.0=ignore input).
+            loras: Z-Image LoRA files, loaded at ``lora_scale`` each.
             Other args mirror generate_image().
 
         Returns:
@@ -4563,6 +4671,10 @@ Negative Prompt: {negative_prompt}""",
                         f"Model {model} does not support img2img editing yet — "
                         "use kontext or sd-xl for edits"
                     )
+                    return result
+
+                if loras and family != 'zimage':
+                    result.error = f"Model {model} loads no LoRAs in an img2img edit; Z-Image does."
                     return result
 
                 if family == 'zimage':
@@ -4615,6 +4727,10 @@ Negative Prompt: {negative_prompt}""",
                     self._img2img_pipeline = self._build_img2img_pipeline(family)
                     self._img2img_family = family
                     logger.info("img2img pipeline ready (%s)", family)
+                if family == 'zimage':
+                    # The edit shares the loaded pipeline's transformer, so a LoRA
+                    # put on it (or left by the render before) is the edit's too.
+                    self._apply_loras(family, list(loras or []), lora_scale)
 
                 # Resize init_image to target dimensions
                 if init_image.size != (width, height):

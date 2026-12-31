@@ -82,6 +82,11 @@ STAGE_PLUGIN_REQUIREMENTS: dict[str, dict[str, list[str]]] = {
     "video": {
         "generating": ["comfyui"],
     },
+    # A chat turn the chat model answers. Ollama is started by the turn itself
+    # (unified_chat_engine.chat_model_blocker) when it does not answer.
+    "chat": {
+        "answering": ["ollama"],
+    },
     # Stills, edits and identity renders queued to ComfyUI (Studio batch images,
     # chat and MCP image tools, Cast stills, storyboard keyframes).
     "image": {
@@ -110,6 +115,13 @@ STAGE_PLUGIN_REQUIREMENTS: dict[str, dict[str, list[str]]] = {
         "awaiting_approval": [],  # user gate
         "rendering": ["comfyui", "video_editor"],      # Editor (i2v + optional compose)
         "complete": [],
+    },
+    # The voices, score and lip-sync lines of a Film Crew render. Started by the
+    # render itself (production_swarm_tasks.run_editor) rather than listed under
+    # film-crew/rendering: opening the Film Crew page prepares that stage, and
+    # the page does not need the sound service until a film renders.
+    "film-sound": {
+        "rendering": ["audio_foundry"],
     },
     # Cast & LoRA Studio — first-class (was borrowing film-crew/storyboard_gen).
     # planning needs Ollama for bible/shots. generate/regen map lists ComfyUI for
@@ -554,8 +566,15 @@ JOB_SERVICE_START_ENV = "GUAARDVARK_JOB_SERVICE_START"
 
 # Job contexts that start their service while GUAARDVARK_JOB_SERVICE_START is
 # unset. Upscaling is here because its page offered no way in but the Plugins
-# page; set the variable to 0 to turn it off, or to 1 to turn it on for all.
-JOB_SERVICE_START_DEFAULT_ON = frozenset({"upscale"})
+# page. A Film Crew render's sound ("film-sound") is here because the film
+# otherwise came out with no voices, score or lip sync and nothing on its page
+# starts Audio Foundry. A chat turn ("chat") is here because a person who
+# pressed Send otherwise got "Cannot connect to Ollama" and had to find the
+# Plugins page. A picture ("image") is here because a person who pressed
+# Generate, Edit or Make keyframes with ComfyUI stopped otherwise got "ComfyUI
+# not reachable" after the job was already queued. Set the variable to 0 to
+# turn it off, or to 1 to turn it on for all.
+JOB_SERVICE_START_DEFAULT_ON = frozenset({"upscale", "film-sound", "chat", "image"})
 
 
 def job_service_start_enabled(context: Optional[str] = None) -> bool:
@@ -577,7 +596,8 @@ def _start_switches(context: Optional[str]) -> List[str]:
     which only the auto-orchestrator gates. Music-video stages start theirs
     through PipelineService.prepare_stage (GUAARDVARK_PIPELINE_STAGE_PREP). The
     other job contexts, and Film Crew's render ("film-crew"), go through
-    start_for_job and need GUAARDVARK_JOB_SERVICE_START.
+    start_for_job and need GUAARDVARK_JOB_SERVICE_START, except the contexts in
+    JOB_SERVICE_START_DEFAULT_ON, which start unless it is set to 0.
     """
     switches = []
     if context == "music-video":
@@ -633,6 +653,17 @@ def _stage_wait_s(context: str, stage: str) -> float:
     return max(waits)
 
 
+def _forget_if_down(plugin_id: str) -> None:
+    """Mark a service stopped that this process remembers as running and that does not answer: stopped from
+    outside or crashed, it would otherwise be taken for running and never started."""
+    from backend.plugins.plugin_base import PluginStatus
+    pm = _plugin_manager()
+    meta = pm.registry.get_plugin(plugin_id)
+    if (meta is not None and getattr(meta, "type", None) == "service"
+            and _plugin_status(plugin_id) == PluginStatus.RUNNING and not pm._check_service_running(meta)):
+        pm._plugin_status[plugin_id] = PluginStatus.STOPPED
+
+
 def start_for_job(context: str, stage: str, *, is_up, wait_s: Optional[float] = None) -> tuple[bool, str]:
     """Start what (context, stage) needs when ``is_up()`` says it is down.
 
@@ -658,6 +689,8 @@ def start_for_job(context: str, stage: str, *, is_up, wait_s: Optional[float] = 
 
     logger.info("plugin_bridge: %s/%s needs %s; starting", context, stage, ", ".join(needed))
     try:
+        for plugin_id in needed:
+            _forget_if_down(plugin_id)
         ensure_plugins_for_stage(context, stage)
     except PluginUnavailable as exc:
         return False, f"automatic start failed: {exc}"

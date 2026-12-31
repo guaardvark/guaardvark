@@ -39,7 +39,6 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.UploadFile
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
@@ -149,7 +148,7 @@ fun ProjectsContent(state: ProjectsUiState, actions: ProjectsActions, refreshing
         Column(Modifier.fillMaxSize()) {
             if (pickedNow.isNotEmpty()) {
                 SelectionBar(pickedNow.size, { picked = emptySet() }, { picked = state.shown.map { it.id }.toSet() }.takeIf { pickedNow.size < state.shown.size }) {
-                    SelectionAction(deleteWord(), "deletePickedProjects", danger = true) { confirmMany = pickedNow }
+                    SelectionAction(deleteWord(), "deletePickedProjects") { confirmMany = pickedNow }
                 }
             } else Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 SearchField(state.search, actions.search, tr("files.browser.search"), Modifier.weight(1f).testTag("projectSearch"))
@@ -186,7 +185,7 @@ fun ProjectsContent(state: ProjectsUiState, actions: ProjectsActions, refreshing
                 else pluralStringResource(R.plurals.projects_delete_body, many.size, many.size))
             },
             confirmButton = {
-                Button(onClick = { actions.deleteMany(many); picked = emptySet(); confirmMany = null }, colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                Button(onClick = { actions.deleteMany(many); picked = emptySet(); confirmMany = null },
                     modifier = Modifier.testTag("confirmProjectsDelete")) { Text(tr("projects.list.delete")) }
             },
             dismissButton = { TextButton(onClick = { confirmMany = null }) { Text(tr("projects.list.cancel")) } },
@@ -198,7 +197,7 @@ fun ProjectsContent(state: ProjectsUiState, actions: ProjectsActions, refreshing
             title = { Text(tr("projects.list.deleteTitle")) },
             text = { Text(if (state.project != null) tr("projects.detail.deleteConfirm", "name" to p.name, "id" to p.id) else tr("projects.list.deleteConfirm", "name" to p.name)) },
             confirmButton = {
-                Button(onClick = actions.confirmDelete, colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                Button(onClick = actions.confirmDelete,
                     modifier = Modifier.testTag("confirmProjectDelete")) { Text(tr("projects.list.delete")) }
             },
             dismissButton = { TextButton(onClick = { actions.askDelete(null) }) { Text(tr("projects.list.cancel")) } },
@@ -310,7 +309,7 @@ fun ProjectDetailContent(state: ProjectsUiState, actions: ProjectsActions, refre
                                 var menu by remember { mutableStateOf(false) }
                                 IconButton(onClick = { menu = true }, modifier = Modifier.testTag("projectMenu")) { Icon(Icons.Default.MoreVert, tr("common.open")) }
                                 DropdownMenu(menu, { menu = false }) {
-                                    DropdownMenuItem({ Text(tr("projects.detail.delete"), color = MaterialTheme.colorScheme.error) }, { menu = false; actions.askDelete(p) },
+                                    DropdownMenuItem({ Text(tr("projects.detail.delete")) }, { menu = false; actions.askDelete(p) },
                                         modifier = Modifier.testTag("deleteThisProject"))
                                 }
                             }
@@ -323,7 +322,7 @@ fun ProjectDetailContent(state: ProjectsUiState, actions: ProjectsActions, refre
                         HorizontalDivider(Modifier.padding(vertical = 4.dp))
                         if (pickedDocs.isNotEmpty()) {
                             SelectionBar(pickedDocs.size, { picked = emptySet() }, { picked = state.documents.map { it.id.toString() }.toSet() }.takeIf { pickedDocs.size < state.documents.size }) {
-                                SelectionAction(deleteWord(), "deletePickedDocs", danger = true) { confirmDocs = pickedDocs }
+                                SelectionAction(deleteWord(), "deletePickedDocs") { confirmDocs = pickedDocs }
                             }
                         } else Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(tr("projects.detail.tabs.documents"), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
@@ -350,7 +349,7 @@ fun ProjectDetailContent(state: ProjectsUiState, actions: ProjectsActions, refre
             onDismissRequest = { actions.askDelete(null) },
             text = { Text(tr("projects.detail.deleteConfirm", "name" to pr.name, "id" to pr.id)) },
             confirmButton = {
-                Button(onClick = actions.confirmDelete, colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                Button(onClick = actions.confirmDelete,
                     modifier = Modifier.testTag("confirmProjectDelete")) { Text(tr("projects.detail.delete")) }
             },
             dismissButton = { TextButton(onClick = { actions.askDelete(null) }) { Text(tr("projects.list.cancel")) } },
@@ -364,7 +363,7 @@ fun ProjectDetailContent(state: ProjectsUiState, actions: ProjectsActions, refre
                 else pluralStringResource(R.plurals.docs_delete_body, many.size, many.size))
             },
             confirmButton = {
-                Button(onClick = { actions.deleteDocs(many); picked = emptySet(); confirmDocs = null }, colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                Button(onClick = { actions.deleteDocs(many); picked = emptySet(); confirmDocs = null },
                     modifier = Modifier.testTag("confirmDocsDelete")) { Text(tr("common.delete")) }
             },
             dismissButton = { TextButton(onClick = { confirmDocs = null }) { Text(tr("common.cancel")) } },
@@ -375,7 +374,7 @@ fun ProjectDetailContent(state: ProjectsUiState, actions: ProjectsActions, refre
             onDismissRequest = { actions.askDocDelete(null) },
             text = { Text(tr("projects.detail.docDeleteConfirm", "filename" to d.filename, "id" to (d.intId ?: 0))) },
             confirmButton = {
-                Button(onClick = actions.confirmDocDelete, colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                Button(onClick = actions.confirmDocDelete,
                     modifier = Modifier.testTag("confirmDocDelete")) { Text(tr("common.delete")) }
             },
             dismissButton = { TextButton(onClick = { actions.askDocDelete(null) }) { Text(tr("common.cancel")) } },

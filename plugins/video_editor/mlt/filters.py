@@ -83,42 +83,42 @@ def _sepia(chain, duration_frames: int, fps: FrameRate) -> None:
 
 
 def _desaturate(chain, duration_frames: int, fps: FrameRate) -> None:
-    _add_filter(chain, "saturation", {"level": "0.4"}, duration_frames, fps)
+    # melt has no "saturation" service; ffmpeg's hue filter at 0.4 of the clip's saturation.
+    _add_filter(chain, "avfilter.hue", {"av.s": "0.4"}, duration_frames, fps)
 
 
 # ---------- Motion presets --------------------------------------------------
 
 
-def _slow_zoom_in(chain, duration_frames: int, fps: FrameRate) -> None:
-    # affine zoom from 100% → 115% over the chain. Shotcut writes affine
-    # `transition.geometry` as keyframes "frame=x/y:wxh".
-    out_smpte = frames_to_smpte(max(0, duration_frames - 1), fps)
+def _affine(chain, rect: str, duration_frames: int, fps: FrameRate) -> None:
+    """A Transform filter moving the picture through `rect` keyframes ("x y w h opacity", in percent of the frame).
+
+    melt 7 reads `transition.rect`; the older `transition.geometry` is ignored
+    and leaves the picture as it was.
+    """
     from lxml import etree
+    out_smpte = frames_to_smpte(max(0, duration_frames - 1), fps)
     f = etree.SubElement(chain, "filter", attrib={"in": "00:00:00.000", "out": out_smpte})
     _prop(f, "mlt_service", "affine")
-    _prop(f, "transition.geometry", "0=0/0:100%x100%;-1=-7.5%/-7.5%:115%x115%")
+    _prop(f, "transition.rect", rect)
     _prop(f, "transition.fill", "1")
     _prop(f, "transition.distort", "0")
+
+
+def _slow_zoom_in(chain, duration_frames: int, fps: FrameRate) -> None:
+    # 100% to 115% over the part shown.
+    _affine(chain, "0=0% 0% 100% 100% 1;-1=-7.5% -7.5% 115% 115% 1", duration_frames, fps)
 
 
 def _vertigo(chain, duration_frames: int, fps: FrameRate) -> None:
     # Classic Hitchcock dolly zoom feel: zoom in then snap back out.
     half_smpte = frames_to_smpte(max(0, duration_frames // 2), fps)
-    out_smpte = frames_to_smpte(max(0, duration_frames - 1), fps)
-    from lxml import etree
-    f = etree.SubElement(chain, "filter", attrib={"in": "00:00:00.000", "out": out_smpte})
-    _prop(f, "mlt_service", "affine")
-    _prop(f, "transition.geometry", f"0=0/0:100%x100%;{half_smpte}=-10%/-10%:120%x120%;-1=0/0:100%x100%")
-    _prop(f, "transition.fill", "1")
+    _affine(chain, f"0=0% 0% 100% 100% 1;{half_smpte}=-10% -10% 120% 120% 1;-1=0% 0% 100% 100% 1", duration_frames, fps)
 
 
 def _pan_left(chain, duration_frames: int, fps: FrameRate) -> None:
-    out_smpte = frames_to_smpte(max(0, duration_frames - 1), fps)
-    from lxml import etree
-    f = etree.SubElement(chain, "filter", attrib={"in": "00:00:00.000", "out": out_smpte})
-    _prop(f, "mlt_service", "affine")
-    _prop(f, "transition.geometry", "0=0/0:100%x100%;-1=-10%/0:100%x100%")
-    _prop(f, "transition.fill", "1")
+    # Held at 110% so the slide to the left never uncovers the edge of the frame.
+    _affine(chain, "0=0% -5% 110% 110% 1;-1=-10% -5% 110% 110% 1", duration_frames, fps)
 
 
 # ---------- Stylize presets -------------------------------------------------
@@ -134,8 +134,9 @@ def _oldfilm(chain, duration_frames: int, fps: FrameRate) -> None:
 
 def _vignette(chain, duration_frames: int, fps: FrameRate) -> None:
     _add_filter(chain, "vignette", {
-        "smooth": "0.6", "radius": "0.95",
-        "x": "0.5", "y": "0.5",
+        # Radius 0.95 left the frame untouched (measured: no pixel changed); at 0.5 the corners darken.
+        "smooth": "0.6", "radius": "0.5",
+        "x": "0.5", "y": "0.5", "opacity": "0",
     }, duration_frames, fps)
 
 
@@ -147,7 +148,8 @@ def _glow(chain, duration_frames: int, fps: FrameRate) -> None:
 
 
 def _pixelate(chain, duration_frames: int, fps: FrameRate) -> None:
-    _add_filter(chain, "pixelize", {"block_size": "0.02"}, duration_frames, fps)
+    # melt has no "pixelize" service; frei0r's takes the block width and height as parts of the frame.
+    _add_filter(chain, "frei0r.pixeliz0r", {"0": "0.02", "1": "0.035"}, duration_frames, fps)
 
 
 def _wave_distort(chain, duration_frames: int, fps: FrameRate) -> None:
@@ -187,15 +189,26 @@ PRESET_CATEGORIES: dict[str, list[str]] = {
 }
 
 
-def apply_filter(chain, preset_name: str, duration_frames: int, fps: FrameRate) -> None:
-    """Apply a named filter preset to a chain element. Unknown names log and skip."""
+def apply_filter(chain, preset_name: str, duration_frames: int, fps: FrameRate, start_frames: int = 0) -> None:
+    """Apply a named filter preset to a chain element. Unknown names log and skip.
+
+    The filter covers `duration_frames` of the source from `start_frames`: the
+    part of the clip that is placed, which need not begin at its first frame.
+    """
     if not preset_name or preset_name == "none":
         return
     fn = PRESETS.get(preset_name)
     if fn is None:
         logger.warning("unknown filter preset %r — skipping", preset_name)
         return
+    before = len(chain)
     fn(chain, duration_frames, fps)
+    if start_frames > 0:
+        # A preset writes its filters from the clip's first frame; move them onto the placed part.
+        for added in list(chain)[before:]:
+            if added.tag == "filter":
+                added.set("in", frames_to_smpte(start_frames, fps))
+                added.set("out", frames_to_smpte(start_frames + max(0, duration_frames - 1), fps))
 
 
 def list_presets() -> dict[str, list[str]]:

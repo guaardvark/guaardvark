@@ -131,3 +131,41 @@ def test_navigation_tools_report_the_condition_and_run_no_query(index, monkeypat
     assert result.success is False
     assert "embedding model could not be reached" in result.error
     assert queries == []
+
+
+@pytest.mark.parametrize("url, connects_with, asyncpg_url", [
+    ("postgresql://me:p%40ss%2Fw@db.local:5544/shop",
+     {"user": "me", "password": "p@ss/w", "host": "db.local", "port": 5544, "dbname": "shop"},
+     "postgresql+asyncpg://me:p%40ss%2Fw@db.local:5544/shop"),
+    ("postgresql://me@db.local/shop", {"user": "me", "host": "db.local", "dbname": "shop"},
+     "postgresql+asyncpg://me@db.local/shop"),
+    ("postgresql://me@db.local/shop?sslmode=require&application_name=x",
+     {"user": "me", "host": "db.local", "dbname": "shop", "sslmode": "require", "application_name": "x"},
+     "postgresql+asyncpg://me@db.local/shop?ssl=require"),
+    ("postgresql://me@/shop?host=/run/postgresql",
+     {"user": "me", "dbname": "shop", "host": "/run/postgresql"},
+     "postgresql+asyncpg://me@/shop?host=%2Frun%2Fpostgresql"),
+])
+def test_the_index_reads_the_database_address_as_the_app_does(monkeypatch, url, connects_with, asyncpg_url):
+    """Password, port and options are optional in DATABASE_URL, for the index's own
+    connection and for both of the vector store's engines."""
+    import psycopg2
+    from sqlalchemy.engine import make_url
+
+    calls = []
+    monkeypatch.setattr("backend.config.DATABASE_URL", url)
+    monkeypatch.setattr(psycopg2, "connect", lambda *a, **k: calls.append(k))
+    ix._pg_connect()
+    assert calls == [connects_with]
+
+    class Store:
+        @staticmethod
+        def from_params(**params):
+            calls.append(params)
+
+    monkeypatch.setattr(ix, "_pgvector_store_class", lambda: Store)
+    monkeypatch.setattr(ix, "_ensure_document_id_index", lambda table: None)
+    monkeypatch.setattr(ix, "_ensure_lookup_indexes", lambda table: None)
+    ix._pgvector_store("t", 8)
+    assert make_url(calls[1]["connection_string"]) == make_url(url).set(drivername="postgresql+psycopg2")
+    assert make_url(calls[1]["async_connection_string"]) == make_url(asyncpg_url)

@@ -30,6 +30,7 @@ gv_dnf_names() {
             npm)                     out="$out nodejs-npm" ;;
             libatomic1)              out="$out libatomic" ;;
             libportaudio2)           out="$out portaudio" ;;
+            melt)                    out="$out mlt" ;;  # its program is named mlt-melt there
             python3*-dev)            out="$out ${p%-dev}-devel" ;;
             python3*-venv)           out="$out ${p%-venv}" ;;  # venv ships in python3.X itself
             postgresql-[0-9]*-pgvector)
@@ -63,6 +64,23 @@ _gv_immutable_notice() {
     _GV_IMMUTABLE_NOTICE_SHOWN=1   # once per script; each names its own packages
     local msg="This is an image-based system (rpm-ostree, e.g. Bazzite or Silverblue): dnf cannot install system packages here. Run Guaardvark inside a Fedora toolbox or distrobox ('toolbox create && toolbox enter', then ./start.sh), or layer the packages with 'sudo rpm-ostree install $(gv_dnf_names "$@")' and reboot."
     if declare -F vader_warn >/dev/null 2>&1; then vader_warn "$msg"; else echo "WARNING: $msg" >&2; fi
+}
+
+# gv_melt_missing — the packages (Debian names) this system still needs to put
+# finished videos together: melt itself, and frei0r-plugins for the Video
+# Editor's glow and pixelate filters. Empty when there is nothing to install.
+# Shotcut's own melt brings its filters with it.
+gv_melt_missing() {
+    if [ -n "${VIDEO_EDITOR_MELT_PATH:-${MELT_PATH:-}}" ] || [ -x "${GV_ROOT:-}/snap/shotcut/current/melt" ]; then
+        return 0
+    fi
+    local need="" dir found=0
+    command -v melt >/dev/null 2>&1 || command -v mlt-melt >/dev/null 2>&1 || need="melt"
+    for dir in "${GV_ROOT:-}"/usr/lib/frei0r-1 "${GV_ROOT:-}"/usr/lib64/frei0r-1 "${GV_ROOT:-}"/usr/lib/*/frei0r-1; do
+        [ -d "$dir" ] && found=1
+    done
+    [ "$found" = 1 ] || need="$need frei0r-plugins"
+    echo "${need# }"
 }
 
 # gv_dnf_install PKG... — Fedora names. Same rules as gv_apt_install: follows

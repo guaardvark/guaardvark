@@ -122,7 +122,7 @@ fun EmptyCard(text: String, modifier: Modifier = Modifier) {
     }
 }
 
-/** A confirmation the web page asks with window.confirm or its own dialog. */
+/** A confirmation the web page asks with window.confirm or its own dialog. [destructive] is for stopping something that runs; a delete is never red. */
 @Composable
 fun ConfirmDialog(
     text: String,
@@ -130,7 +130,7 @@ fun ConfirmDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
     title: String? = null,
-    destructive: Boolean = true,
+    destructive: Boolean = false,
     dismissLabel: String = tr("common.cancel"),
 ) {
     AlertDialog(
@@ -181,7 +181,7 @@ fun ChipListField(
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 items.forEach { v ->
                     InputChip(selected = false, onClick = { if (enabled) onChange(items - v) }, label = { Text(v) },
-                        trailingIcon = { Icon(Icons.Outlined.Close, null, Modifier.size(16.dp)) })
+                        trailingIcon = { Icon(Icons.Outlined.Close, tr("dialogs.shared.remove"), Modifier.size(16.dp)) })
                 }
             }
         }

@@ -80,18 +80,15 @@
     "noGpuTools": "NESSUNI STRUMENTI GPU"
   },
   "taskQueue": {
-    "fetchFailed": "Impossibile recuperare i dati della coda",
-    "summary": "Coda attività: {{running}} in corso, {{pending}} in attesa",
+    "title": "Lavori",
+    "summary": "Lavori: {{running}} in esecuzione, {{waiting}} in attesa",
     "runningCount": "{{count}} in corso",
-    "title": "Coda attività",
-    "runningChip": "{{count}} In corso",
-    "pendingChip": "{{count}} In attesa",
-    "todayChip": "{{count}} Oggi",
-    "failedChip": "{{count}} Falliti",
-    "activeTasks": "Attività attive",
-    "nextScheduled": "Prossima pianificata: {{handler}} alle {{time}}",
-    "byHandler": "Per gestore",
-    "empty": "Nessuna attività attiva nella coda"
+    "waiting": "In attesa",
+    "stopping": "Arresto in corso",
+    "cannotCancel": "Non può essere annullato da qui",
+    "cancelNamed": "Annulla {{name}}",
+    "fetchFailed": "Impossibile leggere l'elenco dei lavori.",
+    "empty": "Niente in esecuzione o in attesa"
   },
   "windowControls": {
     "closeHint": "Per chiudere l'applicazione, premi Alt+F4 o usa i controlli della finestra del tuo Sistema.",

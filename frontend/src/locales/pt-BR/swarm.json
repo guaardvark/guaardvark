@@ -71,6 +71,18 @@
   "usage": {
     "tokens": "{{tokens}} tokens"
   },
+  "plugin": {
+    "stopped": "O plugin Swarm está parado. Iniciar um swarm ou criar um plano o inicia.",
+    "turnedOff": "O plugin Swarm está desligado.",
+    "starting": "Iniciando o plugin Swarm…",
+    "startFailed": "O plugin Swarm não iniciou: {{error}}",
+    "startFailedUnknown": "não forneceu nenhum motivo",
+    "start": "Iniciar",
+    "turnOnAndStart": "Ligar e iniciar",
+    "turnedOffTitle": "O plugin Swarm está desligado",
+    "turnedOffAsk": "Ele está desligado na página de Plugins. Ligue e inicie para continuar?",
+    "notNow": "Agora não"
+  },
   "empty": {
     "title": "Nenhum Swarm em Execução",
     "description": "Lance um swarm de Agentes de IA para trabalhar no seu código em paralelo.",
@@ -90,6 +102,13 @@
     "repoPathHelp": "Deixe vazio para trabalhar no próprio código desta instalação. Caso contrário, o caminho completo de um repositório git; ~ é a sua pasta pessoal.",
     "maxAgents": "Máximo de Agentes simultâneos",
     "autoMerge": "Mesclagem automática",
+    "integration": "Trazer o trabalho concluído por",
+    "integrationMerge": "Merge",
+    "integrationCherryPick": "Cherry-pick",
+    "integrationMergeHelp": "Um commit de merge por tarefa.",
+    "integrationCherryPickHelp": "Os commits de cada tarefa são adicionados no topo do seu branch, sem commits de merge. Uma tarefa com conflito fica para você.",
+    "removeFailed": "Remover branches com falha",
+    "removeFailedHelp": "Quando o Swarm termina, tarefas que falharam, excederam o tempo ou não mudaram nada não deixam branch. Antes, o trabalho e o log delas são salvos com o Swarm.",
     "flightModeInfo": "Modo de Voo: apenas backends offline (Ollama). Conflitos serão serializados automaticamente.",
     "cancel": "Cancelar",
     "launchFlightMode": "Lançar (Modo de Voo)",

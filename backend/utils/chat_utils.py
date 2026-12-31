@@ -196,6 +196,30 @@ def get_available_vision_models() -> List[str]:
         return _vision_models_cache["models"].copy()
 
 
+def vision_model_need() -> Optional[dict]:
+    """``{"model", "message"}`` when Ollama answers and none of its models can
+    read a picture: the model an Install brings and a sentence for the person.
+    None when one can, and when Ollama cannot be asked (its own check says so).
+    """
+    from backend.services.model_capability_data import INSTALL_VISION_MODEL
+    from backend.utils.ollama_resource_manager import ollama_tags_if_up
+
+    tags = ollama_tags_if_up()
+    if tags is None:
+        return None
+    names = [str(entry.get("name") or "") for entry in tags if entry.get("name")]
+    if any(is_vision_model(name) for name in names):
+        return None
+    if os.environ.get("GUAARDVARK_DOCKER") == "1":
+        how = f"Run: docker compose exec ollama ollama pull {INSTALL_VISION_MODEL}"
+    else:
+        how = f"Install {INSTALL_VISION_MODEL} (or run: ollama pull {INSTALL_VISION_MODEL})"
+    return {
+        "model": INSTALL_VISION_MODEL,
+        "message": f"No installed model can read pictures, so this picture cannot be read yet. {how}, then send it again.",
+    }
+
+
 def clear_vision_models_cache() -> None:
     """Clear cached capability answers so the next call re-reads Ollama."""
     _vision_models_cache["models"] = []

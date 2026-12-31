@@ -113,6 +113,16 @@ def trigger_document_indexing(document_id):
         file_path = document.path
         filename = document.filename or os.path.basename(file_path)  # Fallback filename
 
+        need = _image_reading_need([filename])
+        if need:
+            logger.info(f"Indexing refused for image {document_id}: no vision model installed")
+            return jsonify({
+                "error": need["message"],
+                "code": "vision_model_missing",
+                "model": need["model"],
+                "document_ids": [document.id],
+            }), 409
+
         # Construct the full path robustly
         upload_folder_abs = current_app.config.get("UPLOAD_FOLDER")
         if not upload_folder_abs:
@@ -234,6 +244,17 @@ def trigger_document_indexing(document_id):
             ),
             500,
         )
+
+
+def _image_reading_need(file_names):
+    """image_content_service.image_reading_need; a check that cannot run
+    refuses nothing."""
+    try:
+        from backend.services.image_content_service import image_reading_need
+        return image_reading_need(file_names)
+    except Exception as e:  # noqa: BLE001
+        logging.getLogger(__name__).debug(f"Vision model check skipped: {e}")
+        return None
 
 
 def _dispatch_document(progress_system, index_document_task, doc):
@@ -418,6 +439,25 @@ def trigger_bulk_indexing():
 
             to_index.append(doc)
 
+        # Images wait for a model that can read them; everything else is indexed.
+        held_images = []
+        need = _image_reading_need([doc.filename for doc in to_index])
+        if need:
+            from backend.services.image_content_service import is_image_file
+            held_images = [doc for doc in to_index if is_image_file(doc.filename or "")]
+            to_index = [doc for doc in to_index if doc not in held_images]
+            vision_model_missing = {
+                "model": need["model"],
+                "message": need["message"],
+                "document_ids": [doc.id for doc in held_images],
+            }
+            if not to_index:
+                return jsonify({
+                    "error": need["message"],
+                    "code": "vision_model_missing",
+                    **vision_model_missing,
+                }), 409
+
         # One catch-up with one progress row, not a task and a row per document.
         job_id, dispatched, refused = _start_catch_up(to_index)
         if refused is not None:
@@ -451,12 +491,15 @@ def trigger_bulk_indexing():
             except Exception as e:
                 logger.warning(f"Repository analysis failed for folder {fid}: {e}")
 
-        return jsonify({
+        answer = {
             "message": f"Bulk indexing started: {dispatched} dispatched, {skipped} unchanged (skipped).",
             "job_id": job_id,
             "total_documents": dispatched,
             "skipped": skipped,
-        }), 202
+        }
+        if held_images:
+            answer["vision_model_missing"] = vision_model_missing
+        return jsonify(answer), 202
 
     except Exception as e:
         logger.error(f"API Bulk Indexing: Unexpected error: {e}", exc_info=True)

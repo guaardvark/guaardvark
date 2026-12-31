@@ -46,6 +46,8 @@ curl -s -X POST $B/api/swarm/launch -H 'Content-Type: application/json' -d '{
   uncommitted first.
 - `self_code: true` targets Guaardvark's own checkout and is only allowed on the configured root.
 - `dry_run: true` parses the plan and reports tasks and conflicts without starting agents.
+- `integration`: `"merge"` (one merge commit a task, the default) or `"cherry-pick"` (each task's own commits replayed on the base branch, all of a task's or none).
+- `remove_failed_branches: true`: when the swarm ends, a task that failed, timed out or changed nothing leaves no worktree and no branch. Its patch, log and record are saved first in `.swarm-worktrees/<swarm_id>/.failed-work/`; restore with `git apply <task>.patch`. Off by default. Branches waiting for review are never removed.
 
 ## 3. Watch, merge, clean up
 
@@ -55,9 +57,9 @@ curl -s -X POST $B/api/swarm/launch -H 'Content-Type: application/json' -d '{
 | `GET $B/api/swarm/<swarm_id>/logs/<task_id>?lines=100` | one agent's log |
 | `GET $B/api/swarm/<swarm_id>/diff/<task_id>` | its diff before merge |
 | `POST $B/api/swarm/<swarm_id>/bus/broadcast` | message every agent |
-| `POST $B/api/swarm/merge {"swarm_id": "...", "repo_path": "..."}` | merge finished branches in dependency order |
+| `POST $B/api/swarm/merge {"swarm_id": "...", "repo_path": "..."}` | merge finished branches in dependency order; add `"integration": "cherry-pick"` to pick instead |
 | `POST $B/api/swarm/cancel` | stop |
-| `POST $B/api/swarm/cleanup {"swarm_id": "...", "delete_branches": false}` | remove worktrees |
+| `POST $B/api/swarm/cleanup {"swarm_id": "...", "delete_branches": false}` | remove worktrees; `"remove_failed": true` also removes failed branches, their work saved first |
 | `GET $B/api/swarm/templates` | saved plan templates |
 
 ## Rules

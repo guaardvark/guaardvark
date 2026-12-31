@@ -71,6 +71,18 @@
   "usage": {
     "tokens": "{{tokens}} Tokens"
   },
+  "plugin": {
+    "stopped": "Das Swarm-Plugin ist gestoppt. Das Starten eines Swarms oder das Erstellen eines Plans startet es.",
+    "turnedOff": "Das Swarm-Plugin ist ausgeschaltet.",
+    "starting": "Swarm-Plugin wird gestartet…",
+    "startFailed": "Das Swarm-Plugin konnte nicht gestartet werden: {{error}}",
+    "startFailedUnknown": "es wurde kein Grund angegeben",
+    "start": "Starten",
+    "turnOnAndStart": "Einschalten und starten",
+    "turnedOffTitle": "Das Swarm-Plugin ist ausgeschaltet",
+    "turnedOffAsk": "Es ist auf der Plugins-Seite ausgeschaltet. Schalte es ein und starte es, um fortzufahren?",
+    "notNow": "Nicht jetzt"
+  },
   "empty": {
     "title": "Keine Swarms aktiv",
     "description": "Starte ein Swarm aus KI-Agenten, um an deiner Codebasis parallel zu arbeiten.",
@@ -90,6 +102,13 @@
     "repoPathHelp": "Lasse es leer, um am eigenen Code dieser Installation zu arbeiten. Ansonsten den vollständigen Pfad eines Git-Repositorys; ~ ist dein Home-Ordner.",
     "maxAgents": "Max. gleichzeitige Agenten",
     "autoMerge": "Auto-Merge",
+    "integration": "Fertige Arbeit übernehmen per",
+    "integrationMerge": "Merge",
+    "integrationCherryPick": "Cherry-Pick",
+    "integrationMergeHelp": "Ein Merge-Commit pro Aufgabe.",
+    "integrationCherryPickHelp": "Die eigenen Commits jeder Aufgabe werden oben auf deinen Branch gesetzt, ohne Merge-Commits. Eine Aufgabe mit Konflikt bleibt für dich liegen.",
+    "removeFailed": "Fehlgeschlagene Branches entfernen",
+    "removeFailedHelp": "Wenn der Swarm endet, hinterlassen Aufgaben, die fehlgeschlagen sind, die Zeit überschritten oder nichts geändert haben, keinen Branch. Ihre Arbeit und ihr Protokoll werden vorher beim Swarm gespeichert.",
     "flightModeInfo": "Flugmodus: Nur Offline-Backends (Ollama). Konflikte werden automatisch serialisiert.",
     "cancel": "Abbrechen",
     "launchFlightMode": "Starten (Flugmodus)",

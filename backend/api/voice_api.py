@@ -1487,6 +1487,9 @@ def text_to_speech():
         # A caller that names no voice (the Discord bot, tools) speaks with
         # the system voice when one is chosen.
         voice = data["voice"] if "voice" in data else (_system_voice() or DEFAULT_VOICE)
+        # The voice a person chose (in the request, or as the system voice);
+        # None when the engine's default is all that was asked for.
+        picked = (data["voice"] if "voice" in data else _system_voice()) or None
         stream = bool(data.get("stream", False))
         
         if not text:
@@ -1533,13 +1536,17 @@ def text_to_speech():
         # The voice setting names Piper voices; Kokoro speaks one only when it
         # is also a Kokoro voice id, and its default voice otherwise.
         kokoro_voice = _kokoro_voice_for(voice)
+        kokoro_note = None if kokoro_voice else voice_substitution(picked, _kokoro_default_voice(), "kokoro")
         if stream:
             # Streaming response for first-chunk latency (voice specialist rec).
             audio_chunks = _open_audio_foundry_stream(text_for_tts, kokoro_voice)
             if audio_chunks is not None:
-                return Response(audio_chunks, mimetype="audio/wav")
+                return Response(audio_chunks, mimetype="audio/wav",
+                                headers=_substitution_headers(kokoro_note))
         af_result = _try_audio_foundry_voice(text_for_tts, "wav", narrations_dir, voice_id=kokoro_voice)
         if af_result is not None:
+            if kokoro_note:
+                af_result["substituted"] = kokoro_note
             # _try_audio_foundry_voice yields a /voice/audio/<file> path (the
             # /narrate convention, consumed under BASE_URL=/api). The
             # /text-to-speech consumer (VoiceContext.speak) prepends BACKEND_URL
@@ -1562,6 +1569,7 @@ def text_to_speech():
                 "error": NO_VOICE_INSTALLED_MESSAGE,
                 "code": "no_voice_installed",
             }), 503
+        substituted = voice_substitution(picked, piper_voice, "piper-tts")
         if piper_voice != voice:
             logger.info("Voice API: Piper voice %s is not installed; speaking with %s", voice, piper_voice)
             voice = piper_voice
@@ -1584,7 +1592,8 @@ def text_to_speech():
             "audio_url": f"/api/voice/stream-tts/{stream_id}",
             "text": text,
             "voice": voice,
-            "engine": "piper-tts-stream"
+            "engine": "piper-tts-stream",
+            **({"substituted": substituted} if substituted else {}),
         })
     except Exception as e:
         logger.error(f"Voice API: Text-to-speech request failed: {e}", exc_info=True)
@@ -1680,6 +1689,69 @@ def _kokoro_voice_for(voice: Optional[str]) -> Optional[str]:
     except Exception as e:  # noqa: BLE001 - catalog unreadable: speak with the default voice
         logger.warning("Voice API: Kokoro voice catalog unreadable (%s)", e)
         return None
+
+
+def _voice_name(voice_id: str) -> str:
+    """The name a person sees for a Piper or Kokoro voice id."""
+    if voice_id in PIPER_VOICES:
+        return PIPER_VOICES[voice_id]["name"]
+    try:
+        from backend.services.audio_foundry_models import voice_label
+        return voice_label(voice_id)
+    except Exception:  # noqa: BLE001 - the id still names it
+        return voice_id
+
+
+def _kokoro_default_voice() -> Optional[str]:
+    try:
+        from backend.services.audio_foundry_models import kokoro_catalog
+        return kokoro_catalog().get("default")
+    except Exception:  # noqa: BLE001 - the note then names the engine only
+        return None
+
+
+def voice_substitution(picked: Optional[str], used: Optional[str], engine: str) -> Optional[dict]:
+    """What to tell a caller whose picked voice is not the one that spoke, or
+    None when it is (or when no voice was picked).
+
+    ``reason`` is ``voice_not_installed`` (a Piper voice whose model is not on
+    this machine; ``install`` names it), ``engine_not_running`` (a Kokoro voice
+    while Audio Foundry cannot speak; ``install`` names the plugin) or
+    ``kokoro_speaks`` (a Piper voice while Kokoro speaks replies).
+    """
+    if not picked or picked == used:
+        return None
+    note = {"picked": picked, "picked_name": _voice_name(picked), "used": used,
+            "used_name": _voice_name(used) if used else None, "engine": engine}
+    used_name = note["used_name"] or "its default voice"
+    if engine == "kokoro":
+        note["reason"] = "kokoro_speaks"
+        note["message"] = (
+            f"'{note['picked_name']}' is a Piper voice. Kokoro speaks replies while Audio Foundry "
+            f"runs, so this was spoken with {used_name}. Pick a Kokoro voice in Voice Settings, "
+            "or stop Audio Foundry to hear Piper voices.")
+    elif picked in PIPER_VOICES:
+        note["reason"] = "voice_not_installed"
+        note["install"] = {"type": "piper", "voice_id": picked}
+        note["message"] = (
+            f"The voice '{note['picked_name']}' is not installed, so this was spoken with "
+            f"{used_name}. Install it in Voice Settings (Settings > Chat > Voice chat).")
+    else:
+        note["reason"] = "engine_not_running"
+        note["install"] = {"type": "plugin", "plugin": "audio_foundry"}
+        note["message"] = (
+            f"'{note['picked_name']}' is spoken by Kokoro in Audio Foundry, which did not answer "
+            f"(stopped, or no Kokoro voice pack installed), so this was spoken with Piper's "
+            f"{used_name}. Start Audio Foundry on the Plugins page to hear it.")
+    return note
+
+
+def _substitution_headers(note: Optional[dict]) -> dict:
+    """The note for a response whose body is audio bytes."""
+    if not note:
+        return {}
+    return {"X-Voice-Substituted": json.dumps(note, ensure_ascii=True),
+            "Access-Control-Expose-Headers": "X-Voice-Substituted"}
 
 
 def _system_voice() -> str:
@@ -1948,6 +2020,10 @@ def narrate():
             af_result = _try_audio_foundry_voice(
                 text_body, output_format, narrations_dir, voice_id=_kokoro_voice_for(voice))
             if af_result is not None:
+                if _kokoro_voice_for(voice) is None:
+                    note = voice_substitution(data.get("voice"), _kokoro_default_voice(), "kokoro")
+                    if note:
+                        af_result["substituted"] = note
                 logger.info("Voice API: Narration via audio_foundry (%s)", af_result["engine"])
                 return jsonify(af_result)
             # else: fall through to Piper with the user-selected voice
@@ -1978,6 +2054,7 @@ def narrate():
         piper_voice = _installed_piper_voice(voice)
         if piper_voice is None:
             return jsonify({"error": "No Piper voice is installed on this machine."}), 503
+        substituted = voice_substitution(data.get("voice"), piper_voice, "piper-tts")
         if piper_voice != voice:
             logger.info("Voice API: Piper voice %s is not installed; narrating with %s", voice, piper_voice)
             voice = piper_voice
@@ -2082,7 +2159,8 @@ def narrate():
                 "total_sections": len(sections),
                 "voice": voice,
                 "output_format": output_format,
-                "engine": "piper-tts"
+                "engine": "piper-tts",
+                **({"substituted": substituted} if substituted else {}),
             })
 
         finally:
@@ -3216,56 +3294,61 @@ def _do_whisper_download(backend_path, model_id, model_config):
             raise RuntimeError(f"faster-whisper weights for '{model_id}' are incomplete after download")
 
 
+def voice_model_rows() -> list:
+    """GET /models/all's rows: every speech model and Piper voice, with its install state."""
+    backend_path = get_backend_path()
+
+    models = []
+
+    # Whisper STT models
+    for model_id, model_config in WHISPER_MODELS.items():
+        model_path = os.path.join(backend_path, model_config["path"])
+        missing = _whisper_missing_parts(backend_path, model_id, model_config)
+        is_installed = not missing
+        if not is_installed:
+            size_mb = _whisper_download_mb(model_id, missing)
+        elif os.path.exists(model_path):
+            size_mb = os.path.getsize(model_path) / (1024 * 1024)
+        else:
+            size_mb = WHISPER_MODEL_SIZES_MB.get(model_id, 0)
+
+        models.append({
+            "id": model_id,
+            "name": model_config["name"],
+            "description": model_config["description"],
+            "model_type": "whisper",
+            "category": "Speech-to-Text",
+            "is_downloaded": is_installed,
+            "size_mb": round(size_mb, 1),
+            **model_license.license_fields(model_config, _whisper_label(model_config)),
+        })
+
+    # Piper TTS models
+    for voice_id, voice_config in PIPER_VOICES.items():
+        model_path = os.path.join(backend_path, voice_config["model"])
+        config_path = model_path + ".json"
+        is_installed = os.path.exists(model_path) and os.path.exists(config_path)
+        size_mb = os.path.getsize(model_path) / (1024 * 1024) if is_installed else PIPER_MODEL_SIZES_MB.get(voice_id, 0)
+
+        models.append({
+            "id": voice_id,
+            "name": voice_config["name"],
+            "description": voice_config["description"],
+            "model_type": "piper",
+            "category": "Text-to-Speech",
+            "is_downloaded": is_installed,
+            "size_mb": round(size_mb, 1),
+            **model_license.license_fields(voice_config, _piper_label(voice_config)),
+        })
+
+    return models
+
+
 @voice_bp.route("/models/all", methods=["GET"])
 def list_all_voice_models():
     """List all voice models (Piper TTS + Whisper STT) with installation status."""
     try:
-        backend_path = get_backend_path()
-
-        models = []
-
-        # Whisper STT models
-        for model_id, model_config in WHISPER_MODELS.items():
-            model_path = os.path.join(backend_path, model_config["path"])
-            missing = _whisper_missing_parts(backend_path, model_id, model_config)
-            is_installed = not missing
-            if not is_installed:
-                size_mb = _whisper_download_mb(model_id, missing)
-            elif os.path.exists(model_path):
-                size_mb = os.path.getsize(model_path) / (1024 * 1024)
-            else:
-                size_mb = WHISPER_MODEL_SIZES_MB.get(model_id, 0)
-
-            models.append({
-                "id": model_id,
-                "name": model_config["name"],
-                "description": model_config["description"],
-                "model_type": "whisper",
-                "category": "Speech-to-Text",
-                "is_downloaded": is_installed,
-                "size_mb": round(size_mb, 1),
-                **model_license.license_fields(model_config, _whisper_label(model_config)),
-            })
-
-        # Piper TTS models
-        for voice_id, voice_config in PIPER_VOICES.items():
-            model_path = os.path.join(backend_path, voice_config["model"])
-            config_path = model_path + ".json"
-            is_installed = os.path.exists(model_path) and os.path.exists(config_path)
-            size_mb = os.path.getsize(model_path) / (1024 * 1024) if is_installed else PIPER_MODEL_SIZES_MB.get(voice_id, 0)
-
-            models.append({
-                "id": voice_id,
-                "name": voice_config["name"],
-                "description": voice_config["description"],
-                "model_type": "piper",
-                "category": "Text-to-Speech",
-                "is_downloaded": is_installed,
-                "size_mb": round(size_mb, 1),
-                **model_license.license_fields(voice_config, _piper_label(voice_config)),
-            })
-
-        return success_response({"models": models})
+        return success_response({"models": voice_model_rows()})
 
     except Exception as e:
         logger.error(f"Error listing all voice models: {e}", exc_info=True)

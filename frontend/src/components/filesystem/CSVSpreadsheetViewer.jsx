@@ -28,7 +28,6 @@ import {
   Close as CloseIcon,
   Edit as EditIcon,
   Add as AddIcon,
-  Delete as DeleteIcon,
   Download as DownloadIcon,
 } from '@mui/icons-material';
 import axios from 'axios';
@@ -398,9 +397,8 @@ const CSVSpreadsheetViewer = ({ fileData, onClose, onSave }) => {
                           <IconButton
                             size="small"
                             onClick={() => handleDeleteRow(rowIndex)}
-                            color="error"
                           >
-                            <DeleteIcon fontSize="small" />
+                            <CloseIcon fontSize="small" />
                           </IconButton>
                         </Tooltip>
                       </TableCell>

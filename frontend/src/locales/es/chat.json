@@ -71,6 +71,7 @@
     "placeholderAgent": "Describe una acción de pantalla — cada mensaje es una tarea mientras estés en modo agente",
     "placeholderImage": "Pregunta sobre esta imagen...",
     "placeholder": "Escribe tu mensaje, pega una imagen o usa la voz...",
+    "placeholderNoVoice": "Escribe tu mensaje o pega una imagen...",
     "sendNote": "Enviar nota al agente (seguirá trabajando)",
     "stop": "Detener (Esc)",
     "preparingImage": "Preparando imagen...",
@@ -170,6 +171,20 @@
     "stopping": "Nota al agente — deteniendo la ejecución",
     "late": "El agente ya había terminado, así que no vio esto. Envíalo de nuevo si aún lo quieres.",
     "failed": "Nota no entregada al agente"
+  },
+  "recovery": {
+    "modelMissing": "El modelo de chat {{model}} aún no está instalado. Instálalo y tu mensaje se responderá cuando esté listo.",
+    "visionMissing": "Ningún modelo instalado puede leer imágenes. Instala {{model}} y tu imagen se leerá cuando esté disponible.",
+    "install": "Instalar {{model}}",
+    "installing": "Instalando {{model}}. Tu mensaje se responderá cuando termine.",
+    "installFailed": "{{model}} no se pudo instalar: {{error}}",
+    "progress": "{{progress}}%",
+    "ollamaDown": "Ollama no se está ejecutando. Inícialo y tu mensaje será respondido.",
+    "start": "Iniciar Ollama",
+    "starting": "Iniciando Ollama. Tu mensaje se responderá cuando esté activo.",
+    "startFailed": "Ollama no se pudo iniciar: {{error}}",
+    "sendAgain": "Enviar de nuevo",
+    "noReason": "no se dio ninguna razón"
   },
   "floating": {
     "openShortcut": "Abrir chat (Ctrl+Shift+C)",
@@ -446,6 +461,21 @@
       "project": "Proyecto",
       "client": "Cliente",
       "other": "Elemento"
+    },
+    "passages": {
+      "label": "De tus Archivos:",
+      "chip_one": "{{name}} · {{count}} pasaje",
+      "chip_other": "{{name}} · {{count}} pasajes",
+      "show": "Mostrar de dónde se obtuvo la respuesta en {{name}}",
+      "hide": "Ocultar los pasajes de {{name}}",
+      "page": "página {{page}}",
+      "relevance": "relevancia {{score}}",
+      "similarity": "similitud {{score}}",
+      "legs": {
+        "both": "Encontrado por significado y por palabra clave.",
+        "meaning": "Encontrado por significado.",
+        "keyword": "Encontrado por palabra clave."
+      }
     }
   }
 }

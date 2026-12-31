@@ -1,4 +1,22 @@
 // Small helpers for a long take made clip by clip: one stored clip per picture.
+import { kindForFile } from "../videoeditor/useExternalDrop";
+
+// Files dropped from the computer, by what the take can do with them; `other` is everything else.
+export const sortDropped = (files) => {
+  const sorted = { image: [], audio: [], video: [], other: [] };
+  for (const file of files || []) sorted[kindForFile(file?.name, "other")].push(file);
+  return sorted;
+};
+
+// The place in the row a file dropped at this point lands at. Cards and timeline clips carry their
+// place in data-drop-at: the left half of one is before it, the right half after it. null away from them.
+export const dropPlace = (event) => {
+  const card = event?.target?.closest?.("[data-drop-at]");
+  const at = card ? Number(card.getAttribute("data-drop-at")) : NaN;
+  if (!Number.isInteger(at)) return null;
+  const rect = card.getBoundingClientRect();
+  return event.clientX < rect.left + rect.width / 2 ? at : at + 1;
+};
 
 const STATE_LABELS = {
   ready: "ready",
@@ -7,6 +25,32 @@ const STATE_LABELS = {
   out_of_date: "needsRemaking",
   failed: "failed",
   waiting_picture: "pictureNotMade",
+  waiting_clip: "clipBeforeNotMade",
+};
+
+// A time in a song as m:ss.
+export const songTime = (seconds) => {
+  const total = Math.round(Number(seconds) || 0);
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
+};
+
+// A time typed for a song, as m:ss, m:ss.s or plain seconds; null when it is not one.
+export const parseSongTime = (text) => {
+  const s = String(text ?? "").trim();
+  let m = /^(\d+):([0-5]?\d(?:\.\d+)?)$/.exec(s);
+  if (m) return Number(m[1]) * 60 + Number(m[2]);
+  m = /^\d+(?:\.\d+)?$/.exec(s);
+  return m ? Number(s) : null;
+};
+
+// How many clips a new take from `pictures` pictures and a song of `songS` seconds makes: one per stretch of
+// the song (at most `clipS` seconds each, as the backend splits it) or one per picture, whichever is more.
+// null when the song's length or the stretch length is not known.
+export const songClipCount = (pictures, songS, clipS) => {
+  const song = Number(songS);
+  const step = Number(clipS);
+  if (!(song > 0) || !(step > 0)) return null;
+  return Math.max(Number(pictures) || 0, Math.max(1, Math.ceil(song / step - 1e-9)));
 };
 
 // The label for a clip's state as the backend names it (long_shot.clip_state).
@@ -32,3 +76,6 @@ export const sizeText = (bytes) => {
   const mb = (Number(bytes) || 0) / (1024 * 1024);
   return mb >= 1024 ? `${Math.round((mb / 1024) * 10) / 10} GB` : `${Math.round(mb)} MB`;
 };
+
+// Whether a clip can be made now by itself: one that is not ready, is not being made, and is not a video the person brought in.
+export const canMakeClip = (seg) => Boolean(seg) && !seg.own && ["not_made", "out_of_date", "failed", "waiting_picture", "waiting_clip"].includes(seg.state);

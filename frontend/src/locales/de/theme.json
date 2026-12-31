@@ -1,6 +1,7 @@
 {
   "labels": {
     "default": "Dunkelgrau",
+    "blackTie": "Black Tie",
     "light": "Hell"
   },
   "descriptions": {
@@ -9,6 +10,7 @@
     "musk": "Futuristisches dunkles Thema mit Neon-Cyan- und Rot-Akzenten",
     "hacker": "Ödland-Terminal in Strahlungsgrün und Bernstein",
     "vader": "Dunkles, imposantes Thema mit Schwarz- und Rot-Akzenten inspiriert von Darth Vader",
+    "blackTie": "Smokingschwarz, Elfenbein und Altgold, Rot nur für Warnungen",
     "light": "Sauberes helles Thema mit Teal-Akzenten – angenehm für die Augen"
   }
 }

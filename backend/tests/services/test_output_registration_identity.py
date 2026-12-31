@@ -230,3 +230,43 @@ def test_a_render_outside_a_batch_keeps_its_whole_prompt_in_its_recipe(root):
     assert recipe["regenerate"] == {"available": False, "same_seed": False, "reason": "no_settings"}
     # The listing row stays short; the recipe is where all of it is read.
     assert len(media_row(doc)["prompt"]) == 201
+
+
+@pytest.mark.parametrize("speed, typed, asked, steps, guidance", [
+    ("lightx2v-4", False, 25, 4, 1.0),
+    ("lightx2v-4", True, 6, 6, 1.0),
+    ("standard", False, 25, 25, 3.5),
+    (None, False, 30, 30, 3.5),
+])
+def test_a_clip_recipe_gives_the_steps_the_speed_profile_ran(speed, typed, asked, steps, guidance):
+    from backend.services.media_recipe import _video_sampling
+    params = {"model": "wan22-14b-i2v", "speed_profile": speed, "num_inference_steps": asked,
+              "guidance_scale": 3.5, "metadata": {"steps_explicit": typed}}
+    assert _video_sampling(params) == (steps, guidance)
+
+
+def test_an_older_h3_clip_shows_its_profile_count_and_no_guidance():
+    from backend.services.media_recipe import _video_sampling
+    params = {"model": "minimax-h3-int8", "speed_profile": "standard", "num_inference_steps": 50, "guidance_scale": 6.0}
+    assert _video_sampling(params) == (20, None)
+
+
+def test_a_clip_that_recorded_its_sampling_shows_that():
+    from backend.services.media_recipe import _video_sampling
+    params = {"model": "wan22-14b-i2v", "num_inference_steps": 25, "guidance_scale": 3.5}
+    assert _video_sampling(params, {"sampling": {"steps": [4], "cfg": 1.0}}) == (4, 1.0)
+    assert _video_sampling(params, {"sampling": {"steps": [8, 3], "cfg": 1.0}}) == ("8 + 3", 1.0)
+    assert _video_sampling(params, {"steps": 4})[0] == 4
+
+
+def test_the_graph_says_what_it_samples_with():
+    from backend.services.comfyui_video_workflows import graph_sampling
+    split = {"steps": 4, "cfg": 1.0}
+    assert graph_sampling({"1": {"class_type": "KSamplerAdvanced", "inputs": split},
+                           "2": {"class_type": "KSamplerAdvanced", "inputs": split}}) == {"steps": [4], "cfg": 1.0}
+    assert graph_sampling({"1": {"class_type": "BasicGuider", "inputs": {}},
+                           "2": {"class_type": "BasicScheduler", "inputs": {"steps": 20}},
+                           "3": {"class_type": "SamplerCustomAdvanced", "inputs": {}}}) == {"steps": [20], "cfg": None}
+    assert graph_sampling({"1": {"class_type": "CFGGuider", "inputs": {"cfg": 3}},
+                           "2": {"class_type": "ManualSigmas", "inputs": {"sigmas": "1.0, 0.7, 0.3, 0.0"}},
+                           "3": {"class_type": "ManualSigmas", "inputs": {"sigmas": "0.9, 0.0"}}}) == {"steps": [3, 1], "cfg": 3.0}

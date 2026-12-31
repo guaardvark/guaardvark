@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Chat, sharing, uploads and the web page. -->
+<resources>
+    <string name="chats_empty">아직 채팅이 없습니다</string>
+    <string name="chats_new">새 채팅</string>
+    <string name="chat_starter_what">무엇을 할 수 있나요?</string>
+    <string name="chat_starter_picture">해 질 녘의 빨간 로드스터 그림을 만들어 줘</string>
+    <string name="chat_starter_week">이번 주 계획 세우는 걸 도와줘</string>
+    <string name="chat_add_computer_first">먼저 컴퓨터를 추가하세요. 메시지는 그때까지 여기에 남아 있습니다.</string>
+    <string name="chat_add_computer">컴퓨터 추가</string>
+    <string name="upload_keep_open">업로드가 끝날 때까지 이 화면을 열어 두세요.</string>
+    <string name="share_computer_gone">아무것도 보내지 않았습니다. 그 컴퓨터는 더 이상 앱에 없습니다.</string>
+    <string name="web_download_failed">%1$s을(를) 다운로드하지 못했습니다. 휴대전화의 남은 공간과 앱의 저장공간 권한을 확인하세요.</string>
+</resources>

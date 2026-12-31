@@ -53,7 +53,7 @@ import {
   MoreVert as MoreVertIcon,
   CreateNewFolder as CreateNewFolderIcon,
   Upload as UploadIcon,
-  Delete as DeleteIcon,
+  Close as CloseIcon,
   ViewList as ViewListIcon,
   ViewModule as ViewModuleIcon,
   SelectAll as SelectAllIcon,
@@ -2263,8 +2263,7 @@ const FileManager = () => {
             </Button>
             <Button
               size="small"
-              color="error"
-              startIcon={<DeleteIcon />}
+              startIcon={<CloseIcon />}
               onClick={handleDeleteSelected}
               disabled={isOperationInProgress}
             >
@@ -2338,7 +2337,7 @@ const FileManager = () => {
             <ListItemText>{t('files.manager.selectedCount', { count: selectedItems.size })}</ListItemText>
           </MenuItem>,
           <MenuItem key="delete-selected" onClick={(e) => { e.stopPropagation(); handleDeleteSelected(); }}>
-            <ListItemIcon><DeleteIcon fontSize="small" /></ListItemIcon>
+            <ListItemIcon><CloseIcon fontSize="small" /></ListItemIcon>
             <ListItemText>{t('files.menu.deleteSelectedCount', { count: selectedItems.size })}</ListItemText>
           </MenuItem>,
           <MenuItem key="clear-selection" onClick={(e) => { e.stopPropagation(); clearSelection(); handleCloseContextMenu(); }}>

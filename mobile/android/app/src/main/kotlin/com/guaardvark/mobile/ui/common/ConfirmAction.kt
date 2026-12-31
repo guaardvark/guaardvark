@@ -24,7 +24,7 @@ import com.guaardvark.mobile.i18n.tr
 /**
  * components/settings/ui/ConfirmActionDialog.jsx: a destructive action's title, what it does,
  * the facts (counts, the model named), what it leaves alone ("Not touched: …"), "This cannot be
- * undone." unless [reversible], and the confirm button in red. [keeps] is the text after
+ * undone." unless [reversible], and the confirm button, [red] only for stopping or restarting something. [keeps] is the text after
  * "Not touched:"; pass [keepsWhole] for a string that already begins with it.
  */
 @Composable
@@ -38,6 +38,7 @@ fun ConfirmActionDialog(
     keeps: String? = null,
     keepsWhole: String? = null,
     reversible: Boolean = false,
+    red: Boolean = false,
     busy: Boolean = false,
     extra: (@Composable () -> Unit)? = null,
 ) {
@@ -68,7 +69,7 @@ fun ConfirmActionDialog(
         confirmButton = {
             TextButton(onClick = onConfirm, enabled = !busy, modifier = Modifier.testTag("confirmAction")) {
                 if (busy) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
-                else Text(confirmLabel, color = MaterialTheme.colorScheme.error)
+                else Text(confirmLabel, color = if (red) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
             }
         },
         dismissButton = { TextButton(onClick = onDismiss, enabled = !busy) { Text(tr("settings.ui.confirmDialog.cancel")) } },

@@ -113,7 +113,7 @@ fun AutoresearchScreen(nav: CodeNav, vm: AutoresearchViewModel = hiltViewModel()
         AlertDialog(
             onDismissRequest = { confirmReset = false },
             text = { Text(tr("autoresearch.settings.resetConfirm")) },
-            confirmButton = { TextButton(onClick = { confirmReset = false; vm.resetConfig() }) { Text(tr("autoresearch.settings.reset"), color = MaterialTheme.colorScheme.error) } },
+            confirmButton = { TextButton(onClick = { confirmReset = false; vm.resetConfig() }) { Text(tr("autoresearch.settings.reset")) } },
             dismissButton = { TextButton(onClick = { confirmReset = false }) { Text(tr("common.cancel")) } },
         )
     }
@@ -245,7 +245,7 @@ private fun SettingsCard(state: AutoresearchUiState, vm: AutoresearchViewModel, 
         Text(tr("autoresearch.settings.resetNote"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         OutlinedButton(onClick = onReset, enabled = !state.resetting) {
             if (state.resetting) { CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp); Spacer(Modifier.size(6.dp)) }
-            Text(tr("autoresearch.settings.reset"), color = MaterialTheme.colorScheme.error)
+            Text(tr("autoresearch.settings.reset"))
         }
     }
 }

@@ -118,7 +118,13 @@ data class JobDto(
 ) {
     /** [label] as a person reads it in a list; the id when there is none. The detail view keeps the label as sent. */
     val title: String get() = readableJobLabel(label).ifEmpty { id }
+
+    /** What a notification calls the job: [title] without the step a tool job's label carries while it runs ("3D model: denoising 4/12"). */
+    val name: String get() = if (kind == "unified") TOOL_JOB_STEP.replace(title, "$1") else title
 }
+
+// tool_jobs.py TOOL_TITLES: the machine lists such a job by its title, then "<title>: <latest message>".
+private val TOOL_JOB_STEP = Regex("""^(New scene, same face|Image edit|Expand image|Remove background|Animation|3D model): .*$""", RegexOption.DOT_MATCHES_ALL)
 
 private val PROMPT_TAG = Regex("""\[?</?[A-Za-z][A-Za-z0-9_-]{0,15}>""")
 // job_registry's video batch label: "VideoGen: <prompt>" or "VideoGen [<stage>]: <prompt>". The row already says Video.

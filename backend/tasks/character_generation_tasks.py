@@ -246,20 +246,28 @@ def _resolve_cast_still_route(subject, lora_paths: list[str] | None = None) -> d
     }
 
 
-def sheet_model_problem(subject, use_lora: bool = False) -> str | None:
-    """Why the model that would draw this subject's sheet cannot render here, in
-    the sentence a render would fail with, or None when it can.
+def sheet_model_need(subject, use_lora: bool = False) -> dict | None:
+    """Why the model that would draw this subject's sheet cannot render here, or
+    None when it can: ``{"message", "model", "install"}`` as
+    character_still_pipeline.still_base_need answers, for the offline pipeline
+    and for the ComfyUI graphs (FLUX, SDXL) alike.
 
-    Checked before a Generate job starts, so a train base that is not installed
-    is refused once instead of failing every planned shot. Only the offline
-    engine is checked: ComfyUI routes report missing files themselves.
+    Checked before a Generate or Regenerate job starts, so a base that is not
+    installed is refused once, with what a page needs to install it, instead of
+    failing every planned shot.
     """
     loras = [subject.lora_path] if use_lora and subject.lora_path else []
     route = _resolve_cast_still_route(subject, loras)
-    if route.get("engine") != "offline" or not route.get("model_key"):
-        return None
-    from backend.services.offline_image_generator import get_image_generator
-    return get_image_generator().missing_model_message(route["model_key"])
+    from backend.services.character_still_pipeline import still_base_need
+    if route.get("engine") == "offline":
+        return still_base_need(offline_key=route["model_key"]) if route.get("model_key") else None
+    return still_base_need(comfy_tag=route.get("comfy_model"))
+
+
+def sheet_model_problem(subject, use_lora: bool = False) -> str | None:
+    """sheet_model_need's sentence, or None when the sheet's model can render."""
+    need = sheet_model_need(subject, use_lora)
+    return need["message"] if need else None
 
 
 def _render_cast_still(
@@ -514,6 +522,7 @@ def _plan_new_batch(subject_id: int, subject, job_id: str | None, use_lora: bool
         resolve_class_token,
         short_marks_from_subject,
     )
+    from backend.services.cast_identity_manager import has_own_description
     class_tok = resolve_class_token(subject)
     id_marks = short_marks_from_subject(subject)
     log.info(
@@ -531,6 +540,7 @@ def _plan_new_batch(subject_id: int, subject, job_id: str | None, use_lora: bool
         prefer_vision_bible=bool(refs),
         include_bible_in_prompts=not bool(use_lora),
         invent_bible=not bool(refs or use_lora),
+        allow_empty_bible=has_own_description(subject),
         class_token=class_tok,
         identity_marks=id_marks,
     )

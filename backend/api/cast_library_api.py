@@ -420,15 +420,27 @@ def update_subject(subject_id):
         s.voice_id = (body["voice_id"] or "").strip() or None
     if "trigger_word" in body:
         s.trigger_word = (body["trigger_word"] or "").strip() or None
+    bible_changed = False
     if "bible" in body:
         # Manual Overview edit: mark as operator override so UI warns to re-sync.
         new_bible = (body["bible"] or "").strip() or None
         old = (s.bible or "").strip() or None
         s.bible = new_bible
         if new_bible != old:
+            bible_changed = True
             cfg = dict(s.training_settings_json or {})
+            # Captions written from the scan still name these; training strips them.
+            scanned = [t.strip() for t in (cfg.get("bible_identity_marks") or "").split(",")]
+            scanned += [str(t).strip() for t in cfg.get("bible_vision_tags") or []]
+            cfg["bible_replaced_marks"] = list(dict.fromkeys(
+                [*(cfg.get("bible_replaced_marks") or []), *(t for t in scanned if t)]))[-64:]
             cfg["bible_vision_grounded"] = False
             cfg["bible_manual_override"] = True
+            # The short marks go into every prompt ahead of the bible, so marks
+            # left from the photo scan would keep contradicting the edit.
+            from backend.services.character_bible_from_refs import marks_from_bible
+            cfg["bible_identity_marks"] = marks_from_bible(new_bible or "")
+            cfg["bible_vision_tags"] = []
             s.training_settings_json = cfg
     if "training_settings" in body:
         # Merge, not replace: the same JSON holds the identity flags and the
@@ -438,6 +450,9 @@ def update_subject(subject_id):
             s.training_settings_json, body["training_settings"],
         )
     db.session.commit()
+    if bible_changed:
+        from backend.services.cast_identity_manager import recompose_sheet_prompts
+        recompose_sheet_prompts(s, include_bible=True)
     return jsonify(_serialize(s))
 
 
@@ -831,6 +846,7 @@ def plan_character(subject_id: int):
             }), status
         db.session.refresh(s)
 
+    from backend.services.cast_identity_manager import has_own_description
     from backend.services.character_generator_service import generate_character_sheet
     from backend.services.character_identity_prompt import (
         resolve_class_token,
@@ -847,7 +863,8 @@ def plan_character(subject_id: int):
         prefer_vision_bible=bool(refs),
         include_bible_in_prompts=not bool(s.lora_path),
         # Refs present: never invent a look from name/description.
-        invent_bible=not bool(refs),
+        invent_bible=not bool(refs) and not has_own_description(s),
+        allow_empty_bible=has_own_description(s),
         class_token=resolve_class_token(s),
         identity_marks=short_marks_from_subject(s),
     )
@@ -912,6 +929,22 @@ def plan_character(subject_id: int):
     }), 201
 
 
+def _sheet_model_refusal(subject, use_lora: bool):
+    """A 409 when the model that would draw this member's sheet is not
+    installed here, else None. ``install`` is how the page installs it (the
+    downloader and the body it takes) and ``install_model`` the row Manage
+    Image Models opens on; both are absent when installing would not help."""
+    from backend.tasks.character_generation_tasks import sheet_model_need
+    need = sheet_model_need(subject, use_lora)
+    if not need:
+        return None
+    body = {"error": "sheet_model_missing", "message": str(need["message"])}
+    if need.get("install"):
+        body["install"] = need["install"]
+        body["install_model"] = need["model"]
+    return jsonify(body), 409
+
+
 @bp.post("/subjects/<int:subject_id>/generate")
 def dispatch_generate_samples(subject_id: int):
     """Dispatch the character.generate_samples Celery task.
@@ -937,10 +970,9 @@ def dispatch_generate_samples(subject_id: int):
 
     # The model that draws the sheet is checked before the job starts, so a base
     # that is not installed is refused once instead of failing every shot (#530).
-    from backend.tasks.character_generation_tasks import sheet_model_problem
-    problem = sheet_model_problem(s, use_lora)
-    if problem:
-        return jsonify({"error": "sheet_model_missing", "message": problem}), 409
+    refused = _sheet_model_refusal(s, use_lora)
+    if refused:
+        return refused
 
     from backend.celery_app import celery
     from backend.utils.unified_progress_system import get_unified_progress, ProcessType
@@ -1097,9 +1129,11 @@ def dispatch_train(subject_id: int):
 
     # Refused here, before the member is put in training and a job is queued.
     try:
+        from backend.services.cast_train_adapter import card_too_small_message
         from backend.tasks.lora_trainer_tasks import _output_dir
         from plugins.lora_trainer.real_trainer import RealLoraTrainer
         cannot_start = (RealLoraTrainer.trainer_missing_message(base_id)
+                        or card_too_small_message(base_id, train_cfg.get("base_storage"))
                         or RealLoraTrainer.scratch_space_message(base_id, _output_dir()))
     except Exception:
         log.debug("train pre-check skipped", exc_info=True)
@@ -1224,6 +1258,12 @@ def dispatch_regen_sample(subject_id: int, sample_id: int):
         except (TypeError, ValueError):
             return jsonify({"error": "seed must be an integer"}), 400
     face_from_photos = body.get("face_from_photos", True) is not False
+
+    # The redraw uses the member's LoRA when it has one (character.regen_sample).
+    subject = db.session.get(Subject, subject_id)
+    refused = _sheet_model_refusal(subject, bool(subject.lora_path)) if subject is not None else None
+    if refused:
+        return refused
 
     from backend.celery_app import celery
     from backend.utils.unified_progress_system import get_unified_progress, ProcessType

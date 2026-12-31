@@ -85,13 +85,14 @@ class GalleryViewModel @Inject constructor(
     init {
         viewModelScope.launch {
             val m = combine(store.machines, store.selectedId) { l, s -> l.firstOrNull { it.id == s } ?: l.firstOrNull() }.first() ?: return@launch
-            _state.update { it.copy(machine = m, viewing = viewerRequest.take()) }
+            _state.update { it.copy(machine = m) }
             showSaved()
             reload()
         }
-        // A request made while the page is already open (kept in the back stack) opens it too.
+        // The one place a request is taken: it opens whether it was made before this page or while
+        // the page is kept in the back stack.
         viewModelScope.launch {
-            viewerRequest.pending.collect { f -> if (f != null) _state.update { it.copy(viewing = viewerRequest.take()) } }
+            viewerRequest.pending.collect { f -> if (f != null) view(viewerRequest.take()) }
         }
         away.retryWhileAway(viewModelScope, { _state.value.savedAt != null }) { load(append = false).join() }
     }

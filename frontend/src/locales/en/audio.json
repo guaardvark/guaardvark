@@ -75,7 +75,9 @@
     "needSongDescription": "Describe the song, or pick a genre, mood or instrument.",
     "noCaption": "The planner did not return a caption.",
     "arrangeFailed": "Arrange failed. Audio Foundry has to be running with ACE-Step 1.5 loaded.",
+    "arrangeNotStarted": "Arrange needs Audio Foundry, and it did not start: {{error}}",
     "arrangeFirst": "Arrange the song first, then compose.",
+    "polishFirst": "Press Polish & Preview first, so you see what the music model is given.",
     "badTempo": "Tempo must be a whole number between 30 and 300 bpm.",
     "badSeed": "Seed must be a whole number from 0 to 4294967295.",
     "polishSongFailed": "Polish failed. Turn Polish with AI off under Advanced Settings to send it as typed.",
@@ -157,18 +159,20 @@
     "lyricsLabel": "Lyrics",
     "lyricsEmptyInstrumental": "Leave empty for an instrumental. Section tags like [Verse] and [Chorus] shape the song.",
     "lyricsEmptyPlanner": "Leave empty and the planner writes some.",
-    "polishHelpAce15": "Fills in tempo, key, meter, language and length, shortens long section tags and sketches the timing. Your style and words go to the model as typed.",
+    "polishHelpAce15": "Fills in tempo, key, meter, language and length, shortens long section tags and sketches the timing. A style that describes a sound goes to the model as typed. A style that names a song, a film or an artist, or asks for something, is turned into the sound it means, which you can read and edit before composing.",
     "polishHelpTags": "Turns your style into the tags ACE-Step v1 reads.",
     "plannerRewrite": "Rewrite with ACE-Step's planner",
     "plannerRewriteHelp": "The planner writes its own caption, tempo and key, and lyrics if you leave them empty. The same text can come back different each time.",
     "polishedSettings": "Polished settings",
     "polishedKeepsWords": "Your style and words are unchanged.",
+    "polishedCaptionLabel": "Sent to the music model as the style",
+    "polishedCaptionHelp": "The music model knows sounds, not names or requests, so your style was turned into the sound it asks for. Edit it here, or empty it to send your own words as typed. The result is music with this sound, not a copy of a recording.",
     "polishedTags": "Section tags shortened",
     "polishedYours": "yours",
     "polishedNoModel": "The chat model did not answer, so only the length and timing sketch were set. Turn it on under Plugins, or set the rest yourself.",
     "polishedTooLong": "These lyrics need more than 4 minutes at this tempo, so some lines may be skipped. Shorten them or raise the tempo.",
     "sketchOn": "timing sketch on",
-    "directHint": "This goes to the model exactly as typed. Nothing rewrites it, and the same seed gives the same song.",
+    "directHint": "Describe the sound, or name what you want: a song, a film, an artist, an occasion. With Polish on, a name or a request is turned into a description of its sound that you see before composing; a description goes to the model as typed.",
     "directFields": "Sent with your text",
     "directFieldsHint": "A blank BPM, Key or Meter reaches the model as N/A.",
     "seed": "Seed",
@@ -284,7 +288,14 @@
     "delivery": "Intensity / pacing / variation",
     "pauses": "Pauses",
     "model": "Model",
-    "useVoiceSeed": "Use this seed"
+    "useVoiceSeed": "Use this seed",
+    "otherJob": {
+      "music": "A song is being made.",
+      "voice": "A voice clip is being made.",
+      "fx": "A sound effect is being made.",
+      "other": "Audio is being made.",
+      "progress": "{{current}} of {{total}} ({{percent}}%)"
+    }
   },
   "consent": {
     "fallbackStatement": "I have the right to clone this voice: it is my own, or the person speaking agreed to have their voice cloned.",
@@ -514,5 +525,20 @@
     "cancel": "Cancel",
     "again": "Cover again",
     "start": "Cover"
+  },
+  "tracks": {
+    "title": "Tracks",
+    "loading": "Loading tracks",
+    "loadFailed": "The tracks could not be loaded.",
+    "loadFailedReason": "The tracks could not be loaded: {{reason}}",
+    "retry": "Try again",
+    "adjust": "Adjust",
+    "adjustHelp": "Fill this tab with what the track was made with, to change it and make it again.",
+    "ageAndLength": "{{age}} · {{length}}",
+    "empty": {
+      "voice": "Voice lines you make appear here.",
+      "music": "Songs you make appear here.",
+      "fx": "Sounds you make appear here."
+    }
   }
 }

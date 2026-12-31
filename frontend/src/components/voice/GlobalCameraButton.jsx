@@ -6,7 +6,9 @@ import VideocamIcon from "@mui/icons-material/Videocam";
 import VideocamOutlinedIcon from "@mui/icons-material/VideocamOutlined";
 import { useShallow } from "zustand/react/shallow";
 import { useCameraSession, useCameraSessionState } from "../../contexts/CameraSessionContext";
+import { hasStudio } from "../../config/profile";
 import { useUiTranslation } from "../../i18n";
+import { useAppStore } from "../../stores/useAppStore";
 
 const SIZES = {
   inline: { box: 40, icon: 22 },
@@ -25,6 +27,9 @@ const GlobalCameraButton = ({ variant = "inline" }) => {
   const { active, starting } = useCameraSessionState(
     useShallow((s) => ({ active: s.active, starting: s.starting }))
   );
+  const installed = useAppStore((state) => hasStudio(state.profile));
+  if (!installed) return null;
+
   const size = SIZES[variant] || SIZES.inline;
   const title = active ? t("chat.camera.stop") : t("chat.camera.start");
 

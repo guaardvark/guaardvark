@@ -13,6 +13,7 @@ from __future__ import annotations
 import logging
 import shutil
 import subprocess
+import threading
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
@@ -21,15 +22,76 @@ from .proc import run_logged
 
 logger = logging.getLogger(__name__)
 
-# Import the shared resolver (added for Linux/macOS portability)
+# The shared resolvers (env, PATH, then the usual Linux and macOS installs).
+# The plugin runs with its own folder on the path, where `service` is a
+# top-level package; inside the repository's package tree it is a sibling.
 try:
     from ..service.config_loader import resolve_melt_path as _shared_resolve_melt
+    from ..service.config_loader import resolve_shotcut as _resolve_shotcut
 except Exception:
-    _shared_resolve_melt = None  # fallback handled below
+    try:
+        from service.config_loader import resolve_melt_path as _shared_resolve_melt
+        from service.config_loader import resolve_shotcut as _resolve_shotcut
+    except Exception:
+        _shared_resolve_melt = None  # _resolve_melt falls back to PATH
+        _resolve_shotcut = None
+
+# How long a started Shotcut is watched for an early exit. A launcher that
+# hands over to a running Shotcut and leaves ends with 0 inside this time.
+SHOTCUT_STARTED_WITHIN_S = 2.0
 
 
 class MeltNotFound(RuntimeError):
     """Raised when the configured melt binary isn't on disk or executable."""
+
+
+class ShotcutNotFound(RuntimeError):
+    """Shotcut is not installed on this machine."""
+
+
+class ShotcutDidNotOpen(RuntimeError):
+    """Shotcut was found but could not be started, or closed at once."""
+
+
+def shotcut_program() -> Optional[str]:
+    """The program that opens Shotcut here (config_loader.resolve_shotcut), or None."""
+    if _resolve_shotcut is not None:
+        return _resolve_shotcut()
+    return shutil.which("shotcut")
+
+
+def open_in_shotcut(mlt_path: str | Path) -> str:
+    """Open a .mlt project in Shotcut on this machine's desktop; returns the
+    program used. Raises ShotcutNotFound when Shotcut is not installed, and
+    ShotcutDidNotOpen when it could not be started or closed at once with an
+    error, so a caller never reports a window that did not come up."""
+    program = shotcut_program()
+    if not program:
+        raise ShotcutNotFound(
+            "Shotcut is not installed on this machine, so the project cannot be opened in it. "
+            "Install Shotcut (Linux: sudo apt-get install -y shotcut, or the snap or Flatpak from "
+            "shotcut.org; macOS: brew install --cask shotcut), then press Open in Shotcut again. "
+            f"The project file is {mlt_path}."
+        )
+    try:
+        proc = subprocess.Popen(
+            [program, str(mlt_path)], start_new_session=True, stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except OSError as e:
+        raise ShotcutDidNotOpen(
+            f"Shotcut ({program}) could not be started: {e}. Start Shotcut yourself and open "
+            f"{mlt_path} from its File menu.") from e
+    try:
+        code = proc.wait(timeout=SHOTCUT_STARTED_WITHIN_S)
+    except subprocess.TimeoutExpired:
+        # Still running: the window is up. Reap it when it closes.
+        threading.Thread(target=proc.wait, name="shotcut-wait", daemon=True).start()
+        code = 0
+    if code:
+        raise ShotcutDidNotOpen(
+            f"Shotcut ({program}) closed as soon as it started (exit {code}), so the project was not "
+            f"opened. Start Shotcut yourself and open {mlt_path} from its File menu.")
+    return program
 
 
 @dataclass
@@ -107,15 +169,15 @@ def _resolve_melt(configured: str) -> Path:
         # Resolve snap "current" symlink so we don't break mid-render on a snap refresh.
         return p.resolve()
 
-    found = shutil.which(configured) or shutil.which("melt")
+    found = shutil.which(configured) or shutil.which("melt") or shutil.which("mlt-melt")
     if found:
         return Path(found).resolve()
 
     raise MeltNotFound(
-        f"melt binary not found (tried '{configured}' and $PATH). "
-        "macOS: `brew install --cask shotcut` or `brew install mlt`. "
-        "Linux: `apt install melt` / `flatpak install ...shotcut` / snap. "
-        "Override with VIDEO_EDITOR_MELT_PATH env or melt.path in config.yaml."
+        "melt, which renders the video, is not installed on this machine. Install it "
+        "(Linux: sudo apt-get install -y melt, or install Shotcut; macOS: brew install mlt), "
+        "then try again. A melt installed somewhere else is named with VIDEO_EDITOR_MELT_PATH "
+        "or melt.path in the plugin's config.yaml."
     )
 
 

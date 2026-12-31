@@ -323,7 +323,66 @@ class BatchImageGenerator:
         self._worker_thread.start()
         logger.info("BatchImageGenerator queue worker started")
 
+        # Only the API process settles batches a previous process left behind.
+        # Celery workers and the MCP server build this class too, each with an
+        # empty active_batches, and must not mark a batch the API is running.
+        if self._owns_batches():
+            self._mark_interrupted_batches()
+
         logger.info(f"BatchImageGenerator initialized - Service available: {self.service_available}")
+
+    INTERRUPTED_MESSAGE = "The backend restarted before this batch finished"
+
+    @staticmethod
+    def _owns_batches() -> bool:
+        if os.environ.get("CELERY_WORKER_MODE", "").lower() == "true":
+            return False
+        if os.environ.get("GUAARDVARK_MCP_PROCESS") == "1":
+            return False
+        return True
+
+    def _mark_interrupted_batches(self) -> int:
+        """Once at start: a batch on disk still marked queued, pending or running
+        belongs to a process that is gone. Without this it kept that status for
+        good, Cancel could not find it and Settings > Manage models refused every
+        Remove while it "waited" (#695). It becomes an error with Retry, the
+        pictures it finished stay in its results, and the record is written once.
+        """
+        from backend.services.output_registration import iter_batch_dirs
+        marked = 0
+        try:
+            dirs = list(iter_batch_dirs(self.base_output_dir))
+        except Exception as e:  # noqa: BLE001 - the API starts without it
+            logger.warning("Could not scan image batches after restart: %s", e)
+            return 0
+        for batch_dir in dirs:
+            metadata_file = batch_dir / "batch_metadata.json"
+            try:
+                with open(metadata_file, "r") as f:
+                    data = json.load(f)
+            except (OSError, ValueError):
+                continue
+            if data.get("status") not in self._ACTIVE_STATUSES:
+                continue
+            batch_id = data.get("batch_id") or batch_dir.name
+            with self.batch_lock:
+                if batch_id in self.active_batches:
+                    continue
+            data["status"] = "error"
+            data["error"] = self.INTERRUPTED_MESSAGE
+            data["end_time"] = datetime.now().isoformat()
+            tmp = metadata_file.with_name(metadata_file.name + ".tmp")
+            try:
+                with open(tmp, "w") as f:
+                    json.dump(data, f, indent=2 if len(data.get("results") or []) <= 200 else None)
+                os.replace(tmp, metadata_file)
+            except OSError as e:
+                logger.warning("Could not mark batch %s as interrupted: %s", batch_id, e)
+                continue
+            marked += 1
+        if marked:
+            logger.warning("Marked %d image batch(es) left unfinished by the previous process as interrupted", marked)
+        return marked
 
     def _generate_batch_id(self, kind: str = "image") -> str:
         from backend.services.output_registration import bates_name
@@ -693,6 +752,19 @@ class BatchImageGenerator:
         p.metadata["steps_notice"] = f"{prior} {note}" if prior else note
         return note
 
+    def _prompt_model_key(self, prompt: BatchPrompt) -> str:
+        """The catalog key this prompt renders with: its own model, or for Auto
+        what the offline router picks. The pick is asked once per prompt and kept
+        on it, so the estimate, the missing-model check and the render route by
+        the same answer (#688)."""
+        if (prompt.model or "").strip().lower() not in ("", "auto"):
+            return prompt.model
+        picked = getattr(prompt, "_auto_model_key", None)
+        if not picked:
+            picked = self._resolve_batch_model_key(prompt.model, prompt.prompt)
+            prompt._auto_model_key = picked
+        return picked
+
     def _resolve_batch_model_key(self, model_key: str, prompt_text: str = "") -> str:
         """Map a batch prompt model key to a catalog key for resource estimates."""
         if not model_key or model_key in ("auto", ""):
@@ -742,7 +814,7 @@ class BatchImageGenerator:
         elif self._comfy_zimage_route(prompt):
             return None
         else:
-            model_key = self._resolve_batch_model_key(prompt.model, prompt.prompt)
+            model_key = self._prompt_model_key(prompt)
         if self._comfy_t2i_family(model_key):
             return None
         return gen.available_models.get(model_key, model_key)
@@ -776,7 +848,7 @@ class BatchImageGenerator:
             if prompt.loras or getattr(prompt, "subject_ids", None):
                 model_key = self._character_model_key(prompt)
             else:
-                model_key = self._resolve_batch_model_key(prompt.model, prompt.prompt)
+                model_key = self._prompt_model_key(prompt)
             if self._is_zimage_model(model_key) and self._zimage_via_comfyui_enabled():
                 # The flag sends Z-Image to ComfyUI (_generate_with_comfyui_zimage),
                 # so the offline pipeline's RAM is never taken here.
@@ -1003,11 +1075,12 @@ class BatchImageGenerator:
         return refusals[0] if all(refusals) else None
 
     def _missing_offline_model(self, prompt: BatchPrompt) -> Optional[str]:
-        """The install hint when this prompt would render offline with a model that
-        is not installed, else None. Cast characters and ComfyUI routes have their
-        own weights and are not refused here, except the SDXL LoRA graph, which
-        loads the SDXL Base the offline engine installs. A model named by the
-        prompt that Commercial-safe models refuses is refused on every route."""
+        """The install hint when this prompt would render with a model that is
+        not installed, else None: the offline model it names, the base a Cast
+        member or LoRA file renders on (offline or ComfyUI), or the SDXL Base
+        the SDXL LoRA graph loads. Other ComfyUI routes report their own files.
+        A model named by the prompt that Commercial-safe models refuses is
+        refused on every route."""
         named = (prompt.model or "").strip().lower()
         licence_gate = getattr(self.image_generator, "license_refusal", None)
         if named and named != "auto" and licence_gate is not None:
@@ -1015,7 +1088,7 @@ class BatchImageGenerator:
             if refusal:
                 return refusal
         if getattr(prompt, "subject_ids", None) or getattr(prompt, "loras", None):
-            return None
+            return self._missing_cast_base(prompt)
         if self._should_use_comfy_stills(prompt):
             return self._missing_sdxl_lora_base(prompt)
         if self._comfy_zimage_route(prompt):
@@ -1028,6 +1101,20 @@ class BatchImageGenerator:
         if model == "auto" and (prompt.metadata or {}).get("render") == "infographic":
             return None
         return gen.missing_model_message(prompt.model or "auto")
+
+    @staticmethod
+    def _missing_cast_base(prompt: BatchPrompt) -> Optional[str]:
+        """Why the base model this prompt's Cast members or LoRA files render on
+        cannot render here, else None (character_still_pipeline.cast_base_need)."""
+        try:
+            from backend.services.character_still_pipeline import cast_base_need
+            need = cast_base_need(
+                getattr(prompt, "subject_ids", None), getattr(prompt, "loras", None),
+                prompt.model)
+        except Exception as e:  # noqa: BLE001 - the render says what is missing
+            logger.debug("cast base check skipped: %s", e)
+            return None
+        return need["message"] if need else None
 
     def _missing_sdxl_lora_base(self, prompt: BatchPrompt) -> Optional[str]:
         """Why a prompt bound for the SDXL LoRA graph cannot render, else None.
@@ -1225,8 +1312,18 @@ class BatchImageGenerator:
     def _comfy_zimage_route(self, prompt: BatchPrompt) -> bool:
         """Whether a Z-Image prompt renders on the ComfyUI Z-Image graph. Its user
         LoRAs go with it: the graph stacks them model-only at the row's strength,
-        and refuses a file ComfyUI would apply only in part (comfyui_zimage_lora)."""
-        return self._zimage_via_comfyui_enabled() and self._is_zimage_model(prompt.model)
+        and refuses a file ComfyUI would apply only in part (comfyui_zimage_lora).
+
+        An Auto prompt goes by the model Auto renders with (_prompt_model_key),
+        the one the estimate priced: before, only a prompt naming Z-Image took
+        this route, and Auto fell through to the offline pipeline in the Flask
+        process (#688). An Auto infographic picks its own model."""
+        if not self._zimage_via_comfyui_enabled():
+            return False
+        if (prompt.model or "").strip().lower() in ("", "auto") \
+                and (prompt.metadata or {}).get("render") == "infographic":
+            return False
+        return self._is_zimage_model(self._prompt_model_key(prompt))
 
     @staticmethod
     def _is_zimage_model(model_key: str | None) -> bool:
@@ -1321,6 +1418,10 @@ class BatchImageGenerator:
 
         width = prompt.width if prompt.width and prompt.width >= 768 else 1024
         height = prompt.height if prompt.height and prompt.height >= 768 else 1024
+        from backend.services.character_generator_service import asks_full_body
+        if width == height == 1024 and asks_full_body(final_prompt):
+            # The page's default square cuts a standing figure; the Cast sheet's portrait holds it.
+            width, height = 832, 1216
 
         import tempfile, os as _os, time as _time
         out_path = _os.path.join(
@@ -1430,6 +1531,15 @@ class BatchImageGenerator:
                 result = self._generate_with_comfyui_zimage(prompt)
             else:
                 result = None
+
+            if result is not None:
+                # These routes render outside the offline generator, which
+                # applies the finish itself on the stills path below.
+                from backend.services.stills_pipeline import finish_still
+                result = finish_still(
+                    result, restore_faces=restore_faces,
+                    face_restoration_weight=face_restoration_weight,
+                    remove_background=remove_background)
 
             if result is None:
                 # Shared stills façade (same sanitize/defaults/enhance policy as chat).
@@ -2201,16 +2311,19 @@ class BatchImageGenerator:
                 except Exception as e:  # noqa: BLE001
                     logger.warning("Could not unload the kept image model: %s", e)
 
-            # Every image would need a model that is not installed: end here,
+            # Every image would need a model that is not installed, or a finish
+            # (face restoration, background removal) that cannot run: end here,
             # before the GPU session evicts the chat model to make room for it.
-            if not request.allow_model_download:
+            from backend.services.offline_image_generator import post_process_refusal
+            refusal = post_process_refusal(request.restore_faces, request.remove_background)
+            if not refusal and not request.allow_model_download:
                 refusal = self.refusal_before_start(request.prompts)
-                if refusal:
-                    logger.warning(f"Batch {batch_id} refused: {refusal}")
-                    self._finish_refused_before_start(
-                        batch_id, batch_status, output_dir, request, refusal,
-                    )
-                    return
+            if refusal:
+                logger.warning(f"Batch {batch_id} refused: {refusal}")
+                self._finish_refused_before_start(
+                    batch_id, batch_status, output_dir, request, refusal,
+                )
+                return
 
             if self._batch_uses_cuda_offline_gen():
                 from backend.services.gpu_resource_policy import (
@@ -2949,13 +3062,24 @@ class BatchImageGenerator:
         
         from backend.services.output_registration import iter_batch_dirs
         try:
+            # A batch folder copied or moved while its batch ran keeps the status of that moment for
+            # good. Of the folders that carry one batch id, the one whose record was written last is
+            # the batch; the others are copies and are not listed.
+            newest: Dict[str, tuple] = {}
             for batch_folder in iter_batch_dirs(self.base_output_dir):
                 if batch_folder.name in active_batch_ids:
                     continue
                 batch_status = self._status_from_metadata(batch_folder)
-                if batch_status:
-                    completed_batches.append(batch_status)
-                    
+                if not batch_status or batch_status.batch_id in active_batch_ids:
+                    continue
+                try:
+                    written = (batch_folder / "batch_metadata.json").stat().st_mtime
+                except OSError:
+                    written = 0.0
+                if batch_status.batch_id not in newest or written > newest[batch_status.batch_id][0]:
+                    newest[batch_status.batch_id] = (written, batch_status)
+            completed_batches.extend(status for _, status in newest.values())
+
         except Exception as e:
             logger.error(f"Error scanning batch directories: {e}")
         

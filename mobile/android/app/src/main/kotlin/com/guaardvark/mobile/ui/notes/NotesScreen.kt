@@ -58,7 +58,10 @@ import com.guaardvark.mobile.net.NotesBoard
 import com.guaardvark.mobile.ui.common.RefusalNotice
 import com.guaardvark.mobile.ui.common.errorText
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -99,6 +102,8 @@ class NotesViewModel @Inject constructor(
     private var machine: SavedMachine? = null
     private val writes = Mutex()
     private var pending: Job? = null
+    /** Edits the machine does not have yet, by note id; they outlive a failed save, a closed note and this screen. */
+    private val unsaved = MutableStateFlow<Map<String, Edited>>(emptyMap())
     private var loading: Job? = null
     val pulls = com.guaardvark.mobile.ui.common.PullRefresh(viewModelScope)
 
@@ -120,7 +125,9 @@ class NotesViewModel @Inject constructor(
         JsonObject(emptyMap())
     }
 
-    private fun show(doc: JsonObject) = _state.update { it.copy(loading = false, open = NotesBoard.open(doc), closed = NotesBoard.closed(doc), error = null) }
+    private fun show(doc: JsonObject) = _state.update { it.copy(loading = false, open = NotesBoard.open(doc).map(::withEdits), closed = NotesBoard.closed(doc), error = null) }
+
+    private fun withEdits(n: Note): Note = unsaved.value[n.id]?.let { n.copy(title = it.title, html = it.html) } ?: n
 
     /** Pull to refresh, and Retry: the board read again. */
     fun pull() = pulls.pull { load().join() }
@@ -133,25 +140,43 @@ class NotesViewModel @Inject constructor(
 
     private fun readBoard() = viewModelScope.launch {
         val c = client() ?: return@launch
+        saveEdits()
         try { show(read(c)) } catch (e: GxError) { _state.update { it.copy(loading = false, error = e) } }
     }
 
-    private suspend fun change(op: (JsonObject, String) -> JsonObject) = writes.withLock {
-        val c = client() ?: return@withLock
+    /** True when the machine took the change. */
+    private suspend fun change(op: (JsonObject, String) -> JsonObject): Boolean = writes.withLock {
+        val c = client() ?: return@withLock false
         _state.update { it.copy(save = SaveState.SAVING) }
         try {
             val next = op(read(c), Instant.now().toString())
             c.on(c.notes, "/api/state/sticky-notes") { save(next) }
             show(next)
             _state.update { it.copy(save = SaveState.SAVED) }
+            true
         } catch (e: GxError) {
             _state.update { it.copy(save = SaveState.FAILED, error = e as? GxError.Refused ?: it.error) }
+            false
         }
+    }
+
+    /** Sends every edit the machine lacks; one typed over meanwhile stays for the next save. */
+    private suspend fun saveEdits() {
+        val edits = unsaved.value
+        if (edits.isEmpty()) return
+        val saved = change { d, now -> edits.entries.fold(d) { doc, (id, e) -> NotesBoard.edit(doc, id, e.title, e.html, now) } }
+        if (saved) unsaved.update { m -> m.filterNot { (id, e) -> edits[id] === e } }
     }
 
     fun search(q: String) = _state.update { it.copy(search = q) }
 
-    fun open(id: String?) = _state.update { it.copy(editing = id, save = null) }
+    /** Opens a note, or the list with null; leaving a note saves it without the typing pause. */
+    fun open(id: String?) {
+        _state.update { it.copy(editing = id, save = null) }
+        if (unsaved.value.isEmpty()) return
+        pending?.cancel()
+        pending = viewModelScope.launch { saveEdits() }
+    }
 
     fun add() = viewModelScope.launch {
         val id = NotesBoard.newId(System.currentTimeMillis())
@@ -161,21 +186,36 @@ class NotesViewModel @Inject constructor(
 
     /** The web UI saves 500 ms after typing stops; so does the phone. */
     fun edit(id: String, title: String, plain: String, original: Note) {
+        val html = if (plain == NoteText.toPlain(original.html)) original.html else NoteText.toHtml(plain)
+        unsaved.update { it + (id to Edited(title, html)) }
+        // The list, and the editor after the phone is turned, show what was typed rather than what was saved.
+        _state.update { s -> s.copy(open = s.open.map(::withEdits)) }
         pending?.cancel()
         pending = viewModelScope.launch {
             delay(500)
-            val html = if (plain == NoteText.toPlain(original.html)) original.html else NoteText.toHtml(plain)
-            change { d, now -> NotesBoard.edit(d, id, title, html, now) }
+            saveEdits()
         }
     }
 
     fun delete(id: String) = viewModelScope.launch {
         pending?.cancel()
+        unsaved.update { it - id }
         change { d, now -> NotesBoard.delete(d, id, now) }
         _state.update { it.copy(editing = null) }
     }
 
     fun reopen(id: String) = viewModelScope.launch { change { d, now -> NotesBoard.reopen(d, id, now) } }
+
+    override fun onCleared() {
+        // The screen is gone and its scope with it: the last words go out on their own.
+        if (unsaved.value.isNotEmpty()) flushScope.launch { saveEdits() }
+    }
+
+    private class Edited(val title: String, val html: String)
+
+    private companion object {
+        val flushScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    }
 }
 
 data class NotesActions(
@@ -281,7 +321,7 @@ private fun NoteEditor(n: Note, save: SaveState?, actions: NotesActions) {
                 var menu by remember { mutableStateOf(false) }
                 IconButton(onClick = { menu = true }, modifier = Modifier.testTag("noteMenu")) { Icon(Icons.Default.MoreVert, tr("common.open")) }
                 androidx.compose.material3.DropdownMenu(menu, { menu = false }) {
-                    androidx.compose.material3.DropdownMenuItem({ Text(tr("notes.actions.delete"), color = MaterialTheme.colorScheme.error) },
+                    androidx.compose.material3.DropdownMenuItem({ Text(tr("notes.actions.delete")) },
                         { menu = false; confirmDelete = true }, modifier = Modifier.testTag("deleteNote"))
                 }
             }

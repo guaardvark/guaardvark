@@ -5,12 +5,10 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
@@ -52,6 +50,7 @@ import com.guaardvark.mobile.net.downloadPath
 import com.guaardvark.mobile.ui.common.RefreshBox
 import com.guaardvark.mobile.ui.common.RefusalNotice
 import com.guaardvark.mobile.ui.common.errorText
+import com.guaardvark.mobile.ui.common.sideScroll
 import com.guaardvark.mobile.ui.gallery.LocalMachineMedia
 import com.guaardvark.mobile.ui.gallery.MediaPlayer
 import com.guaardvark.mobile.ui.gallery.rememberMachineMedia
@@ -249,7 +248,7 @@ fun MusicVideoContent(state: MusicVideoUiState, actions: MusicVideoActions, nav:
                         Box {
                             IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, tr("musicVideo.list.remove")) }
                             DropdownMenu(menu, { menu = false }) {
-                                DropdownMenuItem(text = { Text(tr("musicVideo.list.remove"), color = MaterialTheme.colorScheme.error) }, onClick = { menu = false; confirmRemove = v })
+                                DropdownMenuItem(text = { Text(tr("musicVideo.list.remove")) }, onClick = { menu = false; confirmRemove = v })
                             }
                         }
                     }
@@ -263,7 +262,7 @@ fun MusicVideoContent(state: MusicVideoUiState, actions: MusicVideoActions, nav:
         AlertDialog(
             onDismissRequest = { confirmRemove = null },
             text = { Text(tr("musicVideo.page.removeConfirm", "name" to v.name)) },
-            confirmButton = { TextButton(onClick = { confirmRemove = null; actions.delete(v.id) }, modifier = Modifier.testTag("confirmRemoveMv")) { Text(tr("musicVideo.list.remove"), color = MaterialTheme.colorScheme.error) } },
+            confirmButton = { TextButton(onClick = { confirmRemove = null; actions.delete(v.id) }, modifier = Modifier.testTag("confirmRemoveMv")) { Text(tr("musicVideo.list.remove")) } },
             dismissButton = { TextButton(onClick = { confirmRemove = null }) { Text(tr("common.cancel")) } },
         )
     }
@@ -311,7 +310,7 @@ private fun MusicVideoDetail(state: MusicVideoUiState, actions: MusicVideoAction
                 IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, stringResource(R.string.open_in_web_ui)) }
                 DropdownMenu(menu, { menu = false }) {
                     DropdownMenuItem(text = { Text(stringResource(R.string.open_in_web_ui)) }, onClick = { menu = false; nav.openWeb("/music-video") })
-                    if (v != null) DropdownMenuItem(text = { Text(tr("musicVideo.list.remove"), color = MaterialTheme.colorScheme.error) }, onClick = { menu = false; onRemove(v) })
+                    if (v != null) DropdownMenuItem(text = { Text(tr("musicVideo.list.remove")) }, onClick = { menu = false; onRemove(v) })
                 }
             }
         }
@@ -493,7 +492,7 @@ private fun ProgressMeter(v: MusicVideoDto, onCut: (Int) -> Unit) {
     Card(Modifier.fillMaxWidth().testTag("mvProgress")) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             // The stepper, one chip per stage, sideways on a phone.
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.sideScroll(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 stages.forEachIndexed { i, s ->
                     if (i > 0) Text("›", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     val sub = when {

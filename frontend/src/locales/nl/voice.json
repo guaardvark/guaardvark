@@ -41,6 +41,18 @@
     "bargeIn": "Praten tijdens een gesproken antwoord stopt het",
     "bargeInHelp": "Uit: de microfoon pauzeert terwijl een antwoord wordt gesproken. Aan vereist een koptelefoon of goede echo-onderdrukking, anders kan het antwoord zichzelf onderbreken."
   },
+  "substitution": {
+    "voice_not_installed": "{{picked}} is niet geïnstalleerd, dus werd dit antwoord gesproken met {{used}}.",
+    "engine_not_running": "{{picked}} is een Kokoro-stem, gesproken door Audio Foundry, die niet reageerde. Dit antwoord werd gesproken met Piper's {{used}}.",
+    "kokoro_speaks": "{{picked}} is een Piper-stem. Kokoro spreekt antwoorden terwijl Audio Foundry draait, dus werd dit antwoord gesproken met {{used}}. Kies een Kokoro-stem in de Stem Instellingen om te kiezen wie spreekt.",
+    "install": "Installeer {{name}}",
+    "installing": "Installeren {{percent}}%",
+    "installFailed": "{{name}} kon niet worden geïnstalleerd: {{error}}",
+    "installNotReady": "{{name}} is gedownload maar nog niet bruikbaar. Open de Stem Instellingen om de status te bekijken.",
+    "startAudioFoundry": "Start Audio Foundry",
+    "starting": "Audio Foundry starten",
+    "startFailed": "Audio Foundry kon niet worden gestart: {{error}}"
+  },
   "session": {
     "settings": "Instellingen",
     "lastHeard": "Laatst gehoord ({{outcome}})",

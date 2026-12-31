@@ -21,6 +21,103 @@ ESRGAN_FILE = "RealESRGAN_x2plus.pth"
 WEIGHTS_ENTRY = "gfpgan-face-restore"
 
 
+# The optional extra GFPGAN runs on, shared by image face restoration here and
+# Face Enhancement in the upscaling plugin (same Python environment).
+PACKAGE_MODULES = ("gfpgan", "realesrgan", "basicsr")
+_BACKEND_DIR = Path(__file__).resolve().parents[1]
+PACKAGES_REQUIREMENTS = _BACKEND_DIR / "requirements-cv.txt"
+PACKAGES_INSTALL_TIMEOUT_S = 1800
+
+PACKAGES_MISSING_MESSAGE = (
+    "Face restoration needs the gfpgan, realesrgan and basicsr Python packages, which this "
+    "install does not have. Turn Face Enhancement on once on the Upscaling page (it installs "
+    "them), or POST /api/upscaling/face-enhance/packages/install, then ask again; or send the "
+    "request without restore_faces."
+)
+
+_packages_lock = threading.Lock()
+_packages_run: Dict[str, Any] = {"is_installing": False, "status": "idle", "error": None}
+
+
+def packages_missing() -> list:
+    """The modules of the optional extra this Python cannot find."""
+    import importlib
+    import importlib.util
+    importlib.invalidate_caches()
+    missing = []
+    for module in PACKAGE_MODULES:
+        try:
+            found = importlib.util.find_spec(module) is not None
+        except (ImportError, ValueError):
+            found = False
+        if not found:
+            missing.append(module)
+    return missing
+
+
+def packages_status() -> Dict[str, Any]:
+    """The install's state and what is still missing."""
+    with _packages_lock:
+        run = dict(_packages_run)
+    missing = packages_missing()
+    return {**run, "missing": missing, "installed": not missing}
+
+
+def start_packages_install() -> Dict[str, Any]:
+    """Begin installing the extra in a thread; only ever called from the route
+    a person's press reaches. Raises NetworkAccessBlocked when the internet is
+    off. Answers at once when nothing is missing or an install already runs."""
+    if not packages_missing():
+        return {**packages_status(), "already_installed": True}
+    from backend.utils import network_access as na
+    na.require_mode(na.INTERNET, "model-install")
+    with _packages_lock:
+        if _packages_run["is_installing"]:
+            return dict(_packages_run)
+        _packages_run.update({"is_installing": True, "status": "installing", "error": None})
+    threading.Thread(target=_install_packages, name="face-restoration-packages", daemon=True).start()
+    return packages_status()
+
+
+def _install_packages() -> None:
+    """pip-install requirements-cv.txt into this environment under the backend's
+    constraints (the numpy and opencv pins), as start.sh does for
+    GUAARDVARK_INSTALL_CV=1, then load what it brought."""
+    import subprocess
+    import sys
+    env = dict(os.environ)
+    constraints = _BACKEND_DIR / "constraints.txt"
+    if constraints.is_file():
+        env["PIP_CONSTRAINT"] = str(constraints)
+    error = None
+    try:
+        done = subprocess.run(
+            [sys.executable, "-m", "pip", "install", "--disable-pip-version-check", "--no-input",
+             "-r", str(PACKAGES_REQUIREMENTS)],
+            capture_output=True, text=True, timeout=PACKAGES_INSTALL_TIMEOUT_S, check=False, env=env,
+        )
+        if done.returncode != 0:
+            error = "pip could not install the face restoration packages: " + (
+                (done.stderr or done.stdout or "").strip()[-600:])
+    except (OSError, subprocess.TimeoutExpired) as e:
+        error = f"pip could not run to install the face restoration packages: {e}"
+    if error is None:
+        left = packages_missing()
+        if left:
+            error = f"pip finished but {', '.join(left)} still cannot be imported."
+    if error is None:
+        global _restoration_service
+        _load_dependencies()
+        _restoration_service = None
+        if not restoration_available:
+            error = f"The packages installed but do not load: {gfpgan_import_error}"
+    if error:
+        logger.error(error)
+    with _packages_lock:
+        _packages_run.update({"is_installing": False, "status": "failed" if error else "completed",
+                              "error": error})
+
+
 def _weights_entry() -> dict:
     from backend.services.video_model_registry import VIDEO_MODEL_REGISTRY
     return VIDEO_MODEL_REGISTRY[WEIGHTS_ENTRY]
@@ -38,33 +135,43 @@ _helper_swap_lock = threading.Lock()
 restoration_available = False
 gfpgan_import_error = None
 
-try:
-    from PIL import Image
-    import cv2
-    import torch
-    # basicsr 1.4.2 still imports torchvision.transforms.functional_tensor, which
-    # torchvision 0.17+ removed. Alias it back to functional so the old API resolves.
-    import sys as _sys
-    from torchvision.transforms import functional as _tv_functional
-    _sys.modules.setdefault("torchvision.transforms.functional_tensor", _tv_functional)
+
+def _load_dependencies() -> None:
+    """Import the optional face-restoration stack and record whether it is
+    here. Run at import and again after install_packages adds it."""
+    global restoration_available, gfpgan_import_error
+    global Image, cv2, torch, GFPGANer, RealESRGANer, RRDBNet
+    gfpgan_import_error = None
     try:
-        from gfpgan import GFPGANer
-        from realesrgan import RealESRGANer
-        from basicsr.archs.rrdbnet_arch import RRDBNet
-        restoration_available = True
-        logger.info("Face restoration dependencies loaded successfully")
-    except Exception as import_err:
+        from PIL import Image
+        import cv2
+        import torch
+        # basicsr 1.4.2 still imports torchvision.transforms.functional_tensor, which
+        # torchvision 0.17+ removed. Alias it back to functional so the old API resolves.
+        import sys as _sys
+        from torchvision.transforms import functional as _tv_functional
+        _sys.modules.setdefault("torchvision.transforms.functional_tensor", _tv_functional)
+        try:
+            from gfpgan import GFPGANer
+            from realesrgan import RealESRGANer
+            from basicsr.archs.rrdbnet_arch import RRDBNet
+            restoration_available = True
+            logger.info("Face restoration dependencies loaded successfully")
+        except Exception as import_err:
+            restoration_available = False
+            gfpgan_import_error = str(import_err)
+            if isinstance(import_err, ModuleNotFoundError):
+                # requirements-cv.txt is an optional extra; most installs lack it.
+                logger.info(f"Face restoration is not installed ({import_err})")
+            else:
+                logger.warning(f"GFPGAN import failed: {import_err}")
+    except ImportError as e:
         restoration_available = False
-        gfpgan_import_error = str(import_err)
-        if isinstance(import_err, ModuleNotFoundError):
-            # requirements-cv.txt is an optional extra; most installs lack it.
-            logger.info(f"Face restoration is not installed ({import_err})")
-        else:
-            logger.warning(f"GFPGAN import failed: {import_err}")
-except ImportError as e:
-    restoration_available = False
-    gfpgan_import_error = str(e)
-    logger.warning(f"Face restoration dependencies not available: {e}")
+        gfpgan_import_error = str(e)
+        logger.warning(f"Face restoration dependencies not available: {e}")
+
+
+_load_dependencies()
 
 try:
     from backend.config import CACHE_DIR
@@ -172,7 +279,7 @@ class FaceRestorationService:
         from backend.services import model_license
         blocked = model_license.commercial_block_reason(*next(license_entries()))
         if blocked:
-            return f"Face restoration skipped: {blocked}"
+            return f"Face restoration cannot run: {blocked}"
         missing = [
             f for f in (f"GFPGANv{self.gfpgan_model_version}.pth", ESRGAN_FILE)
             if not _present(self.models_dir / f)
@@ -187,10 +294,17 @@ class FaceRestorationService:
         except Exception:  # noqa: BLE001 - the entry id still names it
             pass
         return (
-            f"Face restoration skipped: {', '.join(missing)} not installed. Install "
+            f"Face restoration cannot run: {', '.join(missing)} not installed. Install "
             f"'{install_name}' in Manage Video Models; it brings the face detector and "
             "parser too. Face restoration never downloads weights on its own."
         )
+
+    def problem(self) -> Optional[str]:
+        """Why face restoration cannot run on this machine, or None: asked
+        before a request that wants it is accepted."""
+        if not self.service_available:
+            return PACKAGES_MISSING_MESSAGE
+        return self._weights_problem()
 
     def _load_gfpgan(self) -> bool:
         if not self.service_available:

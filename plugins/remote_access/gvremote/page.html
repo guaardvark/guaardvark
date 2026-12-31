@@ -23,6 +23,7 @@
   .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
   .qr { width:min(320px, 100%); background:#fff; border-radius:8px; padding:6px; line-height:0; }
   .qr.small { width:200px; }
+  .qr.store { width:170px; margin:8px 0; }
   .pill { display:inline-block; padding:1px 9px; border-radius:99px; border:1px solid var(--line); font-size:13px; }
   .pill.ok { color:var(--ok); border-color:var(--ok); } .pill.warn { color:var(--warn); border-color:var(--warn); }
   .step { border-left:3px solid var(--warn); padding:6px 12px; margin:10px 0; }
@@ -56,7 +57,8 @@
     <h2>Pair a phone</h2>
     <div id="pair-idle">
       <ol>
-        <li>Open the Guaardvark app on the phone and choose <b>Add machine</b>.</li>
+        <li>Get <a href="https://play.google.com/store/apps/details?id=com.guaardvark.mobile&amp;utm_source=desktop&amp;utm_campaign=pairing_page" target="_blank" rel="noopener noreferrer">Guaardvark Mobile on Google Play</a> if the phone does not have it.<!-- STORE_QR --></li>
+        <li>Open the app on the phone and choose <b>Add machine</b>.</li>
         <li>Choose <b>Scan the QR code on your machine</b>.</li>
         <li>Press the button below and point the phone at the code.</li>
       </ol>

@@ -7,6 +7,10 @@ import pytest
 
 pytest.importorskip("jsonschema")
 
+from backend.tests._mcp_sdk import use_mcp_sdk  # noqa: E402
+
+use_mcp_sdk()
+
 from backend.services.agent_tools import (  # noqa: E402
     STRICT_TOOL_ARGS_ENV,
     BaseTool,

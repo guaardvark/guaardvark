@@ -296,6 +296,8 @@
     "approveFailed": "批准失败：{{reason}}",
     "rerenderFailedStatus": "重新渲染失败：HTTP {{status}}",
     "rerendering": "正在作为 {{newBatchId}} 重新渲染。保留的片段仍保留在 {{batchId}} 中。",
+    "renderingFull": "正在作为 {{newBatchId}} 完整渲染。快速片段仍保留在 {{batchId}} 中。",
+    "renderingCinema": "正在作为 {{newBatchId}} 制作更大的版本。现有片段仍保留在 {{batchId}} 中。",
     "rerenderFailed": "重新渲染失败：{{reason}}",
     "pausing": "批次将在当前片段完成后暂停。",
     "pauseFailed": "暂停失败：{{reason}}。",
@@ -428,7 +430,11 @@
       "rejectedBusy": "训练任务被拒绝：{{reason}} — 请使用紧急停止开关或等待当前任务完成。",
       "rejected": "训练任务被拒绝：{{reason}}",
       "unknownError": "未知错误",
-      "failed": "训练任务失败：{{reason}}"
+      "failed": "训练任务失败：{{reason}}",
+      "installingDisplay": "“智能体界面”需要尚未安装的软件包 ({{packages}})。正在安装，安装完成后将开始“训练”。",
+      "installingDisplayPassword": "“智能体界面”需要尚未安装的软件包 ({{packages}})。请在桌面上批准密码提示；软件包安装完成后，“训练”将开始。",
+      "displayManual": "“智能体界面”的软件包是“系统”软件包，Guaardvark 无法从此处请求此电脑的密码。请在电脑本身的终端中运行此命令，然后再次发送命令：`{{command}}`",
+      "displayInstallFailed": "“智能体界面”的软件包安装失败：{{reason}}"
     },
     "rule": {
       "failedDetails": "{{name}} 失败：{{reason}} ({{details}})",
@@ -457,6 +463,7 @@
       "exitFailed": "退出代理模式失败：{{reason}}"
     },
     "commandFailed": "命令失败：{{reason}}",
+    "notInProfile": "{{profile}} 不包含 {{command}}。",
     "plan": {
       "needsSession": "/plan 需要一个对话；请先打开一个。",
       "switchFailed": "无法切换计划模式：{{reason}}",

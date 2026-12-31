@@ -76,6 +76,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import com.guaardvark.mobile.ui.common.edgeFade
 import com.guaardvark.mobile.ui.theme.GxAccent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
@@ -171,7 +172,7 @@ fun ShellTopTabs(tabs: List<ShellTab>, selected: String, onSelect: (ShellTab) ->
             val i = tabs.indexOfFirst { it.id == selected }
             if (i >= 0) strip.animateScrollToItem((i - 1).coerceAtLeast(0))
         }
-        LazyRow(Modifier.fillMaxWidth().heightIn(min = 48.dp).selectableGroup(), state = strip) {
+        LazyRow(Modifier.fillMaxWidth().heightIn(min = 48.dp).edgeFade(strip).selectableGroup(), state = strip) {
             itemsIndexed(tabs, key = { _, t -> t.id }) { _, t ->
                 TabCell(t, t.id == selected, { onSelect(t) }, Modifier.padding(horizontal = 4.dp))
             }

@@ -13,6 +13,15 @@ Click or drag on a zoom to place its anchor. Saving an anchor or changing a move
 
 **Copy or continue** creates a separate project without starting a job. A range copies the selected keyframes and their settings. Render it separately to check the stretch, allowing for changes from reduced context. A continuation uses the last actual video frame as its opening picture. Plan and review it separately. It does not transfer camera velocity, join the videos, or guarantee identity continuity.
 
+## Keep the same character
+
+A take has a character when it opens on a picture you supplied or when you choose a Cast member. When MOSS-Image Edit is installed, its later pictures are then edited pictures (**Edit from the one before**, under Take settings; without the editor they are drawn from words), so the person, the clothes and the framing carry over while the place changes. New places are made from the opening picture itself, or from the last picture you supplied, because editing an edit wears the character away; after a change of pose or of what they hold, the next picture goes on from that one. Moves that build their own pictures (pull back, pan, crane, track) keep doing so. A push-in needs a closing picture to build from, so a take planned from an opening picture alone is given another move.
+
+- **Pick the character once.** A Cast member's LoRA is used on the model it was trained for: it draws the pictures made from words, loads on the picture editor when it was trained for MOSS-Image, and, when it was trained for Z-Image, repaints a face that an edit changed. A character LoRA chosen under Picture LoRAs repaints the face too, when it is the only Z-Image LoRA on the take.
+- **Who is in this take** (Take settings) is written from the first picture and starts the prompt of every clip that does not sing. Correct it there; the clips are then made again.
+- **Keep the face the same** compares faces with the first picture, and with the photos of a Cast member. A picture that lost the face is repainted with the character's LoRA or edited once more; a clip that lost it is rendered once more on another seed, unless one of its own pictures already shows someone else. The last clip has no next picture to land on, so its second try ends on the picture it opened with. The better try is kept, the other stays as an earlier version, and a face mark shows where it still differs. A small or turned-away face is not judged, and nothing is compared when the first picture's own face is that small or turned; Take settings then says so.
+- Changes of **place** keep a face; changes of **pose** draw it again, and the editor often replaces the background and the light as well. Let the clip's note carry the action, and say the time of day in every change of place.
+
 ## Follow a character
 
 Choose **Follow a moving character** and **Edit from the one before**. Follow uses MOSS-Image Edit to build each edited picture from its immediate predecessor. A supplied picture starts a new reference for the edits after it. With automatic selection, a new Follow plan uses separate drawings if the editor is unavailable.

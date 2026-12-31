@@ -16,6 +16,11 @@ PATCH /api/long-shot/<id>/plan            edit title (also before a plan), brief
                                           window: {length?, overlap?, fuse?, schedule?, freenoise?} or null}
                                           (seam_report is no longer a setting: every render measures detail and
                                           motion at its joins; a client that still sends it is ignored)
+                                          segments[].sing: true | false, on a take with a song: the clip sings its stretch
+PUT   /api/long-shot/<id>/song            {song?: library id | path, offset_s?: seconds, lyrics?: text} put a song under a clip-by-clip take
+                                          or replace it (offset_s 0 unless given); offset_s alone moves the song it has.
+                                          No clip is cut again and none sings until switched on. 409 while a stage runs
+DELETE /api/long-shot/<id>/song           take the song away: every clip is an ordinary clip again
 POST  /api/long-shot/<id>/history         {action: undo, redo, restore or delete, version?: id}
 POST  /api/long-shot/<id>/queue           queue a render of the take as it stands; the take is not locked and
                                           finished renders arrive as its newest render, earlier ones as versions
@@ -31,15 +36,25 @@ POST  /api/long-shot/<id>/wand            {} the wand writes every stretch note 
 POST  /api/long-shot/<id>/segments/<i>/wand  {instruction?, note?} the same pass, answering stretch i's note only;
                                           note is the person's unsaved draft for it. Suggests only, nothing is saved
 POST  /api/long-shot/<id>/fork            {mode: range, start, end} or {mode: continue, brief, duration_s}
+                                          {mode: song_preview, index, start_s} independent four-second singing draft
 POST  /api/long-shot/<id>/stop            stop the running stage and release the take
 DELETE /api/long-shot/<id>                delete the take and its folder
 POST  /api/long-shot/<id>/keyframes/reorder   {order: [i]} current indices in their new order
-POST  /api/long-shot/<id>/keyframes/insert    {at, frame?, image?} a new keyframe in slot at
+POST  /api/long-shot/<id>/keyframes/insert    {at, frame?, image?, carry?} a new keyframe in slot at; carry: it is the last
+                                          frame of the clip before it (a take made clip by clip)
 DELETE /api/long-shot/<id>/keyframes/<i>  remove a keyframe and its picture file
 POST  /api/long-shot/<id>/replan          ask the choreographer again
 POST  /api/long-shot/<id>/keyframes       {only?: [i]} make keyframes (GPU)
 POST  /api/long-shot/<id>/segments        {only?: [i], join?: true} render segments (GPU), then join
 POST  /api/long-shot/<id>/join            {blend_frames?} join the rendered segments (CPU)
+POST  /api/long-shot/<id>/finish          stitch the clips of a clip-by-clip take that are ready, in order up to the first
+                                          that is not; 202 with the take. Its finish is {status, clips, of, seconds, at,
+                                          error?} and, while it runs, phase and beat_age_s (seconds since the worker's
+                                          last beat; absent until a worker has it). On a take with a song, finish.mouth
+                                          is what the mouth pass did: ran, kept, reason, clips[] ({clip, choice
+                                          "sing" | "leave", by, reason}), report and sheets[] (paths for /file/).
+                                          There is no setting for it. A finish asked for while the take's clips
+                                          are being made is a stitch without the mouth pass
 GET   /api/long-shot/<id>/file/<path>     a keyframe, segment or the joined video
 
 Every stage is started on its own, so the plan and the keyframes can be read
@@ -48,6 +63,7 @@ and changed before any clip is rendered. See backend/services/long_shot.py.
 
 from __future__ import annotations
 
+import json
 import logging
 import time
 from pathlib import Path
@@ -79,6 +95,40 @@ def _resolve_image(ref: Any, mcp: bool = False) -> Tuple[Optional[str], Optional
         return None, found.error or "image not found"
     if Path(found.path).suffix.lower() not in IMAGE_EXT:
         return None, f"not an image: {Path(found.path).name}"
+    return found.path, None
+
+
+def _resolve_audio(ref: Any) -> Tuple[Optional[str], Optional[str]]:
+    """(path, error) for a song given as a library document id, a filename or a path."""
+    from backend.utils.media_inputs import accepted_forms, document_file, resolve_media_ref
+    text = str(ref or "").strip()
+    if not text:
+        return None, None
+    found = resolve_media_ref(
+        text, mcp=False, label="song", document_path=document_file, within_install=True,
+        accepted=accepted_forms(mcp=False, documents=True, within_install=True),
+    )
+    if not found.path:
+        return None, found.error or "song not found"
+    if Path(found.path).suffix.lower() not in long_shot.SONG_AUDIO_EXT:
+        return None, f"not an audio file: {Path(found.path).name}"
+    return found.path, None
+
+
+def _resolve_video(ref: Any) -> Tuple[Optional[str], Optional[str]]:
+    """(path, error) for a video given as a library document id, a filename or a path."""
+    from backend.utils.media_inputs import accepted_forms, document_file, resolve_media_ref
+    text = str(ref or "").strip()
+    if not text:
+        return None, None
+    found = resolve_media_ref(
+        text, mcp=False, label="video", document_path=document_file, within_install=True,
+        accepted=accepted_forms(mcp=False, documents=True, within_install=True),
+    )
+    if not found.path:
+        return None, found.error or "video not found"
+    if Path(found.path).suffix.lower() not in long_shot.OWN_VIDEO_EXT:
+        return None, f"not a video file: {Path(found.path).name}"
     return found.path, None
 
 
@@ -114,6 +164,14 @@ def _view(p: Dict[str, Any]) -> Dict[str, Any]:
         for v in reversed(p.get("versions", [])) for state in [v["state"]]
     ]
     view["final_url"] = _url(pid, p.get("final_path"))
+    if long_shot.is_song(p):
+        # A take with a song under it: the song's whole length, the song's time at the take's first frame
+        # (offset_s), the edges of the stretches under the clips in song time (cuts), and whether its vocal is split.
+        # span: the shortest and longest stretch one singing clip covers, [min_s, max_s].
+        view["song"] = {**long_shot.song_view(p), "url": _url(pid, p["song"].get("path")),
+                        "span": list(long_shot.span_limits(p))}
+    else:
+        view.pop("song", None)
     view["queue"] = long_shot.queue_view(p)
     view.pop("queue_number", None)
     view["start_image_url"] = _url(pid, p.get("start_image"))
@@ -150,19 +208,48 @@ def _view(p: Dict[str, Any]) -> Dict[str, Any]:
             {**k, "url": _url(pid, k.get("path")), "can_nest": long_shot._nest_neighbour(p["plan"], i) is not None,
              # What an edited keyframe sends the editor, whole, so it can be read before it renders.
              "edit_instruction": long_shot.keyframe_instruction(plan, k)
-             if k.get("source") == "edit" and k.get("change") else None}
+             if k.get("source") == "edit" and k.get("change") else None,
+             # Whether the file there now shows the opening picture's character: true, false, or null when
+             # it was not read or no face in it could be judged (long_shot.held_face).
+             "face_held": long_shot.held_face(k)}
             for i, k in enumerate(plan["keyframes"])
         ]
+        line = long_shot.song_timeline(p) if clips and long_shot._timed(p) else None
         if clips:
-            # state: ready, out_of_date, not_made, making, failed or waiting_picture (clip_state).
+            # state: ready, out_of_date, not_made, making, failed, waiting_picture or waiting_clip (clip_state).
             # versions: earlier clips kept for this row, newest first.
+            # On a take with a song: sing, whether the clip sings; voice, [start_s, end_s] of the song under it.
             plan["segments"] = [
-                {**{k: v for k, v in s.items() if k != "made_from"}, "url": _url(pid, s.get("path")),
+                {**{k: v for k, v in s.items() if k not in ("made_from", "span_s")}, "url": _url(pid, s.get("path")),
+                 **({"sing": line[i]["sing"], "voice": line[i]["voice"]} if line and long_shot.is_song(p) else {}),
+                 # start_s, length_s: where the clip falls in the take. own: a video the person brought in
+                 # ({name}); it is never rendered.
+                 **({"start_s": line[i]["start_s"],
+                     "length_s": round((line[i]["frames"] - (0 if line[i]["free"] else 1)) / long_shot._take_fps(p), 3)}
+                    if line else {}),
+                 **({"own": {"name": s["own"].get("name")}} if s.get("own") else {}),
+                 # length_set: the person set this ordinary clip shorter than the model's own clip.
+                 **({"length_set": True} if long_shot._row_length(s) and not (line and line[i]["sing"]) else {}),
+                 # travels: a singing clip that ends by going to the next picture, so no cut follows it.
+                 **({"travels": True} if line and line[i]["travel"] else {}),
                  "state": long_shot.clip_state(p, i),
+                 "face_held": long_shot.held_face(s),
+                 # face_second (on the row): the clip there is the second try, made because the first changed the face.
                  # True when this clip's two pictures show different places (long_shot.SHARE_MIN_INLIERS).
                  "shares_little": long_shot.shares_little(s),
+                 # moves: how the clip there now moves, speed and zoom as [opening, closing, whole] (clip_motion).
+                 # join: the measured join with the clip before, as both are now: {ratio, flagged, pace: {ratio,
+                 # flagged}} (long_shot.join_mark). Both null until read, which follows each clip made.
+                 # heading, bridge_point (on the row): the directions the person placed (long_take_bridge_points).
+                 # heading_read, heading_kept, bridge_kept: what the clip as made did against them; a change of
+                 # pace a bridge point asks for comes as join.pace.planned and is not flagged.
+                 "moves": long_shot.motion_mark(s),
+                 **long_shot.direction_view(p, i),
                  "versions": [{"id": v["id"], "url": _url(pid, v.get("path")), "seed": v.get("seed"),
-                               "made_at": v.get("made_at"), "render_s": v.get("render_s")}
+                               "made_at": v.get("made_at"), "render_s": v.get("render_s"),
+                               "face_held": long_shot.held_face(v),
+                               "length_s": long_shot.version_length_s(p, v),
+                               "lip_sync_r": (v.get("lip_sync") or {}).get("r")}
                               for v in s.get("versions") or []]}
                 for i, s in enumerate(plan["segments"])]
         else:
@@ -180,18 +267,24 @@ def _view(p: Dict[str, Any]) -> Dict[str, Any]:
         counts = long_shot.clip_counts(p) if plan else {"total": 0, "ready": 0, "to_make": 0, "out_of_date": 0, "failed": 0}
         view["clips"] = counts
         # The estimate for one clip, and for the clips still to make (null when the model records no timing).
-        one = long_shot.render_estimate(p.get("settings") or {}, int(layout.get("frames_per_segment") or 0)) \
+        one = long_shot.clip_estimate(p.get("settings") or {}, int(layout.get("frames_per_segment") or 0)) \
             if layout.get("frames_per_segment") else None
         view["clip_estimate"] = one
         waiting = counts["to_make"] + counts["out_of_date"] + counts["failed"]
-        view["to_make_estimate_s"] = one["seconds"] * waiting if one else None
+        view["to_make_estimate_s"] = long_shot.to_make_estimate_s(p, one, waiting)
+        # What an ordinary clip's length can be set to, in seconds: {min_s, max_s, step_s}.
+        view["clip_length"] = long_shot.clip_length_view(p) if plan else None
+        # The headings a clip can take and the bridge points a join can, in the order they are offered.
+        view["directions"] = {"headings": long_shot.bridge_points.offered_headings(), "bridges": long_shot.bridge_points.offered_bridges()}
         view["estimate"] = None
-        # The last stitch: {status, clips, of, seconds, at, error?}; its video is final_url.
-        view["finish"] = {k: v for k, v in (p.get("finish") or {}).items() if k != "paths"} or None
+        # The last stitch (long_shot.finish_view); its video is final_url.
+        view["finish"] = long_shot.finish_view(p)
         view["disk_bytes"] = long_shot.disk_use(p)
     settings = p.get("settings") or {}
     # How this take's keyframes are made now: "edit" or "draw" (keyframe_chain "auto" resolved for its move).
     view["keyframe_chain_effective"] = long_shot.effective_chain(p) if plan else None
+    # Why faces are not compared with the opening picture's, or were not when last tried (null when they are).
+    view["face_check_problem"] = long_shot.face_check_problem(settings) or p.get("face_unread")
     view["lightning_installed"] = _lightning_installed(settings.get("segment_model"))
     # Set when nested keyframes are painted by another model than the one chosen.
     nests = any(k.get("source") == "nest" for k in (p.get("plan") or {}).get("keyframes") or [])
@@ -228,6 +321,9 @@ def _error(e: Exception, status: int = 400):
 def _dispatch(pid: str, stage: str, task: str, *args):
     try:
         task_id = long_shot.start_stage(pid, stage, task, *args)
+    except long_shot.LongShotNeedsModel as e:
+        # Nothing was claimed or queued: the page offers the install and sends the press again.
+        return jsonify({"error": str(e), "missing_model": e.model, "install": e.install}), 409
     except long_shot.LongShotError as e:
         return _error(e, 404 if str(e) == "unknown long shot" else 409)
     return jsonify({"task_id": task_id, **_view(long_shot.load(pid))}), 202
@@ -262,13 +358,19 @@ def create():
         if err or not path:
             return jsonify({"error": f"picture {n + 1}: {err or 'not found'}"}), 400
         pictures.append(path)
+    # song: an audio file (library id, filename or path) the one picture sings, clip by clip.
+    song, err = _resolve_audio(body.get("song"))
+    if err:
+        return jsonify({"error": f"song: {err}"}), 400
     try:
         duration = float(body.get("duration_s") or 30)
         p = long_shot.create(
             body.get("brief") or "", duration, style=body.get("style"),
             start_image=start, end_image=end, settings=body.get("settings") if isinstance(body.get("settings"), dict) else None,
             title=body.get("title") if isinstance(body.get("title"), str) else None,
-            pictures=pictures or None,
+            pictures=pictures or None, song=song,
+            # A library song brings the lyrics stored with it, as it does when put under a take.
+            lyrics=_record_lyrics(body.get("song")) if song else None, lyrics_from="record",
         )
     except (long_shot.LongShotError, ValueError) as e:
         return _error(e)
@@ -286,7 +388,9 @@ def list_all():
     limits = {"min_s": long_shot.MIN_DURATION_S, "max_s": long_shot.max_duration_s(),
               "planner_max_s": long_shot.max_duration_s(), "take_max_s": None,
               "segment_s": long_shot.segment_layout(long_shot.MIN_DURATION_S)["segment_s"],
-              "lengths": long_shot.duration_choices()}
+              "lengths": long_shot.duration_choices(),
+              # A song makes one clip per song_clip_s seconds (more when there are more pictures).
+              "song_clip_s": long_shot.SONG_CLIP_S}
     lo, hi = long_shot.NEST_ZOOM_RANGE
     try:
         choices = long_shot.keyframe_choices()
@@ -294,8 +398,14 @@ def list_all():
         logger.warning("long shot: keyframe choices unavailable: %s", e)
         choices = {"models": [], "cast": []}
     takes = [{**row, "final_url": _row_final_url(row)} for row in long_shot.list_projects()]
+    from backend.services.video_model_registry import VIDEO_MODEL_REGISTRY, is_plan_installed
+    singer_models = [
+        {"id": mid, "name": entry.get("name") or mid, "installed": is_plan_installed(mid)}
+        for mid, entry in VIDEO_MODEL_REGISTRY.items() if entry.get("type") == "wan_s2v"
+    ]
     return jsonify({"long_shots": takes, "limits": limits,
                     "lightning_installed": _lightning_installed(),
+                    "singer_models": singer_models,
                     "nest": {"default_zoom": long_shot.DEFAULT_NEST_ZOOM, "min_zoom": lo, "max_zoom": hi,
                              "moves": sorted(m for m, b in long_shot.KEYFRAME_BUILDERS.items() if b.startswith("nest"))},
                     # default_steps: the travel per keyframe each pan and crane move uses unless one is typed.
@@ -318,7 +428,11 @@ def list_all():
                     "canvases": long_shot.canvases(),
                     # The settings that work on a take's joins: {setting: {min, max, off, whole}}.
                     "joins": long_shot.join_setting_ranges(),
-                    "default_keyframe_model": long_shot.KEYFRAME_MODEL,
+                    # The picture model a new take draws with: the stock one, or an installed one
+                    # standing in for it. keyframe_model_wanted names the stock one when it is not
+                    # installed ({id, label}), so the page can say which model it uses instead.
+                    "default_keyframe_model": long_shot.default_keyframe_model(choices),
+                    "keyframe_model_wanted": long_shot.keyframe_model_wanted(choices),
                     "segment_model": long_shot.SEGMENT_MODEL,
                     "keyframe_models": choices["models"], "cast": choices["cast"]})
 
@@ -446,6 +560,75 @@ def patch_plan(pid):
         return _error(e, 409 if "running" in str(e) else 400)
 
 
+def lyrics_from_metadata(file_metadata: Any) -> Optional[str]:
+    """The lyrics a library record's metadata carries (a dict, or its JSON text), else None."""
+    meta = file_metadata
+    if isinstance(meta, str):
+        try:
+            meta = json.loads(meta)
+        except ValueError:
+            return None
+    text = meta.get("lyrics") if isinstance(meta, dict) else None
+    return (text.strip() or None) if isinstance(text, str) else None
+
+
+def _record_lyrics(ref: Any) -> Optional[str]:
+    """The lyrics stored with a song that is a library document; None for a
+    song given by path or name, or a record without any. Stored lyrics a take
+    would refuse (no sung words, over the limit) are left out, so they cannot
+    stop the song itself from going under the take."""
+    from backend.utils.media_inputs import document_id_from_ref
+    doc_id = document_id_from_ref(ref)
+    if doc_id is None:
+        return None
+    try:
+        from backend.models import Document, db
+        doc = db.session.get(Document, doc_id)
+        text = lyrics_from_metadata(doc.file_metadata) if doc else None
+        from backend.services.music_video_lyrics import MAX_LYRICS_CHARS, lyric_words
+        return text if text and len(text) <= MAX_LYRICS_CHARS and lyric_words(text) else None
+    except Exception as e:
+        logger.warning("long shot: lyrics of document %s unavailable: %s", doc_id, e)
+        return None
+
+
+@bp.put("/<pid>/song")
+def put_song(pid):
+    body = request.get_json(silent=True) or {}
+    lyrics, lyrics_from = body.get("lyrics"), "pasted"
+    if lyrics is not None and not isinstance(lyrics, str):
+        return jsonify({"error": "lyrics is text"}), 400
+    song = None
+    if body.get("song") not in (None, ""):
+        song, err = _resolve_audio(body.get("song"))
+        if err or not song:
+            return jsonify({"error": f"song: {err or 'not found'}"}), 400
+        if lyrics is None:
+            lyrics = _record_lyrics(body.get("song"))
+            lyrics_from = "record"
+    offset = body.get("offset_s")
+    sing = body.get("sing")
+    try:
+        if offset is not None:
+            offset = float(offset)
+        return jsonify(_view(long_shot.set_song(pid, song, offset, sing=sing, lyrics=lyrics,
+                                                lyrics_from=lyrics_from)))
+    except (TypeError, ValueError):
+        return jsonify({"error": "offset_s is a number of seconds"}), 400
+    except long_shot.LongShotError as e:
+        text = str(e)
+        return _error(e, 409 if "running" in text else 404 if text == "unknown long shot" else 400)
+
+
+@bp.delete("/<pid>/song")
+def delete_song(pid):
+    try:
+        return jsonify(_view(long_shot.remove_song(pid)))
+    except long_shot.LongShotError as e:
+        text = str(e)
+        return _error(e, 409 if "running" in text else 404 if text == "unknown long shot" else 400)
+
+
 @bp.post("/<pid>/keyframes/reorder")
 def reorder_keyframes(pid):
     body = request.get_json(silent=True) or {}
@@ -465,6 +648,16 @@ def insert_keyframe(pid):
         if err:
             return jsonify({"error": err}), 400
         row["path"] = path
+    if body.get("carry"):
+        # The new clip goes on from the last frame of the clip before it.
+        row["carry"] = True
+    if body.get("video"):
+        # A finished video brought in as the new row's clip; then_last_frame adds its last frame as the next picture.
+        path, err = _resolve_video(body["video"])
+        if err or not path:
+            return jsonify({"error": err or "video not found"}), 400
+        row["video"] = path
+        row["then_last_frame"] = bool(body.get("then_last_frame"))
     return _edit_keyframes(pid, bool(body.get("dry_run")), insert=row)
 
 
@@ -506,13 +699,16 @@ def segments(pid):
 
 @bp.post("/<pid>/clips")
 def clips(pid):
-    """Make the clips that are not ready; ``only`` names some, ``redo`` remakes one as a new variation."""
+    """Make the clips that are not ready; ``only`` names some, ``redo`` remakes one as a new variation, and
+    ``one`` is a single clip either way: made when it is not ready, made again as a variation when it is."""
     body = request.get_json(silent=True) or {}
     try:
         only = _only(body)
         redo = int(body["redo"]) if body.get("redo") is not None else None
         if not _is_clips(pid):
             raise long_shot.LongShotError("this take is not made clip by clip")
+        if body.get("one") is not None:
+            only, redo = long_shot.one_clip(pid, int(body["one"]))
     except (long_shot.LongShotError, ValueError, TypeError) as e:
         return _error(e, 404 if str(e) == "unknown long shot" else 400)
     return _dispatch(pid, "segments", "long_shot.clips", pid, only, redo)

@@ -211,3 +211,24 @@ def test_a_lora_for_another_model_is_refused_beside_the_cast(cast_queued):
     with pytest.raises(api.BatchRequestError, match="Style is a .* does not apply to .* cast renders"):
         run("qwen-image-edit")
     assert "params" not in seen
+
+
+def test_a_cast_whose_base_is_not_installed_is_reported_with_the_model_to_install(monkeypatch):
+    need = {"message": "FLUX.1 Dev is not installed: 4 of its files are missing.", "model": "flux-dev",
+            "install": {"kind": "image", "body": {"model_path": "flux-dev"}}}
+    asked = []
+    monkeypatch.setattr("backend.services.character_still_pipeline.cast_base_need",
+                        lambda ids, paths, model: asked.append((ids, model)) or need)
+    assert api._cast_base_install(["7"], "auto") == {"model": "flux-dev", "message": need["message"]}
+    assert asked == [([7], "auto")]
+    # Installed, a refusal no install lifts, and a check that cannot run: nothing to install.
+    monkeypatch.setattr("backend.services.character_still_pipeline.cast_base_need", lambda *a: None)
+    assert api._cast_base_install(["7"], "auto") is None
+    monkeypatch.setattr("backend.services.character_still_pipeline.cast_base_need",
+                        lambda *a: {**need, "install": None})
+    assert api._cast_base_install(["7"], "auto") is None
+
+    def unreadable(*a):
+        raise RuntimeError("no app context")
+    monkeypatch.setattr("backend.services.character_still_pipeline.cast_base_need", unreadable)
+    assert api._cast_base_install(["7"], "auto") is None
