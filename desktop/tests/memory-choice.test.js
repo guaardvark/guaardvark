@@ -20,6 +20,7 @@ test('a 16 GB PC is offered 11 GB, says what Windows keeps, and is ticked', (t) 
     assert.equal(mem.recommendedGB, 11);
     assert.equal(mem.offered, true);
     assert.equal(mem.defaultOn, true);
+    assert.equal(mem.small, true);
     assert.match(mem.label, /up to 11 GB.*Windows keeps about [45] GB/);
   }
 });
@@ -33,6 +34,7 @@ test('bigger PCs are offered what they were, ticked', (t) => {
   for (const [total, gb] of [[17.5, 9], [23.8, 15], [31.7, 23], [32, 24], [63.7, 55]]) {
     const mem = pc(t, total).app.getMemory();
     assert.deepEqual([mem.recommendedGB, mem.offered, mem.defaultOn], [gb, true, true]);
+    assert.equal(mem.small, false);
     assert.equal(mem.label, `Let Guaardvark use up to ${gb} GB of memory`);
   }
 });

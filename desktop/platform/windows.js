@@ -886,6 +886,8 @@ function create(opts = {}) {
       defaultGB,
       recommendedGB,
       windowsGB,
+      // The offer is just enough for the smallest image model; without it none fits.
+      small,
       userValue: now.userValue,
       on: now.ours,
       value: now.value,
