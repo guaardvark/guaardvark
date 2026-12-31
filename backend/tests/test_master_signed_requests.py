@@ -221,6 +221,7 @@ def test_the_master_signs_each_directive_and_records_it(fleet_db, monkeypatch):
 
     signer = object()
     monkeypatch.setattr(node_auth, "is_master", lambda: True)
+    monkeypatch.setattr(node_auth, "_interconnector_config", lambda: {"is_enabled": True, "node_mode": "master"})
     monkeypatch.setattr(node_auth, "request_auth", lambda: signer)
     with patch("requests.post", return_value=MagicMock(ok=True, status_code=200)) as post:
         InterconnectorSyncService().broadcast_directive("halt_family", "test")
@@ -232,3 +233,14 @@ def test_the_master_signs_each_directive_and_records_it(fleet_db, monkeypatch):
     assert (broadcast.sync_type, broadcast.status, broadcast.successful_count) == ("directive", "completed", 2)
     targets = {t.node_id: t.status for t in InterconnectorBroadcastTarget.query.all()}
     assert targets == {"client-a": "success", "client-b": "success"}
+
+
+def test_a_master_sends_no_directive_while_the_interconnector_is_off(fleet_db, monkeypatch):
+    from unittest.mock import patch
+    from backend.services.interconnector_sync_service import InterconnectorSyncService
+
+    monkeypatch.setattr(node_auth, "is_master", lambda: True)
+    monkeypatch.setattr(node_auth, "_interconnector_config", lambda: {"is_enabled": False, "node_mode": "master"})
+    with patch("requests.post") as post:
+        InterconnectorSyncService().broadcast_directive("halt_family", "test")
+    post.assert_not_called()

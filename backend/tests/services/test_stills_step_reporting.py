@@ -189,6 +189,7 @@ def test_comfy_reports_submitted_steps(monkeypatch, tmp_path, model, steps, expe
     gen = ComfyUIImageGenerator(model=model)
     monkeypatch.setattr(gen, "_available", lambda: True)
     monkeypatch.setattr(gen, "_preflight_loras", lambda _, **kw: None)
+    monkeypatch.setattr(gen, "_place_sdxl_model", lambda workflow: None)
     monkeypatch.setattr(gen, "_queue", lambda _: "mock_prompt")
     monkeypatch.setattr(gen, "_wait", lambda _, **kw: {})
     monkeypatch.setattr(gen, "_fetch_first_image", lambda outputs, path: path)
