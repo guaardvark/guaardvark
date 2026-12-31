@@ -446,6 +446,7 @@ jobs:
             backend/tests/test_acestep_install_complete.py \
             backend/tests/test_audio_status_plugin_stopped.py \
             backend/tests/test_mcp_generate_speech_jobs.py \
+            backend/tests/test_mcp_music_lyrics_and_wait.py \
             backend/tests/test_voice_routing_consistency.py \
             backend/tests/test_voice_clone_consent.py \
             backend/tests/services/test_audio_foundry_offline.py \

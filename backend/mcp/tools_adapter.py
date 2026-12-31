@@ -255,7 +255,13 @@ def _call_timeout(config: MCPConfig, arguments: dict[str, Any], tool: Any = None
         if isinstance(own_wait, bool) or not isinstance(own_wait, (int, float)):
             own_wait = 0
         return float(max(config.timeout_seconds, WAIT_TIMEOUT_SECONDS, own_wait + WAIT_HEADROOM_SECONDS))
-    return float(config.timeout_seconds)
+    # A tool with a slow step before it can hand back a job id says how long
+    # that call may take, so the client gets the id and not a timeout.
+    ceiling = getattr(tool, "call_ceiling_s", None)
+    seconds = ceiling(arguments) if callable(ceiling) else 0
+    if isinstance(seconds, bool) or not isinstance(seconds, (int, float)):
+        seconds = 0
+    return float(max(config.timeout_seconds, seconds))
 
 
 def _timeout_message(name: str, timeout: float, read_only: bool = False, key: str | None = None) -> str:
