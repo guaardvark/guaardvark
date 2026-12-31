@@ -3,13 +3,15 @@
     "identity": "New scene, same face",
     "edit": "Edit the photo",
     "expand": "Expand",
-    "background": "Remove background"
+    "background": "Remove background",
+    "crop": "Crop"
   },
   "modeHelp": {
     "identity": "Keeps the face from your photos and puts the person in a scene you describe.",
     "edit": "Changes something in the photo and keeps the rest: same picture, same pose.",
     "expand": "Extends the picture past its edges and fills the new area to match.",
-    "background": "Cuts the subject out, on a transparent background or on a color you pick."
+    "background": "Cuts the subject out, on a transparent background or on a color you pick.",
+    "crop": "Keeps the part you choose, cut from the photo at its full size. It needs no model and does not wait in the queue."
   },
   "unavailable": "Not installed",
   "install": "Install",
@@ -102,7 +104,7 @@
     "engineAuto": "Automatic (best installed)",
     "steps": "Steps",
     "stepsHelp": "Leave empty for the model's own count.",
-    "sides": "Pixels to add",
+    "sides": "Add to each side",
     "left": "Left",
     "right": "Right",
     "top": "Top",
@@ -113,7 +115,15 @@
     "insideFrame": "Only FLUX.1 Kontext is installed, so the picture keeps its size and the view widens inside it. Qwen-Image-Edit adds real canvas.",
     "takes": "Takes",
     "takesHelp": "How many versions one run queues. Each take after the first gets a new seed.",
-    "takesTwoStep": "With other people makes one scene at a time."
+    "takesTwoStep": "With other people makes one scene at a time.",
+    "unitPixels": "Pixels",
+    "unitPercent": "Percent",
+    "everySide": "Every side",
+    "percentHelp": "Left and right are a share of the photo's width, top and bottom of its height.",
+    "newSize": "Becomes {{width}} × {{height}} pixels",
+    "photoSize": "The photo is {{width}} × {{height}}",
+    "photoSizeScaled": "The photo is edited at {{width}} × {{height}}",
+    "presetNoRoom": "This photo is already as long as the editing model can fill in that direction."
   },
   "run": {
     "identity": "Generate",
@@ -126,7 +136,12 @@
     "needPrompt": "Describe what you want.",
     "needSides": "Choose how far to extend at least one side.",
     "startFailed": "Could not start: {{message}}",
-    "identityScene": "Make the scene"
+    "identityScene": "Make the scene",
+    "crop": "Crop",
+    "sideTooFar": "{{side}} can grow by at most {{max}} pixels.",
+    "sideTooFarPercent": "{{side}} can grow by at most {{max}}% of this photo.",
+    "tooWide": "{{width}} × {{height}} is too wide for the editing model. Extend the sides less, or the top and bottom too.",
+    "tooTall": "{{width}} × {{height}} is too tall for the editing model. Extend the top and bottom less, or the sides too."
   },
   "job": {
     "running": "Working… {{seconds}} s"
@@ -145,7 +160,8 @@
     "reuseSeed": "Keep seed {{seed}}",
     "seed": "Seed {{seed}}",
     "loras": "LoRAs: {{names}}",
-    "masked": "painted area only"
+    "masked": "painted area only",
+    "size": "{{width}} × {{height}} pixels"
   },
   "likeness": {
     "strong": "Likeness {{score}}: strong",
@@ -229,5 +245,21 @@
     "scene": "Scene",
     "loaded": "That edit's photos, words and settings are back in the form. Change what you like, then run it.",
     "loadFailed": "That edit could not be loaded: {{message}}"
+  },
+  "crop": {
+    "help": "Drag the edges or the corners, or drag the area to move it.",
+    "shape": "Shape",
+    "shapes": {
+      "free": "Free",
+      "original": "Same as the photo"
+    },
+    "size": "Size in pixels",
+    "width": "Width",
+    "height": "Height",
+    "fromFull": "Cut from the full photo, {{width}} × {{height}} pixels. The photo itself is kept.",
+    "wholePhoto": "The area covers the whole photo. Choose a smaller one to keep.",
+    "area": "The area to keep",
+    "handle": "Resize from {{side}}",
+    "failed": "The photo could not be cropped: {{message}}"
   }
 }

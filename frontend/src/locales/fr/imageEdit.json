@@ -3,13 +3,15 @@
     "identity": "Nouvelle scène, même visage",
     "edit": "Modifier la photo",
     "expand": "Agrandir",
-    "background": "Supprimer l'arrière-plan"
+    "background": "Supprimer l'arrière-plan",
+    "crop": "Recadrer"
   },
   "modeHelp": {
     "identity": "Conserve le visage de vos photos et place la personne dans une scène que vous décrivez.",
     "edit": "Modifie un élément de la photo tout en gardant le reste : même image, même pose.",
     "expand": "Étend l'image au-delà de ses bords et remplit la nouvelle zone pour correspondre.",
-    "background": "Détoure le sujet sur un fond transparent ou sur une couleur de votre choix."
+    "background": "Détoure le sujet sur un fond transparent ou sur une couleur de votre choix.",
+    "crop": "Conserve la partie choisie, coupée de la photo à sa taille réelle. Cela ne nécessite aucun modèle et n'attend pas dans la file d'attente."
   },
   "unavailable": "Non installé",
   "install": "Installer",
@@ -102,7 +104,7 @@
     "engineAuto": "Automatique (meilleur installé)",
     "steps": "Étapes",
     "stepsHelp": "Laissez vide pour utiliser le nombre par défaut du modèle.",
-    "sides": "Pixels à ajouter",
+    "sides": "Ajouter à chaque côté",
     "left": "Gauche",
     "right": "Droite",
     "top": "Haut",
@@ -113,7 +115,15 @@
     "insideFrame": "Seul FLUX.1 Kontext est installé, la photo garde sa taille et la vue s'élargit à l'intérieur. Qwen-Image-Edit ajoute une toile réelle.",
     "takes": "Prises",
     "takesHelp": "Nombre de versions qu'une exécution met en file d'attente. Chaque prise après la première reçoit une nouvelle graine.",
-    "takesTwoStep": "Avec d'autres personnes, crée une scène à la fois."
+    "takesTwoStep": "Avec d'autres personnes, crée une scène à la fois.",
+    "unitPixels": "Pixels",
+    "unitPercent": "Pourcentage",
+    "everySide": "Chaque côté",
+    "percentHelp": "La gauche et la droite sont une part de la largeur de la photo, le haut et le bas de sa hauteur.",
+    "newSize": "Devient {{width}} × {{height}} pixels",
+    "photoSize": "La photo est de {{width}} × {{height}}",
+    "photoSizeScaled": "La photo est modifiée à {{width}} × {{height}}",
+    "presetNoRoom": "Cette photo est déjà aussi longue que le modèle d'édition peut le remplir dans cette direction."
   },
   "run": {
     "identity": "Générer",
@@ -126,7 +136,12 @@
     "needPrompt": "Décrivez ce que vous voulez.",
     "needSides": "Choisissez jusqu'à quel point étendre au moins un côté.",
     "startFailed": "Impossible de démarrer : {{message}}",
-    "identityScene": "Générer la scène"
+    "identityScene": "Générer la scène",
+    "crop": "Recadrer",
+    "sideTooFar": "{{side}} peut s'étendre au maximum de {{max}} pixels.",
+    "sideTooFarPercent": "{{side}} peut s'étendre au maximum de {{max}}% de cette photo.",
+    "tooWide": "{{width}} × {{height}} est trop large pour le modèle d'édition. Étendez moins les côtés, ou le haut et le bas aussi.",
+    "tooTall": "{{width}} × {{height}} est trop haut pour le modèle d'édition. Étendez moins le haut et le bas, ou les côtés aussi."
   },
   "job": {
     "running": "Travail en cours… {{seconds}} s"
@@ -145,7 +160,8 @@
     "reuseSeed": "Conserver la graine {{seed}}",
     "seed": "Graine {{seed}}",
     "loras": "LoRAs : {{names}}",
-    "masked": "zone peinte uniquement"
+    "masked": "zone peinte uniquement",
+    "size": "{{width}} × {{height}} pixels"
   },
   "likeness": {
     "strong": "Ressemblance {{score}} : forte",
@@ -229,5 +245,21 @@
     "scene": "Scène",
     "loaded": "Les photos, mots et Paramètres de cette édition sont de retour dans le formulaire. Modifiez ce que vous voulez, puis lancez-la.",
     "loadFailed": "Cette édition n'a pas pu être chargée : {{message}}"
+  },
+  "crop": {
+    "help": "Faites glisser les bords ou les coins, ou faites glisser la zone pour la déplacer.",
+    "shape": "Forme",
+    "shapes": {
+      "free": "Libre",
+      "original": "Identique à la photo"
+    },
+    "size": "Taille en pixels",
+    "width": "Largeur",
+    "height": "Hauteur",
+    "fromFull": "Couper de la photo complète, {{width}} × {{height}} pixels. La photo elle-même est conservée.",
+    "wholePhoto": "La zone couvre toute la photo. Choisissez-en une plus petite à conserver.",
+    "area": "La zone à conserver",
+    "handle": "Redimensionner depuis {{side}}",
+    "failed": "La photo n'a pas pu être recadrée : {{message}}"
   }
 }
