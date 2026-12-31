@@ -28,6 +28,41 @@ def has_own_description(subject) -> bool:
         (getattr(subject, "bible", None) or "").strip() or getattr(subject, "lora_path", None))
 
 
+def choose_class(subject, typed: str) -> bool:
+    """Set the class a member trains and renders as; empty goes back to the one
+    read from its photos or description. The captions and the planned sheet
+    follow. Commits, and returns whether anything changed; ValueError with a
+    sentence for the person when the class cannot be used."""
+    from backend.models import db, SubjectSample
+    from backend.services.character_captioner import set_class_in_captions
+    from backend.services.character_identity_prompt import class_from_person, resolve_class_token
+
+    cfg = dict(getattr(subject, "training_settings_json", None) or {})
+    old = resolve_class_token(subject)
+    if (typed or "").strip():
+        new = class_from_person(typed)
+        if new == old:
+            return False
+        if not cfg.get("class_token_own"):
+            cfg["class_token_read"] = cfg.get("class_token") or ""
+        cfg["class_token"], cfg["class_token_own"] = new, True
+    elif cfg.pop("class_token_own", None):
+        cfg["class_token"] = cfg.pop("class_token_read", None) or ""
+    else:
+        return False
+    subject.training_settings_json = cfg
+    db.session.commit()
+
+    new = resolve_class_token(subject)
+    paths = list(subject.ref_image_paths or [])
+    paths += [s.image_path for s in SubjectSample.query.filter_by(subject_id=subject.id, status="done")
+              if s.image_path and s.image_path not in paths]
+    set_class_in_captions(paths, trigger=(subject.trigger_word or subject.name or "").strip(),
+                          old_class=old, new_class=new)
+    recompose_sheet_prompts(subject, include_bible=has_own_description(subject))
+    return True
+
+
 def recompose_sample_prompt(
     sample,
     *,
@@ -92,6 +127,8 @@ def recompose_sheet_prompts(
             bible=bible,
         )
         if (row.image_prompt or "").strip() != new_p:
+            if row.status == "done" and row.rendered_prompt is None:
+                row.rendered_prompt = row.image_prompt
             row.image_prompt = new_p
             n += 1
     if n:
@@ -166,7 +203,7 @@ def sync_identity_from_refs(
     cfg = dict(subject.training_settings_json or {})
     cfg.pop("bible_manual_override", None)
     cfg["bible_vision_grounded"] = True
-    if result.get("class_token"):
+    if result.get("class_token") and not cfg.get("class_token_own"):
         cfg["class_token"] = sanitize_class_token(result["class_token"])
     subject.training_settings_json = cfg
     db.session.commit()
@@ -180,7 +217,7 @@ def sync_identity_from_refs(
         except Exception as e:  # noqa: BLE001
             log.warning("sync_identity: sample prompt recompose failed: %s", e)
 
-    cls = sanitize_class_token(result.get("class_token") or "") or resolve_class_token(subject)
+    cls = resolve_class_token(subject)
     return {
         "ok": True,
         "bible": subject.bible,

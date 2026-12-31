@@ -168,7 +168,7 @@ class StableAudio3Backend(ACEStepBackend):
             raise RuntimeError(f"Stable Audio 3 load failed: {err}")
         logger.info("Stable Audio 3 daemon ready (model=%s)", self.MODEL_ID)
 
-    def generate(self, **params: Any) -> GenerationResult:
+    def _render(self, **params: Any) -> GenerationResult:
         if not self.is_loaded:
             raise RuntimeError("Stable Audio 3 not loaded; dispatcher should call load() first")
 
