@@ -3,6 +3,13 @@ import pytest
 from backend.services import video_model_registry as vmr
 
 
+@pytest.fixture(autouse=True)
+def _a_machine_with_a_card(monkeypatch):
+    """These models are asked for on a machine that has a graphics card, whatever runs the tests."""
+    from backend.services import video_model_registry
+    monkeypatch.setattr(video_model_registry, "_no_gpu_hardware", lambda: False)
+
+
 def test_preflight_unknown_model():
     ok, err = vmr.preflight_video_model("not-a-model")
     assert ok is False
@@ -97,7 +104,6 @@ def bridge(monkeypatch):
     monkeypatch.setattr(plugin_bridge, "ensure_plugins_for_stage", ensure)
     monkeypatch.setattr(vmr, "_comfyui_reachable", lambda: state["up"])
     monkeypatch.setattr(vmr, "is_model_installed", lambda _m: True)
-    monkeypatch.setattr(vmr, "_no_gpu_hardware", lambda: False)
     return plugin_bridge, calls, state
 
 

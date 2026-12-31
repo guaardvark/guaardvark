@@ -20,6 +20,13 @@ except Exception:
     pytest.skip("Backend modules not available", allow_module_level=True)
 
 
+@pytest.fixture(autouse=True)
+def _a_machine_with_a_card(monkeypatch):
+    """These models are asked for on a machine that has a graphics card, whatever runs the tests."""
+    from backend.services import video_model_registry
+    monkeypatch.setattr(video_model_registry, "_no_gpu_hardware", lambda: False)
+
+
 @dataclass
 class _FakeStatus:
     batch_id: str
