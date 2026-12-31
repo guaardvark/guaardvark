@@ -201,13 +201,16 @@ const AppLayout = ({ children }) => {
           ))}
           {/* A page that crashes keeps the shell around it. Every boundary
               below clears on a route change without remounting the page. */}
-          <ErrorResetContext.Provider value={pathname}>
-            {/* A page whose code is still loading waits here, inside the
-                shell, so the navigation and footer stay on screen. */}
-            <ErrorBoundary>
-              <Suspense fallback={<PageLoading />}>{children}</Suspense>
-            </ErrorBoundary>
-          </ErrorResetContext.Provider>
+          <Box sx={{ flex: "1 1 0", minHeight: 0, overflow: "hidden", display: "flex", flexDirection: "column" }}>
+            <ErrorResetContext.Provider value={pathname}>
+              {/* A page whose code is still loading waits here, inside the
+                  shell, so the navigation and footer stay on screen. */}
+              <ErrorBoundary>
+                <Suspense fallback={<PageLoading />}>{children}</Suspense>
+              </ErrorBoundary>
+            </ErrorResetContext.Provider>
+          </Box>
+          <DidYouKnowTip />
         </Box>
         <ProgressFooterBar />
       </Box>
@@ -246,7 +249,7 @@ const GlobalSearch = () => {
   return <GlobalSearchDialog />;
 };
 
-// The floating chat, trainer, shortcut overlay, tips and search, on every page except
+// The floating chat, trainer, shortcut overlay and search, on every page except
 // the Agent Screen window: that window is the display alone, and anything
 // floating over it would sit on top of what the person is clicking.
 const AppOverlays = () => {
@@ -257,7 +260,6 @@ const AppOverlays = () => {
       <FloatingChatProvider />
       <GlobalTrainer />
       <KeyboardShortcutsOverlay />
-      <DidYouKnowTip />
       <GlobalSearch />
     </>
   );

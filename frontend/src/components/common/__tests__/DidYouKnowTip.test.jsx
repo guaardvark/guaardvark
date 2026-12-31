@@ -59,8 +59,6 @@ beforeEach(() => {
     profileFirstRun: false,
     updateNoticeVisible: false,
     profile: DEFAULT_PROFILE,
-    navChrome: "sidebar",
-    sidebarExpanded: false,
   });
 });
 
@@ -199,11 +197,11 @@ describe("DidYouKnowTip", () => {
     expect(screen.queryByRole("region", { name: "Did you know" })).toBeNull();
   });
 
-  it("sits to the right of the sidebar", () => {
-    useAppStore.setState({ sidebarExpanded: true });
+  it("takes its own row instead of floating over the page", () => {
     renderTip();
     wait();
-    expect(screen.getByRole("region", { name: "Did you know" })).toHaveStyle({ left: "256px" });
+    const { position } = window.getComputedStyle(screen.getByRole("region", { name: "Did you know" }));
+    expect(["", "static"]).toContain(position);
   });
 });
 
