@@ -6768,8 +6768,12 @@ Reply ONLY with JSON:
     # A type aimed at the browser's own address bar. The bar is outside the
     # page, so the eye's point on it often lands on a toolbar button; the
     # refusal names ctrl+l, which focuses the bar wherever it is drawn.
+    # "field" and "box" count only right after the browser's name: a form's
+    # "email address field" is not the bar, and what is meant for it must
+    # never be typed there.
     _ADDRESS_BAR_WORDS = re.compile(
-        r"\b(?:address|url|location|omni)\s*(?:bar|box|field)\b|\bomnibox\b",
+        r"\b(?:address|url|location)\s*bar\b|\bomni(?:box|bar)\b|"
+        r"\b(?:browser|firefox|chrome|chromium)(?:'s)?\s+(?:address|url|location)\s*(?:box|field)\b",
         re.IGNORECASE,
     )
     _ADDRESS_BAR_WAY_OUT = (

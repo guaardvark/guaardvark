@@ -9,6 +9,10 @@ missed; ctrl+l focuses the bar wherever it is."""
 
 import unittest
 
+# Page fields whose names contain "address", "url" or "location".
+FORM_FIELDS = ("email address field", "shipping address box", "website URL field",
+               "location field", "email address field in the browser")
+
 
 class TestTypeRefusalAddressBar(unittest.TestCase):
     def setUp(self):
@@ -38,7 +42,7 @@ class TestTypeRefusalAddressBar(unittest.TestCase):
         self.assertIn("ctrl+l", why)
 
     def test_other_wordings_of_the_bar_name_ctrl_l(self):
-        for target in ("the URL bar", "Firefox address field", "location bar", "omnibox", "url box"):
+        for target in ("the URL bar", "Firefox address field", "location bar", "omnibox", "the browser's URL box"):
             with self.subTest(target=target):
                 self.svc._action_history = []
                 self._firefox_opened()
@@ -54,6 +58,15 @@ class TestTypeRefusalAddressBar(unittest.TestCase):
         why = self._type("comment box", text="nice")
         self.assertIn("not a text field", why)
         self.assertNotIn("ctrl+l", why)
+
+    def test_a_form_field_with_address_or_url_in_its_name_is_not_the_bar(self):
+        for target in FORM_FIELDS:
+            with self.subTest(target=target):
+                self.svc._action_history = []
+                self._add("click", "Sign up button", coords=(321, 322))
+                why = self._type(target, text="someone@example.com")
+                self.assertTrue(why)
+                self.assertNotIn("ctrl+l", why)
 
     def test_type_goes_through_after_ctrl_l(self):
         self._firefox_opened()
@@ -116,6 +129,17 @@ class TestRepeatedAddressBarTypeBecomesCtrlL(unittest.TestCase):
         again = self._action("type", "comment box", text="nice")
         self.assertFalse(self.svc._address_bar_repeat_to_focus(again))
         self.assertEqual(again.action_type, "type")
+
+    def test_a_repeated_type_into_a_form_field_never_goes_to_the_bar(self):
+        for target in FORM_FIELDS:
+            with self.subTest(target=target):
+                self.svc._action_history = []
+                self._step(self._action("click", "Sign up button", coords=(321, 322)),
+                           {"success": True, "click_issued": True}, False)
+                self._refused(self._action("type", target, text="someone@example.com"))
+                again = self._action("type", target, text="someone@example.com")
+                self.assertFalse(self.svc._address_bar_repeat_to_focus(again))
+                self.assertEqual((again.action_type, again.text), ("type", "someone@example.com"))
 
     def test_training_and_mouse_only_runs_are_left_alone(self):
         self._refused(self._action("type", "address bar", text="x"))
