@@ -4,15 +4,17 @@ A style in ``design.LOOKS`` names a ground, a decor and a cut; the painters for
 those names are here. A ground is the still picture behind a shot, decor is the
 few moving pieces that sit on it, and a cut is what crosses the frame while one
 shot changes to the next. Every painter takes its colours from the look it is
-given, so a flooded shot can reuse them.
+given, so a flooded shot can reuse them. The banner that stays over every shot
+is drawn here too.
 """
 
 from __future__ import annotations
 
 import math
 import random
+from dataclasses import replace
 from pathlib import Path
-from typing import Callable, Dict, List, Sequence, Tuple
+from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
@@ -627,3 +629,93 @@ def cuts(scenes: Sequence[Scene], look: Look, frame: Frame, assets: Path) -> Tup
         layer = Layer(str(path), 0, seconds, "none", 0, "none", role="swipe", rect=rect, frames=count)
         clips.append(mlt.Clip(layer, mlt.frames(scene.start) - mid, span, "swipe"))
     return clips, (seconds if kind in _SOUNDED else 0.0)
+
+
+# ------------------------------------------------------------------ banner
+
+# Past this share of the frame at its head or foot, a banner picture hides the video.
+BANNER_MOST = 0.3
+# Alpha under this is a shadow's soft edge, not something words have to keep out of.
+_BANNER_SOLID = 24
+
+
+class BannerProblem(ValueError):
+    """A banner that cannot be drawn; ``code`` is what the page translates."""
+
+    def __init__(self, code: str, text: str):
+        super().__init__(text)
+        self.code = code
+
+
+def _banner_picture(path: str, frame: Frame) -> Image.Image:
+    """The picture across the frame's width from its top edge, transparent everywhere else."""
+    try:
+        with Image.open(path) as source:
+            picture = source.convert("RGBA")
+    except OSError as e:
+        raise BannerProblem("banner_missing", "The banner picture could not be read.") from e
+    height = max(1, round(picture.height * frame.width / picture.width))
+    if abs(height - frame.height) <= 2:
+        height = frame.height
+    if picture.size != (frame.width, height):
+        picture = picture.resize((frame.width, height), Image.LANCZOS)
+    box = picture.getchannel("A").point(lambda a: 255 if a >= _BANNER_SOLID else 0).getbbox()
+    if box is None:
+        raise BannerProblem("banner_empty", "The banner picture is empty.")
+    if box[3] > frame.height:
+        raise BannerProblem("banner_covers", "The banner picture is taller than the video.")
+    whole = _overlay(frame.width, frame.height)
+    whole.paste(picture.crop((0, 0, frame.width, min(height, frame.height))), (0, 0))
+    return whole
+
+
+def _banner_text(left: str, right: str, frame: Frame, look: Look) -> Image.Image:
+    """A bar across the top in the style's colours: a name on the left, an address on the right."""
+    u = frame.u
+    height = int((84 if frame.portrait else 64) * u)
+    rule = max(2, int(4 * u))
+    side = int(frame.width * 0.03)
+    if look.heading.upper:
+        left = left.upper()
+    size = int((36 if frame.portrait else 34) * u)
+    smallest = 20 * u
+    room = frame.width - side * 2 - (48 * u if left and right else 0)
+    while True:
+        fonts = [design.face(look.heading, size, text) for text in (left, right)]
+        if sum(font.getlength(text) for font, text in zip(fonts, (left, right))) <= room:
+            break
+        size -= 1
+        if size < smallest:
+            raise BannerProblem("banner_too_long", "The banner's words do not fit across the video.")
+    picture = _overlay(frame.width, frame.height)
+    draw = ImageDraw.Draw(picture)
+    draw.rectangle((0, 0, frame.width, height - 1), fill=rgba(look.base, 0.88))
+    draw.rectangle((0, height, frame.width, height + rule - 1), fill=rgba(look.accent))
+    for text, font, x, anchor in ((left, fonts[0], side, "lm"), (right, fonts[1], frame.width - side, "rm")):
+        if text:
+            draw.text((x, height / 2), text, font=font, fill=rgba(look.ink), anchor=anchor)
+    return picture
+
+
+def with_banner(frame: Frame, banner: Optional[Dict], look: Look) -> Tuple[Frame, Optional[Image.Image]]:
+    """``frame`` with the banner's place kept clear, and the banner drawn over an empty frame.
+
+    ``banner`` is ``{"image": path}`` for a transparent picture, or ``{"left", "right"}``
+    for a bar with words. Without either the frame comes back as it is, with None.
+    Raises ``BannerProblem`` when it cannot be drawn or would hide the video.
+    """
+    banner = banner or {}
+    left, right = (" ".join(str(banner.get(side) or "").split()) for side in ("left", "right"))
+    if banner.get("image"):
+        picture = _banner_picture(banner["image"], frame)
+    elif left or right:
+        picture = _banner_text(left, right, frame, look)
+    else:
+        return frame, None
+    rows = np.nonzero((np.asarray(picture.getchannel("A")) >= _BANNER_SOLID).any(axis=1))[0]
+    head, foot = rows[rows < frame.height / 2], rows[rows >= frame.height / 2]
+    top = int(head[-1]) + 1 if head.size else 0
+    bottom = frame.height - int(foot[0]) if foot.size else 0
+    if max(top, bottom) > frame.height * BANNER_MOST:
+        raise BannerProblem("banner_covers", "The banner covers too much of the video.")
+    return replace(frame, clear_top=float(top), clear_bottom=float(bottom)), picture

@@ -159,8 +159,16 @@ def _ending(total: float, frame: Frame, assets: Path) -> mlt.Clip:
                     mlt.frames(total) - length, length, "swipe")
 
 
+def _banner_clip(picture: Image.Image, total: float, assets: Path) -> mlt.Clip:
+    """The banner over the whole video, leaving with the last shot."""
+    path = assets / "banner.png"
+    picture.save(path, compress_level=1)
+    layer = Layer(str(path), 0.0, total, "none", 0.0, "fade", exit_s=ENDING_FADE_S, role="banner")
+    return mlt.Clip(layer, 0, mlt.frames(total), "banner")
+
+
 def _tracks(scenes: Sequence[Scene], caption_clips: Sequence[mlt.Clip],
-            swipes: Sequence[mlt.Clip]) -> List[Tuple[str, List[mlt.Clip]]]:
+            swipes: Sequence[mlt.Clip], banner: Optional[mlt.Clip] = None) -> List[Tuple[str, List[mlt.Clip]]]:
     backgrounds: Tuple[List[mlt.Clip], List[mlt.Clip]] = ([], [])
     light: List[mlt.Clip] = []
     elements: List[List[mlt.Clip]] = []
@@ -188,6 +196,8 @@ def _tracks(scenes: Sequence[Scene], caption_clips: Sequence[mlt.Clip],
         tracks.append(("Swipes", list(swipes)))
     if caption_clips:
         tracks.append(("Captions", list(caption_clips)))
+    if banner is not None:
+        tracks.append(("Banner", [banner]))
     return tracks
 
 
@@ -231,8 +241,11 @@ def render(plan: Dict, folder: Path, *, shape: str = "wide", voice_id: Optional[
     melt_path = resolve_melt()
     if melt_path is None:
         raise RenderFailed("VarkVid renders with melt, which is not installed. Install the Shotcut or melt package.")
-    frame = SHAPES[shape]
     look = design.get_look(plan.get("look"))
+    try:
+        frame, banner = style.with_banner(SHAPES[shape], plan.get("banner"), look)
+    except style.BannerProblem as e:
+        raise RenderFailed(str(e)) from e
     folder.mkdir(parents=True, exist_ok=True)
     assets = folder / "assets"
     assets.mkdir(exist_ok=True)
@@ -244,7 +257,7 @@ def render(plan: Dict, folder: Path, *, shape: str = "wide", voice_id: Optional[
         report(STAGES["voice"], 0.02)
         try:
             spoken = voice.speak([s["narration"] for s in shots], folder / "voice", voice=voice_id, engine=engine,
-                                 cast=plan.get("cast"), stopped=stopped,
+                                 cast=plan.get("cast"), say_as=plan.get("say_as"), stopped=stopped,
                                  progress=lambda done, total: report(STAGES["voice"], 0.02 + 0.28 * done / total))
         except voice.SpeakingStopped:
             raise RenderStopped("Stopped") from None
@@ -305,7 +318,8 @@ def render(plan: Dict, folder: Path, *, shape: str = "wide", voice_id: Optional[
         swoosh = music.write_swoosh(folder / "swoosh.wav", sound_s)
         audio_tracks.append(("Sound effects", [mlt.AudioClip(str(swoosh), clip.start, clip.length) for clip in swipes]))
     moves = [*swipes, _ending(total, frame, assets)]
-    project = mlt.Project(frame, mlt.frames(total), _tracks(scenes, caption_clips, moves), audio_tracks)
+    banner_clip = _banner_clip(banner, total, assets) if banner is not None else None
+    project = mlt.Project(frame, mlt.frames(total), _tracks(scenes, caption_clips, moves, banner_clip), audio_tracks)
     project_path = mlt.write_project(project, folder / "project.mlt")
     captions.write_srt(cues, folder / "captions.srt")
     (folder / "plan.json").write_text(json.dumps(plan, indent=2, ensure_ascii=False), encoding="utf-8")
@@ -356,10 +370,11 @@ def _media_picture(shot: Dict, width: int, height: int) -> Optional[Image.Image]
     return ImageOps.fit(source.convert("RGB"), (width, height), Image.LANCZOS)
 
 
-def preview(shot: Dict, look_id: Optional[str], shape: str, index: int, count: int) -> bytes:
+def preview(shot: Dict, look_id: Optional[str], shape: str, index: int, count: int,
+            banner: Optional[Dict] = None) -> bytes:
     """A small still of a shot as it will look once everything has arrived, as JPEG."""
     full = SHAPES[shape]
-    frame = Frame(full.width // 2, full.height // 2)
+    frame, over = style.with_banner(Frame(full.width // 2, full.height // 2), banner, design.get_look(look_id))
     look, flood = _shot_look(design.get_look(look_id), shot, index, count)
     scene = Scene(index, shot["template"], 0.0, 8.0)
     words = captions.word_times(shot.get("narration", ""), 0.4, 7.4)
@@ -380,6 +395,8 @@ def preview(shot: Dict, look_id: Optional[str], shape: str, index: int, count: i
             layer.paste(picture, (int(box[0]), int(box[1])), picture)
             picture = layer
         canvas.alpha_composite(picture)
+    if over is not None:
+        canvas.alpha_composite(over)
     buffer = io.BytesIO()
     canvas.convert("RGB").save(buffer, "JPEG", quality=84)
     return buffer.getvalue()

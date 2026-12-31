@@ -546,7 +546,7 @@ def _lower_third(ctx: SceneContext, heading: str) -> None:
     f, look, u = ctx.frame, ctx.look, ctx.frame.u
     scrim = ctx.canvas()
     height = int(f.height * 0.5)
-    darkest = int(f.bottom + 150 * u) if not f.portrait else int(f.height * 0.72)
+    darkest = int(f.bottom + 150 * u) if not f.portrait else int(f.height * 0.72 - f.lift)
     # Past its darkest row the shade holds to the foot of the frame, so it never ends in a line across the picture.
     fade = Image.new("L", (f.width, height + f.height - darkest), 255)
     fade.paste(Image.linear_gradient("L").resize((f.width, height)), (0, 0))

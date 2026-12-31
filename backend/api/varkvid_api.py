@@ -113,7 +113,7 @@ def run_route(run_id: str):
 
 @varkvid_bp.route("/runs/<run_id>/plan", methods=["PUT"])
 def run_plan_route(run_id: str):
-    """Keep an edit of a plan that has not been rendered (its title, summary and shots)."""
+    """Keep an edit of a plan that has not been rendered (its title, summary, shots, banner and say_as)."""
     body = request.get_json(silent=True) or {}
     try:
         return success_response(_service().save_plan(run_id, body.get("plan")))
@@ -180,6 +180,7 @@ def review_route():
 @varkvid_bp.route("/preview", methods=["POST"])
 def preview_route():
     from backend.services.varkvid import render
+    from backend.services.varkvid.style import BannerProblem
     from backend.services.varkvid.templates import BUILDERS, Overflow
     body = request.get_json(silent=True) or {}
     shot = body.get("shot")
@@ -187,7 +188,10 @@ def preview_route():
         return error_response("A shot is required.", 400, "NO_SHOT")
     shape = body.get("shape") if body.get("shape") in render.SHAPES else "wide"
     try:
-        image = _service().preview(shot, body.get("look"), shape, int(body.get("index") or 0), int(body.get("count") or 1))
+        image = _service().preview(shot, body.get("look"), shape, int(body.get("index") or 0), int(body.get("count") or 1),
+                                   body.get("banner"))
+    except BannerProblem as e:
+        return error_response(str(e), 422, "BANNER_PROBLEM")
     except Overflow as e:
         return error_response(str(e), 422, "TOO_LONG")
     except (KeyError, TypeError, ValueError) as e:
@@ -241,7 +245,9 @@ def render_route():
     shapes = _shapes(body)
     problems = service.review(planned, shapes)
     if problems:
-        return error_response("Fix the marked shots first.", 400, "PLAN_HAS_PROBLEMS", details={"problems": problems})
+        message = ("The banner cannot be drawn. Change it or take it off." if problems[0]["shot"] is None
+                   else "Fix the marked shots first.")
+        return error_response(message, 400, "PLAN_HAS_PROBLEMS", details={"problems": problems})
     engine = body.get("engine") if body.get("engine") in ENGINES else "auto"
     voice_id = body.get("voice") if isinstance(body.get("voice"), str) and body.get("voice") else None
     gone = service.missing_saved_voices(planned, voice_id)

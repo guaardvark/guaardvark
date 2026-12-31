@@ -232,7 +232,8 @@ def _edit(client, run_id: str, planned: dict) -> dict | None:
     """Open the plan in $EDITOR as JSON and keep what comes back; None when nothing was kept."""
     editor = os.environ.get("VISUAL") or os.environ.get("EDITOR") or "vi"
     shown = {"title": planned.get("title", ""), "summary": planned.get("summary", ""),
-             "shots": planned.get("shots") or []}
+             "shots": planned.get("shots") or [], "banner": planned.get("banner") or {},
+             "say_as": planned.get("say_as") or {}}
     with tempfile.NamedTemporaryFile("w", suffix=".json", prefix="varkvid-", delete=False, encoding="utf-8") as f:
         json.dump(shown, f, indent=2, ensure_ascii=False)
         path = f.name
@@ -270,7 +271,8 @@ def _review_then_render(client, started: dict, render_body: dict, *, wait: bool,
             "plan": planned, "shapes": render_body.get("shapes") or ["wide"]})).get("problems") or []
         if problems:
             output.print_warning(f"{len(problems)} shot(s) cannot render as written: "
-                                 + ", ".join(f"shot {p['shot'] + 1} ({p['code']})" for p in problems))
+                                 + ", ".join(f"shot {p['shot'] + 1} ({p['code']})" if p.get("shot") is not None
+                                             else str(p["code"]) for p in problems))
         try:
             answer = typer.prompt("Render it? [Y/n/e]", default="y", show_default=False).strip().lower()
         except (KeyboardInterrupt, EOFError, typer.Abort):
