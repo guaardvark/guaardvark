@@ -1918,13 +1918,21 @@ def _cast_change(settings: dict, raw) -> str | None:
     from backend.models import Subject
     if not isinstance(raw, list) or any(isinstance(x, bool) or not isinstance(x, int) for x in raw):
         return "subject_ids must be a list of Cast Library ids"
-    ids = list(dict.fromkeys(raw))
+    ids, cast = list(dict.fromkeys(raw)), []
     for sid in ids:
         subject = db.session.get(Subject, sid)
         if subject is None:
             return f"No character with id {sid} in the Cast Library."
         if not subject.lora_path:
             return f"{subject.name} has no trained LoRA yet; train it in the Cast Library first."
+        cast.append(subject)
+    if cast:
+        from backend.services.cast_lora_selection import CastLoraRefusal
+        from backend.services.image_lora_choices import cast_still_family
+        try:
+            cast_still_family(cast, [p for k in EXPLICIT_LORA_KEYS for p in (settings.get(k) or [])])
+        except CastLoraRefusal as e:
+            return str(e)  # LoRAs of these characters cannot be drawn with together
     settings["subject_ids"] = ids
     settings["use_lora_consistency"] = bool(ids) or any(settings.get(k) for k in EXPLICIT_LORA_KEYS)
     if ids:
