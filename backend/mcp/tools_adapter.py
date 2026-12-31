@@ -198,14 +198,17 @@ def _outside_toolset_message(name: str, active: str, homes: list[str]) -> str:
 
 
 def _image_blocks(tool_result: Any) -> list[mcp_types.ContentBlock]:
-    """A picture the tool put in its metadata (a screenshot), as MCP image content,
-    so the calling agent can look at it rather than read about it."""
+    """The pictures a tool put in its metadata (a screenshot, finished renders),
+    as MCP image content, so the calling agent can look at them rather than read
+    about them. ``image_base64`` is one picture or a list of them; ``format``
+    applies to all."""
     meta = getattr(tool_result, "metadata", None)
     data = meta.get("image_base64") if isinstance(meta, dict) else None
     if not data:
         return []
+    pictures = [data] if isinstance(data, str) else [d for d in data if isinstance(d, str) and d]
     fmt = str(meta.get("format") or "png").lower().replace("jpg", "jpeg")
-    return [mcp_types.ImageContent(type="image", data=data, mime_type=f"image/{fmt}")]
+    return [mcp_types.ImageContent(type="image", data=d, mime_type=f"image/{fmt}") for d in pictures]
 
 
 # Tools print Studio-relative links ("File: /api/batch-image/image/...", "Open Images: /images"),

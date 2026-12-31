@@ -461,6 +461,7 @@ jobs:
             backend/tests/utils/test_alloc_conf.py \
             backend/tests/test_context_window_rule.py \
             backend/tests/test_mcp_media_tools.py \
+            backend/tests/test_mcp_finished_pictures.py \
             backend/tests/services/test_animation_model_choice.py \
             backend/tests/services/test_connections_safety.py \
             backend/tests/services/test_resource_hardening.py \
