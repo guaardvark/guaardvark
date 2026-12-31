@@ -14,12 +14,12 @@ function pc(t, totalGB, wslconfig) {
   return { home, app: windows.create({ localAppData: home, userProfile: home, totalMemBytes: totalGB * 2 ** 30 }) };
 }
 
-test('a 16 GB PC is offered 11 GB, says what Windows keeps, and is not ticked', (t) => {
+test('a 16 GB PC is offered 11 GB, says what Windows keeps, and is ticked', (t) => {
   for (const total of [15.4, 15.7, 16]) {
     const mem = pc(t, total).app.getMemory();
     assert.equal(mem.recommendedGB, 11);
     assert.equal(mem.offered, true);
-    assert.equal(mem.defaultOn, false);
+    assert.equal(mem.defaultOn, true);
     assert.match(mem.label, /up to 11 GB.*Windows keeps about [45] GB/);
   }
 });

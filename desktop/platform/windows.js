@@ -867,9 +867,10 @@ function create(opts = {}) {
   // otherwise ([wsl2] memory=). Image and video models need more than half of
   // a 32 GB PC, so Guaardvark offers the PC's RAM minus 8 GB for Windows, on
   // by default. A 16 GB PC has less to give: half of it holds Guaardvark and
-  // chat but no image model, and 10 GB takes the smallest one, which leaves
-  // Windows about 6. That trade is offered and never made for the person. Below
-  // that nothing is offered. A memory= the person set is never replaced.
+  // chat but no image model, and SMALL_PC_MEMORY_GB takes the smallest one, which
+  // leaves Windows about 5. That is also on by default, and the label says what
+  // Windows keeps, so the person can untick it before setup starts. Below that
+  // nothing is offered. A memory= the person set is never replaced.
   function memoryChoice() {
     const totalGB = totalMemBytes / 2 ** 30;
     const defaultGB = Math.floor(totalGB / 2);
@@ -889,7 +890,7 @@ function create(opts = {}) {
       on: now.ours,
       value: now.value,
       offered,
-      defaultOn: offered && roomy,
+      defaultOn: offered,
       label: !offered ? null
         : small ? `Let Guaardvark use up to ${recommendedGB} GB of memory, enough for its smallest image model. Windows keeps about ${windowsGB} GB`
           : `Let Guaardvark use up to ${recommendedGB} GB of memory`,
