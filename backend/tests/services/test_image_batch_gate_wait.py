@@ -6,6 +6,7 @@ showed it as starting. ``on_wait`` reports the wait as it begins, naming the job
 that holds the card.
 """
 
+import threading
 from contextlib import contextmanager
 from types import SimpleNamespace
 
@@ -17,6 +18,7 @@ from backend.services.batch_image_generator import (
     BatchGenerationStatus,
     BatchImageGenerator,
     BatchImageRequest,
+    BatchImageResult,
     BatchPrompt,
 )
 from backend.services.job_operation_gate import (
@@ -171,3 +173,58 @@ def test_queued_batch_reports_the_gate_wait_before_it_is_admitted(monkeypatch, t
     assert updates, "no wait was reported"
     assert updates[0]["message"] == "Queued behind Video Gen — needs ~8.8 GB, 2.0 GB free"
     assert updates[0]["additional_data"]["gpu_wait_reason"] == updates[0]["message"]
+
+
+@pytest.mark.parametrize("device", ["cpu", "mps", "cuda"])
+def test_every_image_of_a_batch_renders_whatever_the_device(monkeypatch, tmp_path, device):
+    """The second image must not be refused by the cooldown the first one started."""
+    gate = JobOperationGate()
+    monkeypatch.setattr(grp, "compositor_vram_reserve_mb", lambda: 0)
+    monkeypatch.setattr(grp, "evict_ollama_models", lambda *_a, **_kw: None)
+
+    @contextmanager
+    def session(kind, op_id, *, on_busy="raise", wait_timeout=1.0, **_kw):
+        if getattr(grp._session_tls, "held", False):
+            yield True
+            return
+        with gate.gpu_exclusive(kind, op_id, on_busy=on_busy, wait_timeout=wait_timeout):
+            yield True
+
+    monkeypatch.setattr(grp, "gpu_session", session)
+
+    gen = BatchImageGenerator.__new__(BatchImageGenerator)
+    gen.progress_system = None
+    gen.image_generator = SimpleNamespace(_device=device)
+    gen.batch_lock = threading.Lock()
+    gen.cancel_events, gen.executors = {}, {}
+    gen._kept_model_for_batch = lambda _req: None
+    gen._batch_resource_estimates = lambda _req, _reuse: (8000, 4.0)
+    gen.refusal_before_start = lambda _prompts: None
+    gen._apply_director = lambda _req: None
+    gen._save_batch_metadata = lambda *_a, **_kw: None
+    gen._keep_or_cleanup_gpu_memory = lambda *_a: None
+    gen._cleanup_gpu_memory = lambda *_a: None
+    gen._release_batch_booking = lambda *_a: None
+
+    def render(_batch_id, prompt, _out, _status):
+        try:
+            with grp.gpu_session(JobKind.VIDEO_RENDER, f"gen_{prompt.id}"):
+                return BatchImageResult(prompt_id=prompt.id, success=True)
+        except GpuBusyError as e:
+            return BatchImageResult(prompt_id=prompt.id, success=False, error=str(e))
+
+    gen._generate_single_image = render
+    request = BatchImageRequest(
+        batch_id="ImageBatch_3",
+        prompts=[BatchPrompt(id=f"p{i}", prompt="a red teapot") for i in range(3)],
+        output_dir=str(tmp_path),
+        save_metadata=False,
+    )
+    status = BatchGenerationStatus(
+        batch_id="ImageBatch_3", status="queued", total_images=3,
+        completed_images=0, failed_images=0,
+    )
+
+    gen._run_batch_job(request, status, tmp_path)
+
+    assert (status.completed_images, status.failed_images, status.error) == (3, 0, None)

@@ -866,12 +866,13 @@ class BatchImageGenerator:
         except Exception:
             return None
 
-    def _batch_uses_cuda_offline_gen(self) -> bool:
-        return bool(
-            self.image_generator
-            and hasattr(self.image_generator, "_device")
-            and self.image_generator._device == "cuda"
-        )
+    def _batch_holds_the_session(self) -> bool:
+        """Whether the batch claims the device once for all its images.
+
+        True on the processor and on Apple's GPU as well as on CUDA: claimed per
+        image, the second one meets the gate's cooldown from the first and is refused.
+        """
+        return bool(getattr(self.image_generator, "_device", None))
 
     def _fail_batch_gpu_busy(
         self,
@@ -2034,11 +2035,11 @@ class BatchImageGenerator:
                         except Exception as e:  # noqa: BLE001 — the render reports its own memory failure
                             logger.warning("Batch %s: chat model eviction after the rewrite failed: %s", batch_id, e)
 
-                    # One image at a time on a CUDA card: one pipeline per card, and a
-                    # second worker only waits on its generation lock. Measured 2026-10-24
+                    # One image at a time: there is one pipeline, and a second
+                    # worker only waits on its generation lock. Measured 2026-10-24
                     # on a 16 GB card (Z-Image Turbo, 1344x768, 9 steps, 6 images): one
                     # worker 160 s, two workers 171 s, each image 23 s against 46 s.
-                    max_workers = 1 if self._batch_uses_cuda_offline_gen() else request.max_workers
+                    max_workers = 1 if self._batch_holds_the_session() else request.max_workers
 
                     results = []
                     # preserve_order: results are listed in prompt order rather than
@@ -2267,7 +2268,7 @@ class BatchImageGenerator:
                 )
                 return
 
-            if self._batch_uses_cuda_offline_gen():
+            if self._batch_holds_the_session():
                 from backend.services.gpu_resource_policy import (
                     compositor_vram_reserve_mb,
                     gpu_session,
