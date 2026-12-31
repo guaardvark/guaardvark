@@ -137,8 +137,11 @@ class VoiceGenBackend(AudioBackend):
         """Note the engine this request speaks with, for load().
 
         Moving to or from Chatterbox Multilingual or Turbo unloads other
-        resident Chatterbox models so VRAM stays bounded. Returns True when any
-        resident model was unloaded; otherwise False."""
+        resident Chatterbox models so VRAM stays bounded. A cold Chatterbox asked
+        for by name (a saved voice) unloads Kokoro: beside a resident Kokoro the
+        lane counts as loaded, so Chatterbox would load without asking for room
+        and run out of memory on a card the chat model fills. Returns True when
+        any resident model was unloaded; otherwise False."""
         self._requested = route(params)
         if self._requested == MULTILINGUAL:
             others = [self._chatterbox, self._chatterbox_turbo, self._kokoro]
@@ -146,6 +149,10 @@ class VoiceGenBackend(AudioBackend):
             others = [self._chatterbox, self._chatterbox_mtl, self._kokoro]
         elif (self._chatterbox_mtl.is_loaded or self._chatterbox_turbo.is_loaded) and self._requested != "kokoro":
             others = [self._chatterbox_mtl, self._chatterbox_turbo]
+            if self._requested == "chatterbox":
+                others.append(self._kokoro)
+        elif self._requested == "chatterbox" and not self._chatterbox.is_loaded:
+            others = [self._kokoro]
         else:
             return False
         unloaded = False

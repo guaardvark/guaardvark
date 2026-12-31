@@ -102,6 +102,20 @@ def test_cold_load_for_a_built_in_voice_loads_kokoro_alone(voice_gen_with_stubs,
     assert chat.load_calls == 0
 
 
+def test_a_saved_voice_after_kokoro_asks_for_room_like_a_cold_start(voice_gen_with_stubs):
+    """Kokoro leaves first, so the dispatcher sees a cold lane and requests memory for Chatterbox."""
+    vg, chat, koko = voice_gen_with_stubs
+    saved = {"text": "hi", "backend": "chatterbox", "reference_clip_path": "/clips/me.wav"}
+    vg.select_for_request({"text": "hi", "voice_id": "af_heart"})
+    vg.load()
+    assert vg.select_for_request(saved) is True
+    assert koko.is_loaded is False and vg.is_loaded is False
+    vg.load()
+    assert chat.is_loaded
+    # Resident now: the next line in the same voice changes nothing.
+    assert vg.select_for_request(saved) is False
+
+
 def test_cold_load_with_nothing_named_still_warms_chatterbox(voice_gen_with_stubs):
     vg, chat, koko = voice_gen_with_stubs
     vg.select_for_request({"text": "hi"})
