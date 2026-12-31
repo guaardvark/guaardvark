@@ -17,6 +17,8 @@ def takes(tmp_path, monkeypatch):
     # No model looks at the pictures and no face is read unless a test says so.
     monkeypatch.setattr(long_shot, "describe_character", lambda path: None)
     monkeypatch.setattr(long_shot, "face_check_problem", lambda settings=None: "off in this test")
+    # Whether this machine has the picture editor decides how a described picture is made; here it has none.
+    monkeypatch.setattr(long_shot, "_edit_installed", lambda: False)
     return root
 
 
