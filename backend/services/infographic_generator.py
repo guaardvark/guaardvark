@@ -239,6 +239,13 @@ class InfographicGenerator:
                 return row["id"]
         return None
 
+    def label_limit(self, model_id: Optional[str]) -> Optional[int]:
+        """The most labels ``model_id`` draws without dropping one, or None when no limit was measured."""
+        for entry in INFOGRAPHIC_MODELS:
+            if entry["id"] == model_id and entry.get("crowded_at"):
+                return entry["crowded_at"] - 1
+        return None
+
     def resolve_model(self, requested: Optional[str]) -> str:
         rows = {row["id"]: row for row in self.models()}
         if requested:
@@ -276,7 +283,7 @@ class InfographicGenerator:
     @staticmethod
     def render_still(prompt_text: str, *, model_id: str, width: int, height: int, seed: int,
                      hold_gpu: bool, keep_pipeline: bool = False,
-                     output_dir: Optional[Path] = None):
+                     output_dir: Optional[Path] = None, should_stop=None):
         """The render the models above were measured with: the prompt as
         written, no enhancer, no face or hand passes. Both the single render
         and the batch queue come through here, so the same seed gives the
@@ -300,16 +307,21 @@ class InfographicGenerator:
             keep_pipeline=keep_pipeline,
             output="path",
             output_dir=output_dir,
+            should_stop=should_stop,
         )
         still = results[0] if results else None
+        if still is not None and (still.metadata or {}).get("stopped"):
+            from backend.services.gpu_resource_policy import RenderStopped
+            raise RenderStopped("The render was stopped.")
         if still is None or not still.success or not still.image_path:
             raise RuntimeError((still.error if still else None) or "The render produced no image.")
         return still
 
     def generate(self, spec: InfographicSpec, seed: Optional[int] = None,
-                 model: Optional[str] = None) -> Dict[str, Any]:
+                 model: Optional[str] = None, gpu_wait: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
         """Render one infographic and wait for it, queueing behind any render
-        already on the GPU.
+        already on the GPU. ``gpu_wait`` (wait_s, on_wait, should_stop) replaces
+        the usual GPU_WAIT_S wait, for a caller with a person watching.
 
         Returns {filename, image_url, prompt, model, model_name, width, height,
         seed, duration_s, document_id}.
@@ -333,7 +345,8 @@ class InfographicGenerator:
         # session inside it is a same-thread pass-through.
         with gpu_session_when_free(
             JobKind.VIDEO_RENDER, f"infographic_{uuid.uuid4().hex[:8]}",
-            wait_s=GPU_WAIT_S,
+            **{"wait_s": GPU_WAIT_S, **{k: v for k, v in (gpu_wait or {}).items()
+                                        if k in ("wait_s", "on_wait", "should_stop")}},
             evict_ollama=True,
             vram_estimate_mb=generator._vram_estimate_mb(model_id, width, height),
             ram_estimate_gb=generator._ram_estimate_gb(model_id, width, height),
@@ -346,7 +359,7 @@ class InfographicGenerator:
             )
             still = self.render_still(
                 prompt_text, model_id=model_id, width=width, height=height, seed=seed,
-                hold_gpu=True, output_dir=out_dir,
+                hold_gpu=True, output_dir=out_dir, should_stop=(gpu_wait or {}).get("should_stop"),
             )
 
         name = f"infographic_{datetime.now().strftime('%Y%m%d_%H%M%S')}_{uuid.uuid4().hex[:6]}.png"

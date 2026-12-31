@@ -19,14 +19,26 @@ Retrieval, per turn:
   unrelated passage costs more than prompt space: with one in the prompt
   gemma4:12b wrote 186 tokens of hidden reasoning for "What is the capital of
   Australia?" (3.9 s) against 39 without (1.1 s).
+
+A shared picture, per turn that has one in view:
+
+* ``picture_question``: what should come out of this message: an answer, an
+  edit, an infographic, a new picture, a video, a 3D model? It is not one of
+  the measured text questions above: the model is shown the picture, it also
+  writes the request the tool gets, and there is no rule to fall back to, so
+  no mode switches it. Without a usable answer the turn stays with the chat
+  model, which has the picture and the tools.
+* ``infographic_question``: the page an infographic request becomes, with the
+  facts read from the picture.
 """
 from __future__ import annotations
 
 import logging
+import re
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
-from typing import Any, Callable, Dict, Iterable, Optional, Tuple
+from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional, Tuple
 
 logger = logging.getLogger(__name__)
 
@@ -227,3 +239,146 @@ def check_passages(found: dict, message: str, *, ctx: Optional[dict]) -> Tuple[d
         else:
             kept.append(passage)
     return {**found, "passages": kept}, left_out
+
+
+# --- a shared picture ---------------------------------------------------------
+
+# Each action and the tool it needs (None: words only). An action whose tool is
+# not registered is not offered. The wording is chat_prompt_blocks.PICTURE_ACTION_TEXT.
+PICTURE_ACTION_TOOLS: Dict[str, Optional[str]] = {
+    "answer": None,
+    "edit": "edit_image",
+    "infographic": "generate_infographic",
+    "new_picture": "generate_image",
+    "same_person": "generate_identity",
+    "cut_out": "remove_background",
+    "extend": "outpaint_image",
+    "video": "generate_video",
+    "model_3d": "generate_3d_model",
+    "other": None,
+}
+# Actions that change the shared picture itself. The setting that keeps new
+# media behind a slash command (chat_media_requires_command) leaves these.
+PICTURE_CHANGES = frozenset({"edit", "cut_out", "extend"})
+# Actions whose tool cannot run without a written request.
+PICTURE_NEEDS_REQUEST = frozenset({"edit", "infographic", "new_picture", "same_person", "video"})
+PICTURE_ANSWER_TOKENS = 400
+INFOGRAPHIC_ANSWER_TOKENS = 1200
+# Most labels a planned page gets when its model has no lower limit of its own.
+INFOGRAPHIC_MAX_LABELS = 8
+
+
+def picture_actions(registered: Callable[[str], Any], *, commands_only: bool = False) -> List[str]:
+    """The actions this turn may be decided as. ``registered`` says whether a
+    tool is there; ``commands_only`` leaves out making something new."""
+    return [action for action, tool in PICTURE_ACTION_TOOLS.items()
+            if tool is None or (registered(tool) and not (commands_only and action not in PICTURE_CHANGES))]
+
+
+def _picture_message(text: str, images: Optional[List[str]], description: Optional[str]) -> Dict[str, Any]:
+    from backend.services.chat_prompt_blocks import PICTURE_DESCRIBED, PICTURE_UNSEEN
+    if images:
+        return {"role": "user", "content": text, "images": list(images)}
+    seen = PICTURE_DESCRIBED.format(description=description) if description else PICTURE_UNSEEN
+    return {"role": "user", "content": f"{seen}\n\n{text}"}
+
+
+def picture_question(message: str, actions: List[str], *, images: Optional[List[str]] = None,
+                     description: Optional[str] = None, earlier: str = "") -> Tuple[List[dict], dict]:
+    """(messages, reply schema) asking what ``message`` wants done with the
+    picture in view: ``images`` for a model that sees, else ``description``."""
+    from backend.services.chat_prompt_blocks import PICTURE_ACTION_TEXT, PICTURE_TURN_SYSTEM
+
+    listed = "\n".join(f"- {a}: {PICTURE_ACTION_TEXT[a]}" for a in actions)
+    text = f"Earlier in this chat:\n{earlier}\n\n" if earlier else ""
+    text += f"The message:\n{message}"
+    schema = {
+        "type": "object",
+        "properties": {"why": {"type": "string"}, "action": {"type": "string", "enum": list(actions)},
+                       "request": {"type": "string"}},
+        "required": ["why", "action", "request"],
+    }
+    return [{"role": "system", "content": PICTURE_TURN_SYSTEM.format(actions=listed)},
+            _picture_message(text, images, description)], schema
+
+
+def _reply_object(reply: str) -> Optional[Mapping[str, Any]]:
+    from backend.services.nl_control_plane import parse_json_reply
+    ok, data = parse_json_reply(reply)
+    return data if ok and isinstance(data, Mapping) else None
+
+
+def _text(value: Any) -> str:
+    return " ".join(value.split()) if isinstance(value, str) else ""
+
+
+def _texts(value: Any) -> List[str]:
+    return [t for t in (_text(v) for v in value) if t] if isinstance(value, list) else []
+
+
+def read_picture_answer(reply: str, actions: List[str]) -> Optional[Dict[str, str]]:
+    """{"action", "request", "why"} from the model's reply; None when it names
+    no offered action, or leaves out a request the action's tool needs."""
+    data = _reply_object(reply)
+    if data is None or data.get("action") not in actions:
+        return None
+    action, request = data["action"], _text(data.get("request"))
+    if action in PICTURE_NEEDS_REQUEST and not request:
+        return None
+    return {"action": action, "request": request, "why": _text(data.get("why"))}
+
+
+def infographic_question(message: str, request: str, *, max_labels: int, images: Optional[List[str]] = None,
+                         description: Optional[str] = None) -> Tuple[List[dict], dict]:
+    """(messages, reply schema) asking for the page to draw."""
+    from backend.services.chat_prompt_blocks import PICTURE_INFOGRAPHIC_SYSTEM
+    from backend.services.infographic_generator import ASPECT_DIMS, STYLE_PRESETS
+
+    strings = {"type": "array", "items": {"type": "string"}}
+    properties = {
+        "facts": strings, "improve": strings, "title": {"type": "string"},
+        "labels": {**strings, "maxItems": max_labels}, "footer": {"type": "string"}, "scene": {"type": "string"},
+        "style": {"type": "string", "enum": list(STYLE_PRESETS)},
+        "aspect": {"type": "string", "enum": list(ASPECT_DIMS)},
+    }
+    system = PICTURE_INFOGRAPHIC_SYSTEM.format(
+        max_labels=max_labels, styles=", ".join(STYLE_PRESETS), aspects=", ".join(ASPECT_DIMS))
+    text = f"The message:\n{message}\n\nWhat they want: {request}"
+    return ([{"role": "system", "content": system}, _picture_message(text, images, description)],
+            {"type": "object", "properties": properties, "required": list(properties)})
+
+
+def _missing_from(page: str, fact: str) -> bool:
+    """True when ``page`` holds neither the fact's letters in a row nor all of its words."""
+    def letters(text):
+        return re.sub(r"[\W_]+", "", text).casefold()
+
+    words = set(re.findall(r"\w+", fact.casefold()))
+    return bool(words) and letters(fact) not in letters(page) and not words <= set(
+        re.findall(r"\w+", page.casefold()))
+
+
+def read_infographic_answer(reply: str, *, max_labels: int) -> Optional[Dict[str, Any]]:
+    """The generate_infographic parameters in the model's reply, or None when it
+    plans no page. ``left_out`` holds the facts that reached none of the page's
+    texts, so the person is told instead of finding out from the picture."""
+    from backend.services.infographic_generator import ASPECT_DIMS, STYLE_PRESETS
+
+    data = _reply_object(reply)
+    if data is None:
+        return None
+    title, scene, footer = _text(data.get("title")), _text(data.get("scene")), _text(data.get("footer"))
+    labels = _texts(data.get("labels"))[:max_labels]
+    if not scene or not (title or labels):
+        return None
+    page = " ".join([title, *labels, footer])
+    plan: Dict[str, Any] = {
+        "title": title, "labels": labels, "footer": footer, "scene": scene,
+        "improve": _texts(data.get("improve")),
+        "left_out": [f for f in _texts(data.get("facts")) if _missing_from(page, f)],
+    }
+    if data.get("style") in STYLE_PRESETS:
+        plan["style"] = data["style"]
+    if data.get("aspect") in ASPECT_DIMS:
+        plan["aspect"] = data["aspect"]
+    return plan

@@ -759,6 +759,7 @@ def register_image_tools() -> List[str]:
         ("OutpaintImageTool", "outpaint_image"),
         ("GenerateIdentityTool", "generate_identity"),
         ("GenerateModel3DTool", "generate_3d_model"),
+        ("GenerateInfographicTool", "generate_infographic"),
     ]
     for _cls_name, _tool_name in _photo_tools:
         try:

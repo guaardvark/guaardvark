@@ -339,6 +339,9 @@ def chain_outcome(row: Dict[str, Any], image_dir: str) -> Dict[str, Any]:
             stack.enter_context(mock.patch.object(
                 Engine, "_materialize_attached_image",
                 lambda self: "attached.png" if getattr(self, "_image_data", None) else None))
+            # The corpus pins the rules; what the chat model decides about a shared
+            # picture is covered in backend/tests/unit/test_picture_turn.py.
+            stack.enter_context(mock.patch.object(Engine, "_picture_turn", lambda self, *a, **k: None))
             stack.enter_context(mock.patch.object(agent_executor, "AgentExecutor", _Executor))
             stack.enter_context(_swap_modules({
                 "backend.services.local_screen_backend": fake_screen_module,

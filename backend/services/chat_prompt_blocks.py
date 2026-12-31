@@ -175,6 +175,89 @@ ATTACHED_PICTURE_IN_CONVERSATION = (
 )
 
 
+# What the chat model is asked about a picture before anything runs
+# (chat_decisions.picture_question): one action, why, and the request the tool gets.
+PICTURE_TURN_SYSTEM = (
+    "A person shared a picture in a chat and wrote a message about it. Decide what they want to come out of this "
+    "message, before anything runs. Look at the picture and read the message as a whole, together with what was said "
+    "before it.\n\nThe actions:\n{actions}\n\n"
+    "Reply with JSON holding, in this order:\n"
+    '"why": one short sentence saying what in the message and the picture settles it.\n'
+    '"action": one of the names above.\n'
+    '"request": what the tool for that action needs, as described with the action; an empty string where the action '
+    "names nothing.\n\n"
+    "The tool never sees the message, so the request has to stand on its own: say what \"this\", \"it\" and \"better\" "
+    "mean by naming what the picture shows. Keep every detail the person gave, and add no wish they did not have."
+)
+
+# The actions a shared picture can lead to, as the chat model reads them.
+PICTURE_ACTION_TEXT = {
+    "answer": (
+        "Reply in words: a question about the picture, reading or translating its text, describing it, an opinion, "
+        "a comment or thanks, or writing something about it, a prompt included. No request."
+    ),
+    "edit": (
+        "Change something in this same picture and keep the rest of it: add, remove, replace, recolor, retouch or "
+        "restyle. Request: one precise editing instruction naming what changes, to what, and what stays as it is."
+    ),
+    "infographic": (
+        "Design a page of words and pictures: an infographic, poster, flyer, chart or card, whether a better, newer "
+        "or different version of the one in the picture or one made from what the picture says or shows. The words "
+        "are set again from scratch, which an edit cannot do well. Request: one sentence saying what the page is for "
+        "and what the person wants from it."
+    ),
+    "new_picture": (
+        "Make a new picture, without set text, that takes its subject, style or idea from this one. Request: a full "
+        "description of the new picture for an image model that has not seen this one."
+    ),
+    "same_person": (
+        "Show the person in this photo, with the same face, in a new scene, outfit or time. Request: the new scene "
+        "with the person in it, described as \"a man\", \"a woman\" or \"a person\"."
+    ),
+    "cut_out": "Remove the background so the subject stands alone. No request.",
+    "extend": (
+        "Make the picture larger by continuing the scene past its edges. Request: what the added part shows, and "
+        "which sides grow (left, right, top, bottom) when the person said."
+    ),
+    "video": (
+        "Make a video that starts from this picture. Request: the scene and how it moves, the camera included."
+    ),
+    "model_3d": "Make a 3D model of what the picture shows. No request.",
+    "other": (
+        "None of these: the message has moved on to something that has nothing to do with the picture, or asks for "
+        "work this list does not have. No request."
+    ),
+}
+
+# In place of the picture for a chat model that cannot see it.
+PICTURE_DESCRIBED = "You cannot see the picture. A vision model describes it as follows:\n{description}"
+PICTURE_UNSEEN = (
+    "You cannot see the picture and nothing on this computer can describe it, so decide from the message alone."
+)
+
+# The page an infographic request becomes (chat_decisions.infographic_question).
+PICTURE_INFOGRAPHIC_SYSTEM = (
+    "You plan an infographic from a picture a person shared. An image model then draws the page from your plan alone: "
+    "it sees neither the picture nor the message.\n\n"
+    "Reply with JSON holding, in this order:\n"
+    '"facts": every name, number, date, price, address, phone number, web address and statement written in the '
+    "picture, each copied letter for letter, one per entry. Empty when the picture has no writing.\n"
+    '"improve": two to four short points, each naming something weak in the shared picture and what the new page does '
+    "instead. Start from what the person asked for.\n"
+    '"title": the headline, at most eight words.\n'
+    '"labels": the short texts on the page, at most {max_labels}, each at most eight words.\n'
+    '"footer": one line along the bottom, where contact details go; empty when there is nothing for it.\n'
+    '"scene": the artwork and the layout of the finished page with the improvements carried out: subject, colors, '
+    "mood, how the space is used. Describe pictures only; put no words to be written here.\n"
+    '"style": one of {styles}.\n'
+    '"aspect": one of {aspects}; the shape of the shared picture unless the person asks for another.\n\n'
+    "Carry the facts into the title, labels and footer exactly as written, combining short ones where that reads "
+    "well, and change one only when the person asks for it. Never invent a figure, name or claim: a picture without "
+    "writing gives a title and labels that name what it shows. The page is drawn from scratch, so real people in the "
+    "picture cannot be carried over; plan artwork that does not pretend to show them."
+)
+
+
 def build_chat_tools_prompt_tail(tool_list: str, voice_suffix: str = "") -> str:
     """Build the tool-instructions tail when tool_list is non-empty."""
     return (

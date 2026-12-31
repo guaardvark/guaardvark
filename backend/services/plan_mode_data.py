@@ -86,9 +86,11 @@ STEP_KINDS: Dict[str, Dict[str, Any]] = {
         "description": "Make a picture, or edit one.",
         "tools": {"generate_image": "a new picture", "edit_image": "change a picture",
                   "inpaint_image": "", "outpaint_image": "", "remove_background": "",
-                  "generate_3d_model": "a 3D model of a picture"},
+                  "generate_3d_model": "a 3D model of a picture",
+                  "generate_infographic": "an infographic, poster or flyer with set words"},
         "ability": "pictures",
-        "routes": {"new_image", "edit_image", "named_image", "image_retry", "edit_retry", "chat", "direct_tool"},
+        "routes": {"new_image", "edit_image", "named_image", "infographic", "model_3d", "image_retry", "edit_retry",
+                   "chat", "direct_tool"},
         "options": {},
     },
     "video": {
