@@ -14,14 +14,19 @@ from flask import Blueprint, request, jsonify, send_file
 from backend.models import db, MusicVideo, MusicVideoRevision, Project, Document
 from backend.utils.clock import iso_any, iso_db
 from backend.services.music_video_service import (
+    EXPLICIT_LORA_KEYS,
     MAX_REVISIONS_PER_VIDEO,
     PENDING_TEMPLATE_KEY,
     MusicVideoService,
+    changed_clips,
     clean_settings,
     clip_needs_render,
     default_keyframe_model,
     end_storyboard_run,
     explicit_lora_problem,
+    TEMPLATE_SAME_SONG_S,
+    probe_duration,
+    settings_for_new_song,
     held_cuts,
     keyframe_model_rows,
     restored_clips,
@@ -374,6 +379,12 @@ def _resolve_song(song_document_id) -> str | None:
     return None
 
 
+def _song_name(mv: MusicVideo) -> str | None:
+    """The song as the person knows it: its file name in Documents."""
+    doc = db.session.get(Document, mv.song_document_id) if mv.song_document_id else None
+    return (doc.filename if doc else None) or (os.path.basename(mv.song_path) if mv.song_path else None)
+
+
 def _live_clip_job(mv: MusicVideo) -> dict | None:
     """The unified-progress record of the clip being rendered right now (sampler
     step/steps from the ComfyUI bridge), or None. Works across processes: the
@@ -427,6 +438,7 @@ def _mv_dict(mv: MusicVideo) -> dict:
         "project_id": mv.project_id,
         "project_name": mv.project.name if mv.project_id and mv.project else None,
         "song_document_id": mv.song_document_id,
+        "song_name": _song_name(mv),
         "style_prompt": mv.style_prompt,
         "cut_count": cut_count,
         "clip_count": len(clips),
@@ -480,6 +492,7 @@ def _mv_dict(mv: MusicVideo) -> dict:
         dm = "gemma4:e4b"
     out["director_model"] = dm
     out["use_lora_consistency"] = s.get("use_lora_consistency", False)
+    out["subject_ids"] = s.get("subject_ids") or []
     out["keyframe_model"] = stored_keyframe_model(s)
     out["i2v_model"] = _shown_i2v_model(s)
     for key in ("video_adapters", "video_text_encoder", "image_loras", "lyrics", "lip_sync_check"):
@@ -1895,6 +1908,226 @@ def revise_music_video(mv_id):
     return jsonify(_mv_dict(mv))
 
 
+def _cast_change(settings: dict, raw) -> str | None:
+    """Put the cast ``raw`` (Cast Library ids) into ``settings``; why it cannot
+    be used, or None. No cast goes back to a keyframe model of its own."""
+    from backend.models import Subject
+    if not isinstance(raw, list) or any(isinstance(x, bool) or not isinstance(x, int) for x in raw):
+        return "subject_ids must be a list of Cast Library ids"
+    ids = list(dict.fromkeys(raw))
+    for sid in ids:
+        subject = db.session.get(Subject, sid)
+        if subject is None:
+            return f"No character with id {sid} in the Cast Library."
+        if not subject.lora_path:
+            return f"{subject.name} has no trained LoRA yet; train it in the Cast Library first."
+    settings["subject_ids"] = ids
+    settings["use_lora_consistency"] = bool(ids) or any(settings.get(k) for k in EXPLICIT_LORA_KEYS)
+    if ids:
+        settings["keyframe_model"] = "from-lora"
+    elif settings.get("keyframe_model") == "from-lora":
+        settings["keyframe_model"] = default_keyframe_model()
+    return None
+
+
+def _photo_change(settings: dict, raw) -> str | None:
+    """Put the photos ``raw`` (names from POST /photos) into ``settings``; why
+    they cannot be used, or None. Who is in them is read again."""
+    if not isinstance(raw, list):
+        return "source_photos must be a list of uploaded photo names"
+    names = mv_photos.clean_names(raw)
+    if raw and not names:
+        return "The photos are no longer on this machine; add them again."
+    if names == (settings.get("source_photos") or []):
+        return None
+    person = settings.pop("photo_person", None)
+    settings.pop("photo_description", None)
+    if person and settings.get("singer_pronoun") == mv_photos.pronoun_of(person):
+        settings.pop("singer_pronoun")  # read from the photo that is gone
+    if not names:
+        settings.pop("source_photos", None)
+        return None
+    settings["source_photos"] = names
+    return mv_photos.install_problem(settings)
+
+
+_DETAIL_LABELS = {"song": "the song", "cast": "the cast", "photos": "the photos", "singer": "who sings",
+                  "image_loras": "the image LoRAs", "video_loras": "the video LoRAs"}
+
+
+@bp.post("/<int:mv_id>/details")
+def change_details(mv_id):
+    """Change what a video is built from after it was made.
+
+    Body, all optional: {song_document_id, keep_shots: bool, lyrics,
+    subject_ids: [int], source_photos: [name], singer_pronoun, image_loras,
+    video_adapters, video_text_encoder, preview: bool}.
+
+    ``preview`` answers what the change makes out of date and saves nothing:
+    ``{"changes": [...], "effects": {...}, "song": {...} | null,
+    "rewrite_shots": bool}``. The same answer comes back under ``changed`` with
+    the video when it is applied.
+
+    A new song is read from the start: beats, cuts, the vocal and its words.
+    ``keep_shots`` (the default when both songs are the same length) lays the
+    present shots over it, and a cut that lands where it was keeps its picture
+    and clip. Any other change keeps the cuts: the pictures and clips it
+    reaches are redone, every other one is kept. The state before is saved as
+    a version, and a finished video is reopened at the approval gate. 409
+    while the video renders, is analyzed or has storyboards drawn.
+    """
+    mv = db.session.get(MusicVideo, mv_id)
+    if mv is None:
+        return jsonify({"error": "not_found"}), 404
+
+    def working():
+        if _is_busy(mv):
+            return jsonify({"error": f"this video is at '{mv.current_stage}'; cancel it or let it finish first"}), 409
+        if storyboards_rendering(mv.settings_json):
+            return jsonify({"error": "storyboards are being drawn; stop them or let them finish first"}), 409
+        return None
+
+    refusal = working()
+    if refusal:
+        return refusal
+    body = request.get_json(silent=True) or {}
+    before = dict(mv.settings_json or {})
+    after = dict(before)
+
+    if "subject_ids" in body:
+        problem = _cast_change(after, body["subject_ids"])
+        if problem:
+            return jsonify({"error": problem}), 400
+    if "source_photos" in body:
+        problem = _photo_change(after, body["source_photos"])
+        if problem:
+            return jsonify({"error": problem}), 400
+    if "singer_pronoun" in body:
+        pronoun = body["singer_pronoun"] or None
+        if pronoun not in (None, *SINGER_PRONOUNS):
+            return jsonify({"error": f"singer_pronoun must be one of {', '.join(SINGER_PRONOUNS)}"}), 400
+        if pronoun:
+            after["singer_pronoun"] = pronoun
+        elif after.get("photo_person"):
+            after["singer_pronoun"] = mv_photos.pronoun_of(after["photo_person"])
+        else:
+            after.pop("singer_pronoun", None)
+    if "video_adapters" in body or "video_text_encoder" in body:
+        problem = _store_video_choices(after, body)
+        if problem:
+            return jsonify({"error": problem}), 400
+    from backend.services import image_lora_choices
+    if "image_loras" in body:
+        try:
+            image_lora_choices.store(after, body.get("image_loras"))
+        except ValueError as e:
+            return jsonify({"error": str(e)}), 400
+    loras_dropped = []
+    if (any(k in body for k in ("subject_ids", "source_photos", "image_loras"))
+            and not mv_photos.source_photos(after)):
+        # LoRAs of the video must fit the family the new keyframes render on; a
+        # cut's own that no longer do are taken off it.
+        problem = _image_lora_problem(after, after.get("image_loras"))
+        if problem:
+            return jsonify({"error": problem}), 400
+        loras_dropped = [c.get("index") for c in (mv.clips or [])
+                         if c.get("image_loras") and _image_lora_problem(after, c["image_loras"], c)]
+
+    def differs(*keys):
+        return any((before.get(k) or None) != (after.get(k) or None) for k in keys)
+
+    changes = [name for name, keys in (
+        ("cast", ("subject_ids", "use_lora_consistency")), ("photos", ("source_photos",)),
+        ("singer", ("singer_pronoun",)), ("image_loras", ("image_loras",)),
+        ("video_loras", ("video_adapters", "video_text_encoder")),
+    ) if differs(*keys)]
+    if "photos" in changes and "singer" in changes and "singer_pronoun" not in body:
+        changes.remove("singer")
+
+    song, new_song = None, None
+    if body.get("song_document_id") not in (None, mv.song_document_id):
+        new_song = _resolve_song(body["song_document_id"])
+        if not new_song:
+            return jsonify({"error": f"song_document_id {body['song_document_id']} not found on disk"}), 400
+        try:
+            length = probe_duration(new_song)
+        except Exception as e:  # noqa: BLE001
+            return jsonify({"error": f"That file could not be read as a song: {e}"}), 400
+        old_length = float((before.get("song_analysis") or {}).get("duration_seconds")
+                           or (mv.cut_plan[-1].get("end_s") if mv.cut_plan else 0) or 0)
+        same_length = bool(mv.cut_plan) and abs(length - old_length) <= TEMPLATE_SAME_SONG_S
+        song = {"seconds": round(length, 1), "old_seconds": round(old_length, 1), "same_length": same_length,
+                "keep_shots": bool(body["keep_shots"]) if "keep_shots" in body else same_length}
+        changes.insert(0, "song")
+
+    updated, effects = changed_clips(mv.clips, before, after, mv.style_prompt, without_own_loras=loras_dropped)
+    effects["cut_loras_dropped"] = loras_dropped
+    # The shots describe a person the video no longer shows, or leave out one it now does.
+    cast_now, cast_then = (bool(s.get("use_lora_consistency")) and not s.get("source_photos") for s in (after, before))
+    report = {
+        "changes": changes, "effects": effects, "song": song,
+        "rewrite_shots": bool(mv.cut_plan) and not song and before.get("director_enabled", True)
+        and ("photos" in changes or cast_now != cast_then),
+    }
+    if body.get("preview") or not changes:
+        return jsonify({**report, "id": mv.id, "preview": True})
+
+    if after.get("source_photos") and not after.get("photo_person") and not song:
+        photo = mv_photos.describe(mv_photos.source_photos(after)[0])
+        after["photo_person"], after["photo_description"] = photo["person"], photo["description"]
+        after.setdefault("singer_pronoun", photo["pronoun"])
+    # Reading a photo takes a while, and a render may have been started meanwhile.
+    db.session.refresh(mv, with_for_update=True)
+    refusal = working()
+    if refusal is None and (mv.settings_json or {}) != before:
+        refusal = jsonify({"error": "this video was changed meanwhile; look at it again and repeat the change"}), 409
+    if refusal:
+        db.session.rollback()
+        return refusal
+    # Prompts saved since the clips were read are kept.
+    updated, _ = changed_clips(mv.clips, before, after, mv.style_prompt, without_own_loras=loras_dropped)
+
+    # The version of the present state and the change are one commit: without the version nothing changes.
+    version = MusicVideoRevision(music_video_id=mv.id, reason="edit", snapshot=snapshot_of(mv),
+                                 label="Before changing " + ", ".join(_DETAIL_LABELS[c] for c in changes))
+    mv.settings_json = after
+    reopened = False
+    if song:
+        mv.clips = updated
+        settings = settings_for_new_song(mv, keep_shots=song["keep_shots"])
+        if "lyrics" not in body and not song["keep_shots"]:
+            settings.pop("lyrics", None)
+        problem = _store_lip_sync_settings(settings, {k: body[k] for k in ("lyrics",) if k in body})
+        if problem:
+            db.session.rollback()
+            return jsonify({"error": problem}), 400
+        for rev in MusicVideoRevision.query.filter_by(music_video_id=mv.id).all():
+            # Saved before versions named their song, so made with the one that goes now.
+            if "song_path" not in (rev.snapshot or {}):
+                rev.snapshot = {**(rev.snapshot or {}), "song_document_id": mv.song_document_id,
+                                "song_path": mv.song_path}
+        mv.settings_json = settings
+        mv.song_document_id, mv.song_path = int(body["song_document_id"]), new_song
+        mv.cut_plan, mv.clips = None, []
+    elif mv.cut_plan:
+        reopened = mv.current_stage != "awaiting_approval"
+        mv.clips = restored_clips(updated) if reopened else updated
+        if reopened:
+            mv.current_stage = "awaiting_approval"
+            mv.status = "awaiting_approval"
+            mv.error_blob = None
+    if _store_revision(mv, version) is None:
+        return jsonify({"error": "the present state could not be saved as a version, so nothing was changed"}), 500
+
+    if song:
+        mv, warning = _restart_analysis(mv_id)
+        return jsonify({**_mv_dict(mv), **dispatch_report(warning), "changed": report})
+    if reopened:
+        MusicVideoService(db.session).stamp_stage(mv_id, "awaiting_approval")
+    db.session.refresh(mv)
+    return jsonify({**_mv_dict(mv), "changed": report})
+
+
 @bp.post("/<int:mv_id>/split-sung-cuts")
 def split_sung_cuts(mv_id):
     """Split cuts too long to sing whole, in a video with Singer on camera.
@@ -2143,6 +2376,16 @@ def restore_revision(mv_id, rev_id):
     lora_problem = explicit_lora_problem(snap.get("settings"))
     if lora_problem:
         return jsonify({"error": lora_problem}), 400
+    # A version made with another song brings that song back too.
+    song_doc, song_path = snap.get("song_document_id"), snap.get("song_path")
+    other_song = "song_path" in snap and (song_doc, song_path) != (mv.song_document_id, mv.song_path)
+    if other_song:
+        if song_doc and db.session.get(Document, song_doc) is None:
+            song_doc = None
+        if not (song_path and os.path.exists(song_path)):
+            song_path = _resolve_song(song_doc)
+        if not song_path:
+            return jsonify({"error": "the song this version was made with is no longer on this machine"}), 409
 
     _save_revision(mv, reason="restore", label=f"Before restoring version #{rev.id}")
     import copy
@@ -2153,6 +2396,8 @@ def restore_revision(mv_id, rev_id):
     for k in ("project_document_ids", "stage_timings"):
         if k in current:
             restored[k] = current[k]
+    if other_song:
+        mv.song_document_id, mv.song_path = song_doc, song_path
     if snap.get("name"):
         mv.name = snap["name"]
     if snap.get("style_prompt"):

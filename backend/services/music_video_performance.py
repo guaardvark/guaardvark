@@ -122,7 +122,11 @@ def ensure_vocal_stem(mv_id: int, song_path: str, settings: dict,
         return cached
     if separate is None:
         from backend.services.vocal_separation.runner import separate_vocals as separate
-    result = separate(song_path, str(stem_dir(mv_id)))
+    # A saved version may still sing from the stem of the song it was made with.
+    out_dir = stem_dir(mv_id)
+    if signature and (out_dir / "vocals.wav").exists():
+        out_dir = out_dir / "-".join(str(n) for n in signature)
+    result = separate(song_path, str(out_dir))
     return {
         "path": result["vocals_path"],
         "band_path": result.get("band_path"),

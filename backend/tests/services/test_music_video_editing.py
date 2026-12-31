@@ -140,7 +140,7 @@ def test_clean_settings_drops_run_time_keys():
 
 
 def test_snapshot_is_a_deep_copy():
-    mv = SimpleNamespace(name="N", style_prompt="S", project_id=3, cut_plan=[{"index": 0}],
+    mv = SimpleNamespace(name="N", style_prompt="S", project_id=3, song_document_id=1, song_path="/s.wav", cut_plan=[{"index": 0}],
                          clips=[_clip()], settings_json={"progress": {}, "i2v_model": "m"},
                          output_document_id=9, current_stage="complete")
     snap = snapshot_of(mv)

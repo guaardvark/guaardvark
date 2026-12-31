@@ -782,7 +782,7 @@ CLIP_RENDER_SETTING_KEYS = (
 TRANSIENT_SETTING_KEYS = (
     "stage_timings", "progress", "storyboard_generating", "storyboard_error",
     "storyboard_progress", "storyboard_generating_since", "storyboard_started_at",
-    "storyboard_run",
+    "storyboard_run", "previous_clips",
 )
 
 MAX_REVISIONS_PER_VIDEO = 50
@@ -1054,6 +1054,8 @@ def snapshot_of(mv) -> dict:
         "settings": clean_settings(mv.settings_json),
         "output_document_id": mv.output_document_id,
         "stage": mv.current_stage,
+        "song_document_id": mv.song_document_id,
+        "song_path": mv.song_path,
     }
 
 
@@ -1072,6 +1074,138 @@ def restored_clips(clips: list | None, exists=None) -> list:
             c["status"] = "pending"
         c.pop("deferred_since", None)
     return out
+
+
+# --- Changing what a made video is built from ----------------------------------
+# The song, the cast, the photos and the LoRAs of a video that already has a
+# plan. Each change makes only some pictures and clips out of date; the
+# functions here work out which, for the page to show first and for the change
+# itself (music_video_api.change_details).
+
+# Clips of the plan a new song replaces, waiting for its analysis to say which
+# cuts came out the same (carry_over_clips).
+PREVIOUS_CLIPS_KEY = "previous_clips"
+# What the song's analysis found; none of it holds for another song.
+SONG_READING_KEYS = ("song_analysis", "vocal_stem", "vocal_spans", "sung_words", "director_diagnostics",
+                     "continuity")
+
+
+def picture_inputs(clip: dict, settings: dict | None) -> list:
+    """What a cut's storyboard picture is drawn from besides its prompt: the
+    video's photos, else its cast and image LoRAs. A cut with its own cast or
+    LoRA list does not follow the video's. The keyframe model is not counted:
+    it follows the cast, and a cut that shows none keeps a picture that is
+    still right."""
+    from backend.services.music_video_photos import photo_signature
+    s = settings or {}
+    photos = photo_signature(s)
+    if photos:
+        return ["photos", photos, s.get("photo_person") or ""]
+    ids = clip["subject_ids"] if isinstance(clip.get("subject_ids"), list) else s.get("subject_ids") or []
+    explicit = [p for key in EXPLICIT_LORA_KEYS for p in (s.get(key) or [])]
+    cast = [list(ids), explicit] if s.get("use_lora_consistency") and (ids or explicit) else []
+    loras = clip["image_loras"] if isinstance(clip.get("image_loras"), list) else s.get("image_loras") or []
+    return ["drawn", cast, [[r.get("id"), r.get("strength")] for r in loras if isinstance(r, dict)]]
+
+
+def changed_clips(clips: list | None, before: dict | None, after: dict | None, style: str | None = None,
+                  *, without_own_loras=(), exists=None) -> tuple[list, dict]:
+    """The clips once a video's settings go from ``before`` to ``after``, and
+    what that makes out of date: ``({"redraw", "keep_pictures", "rerender",
+    "keep_clips"}`` as lists of cut indices).
+
+    A cut whose picture is drawn from something that changed loses it, and its
+    clip renders again. A finished cut the change does not reach is marked as
+    made from the new settings, so it is kept although its digest names them.
+    The cuts in ``without_own_loras`` lose their own image LoRAs."""
+    import copy
+    out, effects = [], {"redraw": [], "keep_pictures": [], "rerender": [], "keep_clips": []}
+    for old in clips or []:
+        clip = copy.deepcopy(old)
+        idx = clip.get("index")
+        if idx in without_own_loras:
+            clip.pop("image_loras", None)
+        redraw = picture_inputs(old, before) != picture_inputs(clip, after)
+        rerender = (redraw or clip_video_choice(old, before) != clip_video_choice(old, after)
+                    or (old.get("kind") == PERFORMANCE_KIND
+                        and (before or {}).get("singer_pronoun") != (after or {}).get("singer_pronoun")))
+        finished = old.get("status") == "done" and not clip_needs_render(old, before, style, exists=exists)
+        if old.get("storyboard_path"):
+            effects["redraw" if redraw else "keep_pictures"].append(idx)
+            if redraw:
+                clip["storyboard_path"] = None
+                clip.pop("storyboard_variation", None)
+        if finished:
+            effects["rerender" if rerender else "keep_clips"].append(idx)
+            if not rerender and old.get("input_hash"):
+                clip["input_hash"] = clip_input_hash(clip, after, style)
+        if rerender and old.get("status") == "done" and not old.get("input_hash"):
+            # From before input hashing: nothing else would call it out of date.
+            clip.update({"status": "pending", "clip_path": None, "quality": None, "review": None})
+        out.append(clip)
+    return out, effects
+
+
+def carry_over_clips(new: list | None, previous: list | None) -> list:
+    """The clips of a plan made for a new song, with the pictures, clips and
+    per-cut choices of ``previous`` on every cut that came out the same: same
+    start, prompt and kind. Their digests then decide what renders again, so a
+    singing cut follows the new voice and a longer last cut its new length."""
+    import copy
+    before = {c.get("index"): c for c in previous or [] if isinstance(c, dict)}
+    out = []
+    for clip in new or []:
+        old = before.get(clip.get("index"))
+        same = (old is not None
+                and abs(float(old.get("start") or 0.0) - float(clip.get("start") or 0.0)) <= 0.05
+                and (old.get("prompt") or "").strip() == (clip.get("prompt") or "").strip()
+                and (old.get("kind") or "visual") == (clip.get("kind") or "visual"))
+        if not same:
+            out.append(clip)
+            continue
+        kept = {**copy.deepcopy(old), "start": clip.get("start"), "end": clip.get("end")}
+        if "vocal_coverage" in clip:
+            kept["vocal_coverage"] = clip["vocal_coverage"]
+        if kept.get("kind") == PERFORMANCE_KIND and not kept.get("input_hash"):
+            kept.update({"status": "pending", "clip_path": None, "quality": None, "review": None})
+        out.append(kept)
+    return restored_clips(out)
+
+
+def cast_director_note(settings: dict | None) -> str | None:
+    """What the Director is told when a trained character is cast: its look
+    comes from the LoRA and the bible, and a prompt that describes it again
+    changes hair and face from cut to cut."""
+    s = settings or {}
+    if not (s.get("use_lora_consistency") and (s.get("subject_ids") or s.get("loras") or s.get("lora_paths"))):
+        return None
+    return ("A trained character is locked into every shot by a separate identity "
+            "system. Do NOT describe the main character's face, hair, skin, eyes, or "
+            "build — only their pose, action, wardrobe, framing, camera, lighting, and "
+            "setting. Refer to them only as 'the figure' or 'she/he' if needed.")
+
+
+def settings_for_new_song(mv, *, keep_shots: bool) -> dict:
+    """``mv``'s settings for reading another song. ``keep_shots`` lays the
+    video's shots over the new song the way a template's are (template_plan:
+    the same cuts when the song is the same length and its beats fall where
+    the cuts do); without it the Director writes new ones."""
+    import copy
+    settings = clean_settings(mv.settings_json)
+    if keep_shots and mv.cut_plan:
+        fields = template_of(mv)
+        settings[PENDING_TEMPLATE_KEY] = {"cuts": fields["cuts"], "continuity": fields.get("continuity"),
+                                          "style_prompt": fields["style_prompt"]}
+        settings[PREVIOUS_CLIPS_KEY] = copy.deepcopy(mv.clips or [])
+    else:
+        settings.pop(PENDING_TEMPLATE_KEY, None)
+        if not settings.get("user_treatment"):
+            # The Director's own story, written for the song that is gone.
+            settings.pop("director_treatment", None)
+            settings.pop("director_storyline", None)
+    for key in SONG_READING_KEYS:
+        settings.pop(key, None)
+    return settings
 
 
 # --- Templates (pure) ---------------------------------------------------------
@@ -1500,6 +1634,15 @@ class MusicVideoService(PipelineService):
 
         mode = planning_mode or s.get("planning_mode", "narrative")
         guidance = feedback or s.get("director_guidance")
+        # The standing notes a first plan is written with, for this video as it is now.
+        from backend.services import music_video_performance as perf
+        from backend.services.music_video_photos import director_note as photo_director_note
+        from backend.tasks.music_video_tasks import _song_lyrics_guidance
+        singing = [c.get("index") for c in (mv.clips or []) if c.get("kind") == PERFORMANCE_KIND]
+        notes = "\n".join(note for note in (
+            guidance, cast_director_note(s), _song_lyrics_guidance(mv),
+            perf.director_note(singing, perf.voiced_visual_indices(mv.clips or [])), photo_director_note(s),
+        ) if note) or None
         dmodel = (director_model or s.get("director_model") or DIRECTOR_MODEL).strip() or DIRECTOR_MODEL
         if _is_embedding_model(dmodel):
             logger = __import__("logging").getLogger(__name__)
@@ -1517,7 +1660,7 @@ class MusicVideoService(PipelineService):
                 creativity=None,
                 model=dmodel,
                 planning_mode=mode,
-                extra_guidance=guidance,
+                extra_guidance=notes,
                 user_treatment=s.get("user_treatment") or s.get("director_treatment"),
                 max_stretch=float(s.get("max_stretch", 2.0)),
                 fill_method=s.get("fill_method"),

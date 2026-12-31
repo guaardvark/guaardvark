@@ -45,6 +45,9 @@ from backend.services.music_video_service import (
     stills_keyframe_model,
     stored_keyframe_model,
     template_plan,
+    PREVIOUS_CLIPS_KEY,
+    carry_over_clips,
+    cast_director_note,
     end_storyboard_run,
     start_storyboard_run,
     storyboard_file_name,
@@ -1273,16 +1276,9 @@ def _analyze(mv_id: int, mv: MusicVideo, stage_job: "_StageProcess"):
         if _is_embedding_model(director_model):
             logging.getLogger(__name__).warning("overriding bad director_model=%s (embedding model cannot chat) -> %s", director_model, DIRECTOR_MODEL)
             director_model = DIRECTOR_MODEL
-        # When a trained character is cast, identity (trigger + bible) is injected
-        # into every keyframe by _keyframe_loras_and_prompt. Tell the Director NOT to
-        # describe the hero's appearance — otherwise it free-styles hair/face per cut
-        # and fights the lock (the "hair length drifts every scene" failure).
         _dir_guidance = s.get("director_guidance")
-        if s.get("use_lora_consistency") and (s.get("subject_ids") or s.get("loras") or s.get("lora_paths")):
-            _lock_note = ("A trained character is locked into every shot by a separate identity "
-                          "system. Do NOT describe the main character's face, hair, skin, eyes, or "
-                          "build — only their pose, action, wardrobe, framing, camera, lighting, and "
-                          "setting. Refer to them only as 'the figure' or 'she/he' if needed.")
+        _lock_note = cast_director_note(s)
+        if _lock_note:
             _dir_guidance = f"{_dir_guidance}\n{_lock_note}" if _dir_guidance else _lock_note
         # Unified Director (SONG_CUTPLAN). `plan` (the cut plan) shadows the imported
         # function name, so alias it. creativity=None ⇒ engine-default sampling: this is a
@@ -1381,6 +1377,7 @@ def _analyze(mv_id: int, mv: MusicVideo, stage_job: "_StageProcess"):
         if perf_record.get("sung"):
             stored["sung_words"] = perf_record["sung"]
     stored.pop(PENDING_TEMPLATE_KEY, None)
+    previous_clips = stored.pop(PREVIOUS_CLIPS_KEY, None)
     mv.settings_json = stored
     mv.cut_plan = plan
     mv.clips = []
@@ -1420,6 +1417,8 @@ def _analyze(mv_id: int, mv: MusicVideo, stage_job: "_StageProcess"):
         if idx in locked_cuts:
             clip["locked"] = True
         mv.clips.append(clip)
+    if previous_clips:
+        mv.clips = carry_over_clips(mv.clips, previous_clips)
     db.session.commit()
     log.info("music_video %s analyzed: %d cuts over %.1fs (director=%s, has_treatment=%s)",
              mv_id, len(plan), structure["duration_seconds"], s.get("director_enabled", True),

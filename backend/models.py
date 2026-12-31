@@ -3387,7 +3387,7 @@ class MusicVideoRevision(db.Model):
         nullable=False, index=True,
     )
     label = db.Column(db.String(255), nullable=True)
-    # approve | reassemble | revise | manual | restore
+    # approve | reassemble | revise | manual | restore | edit
     reason = db.Column(db.String(32), nullable=False, default="manual")
     snapshot = db.Column(db.JSON, nullable=False, default=dict)
     created_at = db.Column(db.DateTime, nullable=False, default=db.func.now())
