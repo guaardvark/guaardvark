@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Crop on the Image Edit page.** Draw the area to keep, pick a shape such as 1:1, 4:5 or 16:9, or type an exact size in pixels. The crop is cut from the photo at its full size, needs no model, and is saved beside the original. Edit this result takes it straight into the next edit.
+- **Expand by percent.** Expand takes a percentage of the photo for each side, or for every side at once, as well as pixels. The new size and where the photo will sit show before anything runs. A size the editing model cannot fill is refused there with the reason, instead of coming back with its edges trimmed.
+- **Edited pictures show when outputs live in another folder.** With `GUAARDVARK_OUTPUT_DIR` set, pictures made in chat and on the Image Edit page were saved there but looked for in the default folder.
 - **Video packages.** A VarkVid video can now be one file: a zip with its script, pictures, clips and music. Open a package on the VarkVid page (or drop it on the Plan card), check the shots and approve; the words are used exactly as written. Save as package turns any VarkVid video back into one, to share or to render on another computer. `guaardvark varkvid open` and `pack` do the same in a terminal, and the format is described in docs/video-packages.md.
 - **VarkVid gives you time to read.** A shot stays up long enough to read what is on it, however short its line, and Stay on this shot adds more. A clip is shown for at least six seconds, or its whole length.
 - **Drop a picture or video on a shot.** The shot becomes a picture or clip shot and keeps its words. When both shapes are made, the tall one can have its own file.

@@ -3,13 +3,15 @@
     "identity": "Nuova scena, stesso volto",
     "edit": "Modifica la foto",
     "expand": "Espandi",
-    "background": "Rimuovi sfondo"
+    "background": "Rimuovi sfondo",
+    "crop": "Ritaglio"
   },
   "modeHelp": {
     "identity": "Mantiene il volto delle tue foto e inserisce la persona in una scena che descrivi.",
     "edit": "Modifica qualcosa nella foto mantenendo il resto: stessa immagine, stessa posa.",
     "expand": "Estende l'immagine oltre i bordi e riempie la nuova area per adattarla.",
-    "background": "Rimuove il soggetto, su uno sfondo trasparente o su un colore scelto da te."
+    "background": "Rimuove il soggetto, su uno sfondo trasparente o su un colore scelto da te.",
+    "crop": "Mantiene la parte che scegli, tagliata dalla foto alla sua dimensione originale. Non richiede un modello e non entra in coda."
   },
   "unavailable": "Non installato",
   "install": "Installa",
@@ -102,7 +104,7 @@
     "engineAuto": "Automatico (migliore installato)",
     "steps": "Passaggi",
     "stepsHelp": "Lascia vuoto per utilizzare il conteggio predefinito del modello.",
-    "sides": "Pixel da aggiungere",
+    "sides": "Aggiungi a ogni lato",
     "left": "Sinistra",
     "right": "Destra",
     "top": "Alto",
@@ -113,7 +115,15 @@
     "insideFrame": "Solo FLUX.1 Kontext è installato, quindi l'immagine mantiene la sua dimensione e la visuale si allarga all'interno. Qwen-Image-Edit aggiunge una tela reale.",
     "takes": "Versioni",
     "takesHelp": "Quante versioni mette in coda una singola esecuzione. Ogni presa dopo la prima riceve un nuovo seed.",
-    "takesTwoStep": "Con altre persone crea una scena alla volta."
+    "takesTwoStep": "Con altre persone crea una scena alla volta.",
+    "unitPixels": "Pixel",
+    "unitPercent": "Percentuale",
+    "everySide": "Ogni lato",
+    "percentHelp": "Sinistra e destra sono una quota della larghezza della foto, alto e basso della sua altezza.",
+    "newSize": "Diventa {{width}} × {{height}} pixel",
+    "photoSize": "La foto è {{width}} × {{height}}",
+    "photoSizeScaled": "La foto viene modificata a {{width}} × {{height}}",
+    "presetNoRoom": "Questa foto è già lunga quanto il modello di editing può riempire in quella direzione."
   },
   "run": {
     "identity": "Genera",
@@ -126,7 +136,12 @@
     "needPrompt": "Descrivi cosa vuoi.",
     "needSides": "Scegli quanto estendere almeno un lato.",
     "startFailed": "Impossibile avviare: {{message}}",
-    "identityScene": "Crea la scena"
+    "identityScene": "Crea la scena",
+    "crop": "Ritaglia",
+    "sideTooFar": "{{side}} può crescere al massimo di {{max}} pixel.",
+    "sideTooFarPercent": "{{side}} può crescere al massimo del {{max}}% di questa foto.",
+    "tooWide": "{{width}} × {{height}} è troppo larga per il modello di editing. Estendi meno i lati, o anche l'alto e il basso.",
+    "tooTall": "{{width}} × {{height}} è troppo alta per il modello di editing. Estendi meno l'alto e il basso, o anche i lati."
   },
   "job": {
     "running": "Lavoro in corso… {{seconds}} s"
@@ -145,7 +160,8 @@
     "reuseSeed": "Mantieni seed {{seed}}",
     "seed": "Seed {{seed}}",
     "loras": "LoRAs: {{names}}",
-    "masked": "solo area dipinta"
+    "masked": "solo area dipinta",
+    "size": "{{width}} × {{height}} pixel"
   },
   "likeness": {
     "strong": "Somiglianza {{score}}: forte",
@@ -229,5 +245,21 @@
     "scene": "Scena",
     "loaded": "Le foto, le parole e le impostazioni di quella modifica sono tornate nel modulo. Cambia ciò che desideri, poi eseguila.",
     "loadFailed": "Quella modifica non è stata caricata: {{message}}"
+  },
+  "crop": {
+    "help": "Trascina i bordi o gli angoli, oppure trascina l'area per spostarla.",
+    "shape": "Forma",
+    "shapes": {
+      "free": "Libera",
+      "original": "Uguale alla foto"
+    },
+    "size": "Dimensione in pixel",
+    "width": "Larghezza",
+    "height": "Altezza",
+    "fromFull": "Taglia dalla foto completa, {{width}} × {{height}} pixel. La foto originale viene mantenuta.",
+    "wholePhoto": "L'area copre l'intera foto. Scegline una più piccola da mantenere.",
+    "area": "Area da mantenere",
+    "handle": "Ridimensiona da {{side}}",
+    "failed": "Impossibile tagliare la foto: {{message}}"
   }
 }
