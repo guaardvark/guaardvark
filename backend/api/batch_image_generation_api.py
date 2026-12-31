@@ -1139,7 +1139,7 @@ def image_models_payload(generator, check: bool = False) -> Dict[str, Any]:
     meta = generator.image_generator.get_available_models(probe_remote=check)
     from backend.services.stills_defaults import prompt_style, prompt_style_for_family
     from backend.services.system_load_gate import (
-        APP_RAM_GB, effective_ram_hard_min_gb, running_under_wsl, total_ram_gb, wsl_memory_for_gb,
+        APP_RAM_GB, app_memory_gb, effective_ram_hard_min_gb, running_under_wsl, total_ram_gb, wsl_memory_for_gb,
     )
     image_gen = generator.image_generator
     total_ram, wsl = total_ram_gb(), running_under_wsl()
@@ -1191,6 +1191,8 @@ def image_models_payload(generator, check: bool = False) -> Dict[str, Any]:
             "fits_ram": fits_ram,
             # Under WSL, the memory= (GB) in .wslconfig it would start under.
             "wsl_memory_gb": wsl_memory_for_gb(ram_need) if wsl and not fits_ram else None,
+            # What the Windows app's memory menu can give, when there is that menu.
+            "app_memory_gb": app_memory_gb() if wsl and not fits_ram else None,
             # True when it renders on a graphics card only and there is none here.
             "needs_missing_card": needs_missing_card,
             "engine": info.get("engine"),
@@ -1250,6 +1252,7 @@ def image_models_payload(generator, check: bool = False) -> Dict[str, Any]:
             # What Guaardvark itself holds of it.
             "app_ram_gb": APP_RAM_GB,
             "wsl": wsl,
+            "app_memory_gb": app_memory_gb(),
         },
         # User LoRAs never enter the picker; the page shows them as chips and
         # the modal lists them with Install / Remove.

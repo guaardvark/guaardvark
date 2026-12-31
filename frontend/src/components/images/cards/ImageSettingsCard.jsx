@@ -42,7 +42,6 @@ import {
   clampQuantity,
 } from '../../../utils/batchImageSettings';
 import { triggerWordsNeeded, triggerWordsOf } from '../../../utils/loraTriggerWords';
-import { inDesktopApp } from '../../../utils/mobileApp';
 import { useUiTranslation } from '../../../i18n';
 
 // Whether More options is open; kept per browser.
@@ -252,7 +251,7 @@ function ImageSettingsCard({
         <Alert severity={installNeed.blocks || installNeed.option.fitsRam === false ? 'warning' : 'info'} action={installButton} sx={{ borderRadius: 1, py: 0 }}>
           {!installNeed.blocks && installNeed.option.fitsRam === false
             ? installNeed.option.wslMemoryGb
-              ? t(inDesktopApp() ? 'imagesBatch.install.noneFitsApp' : 'imagesBatch.install.noneFitsWsl', { model: installName, memory: installNeed.option.wslMemoryGb })
+              ? t(installNeed.option.appMemoryGb >= installNeed.option.wslMemoryGb ? 'imagesBatch.install.noneFitsApp' : 'imagesBatch.install.noneFitsWsl', { model: installName, memory: installNeed.option.wslMemoryGb })
               : t('imagesBatch.install.noneFits', { model: installName, ram: installNeed.option.ramGb })
             : installNeed.blocks
             ? installSizeGb

@@ -112,13 +112,12 @@ describe("Image Gen model install", () => {
       expect(screen.queryByText("No image model is installed yet.")).not.toBeInTheDocument();
 
       cleanup();
-      vi.spyOn(window.navigator, "userAgent", "get").mockReturnValue("Mozilla/5.0 Chrome/150.0 Electron/45.5.0");
+      model.app_memory_gb = 11;
       await renderPage();
       expect(screen.getByText(/press Alt, open the Guaardvark menu, choose Memory for Guaardvark/)).toBeInTheDocument();
       expect(screen.queryByText(/wslconfig/)).not.toBeInTheDocument();
     } finally {
-      vi.restoreAllMocks();
-      ["ram_gb", "fits_ram", "wsl_memory_gb"].forEach((key) => delete model[key]);
+      ["ram_gb", "fits_ram", "wsl_memory_gb", "app_memory_gb"].forEach((key) => delete model[key]);
       Object.assign(model, saved);
     }
   });

@@ -29,7 +29,6 @@ import CloudDownloadIcon from "@mui/icons-material/CloudDownload";
 import { offerNetworkAccess } from "../../api/networkAccess";
 import { translate, useUiTranslation } from "../../i18n";
 import { DOWNLOAD_KINDS, downloadModelOf, useModelDownloadsStore } from "../../stores/useModelDownloadsStore";
-import { inDesktopApp } from "../../utils/mobileApp";
 import { formatUiError } from "../../utils/uiError";
 import TrainAdapterInstall from "../filmcrew/TrainAdapterInstall";
 import AddImageModelDialog from "../modals/AddImageModelDialog";
@@ -495,8 +494,9 @@ const ModelLibraryDialog = ({ open, kind: openKind = "all", onClose, showMessage
         reversible
         title={t("models.imageModels.ramWarnTitle", { name: ramWarn?.name || "" })}
         description={ramWarn?.wsl_memory_gb
-          ? t(inDesktopApp() ? "models.imageModels.ramWarnAppSize" : "models.imageModels.ramWarnWslSize", { size: ramWarn.wsl_memory_gb })
-          : data?.machine.wsl ? t("models.imageModels.ramWarnWsl") : t("models.imageModels.ramWarnDescription")}
+          ? t(ramWarn.app_memory_gb ? "models.imageModels.ramWarnAppSize" : "models.imageModels.ramWarnWslSize", { size: ramWarn.wsl_memory_gb })
+          : data?.machine.app_memory_gb ? t("models.imageModels.ramWarnAppMenu", { size: data.machine.app_memory_gb })
+            : data?.machine.wsl ? t("models.imageModels.ramWarnWsl") : t("models.imageModels.ramWarnDescription")}
         facts={[
           { label: t("models.imageModels.ramWarnNeeds"), value: `${ramWarn?.ram_gb || "?"} GB` },
           ...(data?.machine.app_ram_gb && ramWarn?.kind === "image"

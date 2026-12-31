@@ -491,10 +491,12 @@ export function imageModelOption(m) {
     name: m.name || m.label || m.id,
     sizeGb: m.size_gb || 0,
     // False when this machine's RAM cannot take a render on it; under WSL,
-    // wslMemoryGb is the memory= it would start under.
+    // wslMemoryGb is the memory= it would start under, and appMemoryGb what the
+    // Windows app's memory menu can give (0 without that menu).
     fitsRam: m.fits_ram !== false,
     ramGb: m.ram_gb || 0,
     wslMemoryGb: m.wsl_memory_gb || 0,
+    appMemoryGb: m.app_memory_gb || 0,
     promptStyle: m.prompt_style || null,
   };
 }

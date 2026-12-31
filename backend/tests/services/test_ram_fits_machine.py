@@ -331,3 +331,34 @@ def test_router_row_says_whether_comfyui_is_down_or_has_no_engine(monkeypatch, o
     monkeypatch.setattr(cig.ComfyUIImageGenerator, "_object_info",
                         lambda self, fresh=False: object_info)
     assert OfflineImageGenerator._comfyui_router_availability() == availability
+
+
+def test_in_the_windows_app_the_advice_is_its_memory_menu(monkeypatch):
+    monkeypatch.setattr(slg, "running_under_wsl", lambda: True)
+    monkeypatch.setenv("GUAARDVARK_APP_MEMORY_GB", "11")
+
+    offered = slg.ram_advice(7.75, 6.0)
+    assert "press Alt" in offered and "Memory for Guaardvark" in offered and "11 GB" in offered
+
+    already_on = slg.ram_advice(10.7)
+    assert "press Alt" not in already_on and "already has the 11 GB" in already_on
+
+    too_big = slg.ram_advice(7.75, 16.0)
+    assert "pick a lighter model" in too_big and "22 GB" in too_big and "11 GB" in too_big
+
+    for text in (offered, already_on, too_big, slg.ram_capacity_refusal(21.0, 7.75)):
+        assert "wslconfig" not in text
+
+
+@pytest.mark.parametrize("value", ["", "0", "x"])
+def test_without_that_menu_the_hand_edit_stays(monkeypatch, value):
+    monkeypatch.setattr(slg, "running_under_wsl", lambda: True)
+    monkeypatch.setenv("GUAARDVARK_APP_MEMORY_GB", value)
+    assert slg.app_memory_gb() is None
+    assert ".wslconfig" in slg.ram_advice(7.75, 6.0)
+
+
+def test_the_menu_figure_counts_under_wsl_only(monkeypatch):
+    monkeypatch.setattr(slg, "running_under_wsl", lambda: False)
+    monkeypatch.setenv("GUAARDVARK_APP_MEMORY_GB", "11")
+    assert slg.app_memory_gb() is None

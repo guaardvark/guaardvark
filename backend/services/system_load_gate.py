@@ -271,9 +271,43 @@ def wsl_memory_for_gb(ram_gb: float) -> int:
     return size
 
 
+def app_memory_gb() -> Optional[int]:
+    """The memory (GB) the Windows app's menu offers Guaardvark on this PC, or None
+    without that menu: started from a terminal, an app older than the menu, or a PC
+    it offers nothing on. The app passes it when it starts Guaardvark
+    (desktop/platform/windows.js)."""
+    try:
+        size = int(os.environ.get("GUAARDVARK_APP_MEMORY_GB") or 0)
+    except ValueError:
+        return None
+    return size if size > 0 and running_under_wsl() else None
+
+
+def _app_menu_advice(menu_gb: int, total_gb: Optional[float], ram_gb: Optional[float]) -> str:
+    """ram_advice for a person who has the Windows app's memory menu."""
+    if ram_gb is not None and wsl_memory_for_gb(ram_gb) > menu_gb:
+        return (
+            f"pick a lighter model: with this one Guaardvark needs {wsl_memory_for_gb(ram_gb)} GB "
+            f"of the PC's memory, and this PC can give it {menu_gb} GB"
+        )
+    if total_gb is not None and total_gb >= menu_gb * WSL_SEEN_SHARE - 0.2:
+        return (
+            f"stop something else that is running in Guaardvark, or pick a lighter model. "
+            f"Guaardvark already has the {menu_gb} GB this PC can give it"
+        )
+    return (
+        f"give Guaardvark {menu_gb} GB: press Alt in its window, open the Guaardvark menu and "
+        "choose Memory for Guaardvark. Or pick a lighter model, where there is one"
+    )
+
+
 def ram_advice(total_gb: Optional[float] = None, ram_gb: Optional[float] = None) -> str:
     """What to do about a job this system has too little RAM for. With the job's
-    ``ram_gb``, the advice under WSL names the size to set."""
+    ``ram_gb``, the advice under WSL names the size to set. The Windows app's own
+    menu comes before editing .wslconfig by hand."""
+    menu_gb = app_memory_gb()
+    if menu_gb is not None:
+        return _app_menu_advice(menu_gb, total_ram_gb() if total_gb is None else total_gb, ram_gb)
     if running_under_wsl():
         if ram_gb is not None:
             return (
@@ -332,8 +366,8 @@ def ram_refusal_beside_app(ram_gb: float) -> Optional[str]:
     left = f", and {free:.1f} GB of them are free with Guaardvark running" if free is not None else ""
     return (
         f"this job needs {float(ram_gb):.1f} GB of free system RAM (not VRAM) plus a {floor:.1f} GB "
-        f"floor. This system has {total_gb:.1f} GB in all{left}, so waiting will not help. "
-        f"To run it, {ram_advice(total_gb, ram_gb)}."
+        f"floor. This system has {total_gb:.1f} GB in all{left}, so waiting will not help; "
+        f"{ram_advice(total_gb, ram_gb)}."
     )
 
 

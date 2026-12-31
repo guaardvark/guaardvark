@@ -447,7 +447,8 @@ def test_list_sends_each_models_ram_and_vram_need_and_the_machine(client, monkey
     assert rows["zimage-turbo"]["fits_ram"] is False
     assert rows["flux-dev"]["fits_ram"] is False        # 16 + 1.5 > 15
     assert rows["sd-xl"]["fits_ram"] is True
-    assert data["machine"] == {"total_ram_gb": 15.0, "ram_floor_gb": 1.5, "app_ram_gb": slg.APP_RAM_GB, "wsl": True}
+    assert data["machine"] == {"total_ram_gb": 15.0, "ram_floor_gb": 1.5, "app_ram_gb": slg.APP_RAM_GB, "wsl": True,
+                               "app_memory_gb": None}
     assert rows["sd-xl"]["wsl_memory_gb"] is None
     assert rows["zimage-turbo"]["wsl_memory_gb"] == slg.wsl_memory_for_gb(21.0)
 

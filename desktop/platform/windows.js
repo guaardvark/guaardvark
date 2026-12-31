@@ -671,8 +671,8 @@ function create(opts = {}) {
       };
 
       const starter = runner.start('wsl', ['-d', DISTRO, '--exec', 'bash', '-lc',
-        'mkdir -p "$(dirname "$2")" && cd "$1" && exec ./start.sh --no-browser --progress-file "$2"',
-        'bash', st.root, progressFile]);
+        'mkdir -p "$(dirname "$2")" && cd "$1" && export GUAARDVARK_APP_MEMORY_GB="$3" && exec ./start.sh --no-browser --progress-file "$2"',
+        'bash', st.root, progressFile, menuMemoryGB()]);
       session.starter = starter;
       starter.stdout.pipe(logStream, { end: false });
       starter.stderr.pipe(logStream, { end: false });
@@ -896,6 +896,13 @@ function create(opts = {}) {
     };
   }
 
+  // What the app menu offers, for Guaardvark's own messages about memory. Empty
+  // when the menu has nothing to press (memoryItems in main.js).
+  function menuMemoryGB() {
+    const mc = memoryChoice();
+    return mc.recommendedGB && !mc.userValue ? String(mc.recommendedGB) : '';
+  }
+
   async function applyMemoryChoice(emit) {
     const mc = memoryChoice();
     const st = store.read();
@@ -1077,6 +1084,7 @@ function create(opts = {}) {
     getKeepAlive,
     setKeepAlive,
     getMemory,
+    menuMemoryGB,
     setMemory,
     applyWslSettings,
     DISTRO,

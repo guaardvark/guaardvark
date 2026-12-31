@@ -4,7 +4,3 @@
  */
 export const inMobileApp = () =>
   typeof navigator !== "undefined" && /\bGuaardvarkMobile\//.test(navigator.userAgent);
-
-/** True in the Windows app's own window, whose menu sets how much memory WSL may use. */
-export const inDesktopApp = () =>
-  typeof navigator !== "undefined" && /\bElectron\//.test(navigator.userAgent);

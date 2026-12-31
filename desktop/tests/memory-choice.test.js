@@ -55,3 +55,10 @@ test('a memory= the person set is left alone', (t) => {
   assert.equal(app.setMemory(true).changed, false);
   assert.match(fs.readFileSync(path.join(home, '.wslconfig'), 'utf8'), /memory=6GB/);
 });
+
+test('Guaardvark is told what the menu offers, and nothing where there is no menu item', (t) => {
+  assert.equal(pc(t, 15.7).app.menuMemoryGB(), '11');
+  assert.equal(pc(t, 31.7).app.menuMemoryGB(), '23');
+  assert.equal(pc(t, 11.8).app.menuMemoryGB(), '');
+  assert.equal(pc(t, 15.7, '[wsl2]\r\nmemory=6GB\r\n').app.menuMemoryGB(), '');
+});
