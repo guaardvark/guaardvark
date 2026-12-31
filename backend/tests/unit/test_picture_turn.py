@@ -203,11 +203,12 @@ def test_a_fact_the_person_asked_to_drop_stays_off():
     assert plan["labels"] == FACTS[:1] and plan["left_out"] == []
 
 
-def test_a_fact_in_other_words_is_on_the_page_and_a_changed_number_is_not():
+def test_a_fact_in_other_words_stays_and_a_changed_number_is_put_right():
     facts = ["Crew: Neil Armstrong, Buzz Aldrin, Michael Collins", "Time walking on the Moon: 2 h 31 min",
              "Saturn V height: 363 feet"]
     labels = ["Crew: Armstrong, Aldrin, Collins", "On the Moon: 2h 31m", "Saturn V: 336 feet"]
-    assert _plan(facts=facts, labels=labels, max_labels=3)["left_out"] == ["Saturn V height: 363 feet"]
+    plan = _plan(facts=facts, labels=labels, max_labels=3)
+    assert plan["labels"] == [*labels[:2], facts[2]] and plan["left_out"] == []
 
 
 @pytest.mark.parametrize("facts, message, footer", [

@@ -257,14 +257,14 @@ PICTURE_INFOGRAPHIC_SYSTEM = (
     'March 1889", never a bare "Opening date".\n'
     '"footer": the source or contact details written in the picture or given by the person; otherwise empty.\n'
     '"scene": the artwork of the finished page with the improvements carried out: one large, striking picture of '
-    "the subject, its colors and light, and where the space for the text is. At most 70 words, about pictures only: nothing here is written on the page.\n"
+    "the subject, its colors and light, and where the space for the text is. At most 70 words, about pictures only: "
+    "nothing here is written on the page.\n"
     '"style": one of {styles}.\n'
     '"aspect": one of {aspects}; the shape of the shared picture unless the person asks for another.\n\n'
     "Every fact appears in the title, a label or the footer, worded as in the picture, two short ones on one label "
     "when there are more facts than labels. Change a fact's words only when the person asks for that. "
-    "Never invent a figure, name or claim: a picture without "
-    "writing gives a title and labels that name what it shows. The page is drawn from scratch, so the scene leaves out "
-    "real people who are in the picture."
+    "Never invent a figure, name or claim: a picture without writing gives a title and labels that name what it "
+    "shows. The page is drawn from scratch, so the scene leaves out real people who are in the picture."
 )
 
 
