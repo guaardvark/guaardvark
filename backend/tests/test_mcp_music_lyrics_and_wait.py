@@ -149,6 +149,17 @@ def test_the_mcp_call_stays_open_for_the_song():
     assert timeout >= audio_tools.MUSIC_MAX_WAIT_S + WAIT_HEADROOM_SECONDS
 
 
+def test_the_mcp_call_stays_open_while_the_planner_writes_lyrics():
+    from backend.tests._mcp_sdk import use_mcp_sdk
+    use_mcp_sdk()
+    from backend.mcp.config import MCPConfig
+    from backend.mcp.tools_adapter import _call_timeout
+    config, tool = MCPConfig(), GenerateMusicTool()
+    assert _call_timeout(config, {"style": "folk", "instrumental": False}, tool) > audio_tools.MUSIC_PLAN_TIMEOUT_S
+    for quick in ({"style": "folk"}, {"instrumental": True}, {"instrumental": False, "lyrics": "la la"}):
+        assert _call_timeout(config, quick, tool) == config.timeout_seconds
+
+
 def test_sung_lines_skip_tags_and_blanks():
     assert sung_lines("[verse]\none\n\ntwo\n[chorus]\nthree\n") == 3
 

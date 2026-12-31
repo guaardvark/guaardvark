@@ -284,6 +284,18 @@ class GenerateMusicTool(BaseTool):
 
     MAX_WAIT_S = MUSIC_MAX_WAIT_S
 
+    @staticmethod
+    def _asked_sung(instrumental) -> bool:
+        return instrumental is not None and str(instrumental).lower() in ("0", "false", "no")
+
+    def call_ceiling_s(self, arguments: dict) -> float:
+        """How long the MCP call may take without wait_for_result: the planner
+        writes missing lyrics before there is a job id, and a cold start loads
+        it first. 0 leaves the configured timeout."""
+        if (arguments.get("lyrics") or "").strip() or not self._asked_sung(arguments.get("instrumental")):
+            return 0
+        return MUSIC_PLAN_TIMEOUT_S + 120  # the settings read and starting the song
+
     def execute(self, style: str = "", lyrics: str = None, seconds: float = None,
                 instrumental: bool = None, seed: int = None, model: str = None,
                 wait_for_result: bool = False, **kwargs) -> ToolResult:
@@ -303,7 +315,7 @@ class GenerateMusicTool(BaseTool):
         started = time.monotonic()
         wait = str(wait_for_result).lower() in ("1", "true", "yes")
         lyrics = (lyrics or "").strip()
-        asked_sung = instrumental is not None and str(instrumental).lower() in ("0", "false", "no")
+        asked_sung = self._asked_sung(instrumental)
         plan: Optional[dict] = None
         if asked_sung and not lyrics:
             # instrumental=false and no words: ACE-Step 1.5's planner writes them,
