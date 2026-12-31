@@ -67,7 +67,8 @@ import {
   Archive as ArchiveIcon,
   DataObject as JsonIcon,
 } from '@mui/icons-material';
-import ReactGridLayoutLib, { WidthProvider } from 'react-grid-layout/legacy';
+import FreeGrid from '../board/FreeGrid';
+import { useMeasuredWidth } from '../board/useBoard';
 import axios from 'axios';
 import {
   snapshotDrop,
@@ -82,10 +83,7 @@ import CSVSpreadsheetViewer from './CSVSpreadsheetViewer';
 import { useSnackbar } from '../common/SnackbarProvider';
 import { useLayout } from '../../contexts/LayoutContext';
 import { useUiTranslation, uiLocale } from '../../i18n';
-import 'react-grid-layout/css/styles.css';
-import 'react-resizable/css/styles.css';
 
-const FolderGridLayout = WidthProvider(ReactGridLayoutLib);
 const FOLDER_LAYOUT_COLS = 48; // More columns for smoother positioning
 const FOLDER_ROW_HEIGHT = 30; // Row height in pixels
 const FOLDER_GRID_WIDTH = 4; // 4 cols × ~36px = ~145px width
@@ -264,7 +262,7 @@ const FileManager = () => {
   const [isSelecting, setIsSelecting] = useState(false);
   const contentAreaRef = useRef(null);
   const itemRefs = useRef(new Map()); // Map of "type-id" -> DOM element ref
-  const folderGridRef = useRef(null);
+  const [folderGridRef, folderGridWidth] = useMeasuredWidth(1280);
   const lastSyncedFoldersRef = useRef(new Map()); // Track last synced folder IDs per path
 
   // Dialogs
@@ -1617,22 +1615,18 @@ const FileManager = () => {
             overflow: 'visible',
           }}
         >
-          <FolderGridLayout
-            ref={folderGridRef}
+          <FreeGrid
+            gridRef={folderGridRef}
             layout={folderLayout}
             cols={FOLDER_LAYOUT_COLS}
             rowHeight={FOLDER_ROW_HEIGHT}
-            width={RGL_WIDTH_PROP_PX}
+            width={folderGridWidth}
             margin={[8, 8]}
             containerPadding={[CONTAINER_PADDING_PX / 10, CONTAINER_PADDING_PX / 10]}
-            isDraggable={!draggedItem && draggedItems.length === 0} // Disable layout dragging when dragging files/folders
-            isResizable={false}
-            compactType={null}
-            preventCollision={false}
-            allowOverlap={true}
-            useCSSTransforms={false}
-            draggableHandle=".folder-drag-handle"
-            draggableCancel="button, input, textarea, select, option, .non-draggable"
+            draggable={!draggedItem && draggedItems.length === 0} // Disable layout dragging when dragging files/folders
+            resizable={false}
+            dragHandle=".folder-drag-handle"
+            dragCancel="button, input, textarea, select, option, .non-draggable"
             onLayoutChange={(newLayout) => {
               const key = FOLDER_LAYOUT_KEY(currentPath);
               const updated = { ...folderLayouts, [key]: newLayout };
@@ -1727,7 +1721,7 @@ const FileManager = () => {
               </div>
             );
           })}
-          </FolderGridLayout>
+          </FreeGrid>
         </Box>
 
         <Grid

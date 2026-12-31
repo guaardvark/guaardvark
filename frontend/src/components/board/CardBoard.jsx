@@ -10,12 +10,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import PropTypes from "prop-types";
 import { Box, useTheme } from "@mui/material";
-import ReactGridLayout from "react-grid-layout/legacy";
-import "react-grid-layout/css/styles.css";
-import "react-resizable/css/styles.css";
+import FreeGrid from "./FreeGrid";
 import { CARD_BAR_PX, barRows, gridLayout, resolveOverlaps } from "./boardGeometry";
-
-const RESIZE_HANDLES = ["s", "w", "e", "n", "sw", "nw", "se", "ne"];
 
 /** Window widths the grid extends past the right edge by default. */
 export const DEFAULT_REACH = 1;
@@ -182,7 +178,7 @@ const CardBoard = ({
         },
       }}
     >
-      <ReactGridLayout
+      <FreeGrid
         key={gridKey}
         className="layout"
         layout={shown}
@@ -192,15 +188,11 @@ const CardBoard = ({
         width={gridWidth}
         containerPadding={[padding, padding]}
         margin={[margin, marginY]}
-        maxRows={maxRows || undefined}
-        isDraggable={!locked}
-        isResizable={!locked}
-        compactType={null}
-        preventCollision={false}
-        useCSSTransforms={false}
-        allowOverlap={true}
-        draggableHandle={dragHandle}
-        draggableCancel={dragCancel}
+        maxRows={maxRows}
+        draggable={!locked}
+        resizable={!locked}
+        dragHandle={dragHandle}
+        dragCancel={dragCancel}
         onDragStart={(_layout, item) => {
           beginGesture();
           stacking.raise(item.i);
@@ -218,7 +210,6 @@ const CardBoard = ({
           endGesture();
           onResizeStop?.(placed(reported, item));
         }}
-        resizeHandles={RESIZE_HANDLES}
       >
         {shown.map((item) => {
           const cardId = item.i;
@@ -245,7 +236,7 @@ const CardBoard = ({
             </div>
           );
         })}
-      </ReactGridLayout>
+      </FreeGrid>
     </Box>
   );
 };

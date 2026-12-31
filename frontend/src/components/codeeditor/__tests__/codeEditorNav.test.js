@@ -2,7 +2,7 @@
 import { describe, it, expect, vi } from "vitest";
 import React from "react";
 import { render } from "@testing-library/react";
-import ReactGridLayout from "react-grid-layout/legacy";
+import FreeGrid from "../../board/FreeGrid";
 import {
   cardForShortcut,
   editorActionForShortcut,
@@ -34,9 +34,9 @@ describe("card shortcuts", () => {
     const layout = [{ i: "filetree", x: 0, y: 0, w: 2, h: 2 }, { i: "chat", x: 2, y: 0, w: 2, h: 2 }];
     const { container } = render(
       React.createElement(
-        ReactGridLayout,
-        { layout, cols: 4, rowHeight: 10, width: 400 },
-        layout.map((item) => React.createElement("div", { key: item.i, "data-grid": item, "data-card-id": item.i })),
+        FreeGrid,
+        { layout, cols: 4, rowHeight: 10, width: 400, margin: [10, 10], containerPadding: [10, 10] },
+        layout.map((item) => React.createElement("div", { key: item.i, "data-card-id": item.i })),
       ),
     );
     const chat = findCardElement(container, "chat");

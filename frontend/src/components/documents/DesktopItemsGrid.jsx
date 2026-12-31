@@ -4,13 +4,10 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Box, Card, CardActionArea, CardContent, Typography, useTheme, alpha } from '@mui/material';
 import { Folder as FolderIcon } from '@mui/icons-material';
-import ReactGridLayoutLib, { WidthProvider } from 'react-grid-layout/legacy';
+import FreeGrid from '../board/FreeGrid';
+import { useMeasuredWidth } from '../board/useBoard';
 import { useLayout } from '../../contexts/LayoutContext';
 import { getFileIcon, getItemKey } from './fileUtils.jsx';
-import 'react-grid-layout/css/styles.css';
-import 'react-resizable/css/styles.css';
-
-const DesktopGridLayout = WidthProvider(ReactGridLayoutLib);
 
 // Grid configuration (same as FileManager folder grid)
 const DESKTOP_COLS = 48;
@@ -35,7 +32,8 @@ const DesktopItemsGrid = ({
 }) => {
   const theme = useTheme();
   const { gridSettings } = useLayout();
-  const { RGL_WIDTH_PROP_PX, CONTAINER_PADDING_PX } = gridSettings;
+  const { CONTAINER_PADDING_PX } = gridSettings;
+  const [gridRef, gridWidth] = useMeasuredWidth(1280);
 
   // Drag-to-select state
   const [selectionBox, setSelectionBox] = useState(null);
@@ -407,21 +405,17 @@ const DesktopItemsGrid = ({
         />
       )}
 
-      <DesktopGridLayout
+      <FreeGrid
+        gridRef={gridRef}
         layout={layout}
         cols={DESKTOP_COLS}
         rowHeight={DESKTOP_ROW_HEIGHT}
-        width={RGL_WIDTH_PROP_PX}
+        width={gridWidth}
         margin={[8, 8]}
         containerPadding={[CONTAINER_PADDING_PX / 10, CONTAINER_PADDING_PX / 10]}
-        isDraggable={true}
-        isResizable={false}
-        compactType={null}  // Free-form placement
-        preventCollision={false}
-        allowOverlap={true}
-        useCSSTransforms={false}
-        draggableHandle=".desktop-icon-drag-handle"
-        draggableCancel="button, input, textarea, select, option"
+        resizable={false}
+        dragHandle=".desktop-icon-drag-handle"
+        dragCancel="button, input, textarea, select, option"
         onLayoutChange={onLayoutChange}
       >
         {layout.map((layoutItem) => {
@@ -430,7 +424,7 @@ const DesktopItemsGrid = ({
 
           return item.itemType === 'folder' ? renderFolderCard(item) : renderFileCard(item);
         })}
-      </DesktopGridLayout>
+      </FreeGrid>
     </Box>
   );
 };
