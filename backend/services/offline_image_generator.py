@@ -143,6 +143,20 @@ def record_pipeline_vram(peak_mb: int) -> None:
         pass
 
 
+def unload_after_stills() -> None:
+    """Unload this process's image pipeline after a run of stills that kept it
+    loaded from one picture to the next (``keep_pipeline``). With offload it holds
+    the whole model in main memory, which ``release_kept_pipeline`` leaves alone:
+    that is for a pipeline an image batch parked with ``keep_pipeline_for``."""
+    # The generator this process already made, if any; never make one to unload it.
+    generator = _generator_instance
+    try:
+        if generator is not None and getattr(generator, "_pipeline", None) is not None:
+            generator._unload_pipeline(forget_slot=True)
+    except Exception as e:  # noqa: BLE001 - freeing memory must not fail the job
+        logger.warning("image pipeline not unloaded after the stills: %s", e)
+
+
 def is_fatal_cuda_error(exc: BaseException) -> bool:
     """True when ``exc`` is a CUDA error that leaves the process's context dead."""
     msg = (str(exc) or "").lower()

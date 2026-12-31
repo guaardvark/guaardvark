@@ -243,6 +243,17 @@ def test_a_new_picture_leaves_the_one_a_saved_version_shows(app, tmp_path, monke
     assert (tmp_path / "storyboard_0.png").read_bytes() == b"shot 0"
 
 
+@pytest.mark.parametrize("stop_at", [None, 2])
+def test_the_model_kept_between_pictures_is_unloaded_after_them(app, monkeypatch, stop_at):
+    import backend.services.offline_image_generator as oig
+    client, mv, unloaded = app.test_client(), _video(), []
+    monkeypatch.setattr(oig, "_generator_instance", type("Kept", (), {
+        "_pipeline": object(), "_unload_pipeline": lambda self, **k: unloaded.append(len(drawn))})())
+    drawn = _painter(monkeypatch, lambda n: client.post(f"/api/music-video/{mv.id}/cancel") if n == stop_at else None)
+    mvt.run_storyboard_generator(*_start(client, mv, monkeypatch))
+    assert unloaded == [stop_at or 4]
+
+
 def test_file_names_and_a_run_a_dead_worker_left(app):
     assert storyboard_file_name(3, []) == "storyboard_3.png"
     assert storyboard_file_name(3, ["/a/storyboard_3.png", "/a/storyboard_3_v2.png"]) == "storyboard_3_v3.png"

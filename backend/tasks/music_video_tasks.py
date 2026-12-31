@@ -2429,6 +2429,7 @@ def run_storyboard_generator(mv_id: int, force: bool = False, run_id: str | None
     from backend.services import footer_jobs
     from backend.services.plugin_bridge import ensure_plugins_for_stage, prepare_plugins_for_route
     from backend.services.comfyui_video_generator import get_video_generator
+    from backend.services.offline_image_generator import unload_after_stills
     from backend.services.gpu_resource_policy import (
         GpuWaitStopped, RenderStopped, free_comfyui_vram, gpu_session_when_free,
     )
@@ -2488,34 +2489,34 @@ def run_storyboard_generator(mv_id: int, force: bool = False, run_id: str | None
                     vram_estimate_mb=_keyframe_vram_mb(s, 10000),
                     require_fit=True, cross_process=True):
                 _set_storyboard_progress(mv_id, run_id, 0, len(todo))
-                for c in todo:
-                    idx = c["index"]
-                    if not _with_storyboard_run(mv_id, run_id):
-                        stopped = True
-                        break
-                    drawing = str(out_dir / f"storyboard_{idx}.drawing.png")
-                    try:
-                        _draw_storyboard(mv, s, c, drawing, kf_lora_strength)
-                        if not _save_storyboard(mv_id, run_id, idx, drawing):
+                try:
+                    for c in todo:
+                        idx = c["index"]
+                        if not _with_storyboard_run(mv_id, run_id):
                             stopped = True
                             break
-                        made += 1
-                    except RenderStopped:
-                        stopped = True
-                        break
-                    except RuntimeError as e:
-                        last_still_error = str(e)
-                        log.error("run_storyboard_generator ComfyUI failure for mv %s cut %s: %s", mv_id, idx, e)
-                    except Exception as e:
-                        last_still_error = str(e)
-                        log.warning("storyboard still failed for mv %s cut %s: %s", mv_id, idx, e)
-                    tried += 1
-                    _set_storyboard_progress(mv_id, run_id, tried, len(todo))
-                free_comfyui_vram()
-                if _zimage_keyframes(s):
-                    # The batch kept the offline pipeline loaded between stills; the render needs the card.
-                    from backend.services.offline_image_generator import get_image_generator
-                    get_image_generator().release_kept_pipeline()
+                        drawing = str(out_dir / f"storyboard_{idx}.drawing.png")
+                        try:
+                            _draw_storyboard(mv, s, c, drawing, kf_lora_strength)
+                            if not _save_storyboard(mv_id, run_id, idx, drawing):
+                                stopped = True
+                                break
+                            made += 1
+                        except RenderStopped:
+                            stopped = True
+                            break
+                        except RuntimeError as e:
+                            last_still_error = str(e)
+                            log.error("run_storyboard_generator ComfyUI failure for mv %s cut %s: %s", mv_id, idx, e)
+                        except Exception as e:
+                            last_still_error = str(e)
+                            log.warning("storyboard still failed for mv %s cut %s: %s", mv_id, idx, e)
+                        tried += 1
+                        _set_storyboard_progress(mv_id, run_id, tried, len(todo))
+                finally:
+                    # The batch kept its model loaded between pictures; what comes next needs the room.
+                    free_comfyui_vram()
+                    unload_after_stills()
         except GpuWaitStopped:
             stopped = True
         except GpuBusyError as e:
