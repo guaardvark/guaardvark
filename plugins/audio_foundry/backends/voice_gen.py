@@ -36,8 +36,8 @@ catch up next request.
 
 A cold load brings up the engine the request routes to: a request for a
 built-in voice loads Kokoro alone, so narration on a machine with no GPU
-never loads Chatterbox first. The orchestrator request stays the max above,
-since Chatterbox may still load into the same slot on a later request.
+never loads Chatterbox first, and asks for BUILT_IN_VOICE_MB. A saved voice
+asked for later unloads Kokoro and makes its own request (select_for_request).
 """
 from __future__ import annotations
 
@@ -56,6 +56,9 @@ logger = logging.getLogger(__name__)
 AUTO = "auto"
 MULTILINGUAL = "chatterbox_multilingual"
 TURBO = "chatterbox_turbo"
+# What a cold start for a built-in voice asks the orchestrator for: Kokoro, with
+# room for its audio work. Chatterbox asks for its own, larger amount.
+BUILT_IN_VOICE_MB = 2000
 
 
 def route(params: dict[str, Any]) -> str:
@@ -105,7 +108,11 @@ class VoiceGenBackend(AudioBackend):
     def vram_mb_estimate(self) -> int:  # type: ignore[override]
         # Multilingual and Turbo count only while wanted or resident, so a
         # machine that never uses them asks the orchestrator for what it did before.
-        estimates = [self._chatterbox.vram_mb_estimate, self._kokoro.vram_mb_estimate]
+        estimates = [self._kokoro.vram_mb_estimate]
+        if self._requested == "kokoro" and not self._chatterbox.is_loaded:
+            estimates.append(BUILT_IN_VOICE_MB)
+        else:
+            estimates.append(self._chatterbox.vram_mb_estimate)
         if self._requested == MULTILINGUAL or self._chatterbox_mtl.is_loaded:
             estimates.append(self._chatterbox_mtl.vram_mb_estimate)
         if self._requested == TURBO or self._chatterbox_turbo.is_loaded:
