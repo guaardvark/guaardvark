@@ -164,6 +164,9 @@ const CardBoard = ({
         // floating tips stay above every card however often cards are raised.
         isolation: "isolate",
         [`&.${GESTURE_CLASS}, &.${GESTURE_CLASS} *`]: { userSelect: "none !important" },
+        // The grid's stylesheet makes pictures ignore the mouse. Cards here are
+        // dragged by their header, so a picture inside one can be clicked.
+        "& .react-grid-item img": { pointerEvents: "auto" },
         "& .react-grid-item": {
           transition: "transform 0.2s ease-out !important",
           // What a card raises inside itself stays inside it.

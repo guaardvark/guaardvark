@@ -16,10 +16,17 @@ describe('neighbourBatch', () => {
     expect(neighbourBatch(history, 'A', -1)).toBeNull();
   });
 
-  it('skips jobs without images and jobs still running', () => {
-    const h = [job('A'), job('B', 'completed', 0), job('C', 'running', 2), job('D', 'error', 0), job('E')];
+  it('skips jobs without images', () => {
+    const h = [job('A'), job('B', 'completed', 0), job('C', 'queued', 0), job('D', 'error', 0), job('E')];
     expect(neighbourBatch(h, 'A', 1).batch_id).toBe('E');
     expect(neighbourBatch(h, 'E', -1).batch_id).toBe('A');
+  });
+
+  it('goes back into a job that is still rendering or was stopped', () => {
+    const h = [job('A', 'running', 2), job('B'), job('C', 'cancelled', 3), job('D')];
+    expect(neighbourBatch(h, 'A', 1).batch_id).toBe('B');
+    expect(neighbourBatch(h, 'B', -1).batch_id).toBe('A');
+    expect(neighbourBatch(h, 'D', -1).batch_id).toBe('C');
   });
 
   it('does nothing when the open job is not listed', () => {
