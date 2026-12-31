@@ -15,7 +15,8 @@
     "rank": "Rang LoRA",
     "alpha": "Alpha LoRA",
     "learningRate": "Taux d'apprentissage",
-    "steps": "Étapes"
+    "steps": "Étapes",
+    "classToken": "Ce que c’est (classe)"
   },
   "trainStatus": {
     "trained": "entraîné",
@@ -59,7 +60,10 @@
     "bibleNotSynced": "Pas encore synchronisé depuis les photos",
     "save": "Enregistrer les modifications",
     "scanning": "Analyse des photos…",
-    "sync": "Synchroniser l'identité depuis les photos"
+    "sync": "Synchroniser l'identité depuis les photos",
+    "bibleCount": "{{chars}} caractères sur {{limit}}.",
+    "bibleOver": "Le texte entier est conservé, mais une image faite avec le LoRA entraîné ne lit que les {{limit}} premiers, jusqu’à « … {{words}} ». Mettez le plus important au début ou raccourcissez-le.",
+    "bibleFullBody": "Une image en pied en lit au plus {{limit}}."
   },
   "generate": {
     "replanConfirm_one": "Le re-planifier rejettera la feuille actuelle, y compris votre {{count}} échantillon approuvé. Pour en AJOUTER sans perdre ceux-ci, utilisez « Générer des supplémentaires » à la place.\n\nRe-planifier à partir de zéro quand même ?",
@@ -204,7 +208,13 @@
     "sheetFlux": "FLUX.1 Dev (visage à partir des photos avec PuLID)",
     "sheetSdxl": "SDXL Legacy",
     "trainTooltip": "S'entraîne sur vos {{images}} + {{samples}}. Nécessite au moins 4 images ; les plans de trois-quarts et en pied aident.",
-    "sheetOptional": "La fiche de référence est facultative : lorsque vos photos couvrent déjà les angles et distances (face, trois-quarts, profil, plein pied), vous pouvez effectuer l'Entraînement à partir d'elles seules."
+    "sheetOptional": "La fiche de référence est facultative : lorsque vos photos couvrent déjà les angles et distances (face, trois-quarts, profil, plein pied), vous pouvez effectuer l'Entraînement à partir d'elles seules.",
+    "classOwn": "Défini par vous ; videz le champ pour revenir à ce qui a été lu.",
+    "classPhotos": "Lu dans les photos.",
+    "classText": "Lu dans la description.",
+    "classUnknown": "Rien ne dit ce que c’est, l’entraînement le traite donc comme une personne. Si c’est faux, écrivez en anglais ce que c’est avant l’entraînement : woman, man, white wolf, red sports car.",
+    "classHelp": "Les légendes et les prompts commencent par « a photo of {{trigger}}, {{classToken}} ».",
+    "classRetrain": "Relancez l’entraînement après un changement : le LoRA actuel a appris l’ancien mot."
   },
   "page": {
     "backToStudio": "Retour au studio",
