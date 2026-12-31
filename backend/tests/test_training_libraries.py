@@ -39,13 +39,13 @@ NOT_PRACTICAL = {"practical": False, "reason": "No GPU was found. Guaardvark's t
 
 # A stock environment as far as these tests care.
 STOCK = {"torch": "2.6.0+cu124", "torchvision": "0.21.0+cu124", "transformers": "5.16.1",
-         "peft": "0.20.0", "numpy": "1.26.4", "accelerate": "1.2.1", "fsspec": "2026.7.0",
-         "typeguard": "2.13.3", "pip": "25.0.1", "legacy-thing": "not-a-version"}
+         "peft": "0.20.0", "numpy": "1.26.4", "accelerate": "1.2.1", "fsspec": "2026.11.0",
+         "certifi": "2026.10.18", "pip": "25.0.1", "legacy-thing": "not-a-version"}
 
 # What a successful install leaves, on top of STOCK.
-INSTALLED = {"unsloth": "2026.10.1", "unsloth-zoo": "2026.10.1", "trl": "1.13.0",
-             "datasets": "4.8.5", "bitsandbytes": "0.50.2", "pyarrow": "25.0.1",
-             "accelerate": "1.15.0", "fsspec": "2026.2.0", "typeguard": "4.6.0"}
+INSTALLED = {"unsloth": "2026.12.19", "unsloth-zoo": "2026.12.16", "trl": "1.20.0",
+             "datasets": "5.2.0", "bitsandbytes": "0.50.2", "pyarrow": "25.0.1",
+             "accelerate": "1.15.0", "fsspec": "2026.9.0", "certifi": "2026.11.20"}
 
 
 class FakePip:
@@ -111,10 +111,10 @@ def test_a_stock_install_lists_the_three_libraries_missing_with_sizes(env):
     status = tl.status()
 
     assert [(lib["id"], lib["version"], lib["state"]) for lib in status["libraries"]] == [
-        ("unsloth", "2026.10.1", "missing"), ("trl", "1.13.0", "missing"), ("datasets", "4.8.5", "missing")]
+        ("unsloth", "2026.12.19", "missing"), ("trl", "1.20.0", "missing"), ("datasets", "5.2.0", "missing")]
     assert status["ready"] is False
-    assert status["download_mb"] == pytest.approx(78 + 1.4 + 51)
-    assert {c["name"] for c in status["changes"]} == {"accelerate", "fsspec", "typeguard"}
+    assert status["download_mb"] == pytest.approx(101 + 1.4 + 51)
+    assert {c["name"] for c in status["changes"]} == {"accelerate", "certifi", "fsspec"}
     assert {l["name"] for l in status["left_out"]} == {"xformers", "torchao"}
     assert status["removal"] == {"remove": [], "restore": {}}
     assert "plan_token" not in status
@@ -130,8 +130,8 @@ def test_installed_libraries_read_ready_and_other_versions_are_named(env):
     status = tl.status()
 
     states = {lib["id"]: (lib["state"], lib["installed_version"]) for lib in status["libraries"]}
-    assert states == {"unsloth": ("installed", "2026.10.1"), "trl": ("other_version", "1.12.0"),
-                      "datasets": ("installed", "4.8.5")}
+    assert states == {"unsloth": ("installed", "2026.12.19"), "trl": ("other_version", "1.12.0"),
+                      "datasets": ("installed", "5.2.0")}
     assert status["ready"] is True
     assert status["download_mb"] == 0
     assert status["changes"] == []
@@ -150,8 +150,8 @@ def test_unmet_requirements_name_the_package_and_skip_what_is_left_out(env, monk
 
     unmet = tl.unmet_requirements(env)
 
-    assert unmet == ["unsloth 2026.10.1 needs bitsandbytes, which is not installed",
-                     "trl 1.13.0 needs accelerate>=1.4.0 (1.2.1 installed)"]
+    assert unmet == ["unsloth 2026.12.19 needs bitsandbytes, which is not installed",
+                     "trl 1.20.0 needs accelerate>=1.4.0 (1.2.1 installed)"]
 
 
 def _accelerate_put_back(env, monkeypatch):
@@ -162,7 +162,7 @@ def _accelerate_put_back(env, monkeypatch):
     monkeypatch.setattr(tl, "_requires", lambda name: ["accelerate>=1.4.0"] if name == "trl" else [])
 
 
-INCOMPLETE = ("The training libraries are installed, but incomplete: trl 1.13.0 needs "
+INCOMPLETE = ("The training libraries are installed, but incomplete: trl 1.20.0 needs "
               "accelerate>=1.4.0 (1.2.1 installed). Open Settings > Training libraries and "
               "click Repair.")
 
@@ -174,7 +174,7 @@ def test_an_unmet_requirement_reads_installed_but_not_ready(env, monkeypatch):
 
     assert {lib["state"] for lib in status["libraries"]} == {"installed"}
     assert status["ready"] is False
-    assert status["unmet"] == ["trl 1.13.0 needs accelerate>=1.4.0 (1.2.1 installed)"]
+    assert status["unmet"] == ["trl 1.20.0 needs accelerate>=1.4.0 (1.2.1 installed)"]
     assert status["download_mb"] == 0
 
 
@@ -301,6 +301,60 @@ def test_start_up_requirements_keep_what_an_install_moves():
     assert checked, "no package the install moves is declared; this test checks nothing"
 
 
+def test_a_stock_environment_fits_and_a_held_package_outside_the_set_is_named(env):
+    assert tl.status()["will_not_fit"] == []
+
+    env.update({"torch": "2.17.0+cu132", "huggingface-hub": "3.0.1", "transformers": "5.40.0"})
+
+    assert tl.status()["will_not_fit"] == [
+        "torch 2.17.0+cu132 (Unsloth 2026.12.19 needs <2.17.0,>=2.4.0)",
+        "huggingface_hub 3.0.1 (Datasets 5.2.0 needs <3.0,>=1.31.0)"]
+
+
+def test_an_install_that_cannot_fit_says_why_and_never_reaches_pip(env, pip, monkeypatch):
+    monkeypatch.setattr(tl, "_spawn", lambda target, *args, name: target(*args))
+    env["torch"] = "2.17.0+cu132"
+    token = tl.issue_plan_token()
+
+    with pytest.raises(tl.Refused) as refused:
+        tl.start_install(token)
+
+    assert (refused.value.code, refused.value.status) == ("WILL_NOT_FIT", 409)
+    assert "torch 2.17.0+cu132 (Unsloth 2026.12.19 needs" in str(refused.value)
+    assert "Nothing was downloaded" in str(refused.value)
+    assert pip.calls == []
+    assert tl._run["state"] == "idle"
+
+
+@pytest.mark.parametrize("version, moves", [("5.40.0", True), ("5.25.0", True), ("5.27.1", False), ("5.16.1", False)])
+def test_transformers_moves_only_when_the_set_refuses_it(env, version, moves):
+    env["transformers"] = version
+    status = tl.status()
+
+    assert status["will_not_fit"] == []
+    assert ("transformers" in {c["name"] for c in status["changes"]}) is moves
+
+
+def test_the_pins_agree_with_each_other_and_with_the_torch_guaardvark_installs():
+    pins = {lib["id"]: lib["version"] for lib in tl.LIBRARIES}
+    declared = [Requirement(raw) for raw in (*tl.UNSLOTH_REQUIREMENTS,
+                                             *(raw for lib in tl.LIBRARIES for raw in lib["requires"]))]
+    for req in declared:
+        name = canonicalize_name(req.name)
+        if name in pins:
+            assert req.specifier.contains(pins[name]), req
+    for name, (spec, _why) in tl.MAY_CHANGE.items():
+        caps = [Version(s.version) for s in SpecifierSet(spec) if s.operator == "<="]
+        for req in declared:
+            if canonicalize_name(req.name) == name:
+                assert all(req.specifier.contains(cap) for cap in caps), (name, spec, str(req))
+    script = (Path(tl.__file__).resolve().parents[2] / "scripts" / "install_pytorch.sh").read_text()
+    torch_pins = re.findall(r'echo "torch==([\w.]+) ', script)
+    assert torch_pins
+    for pin in torch_pins:
+        assert tl.will_not_fit({"torch": pin}) == []
+
+
 # ---- the install ---------------------------------------------------------------------
 
 def test_install_holds_installed_packages_and_leaves_out_xformers_and_torchao(env, pip):
@@ -312,15 +366,15 @@ def test_install_holds_installed_packages_and_leaves_out_xformers_and_torchao(en
     first, second = pip.calls
     assert first["cmd"][:3] == [sys.executable, "-m", "pip"]
     assert first["args"][0] == "install" and "--no-deps" not in first["args"]
-    assert "trl==1.13.0" in first["args"] and "datasets==4.8.5" in first["args"]
+    assert "trl==1.20.0" in first["args"] and "datasets==5.2.0" in first["args"]
     assert set(tl.UNSLOTH_REQUIREMENTS) <= set(first["args"])
     hold = first["constraints"][-1].splitlines()
-    for held in ("torch==2.6.0+cu124", "transformers==5.16.1", "peft==0.20.0", "numpy==1.26.4", "pip==25.0.1"):
+    for held in ("torch==2.6.0+cu124", "transformers>=5.2.0,<=5.27.1,!=5.25.0", "peft==0.20.0", "numpy==1.26.4", "pip==25.0.1"):
         assert held in hold
-    for free in ("accelerate", "fsspec", "typeguard", "unsloth", "trl", "datasets", "legacy-thing"):
+    for free in ("accelerate", "certifi", "fsspec", "transformers", "unsloth", "trl", "datasets", "legacy-thing"):
         assert not any(line.startswith(f"{free}==") for line in hold), free
     assert second["args"][:1] == ["install"] and "--no-deps" in second["args"]
-    assert {"unsloth==2026.10.1", "unsloth-zoo==2026.10.1"} <= set(second["args"])
+    assert {"unsloth==2026.12.19", "unsloth-zoo==2026.12.16"} <= set(second["args"])
     for call in pip.calls:
         assert not any("xformers" in a or "torchao" in a for a in call["args"])
         assert "PIP_CONSTRAINT" not in call["env"]
@@ -333,7 +387,7 @@ def test_install_records_what_it_added_and_moved(env, pip, tmp_path):
     record = json.loads((tmp_path / "record.json").read_text())
     assert {"unsloth", "unsloth-zoo", "trl", "datasets", "bitsandbytes", "pyarrow"} <= set(record["added"])
     assert record["changed"]["accelerate"] == {"from": "1.2.1", "to": "1.15.0"}
-    assert record["changed"]["fsspec"] == {"from": "2026.7.0", "to": "2026.2.0"}
+    assert record["changed"]["fsspec"] == {"from": "2026.11.0", "to": "2026.9.0"}
     assert "torch" not in record["changed"]
 
 
@@ -355,7 +409,7 @@ def test_an_install_that_leaves_requirements_unmet_is_failed(env, pip, monkeypat
     tl._install(False)
 
     assert tl._run["state"] == "failed"
-    assert "trl 1.13.0 needs accelerate>=9" in tl._run["error"]
+    assert "trl 1.20.0 needs accelerate>=9" in tl._run["error"]
 
 
 def test_install_ends_with_the_trainer_check(env, pip):
@@ -381,15 +435,15 @@ def test_only_pip_check_complaints_new_since_the_install_are_shown(env, pip, mon
     old = "legacy-thing 1.0 requires missing-dep, which is not installed."
     answers = iter([
         {old},
-        {old, "unsloth 2026.10.1 requires xformers, which is not installed.",
-         "trl 1.13.0 has requirement accelerate>=1.4.0, but you have accelerate 1.2.1."},
+        {old, "unsloth 2026.12.19 requires xformers, which is not installed.",
+         "trl 1.20.0 has requirement accelerate>=1.4.0, but you have accelerate 1.2.1."},
     ])
     monkeypatch.setattr(tl, "_pip_check", lambda: next(answers))
     tl._claim("install", 130)
     tl._install(False)
 
     assert tl._run["pip_check_new"] == [
-        "trl 1.13.0 has requirement accelerate>=1.4.0, but you have accelerate 1.2.1."]
+        "trl 1.20.0 has requirement accelerate>=1.4.0, but you have accelerate 1.2.1."]
     assert any(line.startswith("pip check (new since the install): trl") for line in tl._run["log"])
 
 
@@ -401,14 +455,14 @@ def test_the_trainer_check_runs_offline_without_a_token_from_a_scratch_folder(mo
 
     def run(cmd, **kwargs):
         seen.update(cmd=cmd, **kwargs)
-        report = {"ok": True, "problems": [], "libraries": {"trl": "1.13.0"}}
+        report = {"ok": True, "problems": [], "libraries": {"trl": "1.20.0"}}
         return subprocess.CompletedProcess(cmd, 0, stdout="Unsloth banner\n" + json.dumps(report) + "\n", stderr="")
 
     monkeypatch.setattr(tl.subprocess, "run", run)
 
     report = tl._trainer_check()
 
-    assert report["libraries"]["trl"] == "1.13.0"
+    assert report["libraries"]["trl"] == "1.20.0"
     assert seen["cmd"][0] == sys.executable and seen["cmd"][-2:] == ["check", "--json"]
     assert seen["cmd"][1].endswith("finetune_model.py")
     assert "HF_TOKEN" not in seen["env"] and seen["env"]["HF_HUB_OFFLINE"] == "1"
@@ -441,7 +495,7 @@ def test_progress_follows_the_megabytes_pip_fetches(env):
     tl._claim("install", 100)
     tl._on_pip_line("Downloading pyarrow-25.0.1-cp312-cp312-manylinux_2_28_x86_64.whl (50.1 MB)", fetching=True)
     assert tl._run["progress"] == 5 + int(80 * 0.501)
-    tl._on_pip_line("Using cached trl-1.13.0-py3-none-any.whl (1010 kB)", fetching=True)
+    tl._on_pip_line("Using cached trl-1.20.0-py3-none-any.whl (1010 kB)", fetching=True)
     assert tl._run["fetched_mb"] == pytest.approx(51.11)
     tl._on_pip_line("Installing collected packages: pyarrow, trl", fetching=True)
     assert tl._run["progress"] == 85
@@ -456,8 +510,8 @@ def _record(tmp_path, added, changed):
 
 def test_remove_uninstalls_what_the_install_added_and_puts_back_moved_versions(env, pip, tmp_path):
     env.update(INSTALLED)
-    _record(tmp_path, {"unsloth": "2026.10.1", "bitsandbytes": "0.50.2", "pyarrow": "25.0.1"},
-            {"accelerate": {"from": "1.2.1", "to": "1.15.0"}, "fsspec": {"from": "2026.7.0", "to": "2026.2.0"}})
+    _record(tmp_path, {"unsloth": "2026.12.19", "bitsandbytes": "0.50.2", "pyarrow": "25.0.1"},
+            {"accelerate": {"from": "1.2.1", "to": "1.15.0"}, "fsspec": {"from": "2026.11.0", "to": "2026.9.0"}})
     tl._claim("remove", 1)
     tl._remove()
 
@@ -466,7 +520,7 @@ def test_remove_uninstalls_what_the_install_added_and_puts_back_moved_versions(e
     assert uninstall["args"][:2] == ["uninstall", "-y"]
     assert set(uninstall["args"][2:]) == {"unsloth", "unsloth-zoo", "trl", "datasets", "bitsandbytes", "pyarrow"}
     assert "--no-deps" in restore["args"]
-    assert {"accelerate==1.2.1", "fsspec==2026.7.0"} <= set(restore["args"])
+    assert {"accelerate==1.2.1", "fsspec==2026.11.0"} <= set(restore["args"])
     assert env["accelerate"] == "1.2.1"
     assert not (tmp_path / "record.json").exists()
 
