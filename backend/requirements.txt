@@ -20,7 +20,7 @@ Flask-SocketIO==5.7.3
 flask-cors==6.0.5
 alembic==1.20.0
 anthropic>=1.13.0
-python-dotenv==1.2.4
+python-dotenv==1.2.5
 
 # Background Tasks & Caching
 celery==5.7.0
