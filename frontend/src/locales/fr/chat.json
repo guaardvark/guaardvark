@@ -80,6 +80,7 @@
     "planModeBadge": "MODE PLAN",
     "planModeToggle": "Mode plan",
     "planModeOff": "Désactiver le mode plan (/plan)",
+    "lessonBadge": "LEÇON",
     "placeholderPlan": "Dites ce que vous voulez faire. Rien ne change tant que vous n'avez pas approuvé le plan."
   },
   "sessions": {
@@ -417,6 +418,12 @@
     "plan": {
       "label": "Plan",
       "hint": "Analysez d'abord, et ne changez rien tant que vous n'avez pas approuvé le plan"
+    },
+    "lesson": {
+      "label": "Leçon",
+      "hint": "Enseignez par l'exemple : les réponses avec un pouce levé sont réunies dans une leçon",
+      "labelOn": "Terminer la leçon",
+      "hintOn": "Terminer la leçon et transformer ce qui a été réuni en un résumé modifiable"
     }
   },
   "agentUndo": {
@@ -430,7 +437,7 @@
     "keep": "Laisser tel quel"
   },
   "camera": {
-    "start": "Caméra activée : l'assistant voit ce que vous lui montrez",
+    "start": "Activer la caméra pour que l'assistant voie ce que vous lui montrez",
     "stop": "Désactiver la caméra",
     "on": "Caméra activée",
     "device": "Caméra",

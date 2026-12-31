@@ -59,6 +59,7 @@
     "heardText": "«{{text}}»",
     "stopListening": "Перестать слушать",
     "startListening": "Начать слушать",
+    "turnOn": "Включить голосовой чат",
     "talkNow": "Говорить сейчас",
     "stopSpeaking": "Перестать говорить",
     "wakeToggle": "Ждать «Hey {{systemName}}»",

@@ -55,6 +55,19 @@ export const previewShot = async (payload, signal) => {
   return { url: URL.createObjectURL(await response.blob()) };
 };
 
+// A line read as the render would read it, as an object URL. One shot:
+// { voice, cast, narration }. A voice on its own: { voice, narrations, names, speaker, sample }.
+export const hearVoice = async (payload, signal) => {
+  const response = await fetch(`${BASE_URL}/hear`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+    signal,
+  });
+  if (!response.ok) await handleResponse(response);
+  return URL.createObjectURL(await response.blob());
+};
+
 export const addTrack = async (file) => {
   const formData = new FormData();
   formData.append("file", file);
@@ -65,6 +78,28 @@ export const addMedia = async (file) => {
   const formData = new FormData();
   formData.append("file", file);
   return handleResponse(await fetch(`${BASE_URL}/media`, { method: "POST", body: formData }));
+};
+
+// A video package (.zip) -> { plan, shapes, voice, track, problems }, or { brief } when it only holds a prompt.
+export const openPackage = async (file) => {
+  const formData = new FormData();
+  formData.append("file", file);
+  return handleResponse(await fetch(`${BASE_URL}/packages`, { method: "POST", body: formData }));
+};
+
+// A finished run as a package, for a download link.
+export const runPackageUrl = (runId) => `${BASE_URL}/runs/${encodeURIComponent(runId)}/package`;
+
+// The plan on the card as a package: { blob, name }.
+export const savePackage = async (payload) => {
+  const response = await fetch(`${BASE_URL}/package`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  if (!response.ok) await handleResponse(response);
+  const named = /filename="?([^";]+)"?/.exec(response.headers.get("Content-Disposition") || "");
+  return { blob: await response.blob(), name: named?.[1] || "video.video.zip" };
 };
 
 // The job's snapshot; waitS holds the answer until it finishes (at most 60 s).

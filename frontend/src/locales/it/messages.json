@@ -269,6 +269,10 @@
     "denied": "Microfono bloccato",
     "error": "La Voce non funziona",
     "micOff": "Microfono spento",
+    "off": {
+      "title": "La chat vocale è disattivata",
+      "hint": "Clicca per attivarla"
+    },
     "outcomes": {
       "sent": "inviato",
       "wake": "frase di attivazione",

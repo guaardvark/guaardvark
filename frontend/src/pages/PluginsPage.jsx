@@ -663,7 +663,7 @@ export const PluginCard = ({ plugin, onAction, onConfigSave, showMessage }) => {
 
   return (
     <>
-      <Tooltip title={hint} enterDelay={600} placement="top">
+      <Tooltip title={hint} placement="top">
         <Box
           role="switch"
           aria-checked={lit}

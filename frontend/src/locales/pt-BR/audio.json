@@ -288,7 +288,14 @@
     "delivery": "Intensidade / ritmo / variação",
     "pauses": "Pausas",
     "model": "Modelo",
-    "useVoiceSeed": "Usar esta semente"
+    "useVoiceSeed": "Usar esta semente",
+    "otherJob": {
+      "music": "Uma música está sendo criada.",
+      "voice": "Um clipe de voz está sendo criado.",
+      "fx": "Um efeito sonoro está sendo criado.",
+      "other": "Um áudio está sendo criado.",
+      "progress": "{{current}} de {{total}} ({{percent}}%)"
+    }
   },
   "consent": {
     "fallbackStatement": "Eu tenho o direito de clonar esta voz: ela é minha, ou a pessoa que fala concordou em ter sua voz clonada.",

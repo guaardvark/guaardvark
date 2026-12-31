@@ -20,7 +20,7 @@ Flask-SocketIO==5.7.3
 flask-cors==6.0.5
 alembic==1.20.0
 anthropic>=1.13.0
-python-dotenv==1.2.4
+python-dotenv==1.2.5
 
 # Background Tasks & Caching
 celery==5.7.0
@@ -80,7 +80,7 @@ msgpack>=1.2.4
 pyasn1>=0.6.5
 dnspython>=2.9.2
 soupsieve>=4.0
-Mako>=1.4.2
+Mako>=1.4.3
 multidict>=7.2.1
 opentelemetry-api>=1.46.1
 banks>=2.5.1
@@ -142,7 +142,7 @@ transformers>=5.2.0,<6.0  # Krea2/Qwen3-VL needs 5.2+ (rope_parameters); was <5.
 # `pip install -r`. Verified at 1.15.0: diffusers 0.40 model and sequential CPU
 # offload, transformers 5.16 Trainer and device_map, peft 0.20.
 accelerate>=1.16.0,<2
-peft>=0.20.0  # Z-Image LoRA training runs in this venv (plugins/lora_trainer/scripts/run_zimage_trainer.py); without it training stops at "train deps missing: No module named 'peft'"
+peft>=0.22.0  # Z-Image LoRA training runs in this venv (plugins/lora_trainer/scripts/run_zimage_trainer.py); without it training stops at "train deps missing: No module named 'peft'"
 safetensors>=0.8.0
 Pillow>=13.0.0
 pillow-heif>=1.7.0  # AVIF/HEIF image support for vision analysis
@@ -172,7 +172,7 @@ imageio==2.38.1
 imageio-ffmpeg==0.8.2
 
 # Voice Processing Dependencies
-piper-tts==1.8.0
+piper-tts==1.9.2
 onnxruntime==1.30.0
 pydub==0.25.1
 librosa>=0.11.0  # Audio decode + duration probe in voice_api.py

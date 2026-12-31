@@ -31,6 +31,7 @@
   "errors": {
     "agentModeNotSaved": "Der Agentenmodus wurde für den neuen Chat nicht gespeichert: {{reason}}. Sende /agent, um es erneut zu versuchen.",
     "agentModeNotSavedRequestFailed": "Der Agentenmodus wurde für den neuen Chat nicht gespeichert: die Anfrage ist fehlgeschlagen. Sende /agent, um es erneut zu versuchen.",
+    "lessonNotStarted": "Die Lektion wurde nicht gestartet: {{reason}}.",
     "lessonNotSaved": "Die Lektion wurde beendet, aber nicht gespeichert: {{reason}}.",
     "lessonNotSavedRequestFailed": "Die Lektion wurde beendet, aber nicht gespeichert: die Anfrage ist fehlgeschlagen.",
     "lessonNotSavedHttp": "Die Lektion ist beendet, wurde aber nicht gespeichert: Das Backend antwortete mit HTTP {{status}}."
@@ -39,17 +40,8 @@
     "title": "Chat",
     "messageCount_one": "{{count}} Nachricht",
     "messageCount_other": "{{count}} Nachrichten",
-    "beginLesson": "Lektion beginnen — positive Bewertungen werden zu einer Lektionszusammenfassung",
-    "endLesson": "Lektion beenden — Erkenntnisse in einer bearbeitbaren Zusammenfassung sammeln",
     "allChats": "Alle Chats",
     "newChat": "Neue Chatsitzung beginnen",
-    "activeModel": "Aktives Modell: {{model}}",
-    "modelLoading": "Wird geladen …",
-    "modelFetchError": "Fehler beim Abrufen des Modells",
-    "modelUnknown": "Nicht verfügbar",
-    "model": "Modell: {{model}}",
-    "modelError": "Fehler",
-    "modelDefault": "Standard",
     "contextUse": "· {{used}} von {{window}} Kontext",
     "contextUseTip": "Der letzte Prompt dieses Chats hat {{used}} Token des {{window}}-Token-Fensters des Modells verwendet. Ältere Nachrichten werden zusammengefasst, sodass das Gespräch fortgesetzt werden kann."
   },

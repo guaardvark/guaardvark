@@ -28,6 +28,7 @@ from types import SimpleNamespace
 import pytest
 from flask import Flask
 
+from backend.tests._mcp_sdk import use_mcp_sdk
 from backend.utils import cors_policy, host_check, sidecar_guard
 from backend.utils.host_check import HOST_CODE, HostCheckASGIMiddleware, aiohttp_middleware
 
@@ -316,6 +317,7 @@ def test_mcp_http_transport_is_behind_the_host_check():
     from starlette.routing import Route
     from starlette.testclient import TestClient
 
+    use_mcp_sdk()  # backend/mcp shadows the installed mcp package when this file runs alone
     from backend.mcp.server import http_app
 
     inner = Starlette(routes=[Route("/mcp", lambda request: PlainTextResponse("mcp"), methods=["GET", "POST"])])

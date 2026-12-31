@@ -86,7 +86,9 @@
     "dropVideos": "Drag & drop videos here, or click to browse",
     "filesReady_one": "{{count}} file ready",
     "filesReady_other": "{{count}} files ready",
-    "clearAll": "Clear all"
+    "clearAll": "Clear all",
+    "previewFile": "Preview {{name}}",
+    "removeFile": "Remove {{name}}"
   },
   "result": {
     "original": "Original",

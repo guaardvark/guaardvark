@@ -11,7 +11,8 @@ import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import { useShallow } from "zustand/react/shallow";
 import { useVoiceSession, useVoiceSessionState } from "../../contexts/VoiceSessionContext";
 import { useAppStore } from "../../stores/useAppStore";
-import { useVoiceChatEnabled } from "../../hooks/useVoiceChatEnabled";
+import { hasStudio } from "../../config/profile";
+import { setVoiceChatEnabled, useVoiceChatSetting } from "../../hooks/useVoiceChatEnabled";
 import { describeVoicePhase } from "../../utils/voicePhase";
 import brand from "../../config/brand";
 import { translate, useUiTranslation } from "../../i18n";
@@ -58,8 +59,9 @@ function phaseVisual(phase, listenMode, theme) {
  * Every mic in the app is one of these, so they all show the same state and
  * share one microphone. Click does what the activation mode says (hands-free
  * by default), press and hold talks, right-click (or the arrow on the bar and
- * rail variants) opens the status popover. Hidden when Settings turns voice
- * chat off.
+ * rail variants) opens the status popover. While Settings has voice chat off
+ * the button stays, dimmed, and a click turns voice chat back on without
+ * opening the mic. Absent only on an install without voice.
  *
  * @param {{variant?: "bar"|"rail"|"inline"|"compact", expanded?: boolean,
  *          label?: string, showMenu?: boolean, primary?: boolean}} props
@@ -76,7 +78,8 @@ const GlobalMicButton = ({
   const { t } = useUiTranslation();
   const theme = useTheme();
   const voice = useVoiceSession();
-  const enabled = useVoiceChatEnabled();
+  const installed = useAppStore((s) => hasStudio(s.profile));
+  const enabled = useVoiceChatSetting();
   const state = useVoiceSessionState(
     useShallow((s) => ({
       phase: s.phase,
@@ -107,12 +110,13 @@ const GlobalMicButton = ({
 
   useEffect(() => () => clearTimeout(holdTimerRef.current), []);
 
-  if (!enabled || !voice.available) return null;
+  if (!installed || !voice.available) return null;
 
   const size = SIZES[variant] || SIZES.bar;
   const visual = phaseVisual(state.phase, state.listenMode, theme);
-  const { title, hint } = describeVoicePhase(state, { systemName, mode });
+  const { title, hint } = describeVoicePhase(state, { systemName, mode, enabled });
   const active = state.phase !== "idle";
+  const off = !enabled && !active;
   const ringScale = visual.ring ? 1 + Math.min(1, level * 6) * 0.6 : 1;
 
   const onPointerDown = (event) => {
@@ -120,12 +124,14 @@ const GlobalMicButton = ({
     pressedRef.current = true;
     pushingRef.current = false;
     clearTimeout(holdTimerRef.current);
+    if (off) return;
     holdTimerRef.current = setTimeout(() => {
       holdTimerRef.current = null;
       pushingRef.current = true;
       voice.pushStart();
     }, HOLD_MS);
   };
+  const activate = () => (off ? setVoiceChatEnabled(true) : voice.toggle());
   // `released` is a pointerup on the button, which a click event follows.
   const endPress = (released) => {
     if (!pressedRef.current) return;
@@ -137,7 +143,7 @@ const GlobalMicButton = ({
       pushingRef.current = false;
       voice.pushEnd();
     } else if (released) {
-      voice.toggle();
+      activate();
     }
   };
   // Keyboard activation (Enter/Space on the focused button) arrives as a click with no pointer press.
@@ -146,7 +152,7 @@ const GlobalMicButton = ({
       suppressClickRef.current = false;
       return;
     }
-    voice.toggle();
+    activate();
   };
   const openMenu = (event) => {
     event.preventDefault();
@@ -193,7 +199,7 @@ const GlobalMicButton = ({
     <Box>
       <div>{title}</div>
       {hint && <div style={{ opacity: 0.8 }}>{hint}</div>}
-      {!state.session && state.phase === "idle" && <div style={{ opacity: 0.8 }}>{t("voice.mic.holdToTalkShortcut")}</div>}
+      {!off && !state.session && state.phase === "idle" && <div style={{ opacity: 0.8 }}>{t("voice.mic.holdToTalkShortcut")}</div>}
     </Box>
   );
 
@@ -203,6 +209,7 @@ const GlobalMicButton = ({
       aria-label={t("voice.mic.buttonLabel", { label, title })}
       aria-pressed={Boolean(state.session || state.push)}
       data-voice-phase={state.phase}
+      data-voice-enabled={enabled}
       onPointerDown={onPointerDown}
       onPointerUp={() => endPress(true)}
       onPointerLeave={() => endPress(false)}
@@ -219,6 +226,7 @@ const GlobalMicButton = ({
         gap: 1.5,
         color: active ? visual.color : "text.secondary",
         backgroundColor: active ? theme.palette.action.selected : "transparent",
+        opacity: off ? 0.45 : 1,
         touchAction: "none",
         "&:hover": { backgroundColor: theme.palette.action.hover },
       }}

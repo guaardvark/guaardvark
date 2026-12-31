@@ -60,3 +60,24 @@ describe("ImageLightbox prompt copy", () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 });
+
+describe("ImageLightbox icon button names", () => {
+  it("names the arrows, Download and Close for screen readers", () => {
+    render(
+      <ImageLightbox
+        imageUrl={URL_}
+        imageName="one.png"
+        hasPrev
+        hasNext
+        onPrev={() => {}}
+        onNext={() => {}}
+        onDownload={() => {}}
+        onClose={() => {}}
+      />,
+    );
+    expect(screen.getByRole("button", { name: "Previous image" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Next image" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Download image" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Close" })).toBeInTheDocument();
+  });
+});
