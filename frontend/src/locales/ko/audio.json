@@ -288,7 +288,14 @@
     "delivery": "강도 / 속도 / 변화",
     "pauses": "휴지기",
     "model": "모델",
-    "useVoiceSeed": "이 시드 사용"
+    "useVoiceSeed": "이 시드 사용",
+    "otherJob": {
+      "music": "노래를 만드는 중입니다.",
+      "voice": "음성 클립을 만드는 중입니다.",
+      "fx": "효과음을 만드는 중입니다.",
+      "other": "오디오를 만드는 중입니다.",
+      "progress": "{{current}} / {{total}} ({{percent}}%)"
+    }
   },
   "consent": {
     "fallbackStatement": "이 음성을 복제할 권한이 있습니다: 본인의 음성이거나, 말하는 사람이 음성 복제에 동의했습니다.",
