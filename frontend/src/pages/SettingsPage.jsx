@@ -74,6 +74,7 @@ import {
 import { enablePlugin, startPlugin } from "../api/pluginsService";
 import { useAppStore } from "../stores/useAppStore";
 import { hasStudio } from "../config/profile";
+import { setVoiceChatEnabled, useVoiceChatSetting } from "../hooks/useVoiceChatEnabled";
 import { useStatus } from "../contexts/StatusContext";
 import PageLayout from "../components/layout/PageLayout";
 import {
@@ -149,7 +150,6 @@ const _UNIFIED_CHAT_ENABLED_KEY = "use_unified_chat";
 
 // Voice settings localStorage keys (must match key used by voice components)
 const VOICE_SETTINGS_KEY = "guaardvark_voiceSettings";
-const VOICE_CHAT_ENABLED_KEY = "guaardvark_voiceChatEnabled";
 
 // What the models take on this computer, under the button that opens the list.
 const ModelLibraryLine = () => {
@@ -376,13 +376,7 @@ const SettingsPage = () => {
     },
     [interconnectorApplying],
   );
-  const [voiceChatEnabled, setVoiceChatEnabled] = useState(() => {
-    try {
-      return localStorage.getItem(VOICE_CHAT_ENABLED_KEY) !== "false";
-    } catch {
-      return true;
-    }
-  });
+  const voiceChatEnabled = useVoiceChatSetting();
   const [killSwitchOpen, setKillSwitchOpen] = useState(false);
   const [rebootDialogOpen, setRebootDialogOpen] = useState(false);
   const [deleteHistoryDialogOpen, setDeleteHistoryDialogOpen] = useState(false);
@@ -881,15 +875,6 @@ const SettingsPage = () => {
     }, 1500);
     return () => clearTimeout(timer);
   }, [interconnectorEnabled, interconnectorIsClient, interconnectorModalOpen]);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(VOICE_CHAT_ENABLED_KEY, String(voiceChatEnabled));
-      window.dispatchEvent(new Event("voiceChatEnabledChanged"));
-    } catch (e) {
-      console.warn("Failed to persist voice chat setting:", e);
-    }
-  }, [voiceChatEnabled]);
 
   const studio = useAppStore((state) => hasStudio(state.profile));
   const themeName = useAppStore((state) => state.themeName);

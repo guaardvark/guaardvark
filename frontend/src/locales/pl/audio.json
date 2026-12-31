@@ -288,7 +288,14 @@
     "delivery": "Intensywność / tempo / wariancja",
     "pauses": "Pauzy",
     "model": "Model",
-    "useVoiceSeed": "Użyj tego ziarna"
+    "useVoiceSeed": "Użyj tego ziarna",
+    "otherJob": {
+      "music": "Trwa tworzenie utworu.",
+      "voice": "Trwa tworzenie nagrania głosu.",
+      "fx": "Trwa tworzenie efektu dźwiękowego.",
+      "other": "Trwa tworzenie dźwięku.",
+      "progress": "{{current}} z {{total}} ({{percent}}%)"
+    }
   },
   "consent": {
     "fallbackStatement": "Mam prawo sklonować ten Głos: jest on mój lub osoba mówiąca wyraziła zgodę na klonowanie swojego Głosu.",

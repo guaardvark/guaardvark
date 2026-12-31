@@ -1297,6 +1297,12 @@ class AgentControlService:
             effective_budget.charge(1, 3, "entered ACS execute_task")
         self._current_budget = effective_budget
         task_timeout = 3600 if training_mode else self.config.task_timeout_seconds  # 1 hour for training
+        # Load the models before step 1, outside the 45 s a vision call may take
+        # (#681): a model that is not in memory loads on its first call, and on a
+        # slow disk that alone ran past the limit, so the first steps failed with
+        # "Ollama timed out" and the task stopped before the model saw the screen.
+        # The load does not count against the task's own timeout.
+        start_time += self._preload_models(analyzer)
         self._stall_steps = 0
         # User notes read this iteration, recorded on the step it produces.
         notes_for_step: List[str] = []
@@ -1491,6 +1497,9 @@ class AgentControlService:
                 # not sent is one entry in the trail, not two with the same number.
                 refusal = ""
                 if not decision.task_complete and not decision.stuck:
+                    if self._address_bar_repeat_to_focus(decision.action, training_mode=training_mode):
+                        logger.info(f"[AGENT][STEP {iteration+1}][FOCUS] repeated type into the "
+                                    f"address bar sent as ctrl+l")
                     refusal = self._refusal_for(decision.action, training_mode=training_mode)
                 label = self._build_action_label(decision.action)
                 reasoning = decision.action.reasoning or ""
@@ -4684,6 +4693,26 @@ Reply ONLY with JSON:
                 return True
         return False
 
+    # How long the load before step 1 may take. A model that does not load in
+    # this time is left to the steps, which try as before.
+    MODEL_PRELOAD_TIMEOUT_S = 300
+
+    def _preload_models(self, analyzer) -> float:
+        """Load the brain and the eye of this run (one model when they are the
+        same) before step 1; the seconds it took."""
+        brain_eye = getattr(self, "_brain_eye", None)
+        models = [m for m in dict.fromkeys(
+            [getattr(brain_eye, "brain", ""), getattr(brain_eye, "eye", "")]) if m]
+        spent = 0.0
+        for model in models:
+            took = analyzer.preload(model, timeout=self.MODEL_PRELOAD_TIMEOUT_S)
+            if took is None:
+                logger.warning("[AGENT] could not load %s before step 1; the steps will load it", model)
+            elif took:
+                logger.info("[AGENT] loaded %s before step 1 in %.1f s", model, took)
+                spent += took
+        return spent
+
     @staticmethod
     def _get_unified_model(active: str = "", screen=None) -> str:
         """Pick a model that can both see the screen and decide what to do on it.
@@ -6736,6 +6765,21 @@ Reply ONLY with JSON:
         re.IGNORECASE,
     )
 
+    # A type aimed at the browser's own address bar. The bar is outside the
+    # page, so the eye's point on it often lands on a toolbar button; the
+    # refusal names ctrl+l, which focuses the bar wherever it is drawn.
+    # "field" and "box" count only right after the browser's name: a form's
+    # "email address field" is not the bar, and what is meant for it must
+    # never be typed there.
+    _ADDRESS_BAR_WORDS = re.compile(
+        r"\b(?:address|url|location)\s*bar\b|\bomni(?:box|bar)\b|"
+        r"\b(?:browser|firefox|chrome|chromium)(?:'s)?\s+(?:address|url|location)\s*(?:box|field)\b",
+        re.IGNORECASE,
+    )
+    _ADDRESS_BAR_WAY_OUT = (
+        "; for the browser's address bar, press the hotkey ctrl+l (keys [\"ctrl\", \"l\"]) "
+        "to put the focus there, then type")
+
     @staticmethod
     def _target_key(target: str) -> str:
         key = " ".join((target or "").lower().split())
@@ -6778,8 +6822,17 @@ Reply ONLY with JSON:
                 return True
         return False
 
-    def _type_focus(self) -> Tuple[bool, Optional[Tuple[int, int]], str]:
-        """Is there a field for a type to go into: (yes, where it was clicked, why not)."""
+    def _type_focus(self, action: Optional["AgentAction"] = None) -> Tuple[bool, Optional[Tuple[int, int]], str]:
+        """Is there a field for a type to go into: (yes, where it was clicked, why not).
+
+        When the type is aimed at the address bar, a refusal says how to get there.
+        """
+        ok, point, why = self._type_focus_from_history()
+        if not ok and action is not None and self._ADDRESS_BAR_WORDS.search(action.target_description or ""):
+            why += self._ADDRESS_BAR_WAY_OUT
+        return ok, point, why
+
+    def _type_focus_from_history(self) -> Tuple[bool, Optional[Tuple[int, int]], str]:
         last = self._last_acted_step()
         if last is not None and not last.failed:
             a = last.action
@@ -6804,6 +6857,36 @@ Reply ONLY with JSON:
         return False, None, (
             "no text field has been clicked, so the keys would go to the page itself "
             "(pages read single keys as shortcuts); click the field first, then type")
+
+    def _address_bar_repeat_to_focus(self, action: AgentAction, training_mode: bool = False) -> bool:
+        """Send ctrl+l in place of a type into the address bar that was just refused.
+
+        The refusal names ctrl+l, but a model can send the same type again
+        (2026-12-30 container run: three times, then the loop stop). The
+        second try becomes the hotkey, so the type after it goes through.
+        """
+        if training_mode or getattr(self, "_mouse_only", False):
+            return False
+        if (action.action_type or "").strip().lower() != "type":
+            return False
+        if not self._ADDRESS_BAR_WORDS.search(action.target_description or ""):
+            return False
+        last = self._last_acted_step()
+        if last is None or not (last.result or {}).get("refused"):
+            return False
+        if (last.action.action_type != "type"
+                or not self._ADDRESS_BAR_WORDS.search(last.action.target_description or "")):
+            return False
+        if self._type_focus(action)[0]:
+            return False
+        action.action_type = "hotkey"
+        action.keys = ["ctrl", "l"]
+        action.coordinates = None
+        action.reasoning = ((action.reasoning + "\n\n") if action.reasoning else "") + (
+            "Sent ctrl+l instead: the same type into the address bar was refused one step ago; "
+            "type the text on the next step")
+        action.text = ""
+        return True
 
     def _refusal_for(self, action: AgentAction, training_mode: bool = False) -> str:
         """Why this action should not be sent, or "" to send it."""
@@ -6832,7 +6915,7 @@ Reply ONLY with JSON:
         if getattr(self, "_mouse_only", False):
             return ""
         if kind == "type":
-            ok, point, why = self._type_focus()
+            ok, point, why = self._type_focus(action)
             if not ok:
                 return why
             self._field_point = point

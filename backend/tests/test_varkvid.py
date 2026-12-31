@@ -445,3 +445,249 @@ def test_a_machine_clip_is_written_by_workers_of_its_own(tmp_path):
         pytest.skip("ffmpeg is not installed")
     machine.write(replace(_machine(parts=["ram"]), duration=0.3), tmp_path / "m.mp4", 30)
     assert (tmp_path / "m.mp4").stat().st_size > 1000
+
+
+def test_a_voice_sample_is_the_first_line_that_speaker_has():
+    from backend.services.varkvid import service
+    lines = ["A: Why bake at home? B: It costs less than you think, and it tastes better than anything you can buy. Try it.",
+             "A: What do I need?"]
+    assert service.sample_line(lines, ["A", "B"], "A") == "Why bake at home?"
+    assert service.sample_line(lines, ["A", "B"], "B").startswith("It costs less")
+    assert "Try it" not in service.sample_line(lines, ["A", "B"], "B")
+    assert service.sample_line(lines, ["A", "B"], None) == ""
+    assert service.sample_line(["Good bread starts at home."], [], None) == "Good bread starts at home."
+
+
+def _hear_client(monkeypatch, asked):
+    from flask import Flask
+
+    from backend.api.varkvid_api import varkvid_bp
+    from backend.services.varkvid import service, voice
+
+    def speak(lines, folder, *, voice=None, engine="auto", cast=None, **_):
+        folder.mkdir(parents=True, exist_ok=True)
+        asked.append((lines, voice, engine, cast))
+        row = []
+        for i, (said, who) in enumerate(parts(lines[0], cast)):
+            path = folder / f"{i}.wav"
+            soundfile.write(str(path), np.full((4800, 2), 0.1), 48000)
+            row.append(Spoken(said, str(path), 0.1, voice=who or voice))
+        return [row]
+
+    Spoken, parts = voice.Spoken, voice.parts
+    monkeypatch.setattr(voice, "speak", speak)
+    monkeypatch.setattr(voice, "piper_models", lambda: [])
+    monkeypatch.setattr(service, "_saved_voices", lambda: [])
+    app = Flask(__name__)
+    app.register_blueprint(varkvid_bp)
+    return app.test_client()
+
+
+def test_listening_to_a_shot_reads_it_in_its_voices(monkeypatch):
+    import io
+
+    from backend.services.varkvid.render import SPEAKER_GAP_S
+    asked = []
+    client = _hear_client(monkeypatch, asked)
+    cast = {"A": "af_heart", "B": "am_michael"}
+    reply = client.post("/api/varkvid/hear", json={"voice": "bf_emma", "cast": cast, "narration": "A: Ready? B: Yes."})
+    assert reply.status_code == 200 and reply.mimetype == "audio/wav"
+    assert asked == [(["A: Ready? B: Yes."], "bf_emma", "kokoro", cast)]
+    assert soundfile.info(io.BytesIO(reply.data)).duration == pytest.approx(0.2 + SPEAKER_GAP_S, abs=0.001)
+
+
+def test_listening_to_a_voice_uses_the_plan_then_the_stock_line(monkeypatch):
+    asked = []
+    client = _hear_client(monkeypatch, asked)
+    ask = lambda **body: client.post("/api/varkvid/hear", json=body).status_code  # noqa: E731
+    assert ask(voice="af_heart", narrations=["B: Good bread."], names=["B"], speaker="B", sample="Stock.") == 200
+    assert ask(voice="af_heart", narrations=["B: Good bread."], names=["B"], speaker=None, sample="Stock.") == 200
+    assert [lines[0] for lines, *_ in asked] == ["Good bread.", "Stock."]
+    assert ask(voice="af_heart") == 400
+    assert ask(voice="clone:gone.wav", sample="Stock.") == 400
+
+
+def test_listening_says_why_no_voice_can_read(monkeypatch):
+    from backend.services.varkvid import voice
+    client = _hear_client(monkeypatch, [])
+
+    def refuse(*_, **__):
+        raise voice.VoiceUnavailable("No voice is available.")
+
+    monkeypatch.setattr(voice, "speak", refuse)
+    reply = client.post("/api/varkvid/hear", json={"sample": "Stock."})
+    assert reply.status_code == 503 and "No voice is available." in reply.get_data(as_text=True)
+
+
+# ------------------------------------------------------------------ banner, a picture per shape, and names as they sound
+
+
+def _strip(path: Path, size, box, colour=(10, 10, 10, 255)) -> str:
+    from PIL import Image
+    picture = Image.new("RGBA", size, (0, 0, 0, 0))
+    picture.paste(colour, box)
+    picture.save(path)
+    return str(path)
+
+
+@pytest.fixture
+def store(tmp_path, monkeypatch):
+    """VarkVid's media folder in a scratch place, with a wide red and a tall blue picture in it."""
+    from PIL import Image
+
+    from backend.services.varkvid import service
+    monkeypatch.setattr(service, "data_root", lambda: tmp_path)
+    folder = tmp_path / "media"
+    folder.mkdir()
+    Image.new("RGB", (1920, 1080), (220, 20, 20)).save(folder / "wide.png")
+    Image.new("RGB", (1080, 1920), (20, 20, 220)).save(folder / "tall.png")
+    return folder
+
+
+@pytest.mark.parametrize("shape", list(SHAPES))
+def test_a_banner_keeps_its_place_clear_of_words(tmp_path, shape):
+    from backend.services.varkvid import style
+    plain, look = SHAPES[shape], design.get_look("badass")
+    w, h = plain.width, plain.height
+    assert style.with_banner(plain, None, look) == (plain, None)
+    assert style.with_banner(plain, {"left": " ", "right": ""}, look) == (plain, None)
+
+    head = {"image": _strip(tmp_path / "head.png", (w, h), (0, 0, w, 240))}
+    frame, picture = style.with_banner(plain, head, look)
+    assert picture.size == (w, h) and frame.clear_top == 240
+    assert frame.top > 240 and frame.bottom == plain.bottom
+
+    foot = {"image": _strip(tmp_path / "foot.png", (w, h), (0, int(h * 0.75), w, h))}
+    frame, _ = style.with_banner(plain, foot, look)
+    long = captions.Cue("Longer words that need a second line to be read at all", 0.0, 1.0)
+    for name in design.LOOKS:
+        caption = captions.draw_cue(long, frame, look=design.get_look(name))
+        assert caption.getchannel("A").getbbox()[3] <= h - frame.clear_bottom, name
+    assert frame.bottom < plain.bottom
+
+
+def test_a_banner_that_would_hide_the_video_is_refused(tmp_path):
+    from backend.services.varkvid import style
+    look = design.get_look("badass")
+    cases = {"banner_covers": {"image": _strip(tmp_path / "full.png", (1920, 1080), (0, 0, 1920, 1080))},
+             "banner_empty": {"image": _strip(tmp_path / "none.png", (1920, 1080), (0, 0, 0, 0))},
+             "banner_missing": {"image": str(tmp_path / "gone.png")},
+             "banner_too_long": {"left": "A very long name for a shop " * 5, "right": "example.com"}}
+    for code, banner in cases.items():
+        with pytest.raises(style.BannerProblem) as raised:
+            style.with_banner(SHAPES["tall"], banner, look)
+        assert raised.value.code == code
+
+
+@pytest.mark.parametrize("look", list(design.LOOKS))
+def test_a_banner_of_words_fits_every_style_and_shape(look):
+    from backend.services.varkvid import style
+    for frame in SHAPES.values():
+        clear, picture = style.with_banner(frame, {"left": "Example Garden Supply", "right": "example-garden-supply.com"},
+                                           design.get_look(look))
+        left, top, right, bottom = picture.getbbox()
+        assert (left, top, right) == (0, 0, frame.width) and bottom == clear.clear_top < frame.height * 0.1
+
+
+def test_every_preview_draws_the_banner(store):
+    import io
+
+    from PIL import Image
+
+    from backend.services.varkvid import service
+    _strip(store / "bar.png", (1920, 1080), (0, 0, 1920, 100), (0, 255, 0, 255))
+    for shot in ({"template": "statement", "heading": "Small steps add up", "narration": "Small steps."},
+                 {"template": "still", "heading": "The part", "narration": "This part.", "media": "wide.png"}):
+        without = Image.open(io.BytesIO(service.preview(shot, "badass", "wide", 1, 3)))
+        drawn = Image.open(io.BytesIO(service.preview(shot, "badass", "wide", 1, 3, {"media": "bar.png"})))
+        assert drawn.getpixel((480, 20))[1] > 230 > without.getpixel((480, 20))[1]
+        assert drawn.getpixel((480, 100))[1] < 230
+
+
+def test_a_shot_shows_the_picture_made_for_its_shape(store):
+    import io
+
+    from PIL import Image
+
+    from backend.services.varkvid import service
+
+    def seen(shot, shape):
+        r, _, b = Image.open(io.BytesIO(service.preview(shot, "cool", shape, 1, 3))).getpixel((200, 20))
+        return "wide" if r > b else "tall"
+
+    shot = {"template": "still", "heading": "The part", "narration": "This part."}
+    both = {**shot, "media": "wide.png", "media_tall": "tall.png"}
+    assert [seen(both, "wide"), seen(both, "tall")] == ["wide", "tall"]
+    assert seen({**shot, "media": "wide.png"}, "tall") == "wide"
+    assert seen({**shot, "media_tall": "tall.png"}, "wide") == "tall"
+    assert service._with_media({"shots": [both]}, "tall")["shots"][0]["image"].endswith("tall.png")
+
+    def codes(changed, shapes):
+        return [p["code"] for p in service.review({"shots": [{**both, **changed}]}, shapes)]
+
+    assert codes({}, ["wide", "tall"]) == []
+    assert codes({"media_tall": "gone.png"}, ["wide", "tall"]) == ["no_media"]
+    assert codes({"media_tall": "gone.png"}, ["wide"]) == []
+    assert codes({"media": None, "media_tall": None}, ["wide"]) == ["missing"]
+
+
+def test_a_banner_that_cannot_be_drawn_is_found_before_a_render(store):
+    from backend.services.varkvid import service
+    shot = {"template": "statement", "heading": "Small steps", "narration": "Small steps."}
+    found = service.review({"shots": [shot], "banner": {"media": "gone.png"}}, ["wide", "tall"])
+    assert found == [{"shot": None, "code": "banner_missing"}]
+    assert "banner" in service._cannot_render(found, "r") and "shot(s)" not in service._cannot_render(found, "r")
+    # A path sent with a plan is never opened.
+    assert service._banner({"banner": {"image": "/etc/hostname"}}, "wide") == {"left": None, "right": None}
+
+
+def test_a_name_is_spoken_one_way_and_shown_another():
+    from backend.services.varkvid.voice import Said
+    names = {"Nguyen": "win", "Example.com": "Example dot com", "US": "U.S.", "Bad Boy": "bad-boy"}
+    said = Said("Ask Nguyen's team, or nguyen, to call us in the US.", names)
+    assert said.spoken == "Ask win's team, or win, to call us in the U.S.."
+    said = Said("Go to Example.com today.", names)
+    assert said.spoken == "Go to Example dot com today."
+    timed = said.shown_times([(w, float(i), i + 0.9) for i, w in enumerate(said.spoken.split())])
+    assert timed == [("Go", 0.0, 0.9), ("to", 1.0, 1.9), ("Example.com", 2.0, 4.9), ("today.", 5.0, 5.9)]
+    # Two written words inside one spoken one share its time.
+    pair = Said("A Bad Boy mower", names)
+    assert pair.spoken == "A bad-boy mower"
+    timed = pair.shown_times([("A", 0.0, 0.2), ("bad-boy", 0.2, 0.9), ("mower", 1.0, 1.4)])
+    assert [w for w, _, _ in timed] == ["A", "Bad", "Boy", "mower"]
+    assert timed[1][1] == pytest.approx(0.2) and timed[2][2] == pytest.approx(0.9) and timed[3][1:] == (1.0, 1.4)
+    plain = Said("Nothing to change here.", names)
+    assert plain.spoken == plain.shown and not plain.changed
+
+
+@pytest.mark.parametrize("timed", [True, False])
+def test_captions_keep_the_written_name_in_step_with_the_spoken_one(monkeypatch, tmp_path, timed):
+    from backend.services.varkvid import voice
+    heard = []
+
+    def engine(text, who, output):
+        heard.append(text)
+        _tone(output, 2.0)
+        return [{"text": w, "start": i * 0.4, "end": i * 0.4 + 0.3} for i, w in enumerate(text.split())] if timed else []
+
+    monkeypatch.setattr(voice, "foundry_voice", engine)
+    [[line], [other]] = voice.speak(["Ask Ngo Nguyen now.", "No names here."], tmp_path / "voice", engine="kokoro",
+                                    say_as={"Ngo Nguyen": "no win"})
+    assert heard == ["Ask no win now.", "No names here."]
+    assert line.text == "Ask Ngo Nguyen now." and [w for w, _, _ in line.words] == ["Ask", "Ngo", "Nguyen", "now."]
+    assert (other.words is not None) == timed
+    if timed:
+        assert line.words[1][1:] == pytest.approx((0.4, 0.8), abs=0.15) and line.words[3][1] == pytest.approx(1.2, abs=0.05)
+    else:
+        assert line.words[0][1] == 0.0 and line.words[-1][2] == pytest.approx(line.duration)
+
+
+def test_a_revised_plan_keeps_its_banner_and_names(monkeypatch, tmp_path):
+    from backend.services.agent_tools import ToolResult
+    from backend.services.varkvid import service
+    monkeypatch.setattr(service, "_write_plan", lambda *a, **k: ToolResult(True, output={
+        "title": "T", "shots": [{"template": "statement", "heading": "H", "narration": "N."}], "estimated_seconds": 5}))
+    previous = {"banner": {"left": "Example", "right": "example.com"}, "say_as": {"Nguyen": "win"}, "shots": []}
+    made = service._plan_then("k", None, {"brief": "b", "facts": "", "seconds": 30, "shapes": ["wide"]}, tmp_path,
+                              review=True, notes="shorter", previous=previous)
+    assert {k: made.metadata["plan"][k] for k in ("banner", "say_as")} == {k: previous[k] for k in ("banner", "say_as")}

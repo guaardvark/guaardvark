@@ -31,6 +31,7 @@
   "errors": {
     "agentModeNotSaved": "Le mode Agent n'a pas été enregistré pour la nouvelle discussion : {{reason}}. Envoyez /agent pour réessayer.",
     "agentModeNotSavedRequestFailed": "Le mode Agent n'a pas été enregistré pour la nouvelle discussion : la requête a échoué. Envoyez /agent pour réessayer.",
+    "lessonNotStarted": "La leçon n'a pas démarré : {{reason}}.",
     "lessonNotSaved": "La leçon est terminée mais n'a pas été enregistrée : {{reason}}.",
     "lessonNotSavedRequestFailed": "La leçon est terminée mais n'a pas été enregistrée : la requête a échoué.",
     "lessonNotSavedHttp": "La leçon est terminée mais n'a pas été enregistrée : le backend a répondu HTTP {{status}}."
@@ -39,17 +40,8 @@
     "title": "Chat",
     "messageCount_one": "{{count}} msg",
     "messageCount_other": "{{count}} msgs",
-    "beginLesson": "Commencer la leçon — les pouces levés seront regroupés dans un résumé de leçon",
-    "endLesson": "Terminer la leçon — distiller les points clés dans un résumé éditable",
     "allChats": "Tous les chats",
     "newChat": "Démarrer une nouvelle session de chat",
-    "activeModel": "Modèle actif : {{model}}",
-    "modelLoading": "Chargement...",
-    "modelFetchError": "Erreur de récupération du modèle",
-    "modelUnknown": "N/A",
-    "model": "Modèle : {{model}}",
-    "modelError": "Erreur",
-    "modelDefault": "Par défaut",
     "contextUse": "· {{used}} sur {{window}} du contexte",
     "contextUseTip": "La dernière requête de ce chat a utilisé {{used}} tokens sur la fenêtre de {{window}} tokens du modèle. Les messages plus anciens sont résumés, permettant ainsi de poursuivre la conversation."
   },

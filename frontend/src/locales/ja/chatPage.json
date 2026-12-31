@@ -31,6 +31,7 @@
   "errors": {
     "agentModeNotSaved": "新しいチャットに対してエージェントモードを保存できませんでした: {{reason}}。再度試すには /agent を送信してください。",
     "agentModeNotSavedRequestFailed": "新しいチャットに対してエージェントモードを保存できませんでした：リクエストに失敗しました。再度試すには /agent を送信してください。",
+    "lessonNotStarted": "レッスンを開始できませんでした：{{reason}}。",
     "lessonNotSaved": "レッスンは終了しましたが、保存されませんでした: {{reason}}。",
     "lessonNotSavedRequestFailed": "レッスンは終了しましたが、保存に失敗しました：リクエストに失敗しました。",
     "lessonNotSavedHttp": "レッスンは終了しましたが、保存されませんでした：バックエンドがHTTP {{status}}を返しました。"
@@ -38,17 +39,8 @@
   "header": {
     "title": "チャット",
     "messageCount_other": "{{count}} 件のメッセージ",
-    "beginLesson": "レッスンを開始 — 挙手（thumbs-ups）をレッスン要約にまとめます",
-    "endLesson": "レッスンを終了 — 要点を編集可能な要約にまとめます",
     "allChats": "すべてのチャット",
     "newChat": "新しいチャットセッションを開始",
-    "activeModel": "アクティブなモデル: {{model}}",
-    "modelLoading": "読み込み中...",
-    "modelFetchError": "モデルの取得にエラーが発生しました",
-    "modelUnknown": "N/A",
-    "model": "モデル: {{model}}",
-    "modelError": "エラー",
-    "modelDefault": "デフォルト",
     "contextUse": "· {{used}} / {{window}} コンテキスト",
     "contextUseTip": "このチャットの最後のプロンプトでは、モデルの{{window}}トークンウィンドウのうち{{used}}トークンを使用しました。古いメッセージは要約されるため、会話を続けることができます。"
   },

@@ -109,7 +109,39 @@
     "noWords": "Aucun mot à l'écran pour le moment",
     "noNarration": "Aucune narration pour le moment",
     "previewTooLong": "Le texte est trop long pour cette mise en page",
-    "previewIncomplete": "Cette mise en page nécessite plus de texte avant de pouvoir être dessinée"
+    "previewIncomplete": "Cette mise en page nécessite plus de texte avant de pouvoir être dessinée",
+    "hold": "Rester sur ce plan",
+    "holdHelp": "Temps supplémentaire après la voix, pour lire ou regarder",
+    "holdNone": "Le temps nécessaire",
+    "tallChoose": "Autre fichier pour la version verticale",
+    "tallChange": "Changer le fichier vertical",
+    "tallHelp": "La vidéo verticale montre ce fichier à la place.",
+    "holdSeconds_one": "{{count}} seconde de plus",
+    "holdSeconds_other": "{{count}} secondes de plus"
+  },
+  "hear": {
+    "voice": "Écouter {{voice}}",
+    "shot": "Écouter ce plan",
+    "stop": "Arrêter",
+    "loading": "Préparation de la voix",
+    "sample": "Voici comment votre vidéo sonnera avec cette voix."
+  },
+  "package": {
+    "open": "Ouvrir un paquet",
+    "opening": "Ouverture du paquet",
+    "openHelp": "Un paquet vidéo (.zip) contient un script avec ses images, clips et musique. Il peut être fait ici ou par quelqu'un d'autre.",
+    "save": "Enregistrer en paquet",
+    "saveHelp": "Enregistrer le script, les images, les clips et la musique dans un seul fichier, à partager ou à rendre sur un autre ordinateur.",
+    "brief": "Ce paquet contient un prompt et aucun script. Le prompt est ci-dessous : cliquez sur Écrire un plan."
+  },
+  "whole": {
+    "toggle": "Bannière et noms",
+    "banner_left": "Bannière, côté gauche",
+    "banner_right": "Bannière, côté droit",
+    "bannerPicture": "La bannière est une image.",
+    "bannerRemove": "Retirer la bannière",
+    "names": "Prononciation des noms",
+    "namesHelp": "Un par ligne : le nom, un signe égal, comment il se prononce. Les sous-titres gardent le nom tel qu'écrit."
   },
   "layouts": {
     "title": "Titre",
@@ -141,7 +173,11 @@
   "notes": {
     "number_not_in_brief": "Vérifiez ce nombre : {{value}} ne figure pas dans votre brief",
     "shorter_than_asked": "Ce plan dure environ {{value}}s, ce qui est plus court que demandé.",
-    "planner_fallback": "Le planificateur n'a pas fourni de plan utilisable, celui-ci est donc construit à partir de vos propres mots. Modifiez-le ou refaites le plan."
+    "planner_fallback": "Le planificateur n'a pas fourni de plan utilisable, celui-ci est donc construit à partir de vos propres mots. Modifiez-le ou refaites le plan.",
+    "package_style": "Ce paquet demande un style absent ici : {{value}}. Choisissez-en un sous Style.",
+    "package_voice": "Le paquet demande cette voix : {{value}}. La plus proche ici est choisie ; écoutez-la sous Voix et musique.",
+    "package_credits": "Crédits de ce paquet : {{value}}",
+    "package_pictures": "Images dans ce paquet : {{value}}. Ajoutez-les à leurs plans une fois le plan écrit."
   },
   "problems": {
     "too_long": "Ce texte ne tient pas dans la mise en page. Raccourcissez-le.",
@@ -150,7 +186,11 @@
     "no_media": "Choisissez un fichier pour ce plan.",
     "unknown_template": "Choisissez une mise en page.",
     "unknown_part": "Ce plan nomme une pièce, une vue ou un trajet que la machine 3D n'a pas.",
-    "missingFields": "Cette mise en page nécessite : {{fields}}."
+    "missingFields": "Cette mise en page nécessite : {{fields}}.",
+    "banner_missing": "L'image de la bannière n'a pas pu être lue.",
+    "banner_empty": "L'image de la bannière est vide.",
+    "banner_covers": "La bannière couvre une trop grande partie de la vidéo.",
+    "banner_too_long": "Le texte de la bannière ne tient pas dans la largeur de la vidéo."
   },
   "run": {
     "video": "Vidéo",

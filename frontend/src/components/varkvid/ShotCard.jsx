@@ -27,12 +27,14 @@ import {
   WarningAmber as WarningIcon,
 } from "@mui/icons-material";
 import { addMedia, previewShot } from "../../api/varkvidService";
-import { LAYOUT_FIELDS, LAYOUTS, MEDIA_LAYOUTS, shotLine } from "./shared";
+import ListenButton from "./ListenButton";
+import useFileDropZone from "../../hooks/useFileDropZone";
+import { HOLDS, LAYOUT_FIELDS, LAYOUTS, MEDIA_LAYOUTS, shotLine } from "./shared";
 
 const PREVIEW_DELAY_MS = 500;
 
 /** A still of the shot, redrawn a moment after its text stops changing. */
-const ShotPreview = ({ shot, index, count, look, shape, large, onClick, t }) => {
+const ShotPreview = ({ shot, index, count, look, shape, banner, large, onClick, t }) => {
   const [url, setUrl] = useState(null);
   // Why the still on show is not the shot as it now stands, if it is not.
   const [reason, setReason] = useState(null);
@@ -41,7 +43,7 @@ const ShotPreview = ({ shot, index, count, look, shape, large, onClick, t }) => 
     const controller = new AbortController();
     const timer = setTimeout(async () => {
       try {
-        const made = await previewShot({ shot, look, shape, index, count }, controller.signal);
+        const made = await previewShot({ shot, look, shape, index, count, banner }, controller.signal);
         if (controller.signal.aborted) {
           if (made.url) URL.revokeObjectURL(made.url);
           return;
@@ -63,7 +65,7 @@ const ShotPreview = ({ shot, index, count, look, shape, large, onClick, t }) => 
       clearTimeout(timer);
       controller.abort();
     };
-  }, [shot, look, shape, index, count]);
+  }, [shot, look, shape, index, count, banner]);
   useEffect(() => () => {
     if (shown.current) URL.revokeObjectURL(shown.current);
   }, []);
@@ -115,6 +117,7 @@ ShotPreview.propTypes = {
   count: PropTypes.number.isRequired,
   look: PropTypes.string,
   shape: PropTypes.string.isRequired,
+  banner: PropTypes.object,
   large: PropTypes.bool,
   onClick: PropTypes.func,
   t: PropTypes.func.isRequired,
@@ -123,22 +126,40 @@ ShotPreview.propTypes = {
 const iconSx = { p: 0.25, opacity: 0.6, "&:hover": { opacity: 1 } };
 
 const ShotCard = React.memo(function ShotCard({
-  shot, index, count, look, shape, notes, problem, open, onToggle, onChange, onMove, onRemove, onError, t,
+  shot, index, count, look, shape, banner, bothShapes = false, notes, problem, open, onToggle, onChange, onMove, onRemove, onError, onHear, hearState = "", t,
 }) {
   const fields = LAYOUT_FIELDS[shot.template];
   const set = (name, value) => onChange(index, { ...shot, [name]: value });
   const mediaRef = useRef(null);
-  const onMedia = async (event) => {
-    const file = event.target.files?.[0];
-    event.target.value = "";
+  const tallRef = useRef(null);
+  // A file dropped on the shot makes it a picture or clip shot, whatever it was before.
+  const keepMedia = async (file, forTall = false) => {
     if (!file) return;
     try {
-      const res = await addMedia(file);
-      onChange(index, { ...shot, media: res.data.id, media_url: res.data.url, media_kind: res.data.kind });
+      const { id, url, kind } = (await addMedia(file)).data;
+      if (forTall) {
+        onChange(index, { ...shot, media_tall: id });
+        return;
+      }
+      const { media_tall: _old, ...rest } = shot;
+      onChange(index, {
+        ...rest,
+        template: kind === "video" ? "clip" : "still",
+        heading: shotLine(shot).slice(0, 70),
+        media: id,
+        media_url: url,
+        media_kind: kind,
+      });
     } catch (err) {
       onError(err.message);
     }
   };
+  const onMedia = (forTall) => (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    keepMedia(file, forTall);
+  };
+  const drop = useFileDropZone({ onFiles: (files) => keepMedia(files[0]) });
   const toggle = () => onToggle(index);
   const flagged = Boolean(problem) || notes.length > 0;
   const problemText = problem && (
@@ -149,6 +170,15 @@ const ShotCard = React.memo(function ShotCard({
 
   const tools = (
     <Stack direction="row" sx={{ alignItems: "center", flexShrink: 0 }} onClick={(e) => e.stopPropagation()}>
+      {onHear && (
+        <ListenButton
+          label={t(shot.narration?.trim() ? "varkvid.hear.shot" : "varkvid.shot.noNarration")}
+          state={hearState}
+          disabled={!shot.narration?.trim()}
+          onClick={() => onHear(index)}
+          sx={{ mr: 0.5 }}
+        />
+      )}
       <Tooltip title={t("varkvid.shot.up")}>
         <span>
           <IconButton size="small" sx={iconSx} disabled={index === 0} onClick={() => onMove(index, -1)}>
@@ -177,19 +207,21 @@ const ShotCard = React.memo(function ShotCard({
     <Paper
       variant="outlined"
       data-shot={index}
+      {...drop.dropProps}
       sx={{
         p: 1,
+        ...(drop.isDragActive && { outline: "2px dashed", outlineColor: "primary.main", outlineOffset: -2 }),
         flexShrink: 0,
         borderColor: problem ? "error.main" : open ? "primary.main" : undefined,
         "&:hover": open ? undefined : { borderColor: "text.disabled" },
       }}
     >
       <Box sx={{ display: "flex", gap: 1.25, alignItems: "flex-start", flexWrap: open ? "wrap" : "nowrap" }}>
-        <ShotPreview shot={shot} index={index} count={count} look={look} shape={shape} large={open} onClick={toggle} t={t} />
+        <ShotPreview shot={shot} index={index} count={count} look={look} shape={shape} banner={banner} large={open} onClick={toggle} t={t} />
         {open ? (
           <Stack spacing={1} sx={{ flex: "1 1 260px", minWidth: 0 }}>
-            <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
-              <Typography variant="overline" sx={{ lineHeight: 1.6, color: "text.secondary" }}>
+            <Stack direction="row" spacing={1} useFlexGap sx={{ alignItems: "center", flexWrap: "wrap", rowGap: 0.5 }}>
+              <Typography variant="overline" noWrap sx={{ lineHeight: 1.6, color: "text.secondary" }}>
                 {t("varkvid.shot.number", { number: index + 1, count })}
               </Typography>
               {fields ? (
@@ -217,17 +249,33 @@ const ShotCard = React.memo(function ShotCard({
               </Tooltip>
             </Stack>
             {MEDIA_LAYOUTS.has(shot.template) && (
-              <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+              <Stack direction="row" spacing={1} useFlexGap sx={{ alignItems: "center", flexWrap: "wrap", rowGap: 0.5 }}>
                 <input
                   ref={mediaRef}
                   type="file"
                   hidden
                   accept={shot.template === "still" ? "image/*" : "video/*"}
-                  onChange={onMedia}
+                  onChange={onMedia(false)}
                 />
-                <Button size="small" startIcon={<UploadIcon />} onClick={() => mediaRef.current?.click()} sx={{ textTransform: "none" }}>
+                <Button size="small" startIcon={<UploadIcon />} onClick={() => mediaRef.current?.click()} sx={{ textTransform: "none", whiteSpace: "nowrap" }}>
                   {t(shot.template === "still" ? "varkvid.shot.choosePicture" : "varkvid.shot.chooseClip")}
                 </Button>
+                {bothShapes && shot.media && (
+                  <>
+                    <input
+                      ref={tallRef}
+                      type="file"
+                      hidden
+                      accept={shot.template === "still" ? "image/*" : "video/*"}
+                      onChange={onMedia(true)}
+                    />
+                    <Tooltip describeChild title={t("varkvid.shot.tallHelp")}>
+                      <Button size="small" onClick={() => tallRef.current?.click()} sx={{ textTransform: "none", whiteSpace: "nowrap" }}>
+                        {t(shot.media_tall ? "varkvid.shot.tallChange" : "varkvid.shot.tallChoose")}
+                      </Button>
+                    </Tooltip>
+                  </>
+                )}
                 {shot.media_url && (
                   <Box
                     component={shot.media_kind === "video" ? "video" : "img"}
@@ -246,6 +294,19 @@ const ShotCard = React.memo(function ShotCard({
               value={shot.narration || ""}
               onChange={(e) => set("narration", e.target.value)}
             />
+            <TextField
+              select
+              size="small"
+              label={t("varkvid.shot.hold")}
+              helperText={t("varkvid.shot.holdHelp")}
+              value={shot.hold || 0}
+              onChange={(e) => set("hold", Number(e.target.value))}
+              sx={{ maxWidth: 260 }}
+            >
+              {[...new Set([...HOLDS, shot.hold || 0])].sort((a, b) => a - b).map((n) => (
+                <MenuItem key={n} value={n}>{n ? t("varkvid.shot.holdSeconds", { count: n }) : t("varkvid.shot.holdNone")}</MenuItem>
+              ))}
+            </TextField>
             {(fields || []).map(([name, limit, isList]) => (
               <TextField
                 key={name}
@@ -313,6 +374,9 @@ ShotCard.propTypes = {
   count: PropTypes.number.isRequired,
   look: PropTypes.string,
   shape: PropTypes.string.isRequired,
+  banner: PropTypes.object,
+  // Both shapes are being made, so a shot may hold a second file for the tall one.
+  bothShapes: PropTypes.bool,
   notes: PropTypes.array.isRequired,
   problem: PropTypes.object,
   open: PropTypes.bool,
@@ -321,6 +385,9 @@ ShotCard.propTypes = {
   onMove: PropTypes.func.isRequired,
   onRemove: PropTypes.func.isRequired,
   onError: PropTypes.func.isRequired,
+  // (index) => reads the shot's narration aloud in the voices chosen now.
+  onHear: PropTypes.func,
+  hearState: PropTypes.string,
   t: PropTypes.func.isRequired,
 };
 

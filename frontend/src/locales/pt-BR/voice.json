@@ -59,6 +59,7 @@
     "heardText": "“{{text}}”",
     "stopListening": "Parar de ouvir",
     "startListening": "Começar a ouvir",
+    "turnOn": "Ativar o chat de voz",
     "talkNow": "Falar agora",
     "stopSpeaking": "Parar de falar",
     "wakeToggle": "Aguarde por “Hey {{systemName}}”",

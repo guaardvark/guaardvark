@@ -109,7 +109,39 @@
     "noWords": "No words on screen yet",
     "noNarration": "No narration yet",
     "previewTooLong": "The text is too long for this layout",
-    "previewIncomplete": "This layout needs more text before it can be drawn"
+    "previewIncomplete": "This layout needs more text before it can be drawn",
+    "hold": "Stay on this shot",
+    "holdHelp": "Extra time after the voice, to read or look",
+    "holdNone": "As long as it needs",
+    "tallChoose": "Another file for tall",
+    "tallChange": "Change the tall file",
+    "tallHelp": "The tall video shows this file instead.",
+    "holdSeconds_one": "{{count}} more second",
+    "holdSeconds_other": "{{count}} more seconds"
+  },
+  "hear": {
+    "voice": "Hear {{voice}}",
+    "shot": "Hear this shot",
+    "stop": "Stop",
+    "loading": "Getting the voice ready",
+    "sample": "This is how your video will sound in this voice."
+  },
+  "package": {
+    "open": "Open a package",
+    "opening": "Opening the package",
+    "openHelp": "A video package (.zip) holds a script with its pictures, clips and music. It can be made here or by someone else.",
+    "save": "Save as package",
+    "saveHelp": "Save the script, pictures, clips and music as one file, to share or to render on another computer.",
+    "brief": "This package holds a prompt and no script. The prompt is below: press Write a plan."
+  },
+  "whole": {
+    "toggle": "Banner and names",
+    "banner_left": "Banner, left side",
+    "banner_right": "Banner, right side",
+    "bannerPicture": "The banner is a picture.",
+    "bannerRemove": "Remove the banner",
+    "names": "How names are spoken",
+    "namesHelp": "One per line: the name, an equals sign, how it sounds. Captions keep the name as written."
   },
   "layouts": {
     "title": "Title",
@@ -141,7 +173,11 @@
   "notes": {
     "number_not_in_brief": "Check this number: {{value}} is not in your brief",
     "shorter_than_asked": "This plan runs about {{value}}s, shorter than you asked for.",
-    "planner_fallback": "The planner did not give a usable plan, so this one is built from your own words. Edit it, or redo the plan."
+    "planner_fallback": "The planner did not give a usable plan, so this one is built from your own words. Edit it, or redo the plan.",
+    "package_style": "This package asks for a style that is not here: {{value}}. Pick one under Style.",
+    "package_voice": "The package asks for this voice: {{value}}. The nearest one here is chosen; listen to it under Voice and music.",
+    "package_credits": "Credits in this package: {{value}}",
+    "package_pictures": "Pictures in this package: {{value}}. Add them to their shots once the plan is written."
   },
   "problems": {
     "too_long": "This text does not fit the layout. Shorten it.",
@@ -150,7 +186,11 @@
     "no_media": "Choose a file for this shot.",
     "unknown_template": "Choose a layout.",
     "unknown_part": "This shot names a part, view or route the 3D machine does not have.",
-    "missingFields": "This layout needs: {{fields}}."
+    "missingFields": "This layout needs: {{fields}}.",
+    "banner_missing": "The banner picture could not be read.",
+    "banner_empty": "The banner picture is empty.",
+    "banner_covers": "The banner covers too much of the video.",
+    "banner_too_long": "The banner's words do not fit across the video."
   },
   "run": {
     "video": "Video",

@@ -9,6 +9,7 @@ import logging
 import os
 import re
 import shutil
+import tempfile
 import threading
 import time
 import uuid
@@ -16,17 +17,25 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
+import numpy as np
+import soundfile
 from PIL import Image
 
 from backend.services import footer_jobs, tool_jobs
 from backend.services.agent_tools import ToolResult
-from backend.services.varkvid import design, machine, music, plan as plan_module, render, voice, writer
+from backend.services.varkvid import design, machine, music, package, plan as plan_module, render, style, voice, writer
 from backend.services.varkvid.templates import FIELDS
 
 logger = logging.getLogger(__name__)
 
 RATE_HISTORY = 6
+# Names a plan may carry in ``say_as``.
+MAX_NAMES = 60
 SERVED_FILES = ("video.mp4", "captions.srt")
+# A voice sample stops at the end of the sentence that reaches this length.
+SAMPLE_ENOUGH_CHARS = 60
+# The most narration read for one press of a listen button; a shot is far shorter.
+HEAR_MAX_CHARS = 2000
 
 _progress: Dict[str, Dict] = {}
 _progress_lock = threading.Lock()
@@ -279,7 +288,17 @@ def review(planned: Dict, shapes: Sequence[str]) -> List[Dict]:
     """What would stop this plan rendering, shot by shot, after a person has edited it."""
     problems: List[Dict] = []
     look = design.get_look(planned.get("look"))
-    frames = [render.SHAPES[s] for s in shapes if s in render.SHAPES]
+    shapes = [s for s in shapes if s in render.SHAPES]
+    frames = []
+    for shape in shapes:
+        frame = render.SHAPES[shape]
+        try:
+            frame, _picture = style.with_banner(frame, _banner(planned, shape), look)
+        except style.BannerProblem as e:
+            # The banner belongs to every shot, so its problem names none.
+            if not any(p["code"] == e.code for p in problems):
+                problems.append({"shot": None, "code": e.code})
+        frames.append(frame)
     for index, shot in enumerate(planned.get("shots") or []):
         if shot.get("template") not in FIELDS:
             problems.append({"shot": index, "code": "unknown_template"})
@@ -288,7 +307,8 @@ def review(planned: Dict, shapes: Sequence[str]) -> List[Dict]:
             problems.append({"shot": index, "code": "no_narration"})
             continue
         spec = FIELDS[shot["template"]]
-        missing = [name for name, rule in spec.items() if rule.get("required") and not str(shot.get(name) or "").strip()]
+        missing = [name for name, rule in spec.items() if rule.get("required")
+                   and not str((_media_for(shot, "wide") if name == "media" else shot.get(name)) or "").strip()]
         missing += [name for name, rule in spec.items()
                     if "min" in rule and len(shot.get(name) or []) < rule["min"]]
         if missing:
@@ -297,7 +317,7 @@ def review(planned: Dict, shapes: Sequence[str]) -> List[Dict]:
         if shot["template"] == "machine" and machine.unknown_names(shot):
             problems.append({"shot": index, "code": "unknown_part"})
             continue
-        if "media" in spec and media_path(shot.get("media")) is None:
+        if "media" in spec and any(media_path(_media_for(shot, shape)) is None for shape in shapes):
             problems.append({"shot": index, "code": "no_media"})
             continue
         for frame in frames:
@@ -306,6 +326,42 @@ def review(planned: Dict, shapes: Sequence[str]) -> List[Dict]:
                 problems.append({"shot": index, "code": "too_long"})
                 break
     return problems
+
+
+def _cannot_render(problems: Sequence[Dict], run_id: str) -> str:
+    """Why a kept plan is not rendered, from ``review``'s findings, for a chat reply or a terminal."""
+    shots = sum(p["shot"] is not None for p in problems)
+    parts = [f"{shots} shot(s) that cannot render as written"] if shots else []
+    parts += ["a banner that cannot be drawn"] if shots < len(problems) else []
+    return f"The plan has {' and '.join(parts)}; open /varkvid?run={run_id} to fix this."
+
+
+def _say_as(planned: Dict) -> Dict[str, str]:
+    """How the plan's names sound, by how they are written; anything else a plan carries there is dropped."""
+    names = planned.get("say_as")
+    if not isinstance(names, dict):
+        return {}
+    pairs = ((" ".join(str(name).split()), " ".join(said.split()))
+             for name, said in list(names.items())[:MAX_NAMES] if isinstance(said, str))
+    return {name[:80]: said[:160] for name, said in pairs if name and said}
+
+
+def _media_for(holder: Dict, shape: str) -> Optional[str]:
+    """The stored file a shot or banner shows in ``shape``: its own for tall when it has one, else the one for both."""
+    first, other = ("media_tall", "media") if shape == "tall" else ("media", "media_tall")
+    return holder.get(first) or holder.get(other)
+
+
+def _banner(planned: Dict, shape: str) -> Dict:
+    """The plan's banner for ``shape`` as ``style.with_banner`` takes it; a path sent with a plan is never used."""
+    banner = planned.get("banner")
+    if not isinstance(banner, dict):
+        return {}
+    named = _media_for(banner, shape)
+    if named:
+        # A file no longer here stays named, so the banner is reported missing and not left out.
+        return {"image": str(media_path(named) or data_root() / "media" / Path(str(named)).name)}
+    return {side: banner.get(side) for side in ("left", "right")}
 
 
 def _cast(planned: Dict) -> Dict[str, str]:
@@ -439,9 +495,9 @@ def poster(run_id: str, shape: str) -> Optional[Path]:
     if path.is_file():
         return path
     try:
-        planned = _with_media(json.loads((folder.parent / "plan.json").read_text(encoding="utf-8")))
+        planned = json.loads((folder.parent / "plan.json").read_text(encoding="utf-8"))
         shots = planned["shots"]
-        path.write_bytes(preview(shots[0], planned.get("look"), shape, 0, len(shots)))
+        path.write_bytes(preview(shots[0], planned.get("look"), shape, 0, len(shots), planned.get("banner")))
     except Exception as e:  # noqa: BLE001 - a video with no poster still plays
         logger.info("VarkVid poster not drawn for %s: %s", run_id, e)
         return None
@@ -455,7 +511,7 @@ def _plan_digest(planned: Dict) -> str:
     """Changes whenever anything a plan sheet draws changes."""
     import hashlib
     from backend.services.varkvid.sheet import VERSION
-    drawn = {k: planned.get(k) for k in ("title", "look", "shots", "estimated_seconds")}
+    drawn = {k: planned.get(k) for k in ("title", "look", "shots", "estimated_seconds", "banner")}
     drawn["sheet_version"] = VERSION
     return hashlib.sha1(json.dumps(drawn, sort_keys=True, default=str).encode("utf-8")).hexdigest()[:12]
 
@@ -504,7 +560,7 @@ def sheet(run_id: str, shape: Optional[str] = None, kind: Optional[str] = None) 
     if path.is_file():
         return path, kind, shape
     try:
-        drawn = _with_media(planned)
+        drawn = _with_media(planned, shape)
     except (KeyError, TypeError):
         # A hand-edited shot without a template; its tile says it cannot be drawn.
         drawn = planned
@@ -538,7 +594,7 @@ def _rendered(folder: Path) -> bool:
 
 
 def save_plan(run_id: str, changed: Dict) -> Dict:
-    """Keep a person's edit of a plan that has not been rendered: its title, summary and shots.
+    """Keep a person's edit of a plan that has not been rendered: its title, summary, shots, banner and names.
 
     Raises LookupError for no such run and ValueError for an edit that is not a plan.
     Returns the run as run_info gives it.
@@ -552,9 +608,14 @@ def save_plan(run_id: str, changed: Dict) -> Dict:
     planned = {**planned, "shots": shots[:plan_module.MAX_SHOTS],
                "title": str(changed.get("title") or planned.get("title") or "")[:120],
                "summary": str(changed.get("summary") or planned.get("summary") or "")}
+    planned.update({key: changed[key] for key in KEPT_WITH_PLAN if key in changed})
     planned["estimated_seconds"] = round(plan_module.estimated_seconds(planned["shots"]))
     _keep_plan(folder, planned)
     return _describe(folder) or {}
+
+
+# What a person sets for the whole video; the planner neither writes nor changes it.
+KEPT_WITH_PLAN = ("banner", "say_as")
 
 
 def _keep_plan(folder: Path, planned: Dict) -> None:
@@ -730,7 +791,8 @@ def _plan_then(job_key: str, model: Optional[str], asked: Dict, folder: Path, *,
     if not written.success:
         _discard(folder)
         return written
-    planned = {**written.output, "asked": asked}
+    planned = {**written.output, "asked": asked,
+               **{key: previous[key] for key in KEPT_WITH_PLAN if previous and previous.get(key)}}
     meta: Dict[str, Any] = {"plan": planned, "progress_key": job_key, "run_id": folder.name,
                             "studio_url": f"/varkvid?run={folder.name}"}
     checks = [n for n in planned.get("notes") or [] if n.get("level") == "check"]
@@ -761,8 +823,7 @@ def _render_kept(folder: Path, planned: Dict, job_key: str, meta: Dict, fresh: b
     voice_id = asked.get("voice") or None
     problems = review(planned, shapes)
     if problems:
-        return ToolResult(False, error=f"The plan has {len(problems)} shot(s) that cannot render as written; "
-                                       f"open /varkvid?run={folder.name} to fix them.",
+        return ToolResult(False, error=_cannot_render(problems, folder.name),
                           metadata={**meta, "problems": problems})
     gone = missing_saved_voices(planned, voice_id)
     if gone:
@@ -869,8 +930,7 @@ def start_run_render(run_id: str, *, voice_id: Optional[str] = None, track: Opti
     shown = [s for s in asked["shapes"] if s in render.SHAPES] or ["wide"]
     problems = review(planned, shown)
     if problems:
-        raise ValueError(f"The plan has {len(problems)} shot(s) that cannot render as written; "
-                         f"open /varkvid?run={folder.name} to fix them.")
+        raise ValueError(_cannot_render(problems, folder.name))
     blocked = render_blocker(asked.get("voice"), asked.get("track"))
     if blocked:
         raise ValueError(blocked)
@@ -905,7 +965,7 @@ def _render_all(planned: Dict, shapes: Sequence[str], voice_id: Optional[str], e
         if spoken is not None:
             spoken = _copy_voice(spoken, target / "voice")
         try:
-            result = render.render(_with_media(planned), target, shape=shape, voice_id=voice_id, engine=engine,
+            result = render.render(_with_media(planned, shape), target, shape=shape, voice_id=voice_id, engine=engine,
                                    music_track=chosen, spoken=spoken, progress=report,
                                    stopped=lambda: _stop_asked(job_key))
         except (voice.VoiceUnavailable, render.RenderFailed) as e:
@@ -968,24 +1028,175 @@ def add_media(name: str, saver) -> Dict:
     return {"id": media_id, "kind": MEDIA_KINDS[suffix], "url": f"/api/varkvid/media/{media_id}"}
 
 
-def _shot_with_media(shot: Dict) -> Dict:
+def _shot_with_media(shot: Dict, shape: str) -> Dict:
     """A picture or clip shot naming its stored file; a file path sent with the shot is never used."""
     shot = {k: v for k, v in shot.items() if k not in ("image", "video")}
     if shot["template"] in ("still", "clip", "machine"):
-        found = media_path(shot.get("media"))
+        found = media_path(_media_for(shot, shape))
         if found:
             shot["video" if shot["template"] == "clip" else "image"] = str(found)
     return shot
 
 
-def _with_media(planned: Dict) -> Dict:
-    """The plan with each picture or clip id turned into its stored file, for the renderer."""
-    return {**planned, "shots": [_shot_with_media(shot) for shot in planned["shots"]], "cast": _cast(planned)}
+def _with_media(planned: Dict, shape: str) -> Dict:
+    """The plan with each picture or clip id turned into the stored file ``shape`` shows, for the renderer."""
+    return {**planned, "shots": [_shot_with_media(shot, shape) for shot in planned["shots"]], "cast": _cast(planned),
+            "say_as": _say_as(planned), "banner": _banner(planned, shape)}
 
 
-def preview(shot: Dict, look: Optional[str], shape: str, index: int, count: int) -> bytes:
-    """A still of one shot, with its own picture or its clip's first frame behind the words."""
-    return render.preview(_shot_with_media(shot), look, shape, index, count)
+def preview(shot: Dict, look: Optional[str], shape: str, index: int, count: int,
+            banner: Optional[Dict] = None) -> bytes:
+    """A still of one shot, with its own picture or its clip's first frame behind the words and the banner over them."""
+    return render.preview(_shot_with_media(shot, shape), look, shape, index, count,
+                          _banner({"banner": banner}, shape))
+
+
+def sample_line(narrations: Sequence[str], names: Sequence[str], speaker: Optional[str]) -> str:
+    """The first thing ``speaker`` says in the plan (None is the narrator), about a sentence or two, or ""."""
+    for narration in narrations:
+        for said, who in voice.parts(narration, {name: name for name in names}):
+            if who == speaker:
+                line = ""
+                for sentence in voice.sentences(said):
+                    line = f"{line} {sentence}".strip()
+                    if len(line) >= SAMPLE_ENOUGH_CHARS:
+                        break
+                return line
+    return ""
+
+
+def hear(narration: str, *, voice_id: Optional[str], cast: Optional[Dict[str, str]] = None,
+         say_as: Optional[Dict[str, str]] = None) -> bytes:
+    """A narration read the way a render reads it, as a WAV; nothing is kept.
+
+    Raises ``voice.VoiceUnavailable`` with the reason when it cannot be read.
+    """
+    with tempfile.TemporaryDirectory(prefix="varkvid-voice-") as folder:
+        row = voice.speak([narration], Path(folder), voice=voice_id, engine=engine_for(voice_id), cast=cast,
+                          say_as=_say_as({"say_as": say_as}))[0]
+        if not row:
+            raise ValueError("There is nothing to read.")
+        pieces: List[np.ndarray] = []
+        for spoken, following in zip(row, [*row[1:], None]):
+            pieces.append(soundfile.read(spoken.path, dtype="int16", always_2d=True)[0])
+            if following is not None:
+                gap = render.SPEAKER_GAP_S if following.voice != spoken.voice else render.SENTENCE_GAP_S
+                pieces.append(np.zeros((int(gap * voice.SAMPLE_RATE), pieces[0].shape[1]), dtype=np.int16))
+        out = io.BytesIO()
+        soundfile.write(out, np.concatenate(pieces), voice.SAMPLE_RATE, format="WAV", subtype="PCM_16")
+    return out.getvalue()
+
+
+def _voice_like(wanted: Optional[Dict]) -> Tuple[Optional[str], bool]:
+    """``(voice id, exact)`` for the voice a package asks for: a named one that is here, else the nearest, else None."""
+    wanted = wanted if isinstance(wanted, dict) else {}
+    groups = _kokoro_groups() if voice.engines()["kokoro"] else []
+    here = {v["id"] for g in groups for v in g["voices"]} | {p.name.replace(".onnx", "") for p in voice.piper_models()}
+    for name in wanted.get("prefer") or []:
+        name = name.split(":", 1)[1] if name.startswith(("kokoro:", "piper:")) else name
+        if name in here:
+            return name, True
+    words = set(re.findall(r"[a-z]+", str(wanted.get("like") or "").lower()))
+    man, woman = words & {"male", "man", "mans"}, words & {"female", "woman", "womans", "lady"}
+    if man or woman:
+        accent = "british" if words & {"british", "english", "uk"} else "american"
+        fitting = [g for g in groups if g["voices"] and re.search(r"\bfemale\b" if woman else r"\bmale\b", g["label"].lower())]
+        nearest = next((g for g in fitting if accent in g["label"].lower()), fitting[0] if fitting else None)
+        if nearest:
+            return nearest["voices"][0]["id"], False
+    return None, not wanted
+
+
+def open_package(source) -> Dict:
+    """A video package as the page and the terminal use it: ``plan``, or ``brief`` for one that only holds a prompt.
+
+    Every file is checked before any is kept. Raises package.PackageRefused with the reason.
+    """
+    with package.scratch(data_root() / "tmp") as made:
+        folder = Path(made)
+        doc = package.unpack(source, folder)
+        shapes = list(doc.get("shapes") or ["wide"])
+        look = design.look_id(doc.get("style"))
+        seconds = min(plan_module.LENGTHS, key=lambda n: abs(n - (doc.get("seconds") or plan_module.DEFAULT_LENGTH)))
+        asked = {"brief": doc.get("prompt") or "", "facts": doc.get("facts") or "", "seconds": seconds,
+                 "shapes": shapes, "look": look, "voice": None, "track": None}
+        notes: List[Dict] = []
+
+        def note(code: str, value: Optional[str] = None) -> None:
+            notes.append({"level": "check", "code": code, "shot": None, **({"value": value} if value else {})})
+
+        if doc.get("style") and look is None:
+            note("package_style", doc["style"])
+        asked["voice"], exact = _voice_like(doc.get("voice"))
+        if not exact:
+            note("package_voice", str((doc.get("voice") or {}).get("like") or ", ".join((doc.get("voice") or {}).get("prefer") or [])))
+        credits = [f"{a['file'].split('/')[-1]}: " + ", ".join(filter(None, (a.get("credit"), a.get("license"))))
+                   for a in doc.get("assets") or [] if a.get("credit") or a.get("license")]
+        if credits:
+            note("package_credits", "; ".join(credits)[:600])
+        if not doc.get("shots"):
+            if doc.get("assets"):
+                note("package_pictures", str(len(doc["assets"])))
+            return {"title": doc["title"], "brief": asked, "notes": notes}
+
+        planned = package.to_plan(doc, folder, lambda path: add_media(path.name, lambda to: shutil.copyfile(path, to)))
+        if doc.get("music") == "none":
+            asked["track"] = "none"
+        elif doc.get("music") not in (None, "auto"):
+            asked["track"] = _keep_track(folder / doc["music"], doc["title"])
+    mood = next((m for m, (style_id, _music) in plan_module.MOODS.items() if style_id == look), next(iter(plan_module.MOODS)))
+    if doc.get("cast"):
+        chosen = {name: _voice_like(who)[0] for name, who in doc["cast"].items()}
+        planned["cast"] = _cast_voices(list(chosen), {k: v for k, v in chosen.items() if v})
+    planned.update(look=look or plan_module.MOODS[mood][0], mood=mood, music=plan_module.MOODS[mood][1], seconds=seconds,
+                   asked=asked, notes=notes, estimated_seconds=round(plan_module.estimated_seconds(planned["shots"])))
+    planned["estimate"] = estimate(planned["estimated_seconds"], shapes)
+    return {"title": planned["title"], "plan": planned, "shapes": shapes, "voice": asked["voice"], "track": asked["track"],
+            "problems": review(planned, shapes)}
+
+
+def _keep_track(path: Path, title: str) -> str:
+    """Keep a package's music among the person's own tracks, named for the video and never over one of theirs."""
+    folder = data_root() / "music" / "own"
+    stem = re.sub(r"[^\w\- ]", "", title).strip()[:60] or path.stem
+    name, n = f"{stem}{path.suffix.lower()}", 1
+    while (folder / name).exists() and (folder / name).read_bytes() != path.read_bytes():
+        n += 1
+        name = f"{stem} {n}{path.suffix.lower()}"
+    return add_track(name, lambda to: shutil.copyfile(path, to))["id"]
+
+
+def keep_package(source) -> Dict:
+    """A package kept as a run ready to render, for callers without the plan card."""
+    opened = open_package(source)
+    if "plan" not in opened:
+        raise package.PackageRefused("This package only holds a prompt. Use it as the brief: guaardvark varkvid make.")
+    folder = _run_folder(opened["title"])
+    _keep_plan(folder, opened["plan"])
+    return {**(_describe(folder) or {}), "problems": opened["problems"]}
+
+
+def write_package(planned: Dict, target: Path, *, shapes: Optional[Sequence[str]] = None,
+                  voice_id: Optional[str] = None, track: Optional[str] = None) -> str:
+    """Write a plan with its pictures, clips and own music as a package; returns the name to save it under."""
+    from backend.config import GUAARDVARK_ROOT
+    if not isinstance(planned.get("shots"), list) or not planned["shots"]:
+        raise ValueError("There is no plan to save.")
+    asked = planned.get("asked") or {}
+    chosen = track or asked.get("track") or "auto"
+    own = next((t.path for t in tracks() if t.mood == "own" and (t.id or t.path) == chosen), None)
+    wanted = [s for s in (shapes or asked.get("shapes") or ["wide"]) if s in render.SHAPES] or ["wide"]
+    version = Path(GUAARDVARK_ROOT) / "VERSION"
+    made_with = f"Guaardvark {version.read_text(encoding='utf-8').strip()}" if version.is_file() else "Guaardvark"
+    package.write(planned, target, shapes=wanted, voice_id=voice_id or asked.get("voice"), cast=_cast(planned),
+                  say_as=_say_as(planned), music=own or ("none" if chosen == "none" else "auto"), find=media_path,
+                  made_with=made_with)
+    return package.file_name(str(planned.get("title") or ""))
+
+
+def write_run_package(run_id: str, target: Path) -> str:
+    folder, planned = _load_run(run_id)
+    return write_package(planned, target, shapes=[s for s in render.SHAPES if (folder / s / "video.mp4").is_file()] or None)
 
 
 def add_track(name: str, saver) -> Dict:

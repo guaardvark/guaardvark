@@ -31,6 +31,7 @@
   "errors": {
     "agentModeNotSaved": "Agentmodus is niet opgeslagen voor de nieuwe chat: {{reason}}. Stuur /agent om het opnieuw te proberen.",
     "agentModeNotSavedRequestFailed": "Agentmodus is niet opgeslagen voor de nieuwe chat: de aanvraag is mislukt. Stuur /agent om het opnieuw te proberen.",
+    "lessonNotStarted": "De les is niet gestart: {{reason}}.",
     "lessonNotSaved": "De les is beëindigd maar niet opgeslagen: {{reason}}.",
     "lessonNotSavedRequestFailed": "De les is afgelopen maar is niet opgeslagen: de aanvraag is mislukt.",
     "lessonNotSavedHttp": "De les is afgelopen maar is niet opgeslagen: de backend antwoordde met HTTP {{status}}."
@@ -39,17 +40,8 @@
     "title": "Chat",
     "messageCount_one": "{{count}} bericht",
     "messageCount_other": "{{count}} berichten",
-    "beginLesson": "Begin Les — duimpjes worden samengevoegd tot een lesoverzicht",
-    "endLesson": "Eindig Les — condenseer de kernpunten tot een bewerkbaar overzicht",
     "allChats": "Alle chats",
     "newChat": "Start een nieuwe chatsessie",
-    "activeModel": "Actief Model: {{model}}",
-    "modelLoading": "Laden...",
-    "modelFetchError": "Fout bij ophalen van model",
-    "modelUnknown": "N.v.t.",
-    "model": "Model: {{model}}",
-    "modelError": "Fout",
-    "modelDefault": "Standaard",
     "contextUse": "· {{used}} van {{window}} context",
     "contextUseTip": "De laatste prompt van deze chat gebruikte {{used}} tokens van het {{window}}-token venster van het model. Oudere berichten worden samengevat, zodat het gesprek kan doorgaan."
   },
