@@ -37,6 +37,18 @@ export const uploadMusicVideoPhoto = async (file) => {
   return response.data;
 };
 
+/** Where a stored photo is served from, by the name uploadMusicVideoPhoto answered. */
+export const musicVideoPhotoUrl = (name) => `${API_BASE}/music-video/photos/${encodeURIComponent(name)}`;
+
+/** Change the song, cast, photos or LoRAs of a video that was already made:
+ *  { song_document_id?, keep_shots?, lyrics?, subject_ids?, source_photos?, image_loras?, video_adapters?,
+ *    video_text_encoder?, preview? }. With `preview` nothing is saved and the answer is
+ *  { changes, effects, song, rewrite_shots }: what the change makes out of date. */
+export const changeMusicVideoDetails = async (id, data) => {
+  const response = await axios.post(`${API_BASE}/music-video/${id}/details`, data);
+  return response.data;
+};
+
 export const approveMusicVideo = async (id) => {
   const response = await axios.post(`${API_BASE}/music-video/${id}/approve`);
   return response.data;

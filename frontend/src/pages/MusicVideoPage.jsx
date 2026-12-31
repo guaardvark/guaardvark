@@ -88,6 +88,7 @@ import useJobsGate from "../hooks/useJobsGate";
 import { useUnifiedProgress } from "../contexts/UnifiedProgressContext";
 import LiveLatentPreview from "../components/videogen/LiveLatentPreview";
 import CutQualityList from "../components/videogen/CutQualityList";
+import MusicVideoDetailsDialog from "../components/videogen/MusicVideoDetailsDialog";
 import { formatUiError } from "../utils/uiError";
 import { handleResponse } from "../api/apiClient";
 import { offerNetworkAccess } from "../api/networkAccess";
@@ -1331,6 +1332,7 @@ const MusicVideoPage = () => {
   // Escape closes the field; the blur that follows must not save the draft.
   const renameCancelled = useRef(false);
   const [duplicateAsk, setDuplicateAsk] = useState(false);
+  const [detailsOpen, setDetailsOpen] = useState(false);
   // A template file in use for the next video (checked by the backend), or null.
   const [loadedTemplate, setLoadedTemplate] = useState(null);
   useEffect(() => {
@@ -2159,6 +2161,24 @@ const MusicVideoPage = () => {
     if (updated) { showDetail(updated); await refreshList(); }
   };
 
+  const handleOpenDetails = async () => {
+    if (await settlePlanEdits(t("musicVideo.page.dropEditsDetails"))) setDetailsOpen(true);
+  };
+
+  // The change is saved; with `rewrite` the Director also writes the shots again for it.
+  const handleDetailsApplied = async (updated, rewrite) => {
+    setDetailsOpen(false);
+    setNotice(null);
+    noteDispatch(updated.id, updated);
+    showDetail(updated);
+    await refreshList();
+    if (!rewrite) return;
+    setNotice({ id: updated.id, severity: "info", text: t("musicVideo.page.rewritingShots") });
+    const written = await runUpdate(() => regenerateMusicVideoPlan(updated.id), t("musicVideo.detail.regenPlanFailed"));
+    setNotice(null);
+    if (written) showDetail(written);
+  };
+
   const handleEditCut = async (index, data) => {
     const updated = await runUpdate(() => editMusicVideoCut(detail.id, index, data), t("musicVideo.page.cutEditFailed"));
     if (updated) showDetail(updated);
@@ -2948,6 +2968,32 @@ const MusicVideoPage = () => {
               <Typography variant="body2" sx={{ color: "text.secondary", mb: 1.5 }}>
                 {detail.style_prompt}
               </Typography>
+              <Stack direction="row" spacing={1} useFlexGap sx={{ alignItems: "center", flexWrap: "wrap", mb: 1.5 }}>
+                {detail.song_name && (
+                  <Chip size="small" variant="outlined" label={t("musicVideo.detail.songChip", { name: detail.song_name })} sx={{ maxWidth: 260 }} />
+                )}
+                {detail.use_lora_consistency && detail.subject_ids?.length > 0 && !detail.source_photos?.length && (
+                  <Chip
+                    size="small" variant="outlined" sx={{ maxWidth: 260 }}
+                    label={t("musicVideo.detail.castChip", {
+                      names: detail.subject_ids.map((id) => castSubjects.find((s) => s.id === id)?.name || `#${id}`).join(", "),
+                    })}
+                  />
+                )}
+                {detail.source_photos?.length > 0 && (
+                  <Chip size="small" variant="outlined" label={t("musicVideo.detail.photosChip", { number: detail.source_photos.length })} />
+                )}
+                <Tooltip title={isRunning(detail) || drawing ? t("musicVideo.detail.detailsWait") : t("musicVideo.detail.detailsTooltip")}>
+                  <span>
+                    <Button
+                      size="small" startIcon={<EditIcon />} onClick={handleOpenDetails}
+                      disabled={locked || isRunning(detail)}
+                    >
+                      {t("musicVideo.detail.editDetails")}
+                    </Button>
+                  </span>
+                </Tooltip>
+              </Stack>
               <Stack direction="row" spacing={1} sx={{ alignItems: "center", mb: 2 }}>
                 <TextField
                   select size="small" label={t("musicVideo.detail.project")} sx={{ minWidth: 220 }}
@@ -3328,6 +3374,21 @@ const MusicVideoPage = () => {
           <Button variant="contained" onClick={() => runDuplicate(true)}>{t("musicVideo.duplicate.reuse")}</Button>
         </DialogActions>
       </Dialog>
+      {detail && (
+        <MusicVideoDetailsDialog
+          video={detail}
+          open={detailsOpen}
+          onClose={() => setDetailsOpen(false)}
+          onApplied={handleDetailsApplied}
+          cast={castSubjects}
+          castError={castError}
+          onRetryCast={() => setCastReload((n) => n + 1)}
+          plainKeyframeModel={defaultKeyframe}
+          imageLoraRows={imageLoraRows}
+          videoModelRows={videoModelRows}
+          maxPhotos={MAX_PHOTOS}
+        />
+      )}
       <VersionsDialog
         open={versionsOpen}
         video={detail}
