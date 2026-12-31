@@ -29,7 +29,6 @@ import React, {
 
 import GlobalMicButton from "../voice/GlobalMicButton";
 import { useVoiceChatEnabled } from "../../hooks/useVoiceChatEnabled";
-import GlobalCameraButton from "../voice/GlobalCameraButton";
 import { registerChatAttachTarget } from "../../utils/chatAttachTarget";
 import ChatFeatureMenu from "./ChatFeatureMenu";
 import { useAppStore } from "../../stores/useAppStore";
@@ -1010,7 +1009,6 @@ Please try a different image or check if the vision model is properly loaded.`;
           {/* The global mic: hold to talk, click per the activation mode. */}
           <Box sx={{ display: "flex", alignItems: "center", alignSelf: "center" }}>
             <GlobalMicButton variant="inline" label={t("common.voice")} showMenu={false} />
-            <GlobalCameraButton variant="inline" />
           </Box>
 
           {/* Slash command autocomplete popup */}

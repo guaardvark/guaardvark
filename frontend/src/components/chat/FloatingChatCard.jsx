@@ -29,7 +29,6 @@ import FloatingChatMessage from "./FloatingChatMessage";
 import { useUnifiedProgressActions } from "../../contexts/UnifiedProgressContext";
 import GlobalMicButton from "../voice/GlobalMicButton";
 import { useVoiceChatEnabled } from "../../hooks/useVoiceChatEnabled";
-import GlobalCameraButton from "../voice/GlobalCameraButton";
 import { useAppStore } from "../../stores/useAppStore";
 import { answerInReview, resumeReview, reviewOpen } from "./outreachReview";
 import { useVoice } from "../../contexts/VoiceContext";
@@ -1280,7 +1279,6 @@ const FloatingChatCard = () => {
               {/* The global mic: same state and microphone as the top-bar button */}
               <Box className="floating-chat-btn" sx={{ display: "flex", alignItems: "center" }}>
                 <GlobalMicButton variant="compact" label={t("common.voice")} />
-                <GlobalCameraButton variant="compact" />
               </Box>
               <SlashCommandPopup
                 commands={slashCmds.filteredCommands}
