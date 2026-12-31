@@ -180,7 +180,8 @@ ATTACHED_PICTURE_IN_CONVERSATION = (
 PICTURE_TURN_SYSTEM = (
     "A person shared a picture in a chat and wrote a message about it. Decide what they want to come out of this "
     "message, before anything runs. Look at the picture and read the message as a whole, together with what was said "
-    "before it.\n\nThe actions:\n{actions}\n\n"
+    "before it. Settle first whether they want words back or a file. Words to read, copy or paste are \"answer\", "
+    "whatever verb asks for them; the other actions make a picture, a video or a 3D file.\n\nThe actions:\n{actions}\n\n"
     "Reply with JSON holding, in this order:\n"
     '"why": one short sentence saying what in the message and the picture settles it.\n'
     '"action": one of the names above.\n'
@@ -193,8 +194,9 @@ PICTURE_TURN_SYSTEM = (
 # The actions a shared picture can lead to, as the chat model reads them.
 PICTURE_ACTION_TEXT = {
     "answer": (
-        "Reply in words: a question about the picture, reading or translating its text, describing it, an opinion, "
-        "a comment or thanks, or writing something about it, a prompt included. No request."
+        "Reply in words: a question about the picture, an opinion or advice on it, how it could be better, a comment "
+        "or thanks, reading, shortening, listing or translating its text, or writing a caption, a story or a prompt "
+        "from it. No request."
     ),
     "edit": (
         "Change something in this same picture and keep the rest of it: add, remove, replace, recolor, retouch or "
@@ -214,7 +216,10 @@ PICTURE_ACTION_TEXT = {
         "Show the person in this photo, with the same face, in a new scene, outfit or time. Request: the new scene "
         "with the person in it, described as \"a man\", \"a woman\" or \"a person\"."
     ),
-    "cut_out": "Remove the background so the subject stands alone. No request.",
+    "cut_out": (
+        "Remove the whole background so the subject stands alone. Taking one thing out of the picture is an edit. "
+        "No request."
+    ),
     "extend": (
         "Make the picture larger by continuing the scene past its edges. Request: what the added part shows, and "
         "which sides grow (left, right, top, bottom) when the person said."
@@ -243,21 +248,23 @@ PICTURE_INFOGRAPHIC_SYSTEM = (
     '"facts": what is written in the picture, one fact per entry, copied letter for letter. An entry is whole: what it '
     'is and its value together, such as "Opened: 31 March 1889", and a line that wraps is one entry. Leave out the '
     "heading. Empty when the picture has no writing.\n"
-    '"improve": two to four short points, each naming something weak in the shared picture and what the new page does '
-    "instead. Start from what the person asked for.\n"
+    '"skip": the facts the person asked to leave off the page; empty unless they did.\n'
+    '"improve": two to four short points, each one thing the new page does better than the shared picture, starting '
+    'with a verb: "Sets the dates in large white type". Start from what the person asked for.\n'
     '"title": the headline, at most eight words, saying what the page is about.\n'
-    '"labels": the short texts on the page, at most {max_labels}. A reader sees only these, so each fact goes in with '
-    'its value: "Opened: 31 March 1889", never a bare "Opening date". Each at most ten words.\n'
+    '"labels": the short texts on the page, at most {max_labels}, each at most ten words. They tell a reader about the '
+    'subject and never about the design. A reader sees only these, so each fact goes in with its value: "Opened: 31 '
+    'March 1889", never a bare "Opening date".\n'
     '"footer": the source or contact details written in the picture or given by the person; otherwise empty.\n'
-    '"scene": the artwork and the layout of the finished page with the improvements carried out: subject, colors, '
-    "mood, how the space is used. At most 70 words, about pictures only: nothing here is written on the page.\n"
+    '"scene": the artwork of the finished page with the improvements carried out: one large, striking picture of '
+    "the subject, its colors and light, and where the space for the text is. At most 70 words, about pictures only: nothing here is written on the page.\n"
     '"style": one of {styles}.\n'
     '"aspect": one of {aspects}; the shape of the shared picture unless the person asks for another.\n\n'
     "Every fact appears in the title, a label or the footer, worded as in the picture, two short ones on one label "
-    "when there are more facts than labels. Leave a fact out or change its words only when the person asks for that. "
+    "when there are more facts than labels. Change a fact's words only when the person asks for that. "
     "Never invent a figure, name or claim: a picture without "
-    "writing gives a title and labels that name what it shows. The page is drawn from scratch, so real people in the "
-    "picture cannot be carried over; plan artwork that does not pretend to show them."
+    "writing gives a title and labels that name what it shows. The page is drawn from scratch, so the scene leaves out "
+    "real people who are in the picture."
 )
 
 

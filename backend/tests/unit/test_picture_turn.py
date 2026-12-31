@@ -14,7 +14,7 @@ ALL = list(cd.PICTURE_ACTION_TOOLS)
 PNG = "iVBORw0KGgo="
 FACTS = ["Launch: July 16, 1969", "Saturn V height: 363 feet"]
 PLAN = {
-    "facts": FACTS, "improve": ["The grey text is hard to read; the new page uses white on navy."],
+    "facts": FACTS, "skip": [], "improve": ["The grey text is hard to read; the new page uses white on navy."],
     "title": "Apollo 11", "labels": FACTS, "footer": "", "scene": "A rocket over the Moon, navy sky.",
     "style": "flat_vector", "aspect": "4:5",
 }
@@ -188,18 +188,26 @@ def test_only_what_can_run_is_offered():
     assert set(kept) == {"answer", "other", "edit", "cut_out", "extend"}
 
 
-def test_facts_that_reach_no_text_are_named():
-    plan = cd.read_infographic_answer(json.dumps({**PLAN, "labels": ["Launch Date"], "facts": FACTS + FACTS}),
-                                      max_labels=8)
-    assert plan["left_out"] == FACTS
+def _plan(max_labels=8, **changes):
+    return cd.read_infographic_answer(json.dumps({**PLAN, **changes}), max_labels=max_labels)
+
+
+def test_a_forgotten_fact_goes_on_the_page_or_is_named():
+    assert _plan(labels=["Launch Date"], facts=FACTS + FACTS)["labels"] == FACTS
+    crowded = _plan(labels=["Launch Date", "Height"], max_labels=1)
+    assert crowded["labels"] == FACTS[:1] and crowded["left_out"] == FACTS[1:]
+
+
+def test_a_fact_the_person_asked_to_drop_stays_off():
+    plan = _plan(labels=FACTS[:1], skip=FACTS[1:])
+    assert plan["labels"] == FACTS[:1] and plan["left_out"] == []
 
 
 def test_a_fact_in_other_words_is_on_the_page_and_a_changed_number_is_not():
-    facts = ["Crew: Neil Armstrong, Buzz Aldrin, Michael Collins", "Moon rock brought back: 47.5 pounds",
+    facts = ["Crew: Neil Armstrong, Buzz Aldrin, Michael Collins", "Time walking on the Moon: 2 h 31 min",
              "Saturn V height: 363 feet"]
-    labels = ["Crew: Armstrong, Aldrin, Collins", "Moon rock: 47.5 pounds", "Saturn V: 336 feet"]
-    plan = cd.read_infographic_answer(json.dumps({**PLAN, "facts": facts, "labels": labels}), max_labels=8)
-    assert plan["left_out"] == ["Saturn V height: 363 feet"]
+    labels = ["Crew: Armstrong, Aldrin, Collins", "On the Moon: 2h 31m", "Saturn V: 336 feet"]
+    assert _plan(facts=facts, labels=labels, max_labels=3)["left_out"] == ["Saturn V height: 363 feet"]
 
 
 @pytest.mark.parametrize("facts, message, footer", [

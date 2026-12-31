@@ -336,7 +336,7 @@ def infographic_question(message: str, request: str, *, max_labels: int, images:
 
     strings = {"type": "array", "items": {"type": "string"}}
     properties = {
-        "facts": strings, "improve": strings, "title": {"type": "string"},
+        "facts": strings, "skip": strings, "improve": strings, "title": {"type": "string"},
         "labels": {**strings, "maxItems": max_labels}, "footer": {"type": "string"}, "scene": {"type": "string"},
         "style": {"type": "string", "enum": list(STYLE_PRESETS)},
         "aspect": {"type": "string", "enum": list(ASPECT_DIMS)},
@@ -352,17 +352,21 @@ def _on_page(fact: str, texts: List[str]) -> bool:
     """True when the page tells ``fact``: one of its texts holds all of the fact's
     numbers, or half its words when it has none. The wording may differ ("Crew:
     Armstrong, Aldrin"); a number may not."""
-    words = set(re.findall(r"\w+", fact.casefold()))
-    numbers = {w for w in words if any(c.isdigit() for c in w)}
-    needed, enough = (numbers, len(numbers)) if numbers else (words, (len(words) + 1) // 2)
-    return any(len(needed & set(re.findall(r"\w+", text.casefold()))) >= enough for text in texts)
+    number, word = r"\d+(?:[.,:]\d+)*", r"\w+"
+    needed = set(re.findall(number, fact))
+    pattern, enough = (number, len(needed)) if needed else (word, 0)
+    if not needed:
+        needed = set(re.findall(word, fact.casefold()))
+        enough = (len(needed) + 1) // 2
+    return any(len(needed & set(re.findall(pattern, text.casefold()))) >= enough for text in texts)
 
 
 def read_infographic_answer(reply: str, *, max_labels: int, message: str = "") -> Optional[Dict[str, Any]]:
     """The generate_infographic parameters in the model's reply, or None when it
     plans no page. ``left_out`` holds the facts that reached none of the page's
-    texts, so the person is told instead of finding out from the picture. A
-    footer names a source or a contact, so one that neither the picture nor
+    texts, so the person is told instead of finding out from the picture; one
+    the plan forgot goes on the page while there is room for a label. A footer
+    names a source or a contact, so one that neither the picture nor
     ``message`` gave is dropped."""
     from backend.services.infographic_generator import ASPECT_DIMS, STYLE_PRESETS
 
@@ -376,11 +380,16 @@ def read_infographic_answer(reply: str, *, max_labels: int, message: str = "") -
     facts = list(dict.fromkeys(_texts(data.get("facts"))))
     if not facts and footer and not _on_page(footer, [message]):
         footer = ""
-    page = [title, *labels, footer]
+    skipped = _texts(data.get("skip"))
+    missing = [f for f in facts if not _on_page(f, [title, *labels, footer, *skipped])]
+    if missing:
+        # A label that tells no fact ("Launch Date") gives its place to one that is not on the page yet.
+        labels = [label for label in labels if any(_on_page(f, [label]) for f in facts)]
+    room = max(max_labels - len(labels), 0)
     plan: Dict[str, Any] = {
-        "title": title, "labels": labels, "footer": footer, "scene": scene,
+        "title": title, "labels": labels + missing[:room], "footer": footer, "scene": scene,
         "improve": _texts(data.get("improve")),
-        "left_out": [f for f in facts if not _on_page(f, page)],
+        "left_out": missing[room:],
     }
     if data.get("style") in STYLE_PRESETS:
         plan["style"] = data["style"]
