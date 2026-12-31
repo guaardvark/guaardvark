@@ -258,6 +258,71 @@ def test_a_long_bible_is_kept_whole_and_the_limits_are_told(client):
     assert len(bible_for_lock(s)) <= 480 and len(bible_for_lock(s, full_body=True)) <= 280
 
 
+def _written_before_photos(client, tmp_path):
+    """A member described in words that name no class, with one captioned photo."""
+    from backend.models import db, Subject, SubjectSample
+    sid = client.post("/api/cast-library/subjects", json={
+        "kind": "character", "name": "Alex", "trigger_word": "alxtok"}).get_json()["id"]
+    photo = tmp_path / "a.png"
+    photo.write_bytes(b"x")
+    photo.with_suffix(".txt").write_text("a photo of alxtok, person, close-up, a person at a desk\n")
+    db.session.get(Subject, sid).ref_image_paths = [str(photo)]
+    db.session.add(SubjectSample(subject_id=sid, index=0, angle="front", framing="close-up", expression="",
+                                 lighting="", scene="reading", image_prompt="old", status="planned"))
+    db.session.commit()
+    data = client.patch(f"/api/cast-library/subjects/{sid}", json={"bible": "Red hair, green coat."}).get_json()
+    return sid, photo, data
+
+
+def test_the_class_is_told_and_set_before_training(client, tmp_path):
+    from backend.models import db, Subject, SubjectSample
+    from backend.services.cast_lock import subjects_to_lock
+    from backend.services.lora_pretrain_gate import build_training_captions
+    sid, photo, data = _written_before_photos(client, tmp_path)
+    assert data["class_choice"] == {"value": "person", "source": "unknown"}
+
+    # The page sends its whole form: an untouched class is not a choice.
+    same = client.patch(f"/api/cast-library/subjects/{sid}", json={"training_settings": {"class_token": "person"}})
+    assert same.get_json()["class_choice"]["source"] == "unknown"
+
+    data = client.patch(f"/api/cast-library/subjects/{sid}", json={
+        "training_settings": {"class_token": "A White Wolf "}}).get_json()
+    assert data["class_choice"] == {"value": "white wolf", "source": "own"}
+    s = db.session.get(Subject, sid)
+    assert build_training_captions(s, [str(photo)]) == ["a photo of alxtok, white wolf, close-up, a person at a desk"]
+    s.lora_path = "/x/a.safetensors"
+    assert subjects_to_lock([s])[1].startswith("a photo of alxtok, white wolf")
+
+    # Another save without the field keeps it; clearing it goes back.
+    client.patch(f"/api/cast-library/subjects/{sid}", json={"training_settings": {"rank": 32}})
+    assert db.session.get(Subject, sid).training_settings_json["class_token"] == "white wolf"
+    data = client.patch(f"/api/cast-library/subjects/{sid}", json={"training_settings": {"class_token": ""}}).get_json()
+    assert data["class_choice"] == {"value": "person", "source": "unknown"}
+    assert photo.with_suffix(".txt").read_text().startswith("a photo of alxtok, person, close-up")
+
+
+@pytest.mark.parametrize("typed", ["thing", "женщина", "a very tall old red haired woman"])
+def test_a_class_that_would_not_reach_the_prompt_is_refused_with_the_reason(client, tmp_path, typed):
+    sid, _, _ = _written_before_photos(client, tmp_path)
+    resp = client.patch(f"/api/cast-library/subjects/{sid}", json={
+        "training_settings": {"class_token": typed, "rank": 32}})
+    assert resp.status_code == 400 and "woman, white wolf" in resp.get_json()["message"]
+    after = client.get(f"/api/cast-library/subjects/{sid}").get_json()["subject"]
+    assert after["class_choice"]["value"] == "person" and "rank" not in after["training_settings_json"]
+
+
+def test_a_photo_scan_keeps_the_class_a_person_set(client, tmp_path):
+    from backend.models import db, Subject
+    from backend.services.character_bible_from_refs import persist_bible_on_subject
+    sid, _, _ = _written_before_photos(client, tmp_path)
+    client.patch(f"/api/cast-library/subjects/{sid}", json={"training_settings": {"class_token": "robot"}})
+    s = db.session.get(Subject, sid)
+    persist_bible_on_subject(s, {"ok": True, "bible": "Red hair.", "class_token": "woman"}, refresh_captions=False)
+    assert s.training_settings_json["class_token"] == "robot"
+    data = client.patch(f"/api/cast-library/subjects/{sid}", json={"training_settings": {"class_token": ""}}).get_json()
+    assert data["class_choice"] == {"value": "woman", "source": "photos"}
+
+
 # --- upload-refs ---------------------------------------------------------
 
 def _png_bytes() -> bytes:

@@ -15,7 +15,8 @@
     "rank": "LoRA-Rang",
     "alpha": "LoRA-Alpha",
     "learningRate": "Lernrate",
-    "steps": "Schritte"
+    "steps": "Schritte",
+    "classToken": "Was es ist (Klasse)"
   },
   "trainStatus": {
     "trained": "trainiert",
@@ -207,7 +208,13 @@
     "sheetFlux": "FLUX.1 Dev (Gesicht aus Fotos mit PuLID)",
     "sheetSdxl": "SDXL Legacy",
     "trainTooltip": "Trainiert auf deinen {{images}} + {{samples}}. Benötigt mindestens 4 Bilder; Dreiviertel- und Ganzkörperaufnahmen helfen.",
-    "sheetOptional": "Das Referenzblatt ist optional: Wenn deine Fotos bereits die Winkel und Abstände (Frontal, Dreiviertel, Profil, Ganzkörper) abdecken, kannst du allein mit diesen trainieren."
+    "sheetOptional": "Das Referenzblatt ist optional: Wenn deine Fotos bereits die Winkel und Abstände (Frontal, Dreiviertel, Profil, Ganzkörper) abdecken, kannst du allein mit diesen trainieren.",
+    "classOwn": "Von dir festgelegt; leere das Feld, um zum gelesenen Wert zurückzukehren.",
+    "classPhotos": "Aus den Fotos gelesen.",
+    "classText": "Aus der Beschreibung gelesen.",
+    "classUnknown": "Nirgends steht, was das ist, deshalb wird es als Person trainiert. Wenn das nicht stimmt, schreib vor dem Training auf Englisch, was es ist: woman, man, white wolf, red sports car.",
+    "classHelp": "Bildtexte und Prompts beginnen mit „a photo of {{trigger}}, {{classToken}}“.",
+    "classRetrain": "Trainiere nach einer Änderung neu: Das aktuelle LoRA hat das alte Wort gelernt."
   },
   "page": {
     "backToStudio": "Zurück zum Studio",

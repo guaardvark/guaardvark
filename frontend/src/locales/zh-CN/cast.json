@@ -15,7 +15,8 @@
     "rank": "LoRA rank",
     "alpha": "LoRA alpha",
     "learningRate": "学习率",
-    "steps": "步数"
+    "steps": "步数",
+    "classToken": "这是什么(类别)"
   },
   "trainStatus": {
     "trained": "已训练",
@@ -200,7 +201,13 @@
     "sheetFlux": "FLUX.1 Dev（带 PuLID 的照片面部）",
     "sheetSdxl": "SDXL Legacy",
     "trainTooltip": "基于您的 {{images}} + {{samples}} 进行训练。至少需要 4 张图像；侧面和全身照有助于提升效果。",
-    "sheetOptional": "参考图是可选的：如果您的照片已经涵盖了各种角度和距离（正面、侧面、侧脸、全身），您可以仅使用这些照片进行训练。"
+    "sheetOptional": "参考图是可选的：如果您的照片已经涵盖了各种角度和距离（正面、侧面、侧脸、全身），您可以仅使用这些照片进行训练。",
+    "classOwn": "由你设置;清空此栏可恢复为读取到的内容。",
+    "classPhotos": "从照片中读取。",
+    "classText": "从描述中读取。",
+    "classUnknown": "没有内容说明这是什么,因此会按人物训练。如果不对,请在训练前用英文写明:woman、man、white wolf、red sports car。",
+    "classHelp": "图片说明和提示词以“a photo of {{trigger}}, {{classToken}}”开头。",
+    "classRetrain": "更改后请重新训练:当前的 LoRA 学的是旧词。"
   },
   "page": {
     "backToStudio": "返回工作室",

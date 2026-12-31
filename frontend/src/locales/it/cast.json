@@ -15,7 +15,8 @@
     "rank": "Rank LoRA",
     "alpha": "Alpha LoRA",
     "learningRate": "Velocità di apprendimento",
-    "steps": "Passaggi"
+    "steps": "Passaggi",
+    "classToken": "Che cos'è (classe)"
   },
   "trainStatus": {
     "trained": "addestrato",
@@ -207,7 +208,13 @@
     "sheetFlux": "FLUX.1 Dev (viso dalle foto con PuLID)",
     "sheetSdxl": "SDXL Legacy",
     "trainTooltip": "Addestra su le tue {{images}} + {{samples}}. Necessita di almeno 4 immagini; inquadrature a tre quarti e a figura intera aiutano.",
-    "sheetOptional": "Il foglio di riferimento è opzionale: quando le tue foto coprono già gli angoli e le distanze (fronte, tre quarti, profilo, corpo intero), puoi fare l'Addestramento solo con quelle."
+    "sheetOptional": "Il foglio di riferimento è opzionale: quando le tue foto coprono già gli angoli e le distanze (fronte, tre quarti, profilo, corpo intero), puoi fare l'Addestramento solo con quelle.",
+    "classOwn": "Impostato da te; svuota il campo per tornare a ciò che è stato letto.",
+    "classPhotos": "Letto dalle foto.",
+    "classText": "Letto dalla descrizione.",
+    "classUnknown": "Niente dice che cos'è, quindi viene addestrato come persona. Se è sbagliato, scrivi in inglese che cos'è prima dell'addestramento: woman, man, white wolf, red sports car.",
+    "classHelp": "Le didascalie e i prompt iniziano con «a photo of {{trigger}}, {{classToken}}».",
+    "classRetrain": "Ripeti l'addestramento dopo una modifica: il LoRA attuale ha imparato la vecchia parola."
   },
   "page": {
     "backToStudio": "Torna allo studio",

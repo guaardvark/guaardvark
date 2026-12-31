@@ -101,6 +101,7 @@ const overviewLabels = () => ({
 });
 
 const trainingLabels = () => ({
+  class_token: translate('cast.fields.classToken'),
   base_model_id: translate('cast.fields.trainBase'),
   sheet_model_id: translate('cast.fields.sheetModel'),
   resolution: translate('cast.fields.resolution'),
@@ -113,6 +114,8 @@ const trainingLabels = () => ({
 // Blank until the server answers: the numbers come from the train base's recipe
 // (subject.training_settings), which the server also applies to a blank field.
 const DEFAULT_TRAINING_SETTINGS = {
+  // What the trigger word stands for in captions and prompts ("woman").
+  class_token: '',
   resolution: '',
   rank: '',
   alpha: '',
@@ -126,6 +129,7 @@ const DEFAULT_TRAINING_SETTINGS = {
 const trainingSettingsFromSubject = (subject) => {
   const raw = subject?.training_settings || subject?.training_settings_json || {};
   return {
+    class_token: subject?.class_choice?.value || '',
     resolution: raw.resolution ?? DEFAULT_TRAINING_SETTINGS.resolution,
     rank: raw.rank ?? DEFAULT_TRAINING_SETTINGS.rank,
     alpha: raw.alpha ?? DEFAULT_TRAINING_SETTINGS.alpha,
@@ -146,6 +150,14 @@ const hasImage = (s) => s.status === 'done' && !!s.image_url;
 
 // Generate Character sheet only: promoted samples already live on Training Data.
 const isOnGenerateSheet = (s) => !s.promoted_to_training;
+
+// Where the class came from, told under the field.
+const CLASS_SOURCE_KEYS = {
+  own: 'cast.trainingData.classOwn',
+  photos: 'cast.trainingData.classPhotos',
+  text: 'cast.trainingData.classText',
+  unknown: 'cast.trainingData.classUnknown',
+};
 
 // The Generate card is named for what the subject is.
 const GENERATE_TITLE_KEYS = {
@@ -832,6 +844,7 @@ const CastMemberPage = () => {
       steps: Number.isFinite(steps) && steps > 0 ? steps : null,
       base_model_id: trainingSettings.base_model_id || subject?.base_model_id || 'zimage-turbo',
       sheet_model_id: trainingSettings.sheet_model_id || '',
+      class_token: trainingSettings.class_token.trim(),
     };
   };
 
@@ -848,7 +861,7 @@ const CastMemberPage = () => {
       await loadSubject();
       setTrainingSettingsSaved(true);
     } catch (e) {
-      setError(formatUiError(e.response?.data?.error) || t('cast.errors.saveTrainingFailed'));
+      setError(e.response?.data?.message || formatUiError(e.response?.data?.error) || t('cast.errors.saveTrainingFailed'));
     } finally {
       setSavingTrainingSettings(false);
     }
@@ -950,6 +963,9 @@ const CastMemberPage = () => {
 
   // Emptied before any training, the description comes from the photos again.
   const reach = bibleReach(form.bible, form.name, subject.bible_limits?.picture);
+  const classSource = trainingForm.dirty.includes('class_token') && trainingSettings.class_token.trim()
+    ? 'own' : subject.class_choice?.source || 'text';
+  const classUnknown = classSource === 'unknown';
   const ownDescription = subject.bible_manual_override && Boolean(subject.bible || subject.lora_path);
 
   // Generate Character sheet excludes samples already promoted into Training Data
@@ -1206,6 +1222,22 @@ const CastMemberPage = () => {
             />
           </Box>
           <Grid container spacing={2} sx={{ mb: 2, maxWidth: 704 }}>
+            <Grid size={{ xs: 12, sm: 8 }}>
+              <TextField
+                label={t('cast.fields.classToken')}
+                size="small"
+                fullWidth
+                value={trainingSettings.class_token}
+                onChange={(e) => editTraining('class_token', e.target.value)}
+                color={classUnknown ? 'warning' : undefined}
+                focused={classUnknown || undefined}
+                disabled={training}
+                helperText={`${t(CLASS_SOURCE_KEYS[classSource])} ${t('cast.trainingData.classHelp', {
+                  trigger: subject.trigger_word || subject.name,
+                  classToken: trainingSettings.class_token.trim() || subject.class_choice?.value || 'person',
+                })}${subject.lora_path ? ` ${t('cast.trainingData.classRetrain')}` : ''}`}
+              />
+            </Grid>
             <Grid size={{ xs: 12, sm: 8 }}>
               <TextField
                 select

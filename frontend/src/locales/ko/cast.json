@@ -15,7 +15,8 @@
     "rank": "LoRA 랭크",
     "alpha": "LoRA 알파",
     "learningRate": "학습률",
-    "steps": "단계"
+    "steps": "단계",
+    "classToken": "무엇인지(클래스)"
   },
   "trainStatus": {
     "trained": "학습됨",
@@ -198,7 +199,13 @@
     "sheetSameAsTrain": "Train LoRA on과 동일",
     "sheetZimage": "Z-Image Turbo",
     "sheetFlux": "FLUX.1 Dev (PuLID를 통한 사진의 얼굴)",
-    "sheetSdxl": "SDXL Legacy"
+    "sheetSdxl": "SDXL Legacy",
+    "classOwn": "직접 설정한 값입니다. 칸을 비우면 읽어 낸 값으로 돌아갑니다.",
+    "classPhotos": "사진에서 읽었습니다.",
+    "classText": "설명에서 읽었습니다.",
+    "classUnknown": "무엇인지 알려 주는 내용이 없어 사람으로 학습합니다. 아니라면 학습하기 전에 영어로 적으세요: woman, man, white wolf, red sports car.",
+    "classHelp": "캡션과 프롬프트는 “a photo of {{trigger}}, {{classToken}}”로 시작합니다.",
+    "classRetrain": "바꾼 뒤에는 다시 학습하세요. 현재 LoRA는 이전 단어를 배웠습니다."
   },
   "page": {
     "backToStudio": "스튜디오로 돌아가기",

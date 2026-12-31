@@ -298,6 +298,27 @@ def _class_anchor_re(class_token: str) -> re.Pattern:
     return re.compile(rf"\b({alternation})\b", re.I)
 
 
+def set_class_in_captions(image_paths: list[str], *, trigger: str, old_class: str, new_class: str) -> int:
+    """Swap the class that follows ``a photo of {trigger},`` in the captions on
+    disk. A caption that names no class there is left for
+    ensure_subject_image_captions, which writes it again. Returns how many changed."""
+    token = (trigger or "").strip()
+    anchor = re.compile(
+        rf"(a photo of {re.escape(token)},\s*){_class_anchor_re(old_class).pattern}(?=\s*(?:[,.]|$))", re.I)
+    changed = 0
+    for path in image_paths or []:
+        sidecar = Path(path).with_suffix(".txt")
+        try:
+            text = sidecar.read_text(encoding="utf-8")
+            swapped = anchor.sub(lambda m: m[1] + new_class, text, count=1)
+            if swapped != text:
+                sidecar.write_text(swapped, encoding="utf-8")
+                changed += 1
+        except OSError:
+            continue
+    return changed
+
+
 def ensure_subject_image_captions(
     image_paths: list[str],
     *,

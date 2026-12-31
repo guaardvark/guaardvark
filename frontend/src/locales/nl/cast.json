@@ -15,7 +15,8 @@
     "rank": "LoRA rank",
     "alpha": "LoRA alpha",
     "learningRate": "Leerpercentage",
-    "steps": "Stappen"
+    "steps": "Stappen",
+    "classToken": "Wat het is (klasse)"
   },
   "trainStatus": {
     "trained": "getraind",
@@ -207,7 +208,13 @@
     "sheetFlux": "FLUX.1 Dev (gezicht van foto's met PuLID)",
     "sheetSdxl": "SDXL Legacy",
     "trainTooltip": "Traint op je {{images}} + {{samples}}. Heeft minimaal 4 afbeeldingen nodig; driekwart- en full-body shots helpen.",
-    "sheetOptional": "Het referentielat is optioneel: als je foto's de hoeken en afstanden (vooraanzicht, driekwart, profiel, volledig lichaam) al dekken, kun je ze alleen gebruiken voor de training."
+    "sheetOptional": "Het referentielat is optioneel: als je foto's de hoeken en afstanden (vooraanzicht, driekwart, profiel, volledig lichaam) al dekken, kun je ze alleen gebruiken voor de training.",
+    "classOwn": "Door jou ingesteld; maak het veld leeg om terug te gaan naar wat er gelezen is.",
+    "classPhotos": "Gelezen uit de foto's.",
+    "classText": "Gelezen uit de beschrijving.",
+    "classUnknown": "Nergens staat wat dit is, dus het wordt als persoon getraind. Klopt dat niet, schrijf dan vóór het trainen in het Engels wat het is: woman, man, white wolf, red sports car.",
+    "classHelp": "Bijschriften en prompts beginnen met “a photo of {{trigger}}, {{classToken}}”.",
+    "classRetrain": "Train opnieuw na een wijziging: de huidige LoRA heeft het oude woord geleerd."
   },
   "page": {
     "backToStudio": "Terug naar studio",

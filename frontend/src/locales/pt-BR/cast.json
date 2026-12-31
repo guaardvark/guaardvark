@@ -15,7 +15,8 @@
     "rank": "Rank do LoRA",
     "alpha": "Alpha do LoRA",
     "learningRate": "Taxa de aprendizado",
-    "steps": "Passos"
+    "steps": "Passos",
+    "classToken": "O que é (classe)"
   },
   "trainStatus": {
     "trained": "treinado",
@@ -207,7 +208,13 @@
     "sheetFlux": "FLUX.1 Dev (rosto das fotos com PuLID)",
     "sheetSdxl": "SDXL Legacy",
     "trainTooltip": "Treina em suas {{images}} + {{samples}}. Precisa de pelo menos 4 imagens; cenas de três quartos e corpo inteiro ajudam.",
-    "sheetOptional": "A folha de referência é opcional: quando suas fotos já cobrem os ângulos e distâncias (frente, três quartos, perfil, corpo inteiro), você pode fazer o Treinamento apenas com elas."
+    "sheetOptional": "A folha de referência é opcional: quando suas fotos já cobrem os ângulos e distâncias (frente, três quartos, perfil, corpo inteiro), você pode fazer o Treinamento apenas com elas.",
+    "classOwn": "Definido por você; limpe o campo para voltar ao que foi lido.",
+    "classPhotos": "Lido das fotos.",
+    "classText": "Lido da descrição.",
+    "classUnknown": "Nada diz o que é, então o treino trata como pessoa. Se estiver errado, escreva em inglês o que é antes de treinar: woman, man, white wolf, red sports car.",
+    "classHelp": "As legendas e os prompts começam com “a photo of {{trigger}}, {{classToken}}”.",
+    "classRetrain": "Treine de novo depois de uma mudança: o LoRA atual aprendeu a palavra antiga."
   },
   "page": {
     "backToStudio": "Voltar para o estúdio",
