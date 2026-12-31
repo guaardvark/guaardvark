@@ -28,7 +28,7 @@ def _batch(root, batch_id, status, results=None):
     (folder / "images").mkdir(parents=True)
     record = {"batch_id": batch_id, "status": status, "total_images": 2, "completed_images": len(results or []),
               "start_time": "2026-12-29T11:12:16", "results": results or [],
-              "retry_data": {"prompts": ["a lighthouse", "a harbour"]}}
+              "retry_data": {"prompts": ["a street market", "a harbour"]}}
     (folder / "batch_metadata.json").write_text(json.dumps(record))
     return folder / "batch_metadata.json"
 
@@ -47,7 +47,7 @@ def test_an_unfinished_batch_becomes_an_error_with_its_retry_data(tmp_path, stat
     assert record["status"] == "error"
     assert record["error"] == BatchImageGenerator.INTERRUPTED_MESSAGE
     assert record["end_time"]
-    assert record["retry_data"] == {"prompts": ["a lighthouse", "a harbour"]}
+    assert record["retry_data"] == {"prompts": ["a street market", "a harbour"]}
 
 
 def test_pictures_it_finished_stay_in_its_results(tmp_path):
