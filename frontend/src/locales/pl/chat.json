@@ -438,7 +438,7 @@
     "keep": "Zostaw"
   },
   "camera": {
-    "start": "Kamera włączona: asystent widzi to, co mu pokazujesz",
+    "start": "Włącz kamerę, aby asystent widział to, co mu pokazujesz",
     "stop": "Wyłącz kamerę",
     "on": "Kamera włączona",
     "device": "Kamera",

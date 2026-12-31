@@ -430,7 +430,7 @@
     "keep": "Manter"
   },
   "camera": {
-    "start": "Câmera ligada: o assistente vê o que você mostra a ele",
+    "start": "Ligar a câmera para que o assistente veja o que você mostra a ele",
     "stop": "Desligar a câmera",
     "on": "Câmera ligada",
     "device": "Câmera",

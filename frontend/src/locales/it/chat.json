@@ -430,7 +430,7 @@
     "keep": "Lascia così"
   },
   "camera": {
-    "start": "Fotocamera attiva: l'assistente vede ciò che gli mostri",
+    "start": "Attiva la fotocamera per far vedere all'assistente ciò che gli mostri",
     "stop": "Disattiva la fotocamera",
     "on": "Fotocamera attiva",
     "device": "Fotocamera",

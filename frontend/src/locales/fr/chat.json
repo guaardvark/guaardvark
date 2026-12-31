@@ -430,7 +430,7 @@
     "keep": "Laisser tel quel"
   },
   "camera": {
-    "start": "Caméra activée : l'assistant voit ce que vous lui montrez",
+    "start": "Activer la caméra pour que l'assistant voie ce que vous lui montrez",
     "stop": "Désactiver la caméra",
     "on": "Caméra activée",
     "device": "Caméra",

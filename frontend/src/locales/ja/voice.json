@@ -59,6 +59,7 @@
     "heardText": "「{{text}}」",
     "stopListening": "聴取を停止",
     "startListening": "聴取を開始",
+    "turnOn": "音声チャットをオンにする",
     "talkNow": "今話す",
     "stopSpeaking": "読み上げを停止",
     "wakeToggle": "「Hey {{systemName}}」を待機",

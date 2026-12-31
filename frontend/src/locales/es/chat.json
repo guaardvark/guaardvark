@@ -430,7 +430,7 @@
     "keep": "Dejarlo"
   },
   "camera": {
-    "start": "Cámara encendida: el asistente ve lo que le muestras",
+    "start": "Encender la cámara para que el asistente vea lo que le muestras",
     "stop": "Apagar la cámara",
     "on": "Cámara encendida",
     "device": "Cámara",

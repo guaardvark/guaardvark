@@ -430,7 +430,7 @@
     "keep": "Beibehalten"
   },
   "camera": {
-    "start": "Kamera an: Der Assistent sieht, was du ihm zeigst",
+    "start": "Kamera einschalten, damit der Assistent sieht, was du ihm zeigst",
     "stop": "Kamera ausschalten",
     "on": "Kamera an",
     "device": "Kamera",

@@ -269,6 +269,10 @@
     "denied": "Mikrofon gesperrt",
     "error": "Sprache funktioniert nicht",
     "micOff": "Mikrofon aus",
+    "off": {
+      "title": "Sprachchat ist aus",
+      "hint": "Zum Einschalten klicken"
+    },
     "outcomes": {
       "sent": "gesendet",
       "wake": "Weckphrase",

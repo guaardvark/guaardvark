@@ -467,7 +467,6 @@
     "backend/tools/media_tools.py",
     "plugins/audio_foundry/*",
     "frontend/src/pages/AudioFoundryPage.jsx",
-    "frontend/src/pages/VoiceChatPage.jsx",
     "frontend/src/components/audio/*",
     "frontend/src/components/voice/*",
     "frontend/src/contexts/Voice*",

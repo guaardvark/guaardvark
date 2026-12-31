@@ -59,6 +59,7 @@
     "heardText": "“{{text}}”",
     "stopListening": "停止聆听",
     "startListening": "开始聆听",
+    "turnOn": "开启语音对话",
     "talkNow": "现在说话",
     "stopSpeaking": "停止说话",
     "wakeToggle": "等待“Hey {{systemName}}”",

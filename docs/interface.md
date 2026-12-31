@@ -222,6 +222,8 @@ What you say is transcribed on your own machine and sent to the floating chat, o
 the Chat page when you are on it. With **Speak replies** on (the default) the answer is
 read aloud, and the mic pauses while it speaks.
 
+Turning **Voice chat** off in Settings → Chat dims every mic button but leaves it in place; a click turns voice chat back on.
+
 The microphone only opens when you click it or press the shortcut; the first time, the
 browser asks for permission. Browsers allow the microphone only on `localhost` or over
 HTTPS, so opening Guaardvark from another computer by a plain `http://` address shows

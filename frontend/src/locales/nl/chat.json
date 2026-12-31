@@ -430,7 +430,7 @@
     "keep": "Behouden"
   },
   "camera": {
-    "start": "Camera aan: de assistent ziet wat je laat zien",
+    "start": "Zet de camera aan zodat de assistent ziet wat je laat zien",
     "stop": "Camera uitzetten",
     "on": "Camera aan",
     "device": "Camera",
