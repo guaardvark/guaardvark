@@ -56,9 +56,24 @@ Up to 16. Every shot needs `layout` and `say`.
 | `chart` | `heading`, `bars` as `[{"label", "value"}]` | 60; 2 to 6 bars |
 | `picture` | `picture`, `heading` | 70 |
 | `clip` | `clip`, `heading` | 70; the clip plays without its own sound |
+| `machine` | `heading`, and the inside of a PC in 3D (below) | 60; up to 9 parts |
 | `closing` | `heading`, `action` (small line below) | 70, 46 |
 
 Any shot can also have `hold`, extra seconds to stay on it, and `highlight`, words of the heading to color.
+
+### The inside of a PC
+
+A `machine` shot draws a see-through PC. Each part lights up on the word that names it, and energy runs between parts. It needs no picture and no graphics card. Its settings sit under `extensions`, and the package says it needs them with `"requires": ["guaardvark:machine"]`:
+
+```json
+{"layout": "machine", "heading": "Where your files wait", "say": "The SSD hands your file to the memory.", "extensions": {"guaardvark": {"parts": ["ssd", "ram"], "view": ["whole", "ram"], "flow": ["ssd>ram"]}}}
+```
+
+- `parts`, in the order they light up: `case`, `board`, `cpu`, `cooler`, `ram`, `ssd`, `gpu`, `vram`, `chip`, `psu`, `fans`, `wide_plug`, `small_plug`, `front_panel`, `button`, `card_ports`, `board_ports`, `monitor`, `keyboard`.
+- `view`, where the camera goes: any part, or `whole`, `apart`, `together`.
+- `flow`, what travels: `ssd>ram`, or with its kind, `cpu>cooler:heat`. Kinds are `data`, `power`, `heat` and `picture`.
+
+The local AI model does not write this shot by itself; a package has to ask for it.
 
 ## The whole video
 

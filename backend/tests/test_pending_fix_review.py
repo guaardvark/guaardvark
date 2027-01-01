@@ -172,3 +172,22 @@ def test_a_fix_that_failed_its_checks_cannot_be_approved(app, tmp_path, result, 
     answer = client.post(f"/api/self-improvement/pending-fixes/{fix.id}/approve", json={})
     assert answer.status_code == (409 if state == "failed" else 200)
     assert db.session.get(PendingFix, fix.id).status == ("proposed" if state == "failed" else "approved")
+
+
+def test_an_approved_fix_that_failed_its_checks_is_not_applied(app, tmp_path):
+    """One approved before the checks stood in the way of approving."""
+    import json
+    from backend.api.self_improvement_api import self_improvement_bp
+    from backend.models import SelfImprovementRun, db
+    path = _aged(tmp_path / "a.py", "a = 1\n", 2)
+    fix = _fix(path, "a = 1", "a = 2")
+    run = SelfImprovementRun(trigger="scheduled", status="success", test_results_after=json.dumps(
+        [{"pending_fix_ids": [fix.id], "failed_tests": ["backend/tests/test_a.py"], "all_passed": False}]))
+    db.session.add(run)
+    db.session.flush()
+    fix.run_id = run.id
+    db.session.commit()
+    app.register_blueprint(self_improvement_bp)
+    answer = app.test_client().post(f"/api/self-improvement/pending-fixes/{fix.id}/apply", json={})
+    assert answer.status_code == 409 and answer.get_json()["error"]["code"] == "FIX_FAILED_CHECKS"
+    assert path.read_text() == "a = 1\n"

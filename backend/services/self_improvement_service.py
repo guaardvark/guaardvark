@@ -839,6 +839,9 @@ class SelfImprovementService:
         from backend.models import db
         from backend.utils.display_paths import display_text
         for fix in fixes:
+            db.session.refresh(fix)
+            if fix.status in ("applied", "rejected"):
+                continue  # a person decided first; what is in the code stays recorded
             fix.status = "rejected"
             fix.reviewed_by = self.CHECKS_REVIEWER
             fix.review_notes = display_text(f"Turned down before review: {reason}.")
@@ -857,7 +860,8 @@ class SelfImprovementService:
         verification = self._verify_fix(list(test_files), fixes, finding)
         self._attach_verification(fixes, verification)
         summary = {k: verification.get(k) for k in
-                   ("tests", "all_passed", "total_failures", "return_code", "error", "still_failing", "not_run", "map")}
+                   ("tests", "all_passed", "total_failures", "return_code", "error", "still_failing", "not_run", "map",
+                    "edited_tests", "unparsed")}
         ids = [f.id for f in fixes]
         for change in changes:
             if change.get("pending_fix_id") in ids:
@@ -870,6 +874,9 @@ class SelfImprovementService:
     # this much time and up to this many files; the note names what was left out.
     COVERING_TIMEOUT_SECONDS = 180
     MAX_COVERING_TEST_FILES = 8
+    # A covering test given at least this long that does not finish is run again
+    # without the fix; when it finishes then, the fix is what made it hang.
+    HANG_CHECK_SECONDS = 30
 
     def _verify_fix(self, test_files: List[str], fixes: list,
                     finding: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
@@ -886,22 +893,26 @@ class SelfImprovementService:
         pointing at the copy.
 
         Returns all_passed (True only when a test ran and none failed), the
-        test files run, total_failures, failures and return_code (what the fix
+        test files run (none of them changed by the fix, and the map agreeing,
+        for a finding), total_failures, failures and return_code (what the fix
         broke or did not repair of ``test_files``), ``still_failing`` (covering
         tests that fail with the fix and without it: nothing it broke, and
-        nothing it repaired), ``not_run`` (covering tests left out), and ``error`` saying why nothing was
+        nothing it repaired), ``not_run`` (covering tests left out), ``edited_tests``
+        (tests the fix changes), ``unparsed`` (changed files nothing here can
+        read the syntax of), and ``error`` saying why nothing was
         decided (no test, no git checkout, a fix that no longer matches, a timeout).
         """
         result: Dict[str, Any] = {
             "tests": [], "failed_tests": [], "still_failing": [], "not_run": [], "all_passed": False,
             "total_failures": 0, "failures": [], "return_code": None, "import_error": None, "error": None,
-            "map": None,
+            "map": None, "edited_tests": [], "unparsed": [],
         }
         for fix in fixes:
             if fix.original_content is None or fix.proposed_new_content is None:
                 result["error"] = f"pending fix #{fix.id} has no exact replacement to apply"
                 return result
 
+        from backend.services import self_edit
         root = Path(os.environ.get("GUAARDVARK_ROOT", ".")).resolve()
         named = self._runnable_test_files(test_files)
         scratch = Path(tempfile.mkdtemp(prefix="guaardvark-verify-"))
@@ -927,6 +938,8 @@ class SelfImprovementService:
             fixed = {path: path.read_text(encoding="utf-8") for path in unfixed}
             changed = [path.relative_to(tree).as_posix() for path in fixed]
 
+            result["edited_tests"] = [c for c in changed if self._is_python_test(c)]
+            result["unparsed"] = [c for c, path in zip(changed, fixed) if not self_edit._syntax(path)[0]]
             result["import_error"] = self._import_error(tree, changed, unfixed, fixed)
             if result["import_error"]:
                 result.update(total_failures=1, failures=[{
@@ -934,7 +947,12 @@ class SelfImprovementService:
                 return result
 
             for test in named:
-                run = self._run_test_file(tree, test, self.VERIFY_TIMEOUT_SECONDS)
+                try:
+                    run = self._run_test_file(tree, test, self.VERIFY_TIMEOUT_SECONDS)
+                except subprocess.TimeoutExpired:
+                    # It finished, failing, inside the same limit before the fix.
+                    self._record_hang(result, test, self.VERIFY_TIMEOUT_SECONDS)
+                    continue
                 self._record_test_run(result, test, run, self._parse_test_failures(run.stdout + run.stderr))
 
             covering = [t for t in self._covering_tests(root, changed)
@@ -950,7 +968,7 @@ class SelfImprovementService:
                     run = self._run_test_file(tree, test, left, "-m", "not integration")
                     if run.returncode == 5:
                         continue  # every test in it needs a live model
-                    failures = self._parse_test_failures(run.stdout + run.stderr)
+                    failures = self._parse_test_failures(run.stdout + run.stderr) + self._test_errors(run)
                     if run.returncode != 0:
                         # Was it like this before the fix?
                         self._write_files(unfixed)
@@ -959,7 +977,8 @@ class SelfImprovementService:
                                 tree, test, max(1.0, deadline - time.monotonic()), "-m", "not integration")
                         finally:
                             self._write_files(fixed)
-                        known = {f["test_name"] for f in self._parse_test_failures(before.stdout + before.stderr)}
+                        known = {f["test_name"] for f in self._parse_test_failures(before.stdout + before.stderr)
+                                 + self._test_errors(before)}
                         broke = [f for f in failures if f["test_name"] not in known]
                         if before.returncode != 0 and not broke:
                             result["tests"].append(test)
@@ -967,7 +986,10 @@ class SelfImprovementService:
                             continue
                         failures = broke
                 except subprocess.TimeoutExpired:
-                    result["not_run"].append(test)
+                    if left >= self.HANG_CHECK_SECONDS and self._finishes_without(tree, test, left, unfixed, fixed):
+                        self._record_hang(result, test, left)
+                    else:
+                        result["not_run"].append(test)
                     continue
                 self._record_test_run(result, test, run, failures)
 
@@ -978,8 +1000,9 @@ class SelfImprovementService:
             if finding and not result["failed_tests"]:
                 result["map"] = self._map_check(root, tree, finding, changed)
             result["all_passed"] = (bool(result["tests"]) and not result["failed_tests"]
-                                    and not result["still_failing"]
-                                    and not (result["map"] or {}).get("problem"))
+                                    and not result["still_failing"] and not result["edited_tests"]
+                                    and (not finding or (result["map"] or {}).get("resolved") is True
+                                         and not result["map"].get("problem")))
         except subprocess.TimeoutExpired as e:
             result["error"] = f"timed out after {e.timeout:g} s"
         except Exception as e:
@@ -995,11 +1018,16 @@ class SelfImprovementService:
         finding gone, did an address something calls go with it, and did it
         bring a new finding? {"problem": str or None, "resolved": bool or None}."""
         try:
-            from backend.services.system_mapper import core, store
-            from backend.services.system_mapper.reachability import rule_key
+            from backend.services.system_mapper import core, query, store
+            from backend.services.system_mapper.reachability import rule_key, still_turned_away
 
             before, _age = store.read_snapshot(root)
-            after = core.codebase_map(tree).to_dict()
+            index = store.load_index(root, before) if before else None
+            if index is None:
+                before = store.build(root)
+                index = store.load_index(root, before)
+            smap = core.codebase_map(tree, with_index=True)
+            after = smap.to_dict()
             found = {f["id"]: f for f in after.get("findings") or []}
 
             def rules(payload, only=None):
@@ -1011,8 +1039,15 @@ class SelfImprovementService:
                     users = "; ".join(f"{k}: {v[0]}" for k, v in route["clients"].items() if v)
                     return {"resolved": None, "problem": (
                         f"it removes {method} {route['path']} ({route['function']}), which is in use ({users[:300]})")}
+            lost = query.removed_in_use(query.View(root, before, index), query.View(tree, after, smap.index or {}), changed)
+            if lost:
+                name, users = lost[0]
+                return {"resolved": None, "problem": f"it removes {name}, which is in use ({', '.join(users[:3])})"}
             if finding.get("id") in found:
-                return {"resolved": False, "problem": "the System Map still reports the finding with the change made"}
+                left = still_turned_away(tree, found[finding["id"]])
+                return {"resolved": False, "problem": "the System Map still reports the finding with the change made" + (
+                    f": an address is still turned away at {', '.join(left[:4])}, where the second handler "
+                    "would have been asked" if left else "")}
             known = {f.get("id") for f in (before or {}).get("findings") or []}
             new = [f for f in found.values() if before and f["id"] not in known
                    and f.get("severity") in ("high", "medium") and set(f.get("paths") or []) & set(changed)]
@@ -1035,6 +1070,34 @@ class SelfImprovementService:
         if run.returncode != 0 and not run.stdout.strip() and "No module named pytest" in run.stderr:
             raise RuntimeError("pytest is not installed in this Python")
         return run
+
+    @staticmethod
+    def _test_errors(run) -> List[Dict[str, str]]:
+        """Tests and test files that could not run at all (a fixture or an
+        import failed), which pytest lists as ERROR and not as FAILED."""
+        return [{"file": m.group(1), "test_name": m.group(2) or "loading the file",
+                 "error": (m.group(3) or "could not run").strip()}
+                for m in re.finditer(r"^ERROR (\S+?\.py)(?:::(\S+))?(?: - (.*))?$", run.stdout + run.stderr, re.MULTILINE)]
+
+    def _finishes_without(self, tree: Path, test: str, seconds: float, unfixed: Dict[Path, str],
+                          fixed: Dict[Path, str]) -> bool:
+        """Whether ``test`` ends, passing or not, in that time without the fix."""
+        self._write_files(unfixed)
+        try:
+            self._run_test_file(tree, test, seconds, "-m", "not integration")
+            return True
+        except subprocess.TimeoutExpired:
+            return False
+        finally:
+            self._write_files(fixed)
+
+    @staticmethod
+    def _record_hang(result: Dict[str, Any], test: str, seconds: float) -> None:
+        result["tests"].append(test)
+        result["failed_tests"].append(test)
+        result["failures"].append({"file": test, "test_name": Path(test).stem,
+                                   "error": f"did not finish in {seconds:.0f} s"})
+        result["total_failures"] = len(result["failures"])
 
     @staticmethod
     def _record_test_run(result: Dict[str, Any], test: str, run, failures: List[Dict[str, str]]) -> None:
@@ -1075,12 +1138,14 @@ class SelfImprovementService:
             self._write_files(fixed)
 
     @staticmethod
+    def _is_python_test(name: str) -> bool:
+        return Path(name).name.startswith("test_") and name.endswith(".py")
+
+    @staticmethod
     def _covering_tests(root: Path, changed: List[str]) -> List[str]:
         """Python test files that cover ``changed``, as the System Mapper's
         ``impact`` lists them, and any changed file that is itself a test."""
-        def is_python_test(name: str) -> bool:
-            return Path(name).name.startswith("test_") and name.endswith(".py")
-
+        is_python_test = SelfImprovementService._is_python_test
         tests = [c for c in changed if is_python_test(c)]
         try:
             from backend.services.system_mapper import query, store
@@ -1152,6 +1217,13 @@ class SelfImprovementService:
         if checked.get("problem"):
             return f"Scratch-copy check: {checked['problem']}."
         note = cls._test_note(verification)
+        if verification.get("edited_tests"):
+            note += (f" It changes the test itself ({', '.join(verification['edited_tests'])}), so that test "
+                     "passing does not show the problem is solved.")
+        if verification.get("unparsed"):
+            note += f" The syntax of {', '.join(verification['unparsed'])} could not be checked on this machine."
+        if checked.get("error"):
+            return f"{note} The System Map could not check it ({checked['error'][:200]})."
         return f"{note} The System Map no longer reports the finding with it." if checked.get("resolved") else note
 
     @staticmethod
@@ -1556,10 +1628,13 @@ class SelfImprovementService:
     def _keep_outcome(self, finding, run_record, staged, answer, turned_down) -> None:
         """Tell the System Map how the run on its finding ended. A run the
         agent never answered decided nothing, so it is left to be tried again."""
-        if not finding or not (staged or answer or turned_down):
+        if not finding:
             return
         try:
             from backend.services.system_mapper import actions
+            if not (staged or answer or turned_down):
+                actions.clear_dispatch(self._root(), finding)
+                return
             outcome = actions.STAGED if staged else actions.NOT_SOLVED if turned_down else actions.NO_CHANGE
             reason = (answer or {}).get("fix_description") if staged or not turned_down else run_record.error_message
             actions.record_outcome(self._root(), finding, outcome, reason or "", run_record.id)

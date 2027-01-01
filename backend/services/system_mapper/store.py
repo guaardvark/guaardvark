@@ -42,7 +42,7 @@ logger = logging.getLogger(__name__)
 
 # Bumped when what the mapper produces changes, so maps built by older code
 # are rebuilt rather than served.
-MAPPER_VERSION = f"5.{facts_mod.FACTS_VERSION}.{index_mod.INDEX_VERSION}"
+MAPPER_VERSION = f"7.{facts_mod.FACTS_VERSION}.{index_mod.INDEX_VERSION}"
 
 LIVENESS_KINDS = frozenset({"runtime-zombie", "contextual-discovery", "hot-path-spike", "never-fired"})
 
@@ -178,6 +178,33 @@ _index_cache: dict[str, tuple[dict, dict]] = {}   # root -> (cache_key, index)
 _index_lock = threading.Lock()
 
 
+def _mapper_files() -> dict[str, Optional[int]]:
+    """Modification time of each file that decides what the mapper produces."""
+    out: dict[str, Optional[int]] = {}
+    for path in sorted(Path(__file__).parent.glob("*.py")):
+        try:
+            out[path.name] = path.stat().st_mtime_ns
+        except OSError:
+            out[path.name] = None
+    return out
+
+
+_LOADED_FROM = _mapper_files()
+
+
+def _by_a_newer_mapper(root: Path) -> bool:
+    """Whether the stored map was made by a later MAPPER_VERSION than this
+    process runs, and the mapper on disk has changed since this process loaded
+    it. Without such a change this process is the current one: the install went
+    back to an earlier version, and the stored map is the one to replace."""
+    if _mapper_files() == _LOADED_FROM:
+        return False
+    def parts(version) -> tuple:
+        return tuple(int(n) for n in str(version or "0").split(".") if n.isdigit())
+    stored = (_read_json(snapshot_path(root)) or {}).get("cache_key") or {}
+    return parts(stored.get("mapper")) > parts(MAPPER_VERSION)
+
+
 def build(root: str | Path) -> dict:
     """Map ``root`` now, store the snapshot and the index, and return the
     snapshot with its ``_cache`` note. Raises when the map cannot be built."""
@@ -194,14 +221,19 @@ def build(root: str | Path) -> dict:
     merge_liveness(root, payload)
     index = smap.index or {}
     index["cache_key"] = key
-    try:
-        write_json_atomic(index_path(root), index, compress=True)
-    except Exception as exc:
-        logger.warning("Could not store the system map index for %s: %s", root, exc)
-    try:
-        write_json_atomic(snapshot_path(root), payload)
-    except Exception as exc:
-        logger.warning("Could not store the system map for %s: %s", root, exc)
+    if _by_a_newer_mapper(root):
+        # A process started before an update (an MCP server lives as long as its
+        # client) answers from its own map and leaves the newer one in place.
+        logger.info("Kept the stored map of %s: a newer mapper made it", root)
+    else:
+        try:
+            write_json_atomic(index_path(root), index, compress=True)
+        except Exception as exc:
+            logger.warning("Could not store the system map index for %s: %s", root, exc)
+        try:
+            write_json_atomic(snapshot_path(root), payload)
+        except Exception as exc:
+            logger.warning("Could not store the system map for %s: %s", root, exc)
     with _index_lock:
         _index_cache[str(root)] = (key, index)
     logger.info("Mapped %s in %.2fs (%d files, %d findings)", root, elapsed, smap.file_count, len(smap.findings))

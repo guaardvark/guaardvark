@@ -121,6 +121,7 @@ export function useCutDirector({ cut, setCut, cutNow }) {
       arrangement: directed.result.arrangement,
       song_document_id: cut.song.id,
       song_duration_seconds: directed.result.song?.duration_seconds,
+      audio_volume: cut.song.volume ?? 1,
       frame: "source",
       name,
       subfolder: "Cuts",

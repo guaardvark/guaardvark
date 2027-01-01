@@ -334,6 +334,34 @@ _view_cache: dict[str, tuple[dict, View]] = {}
 _view_lock = threading.Lock()
 
 
+def removed_in_use(before: View, after: View, changed: list[str]) -> list[tuple[str, list[str]]]:
+    """[(definition, [file:line, ...])] for each definition ``changed`` files
+    lost between two maps that something in the later one still imports or
+    calls. A file that no longer exists is not a user."""
+    gone = {(rel, name) for rel in changed for name in before.defs_in(rel) if name not in after.defs_in(rel)}
+    # A name its file now imports from elsewhere is still there for its users.
+    gone = {(rel, name) for rel, name in gone if name not in after.idx.get("bindings", {}).get(rel, {})}
+    if not gone:
+        return []
+    users: dict[tuple, list[str]] = defaultdict(list)
+    for src, binds in after.idx.get("bindings", {}).items():
+        for target, sym in binds.values():
+            if sym == "default":
+                sym = before.files.get(target, {}).get("default_export") or ""
+            if (target, sym) in gone:
+                line = next((ln for dst, _kind, ln in after.imports_of(src) if dst == target), None)
+                users[(target, sym)].append(f"{src}:{line}" if line else src)
+    still: dict[tuple, int] = {}
+    for rel, line, caller, callee in after.call_sites():
+        still.setdefault((rel, caller, callee), line)
+    for rel, _line, caller, callee in before.call_sites():
+        if (rel, caller, callee) in still:
+            hit, now = before.resolve_call(rel, caller, callee), after.resolve_call(rel, caller, callee)
+            if hit in gone and not (now[0] and now[1] in after.defs_in(now[0])):  # not moved
+                users[hit].append(f"{rel}:{still[(rel, caller, callee)]}")
+    return [(name, sorted(set(where))) for (_rel, name), where in sorted(users.items())]
+
+
 def view_for(root: Path, snapshot: dict, index: dict) -> View:
     key = snapshot.get("cache_key") or {}
     with _view_lock:

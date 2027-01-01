@@ -51602,6 +51602,61 @@
       "en": "acdd3dc71ddb",
       "out": "3214a0300b80"
     },
+    "tools.cut.projectUnnamed": {
+      "en": "f52675c4495f",
+      "out": "e16b3968d655"
+    },
+    "tools.cut.projectCopy": {
+      "en": "53244ddd047e",
+      "out": "3aa6df005ee9"
+    },
+    "tools.cut.addTextHelp": {
+      "en": "e956f098296f",
+      "out": "df5dc3352791"
+    },
+    "tools.cut.newText": {
+      "en": "c8a65d39412e",
+      "out": "1740d9f67842"
+    },
+    "tools.cut.previewAt": {
+      "en": "f683beae8cdd",
+      "out": "7356e5eda752"
+    },
+    "tools.cut.removeText": {
+      "en": "1ab0ae977154",
+      "out": "81150923d417"
+    },
+    "tools.cut.textFrom": {
+      "en": "e28285cc56f7",
+      "out": "90da63e1c936"
+    },
+    "tools.cut.textTo": {
+      "en": "a8d9b2f4450c",
+      "out": "b3c35c931164"
+    },
+    "tools.cut.textToEnd": {
+      "en": "a2bb9d34b8a1",
+      "out": "1b0369058b98"
+    },
+    "tools.cut.withTextName": {
+      "en": "4b4c5cf4e738",
+      "out": "9035193266ea"
+    },
+    "tools.cut.drawingText": {
+      "en": "8bf338bc96c8",
+      "out": "33359fe42fb3"
+    },
+    "tools.cut.textChanged": {
+      "en": "0fe02ed7757b"
+    },
+    "tools.cut.textNotDrawn": {
+      "en": "0595d4c4453d",
+      "out": "5aaaac65b139"
+    },
+    "tools.cut.shotcutNoText": {
+      "en": "061fc983913c",
+      "out": "bfcad21b014f"
+    },
     "tools.cut.useNewer": {
       "en": "147bde176165",
       "out": "a1ac589f7eaa"
