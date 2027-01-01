@@ -60,10 +60,10 @@ import RenderQueue from "../components/longtake/RenderQueue";
 import LongTakeFilmstrip from "../components/longtake/LongTakeFilmstrip";
 import LongTakeJoinSettings from "../components/longtake/LongTakeJoinSettings";
 import TakeTitleBar from "../components/longtake/TakeTitleBar";
-import ClipRow from "../components/longtake/ClipRow";
+import ClipRow, { LengthField } from "../components/longtake/ClipRow";
 import TakeSong from "../components/longtake/TakeSong";
-import TakeTimeline, { clipTimes } from "../components/longtake/TakeTimeline";
-import { canMakeClip, dropPlace, lengthText, makeCount, needsConfirm, sizeText, songClipCount, songTime, sortDropped } from "../components/longtake/clips";
+import TakeTimeline, { clipTimes, edgeLimits } from "../components/longtake/TakeTimeline";
+import { canMakeClip, dropPlace, lengthText, makeCount, needsConfirm, reachLines, rendersClips, sizeText, songClipCount, songTime, sortDropped } from "../components/longtake/clips";
 import { uploadDroppedMedia } from "../components/videoeditor/useExternalDrop";
 import useEditorTools from "../components/videoeditor/useEditorTools";
 import { carriesLibraryItem, droppedLibraryItem } from "../components/videoeditor/LibraryCard";
@@ -1257,6 +1257,16 @@ const LongTakePage = () => {
   // One clip made by itself; the pictures it needs, and a clip it carries on from, are made first.
   const makeOneClip = (position) => apply(() => makeLongTakeClips(take.id, { only: [position] }));
 
+  const remakeClip = (position) => apply(() => makeLongTakeClips(take.id, { redo: position }));
+  // The clip whose length is being typed, by place in the row, and the lengths it can take.
+  const [lengthFor, setLengthFor] = useState(null);
+  useEffect(() => { setLengthFor(null); }, [take?.id]);
+  const clipLimits = (position) => {
+    const seg = segments[position];
+    const sings = Boolean(take?.song) && (typeof seg?.sing === "boolean" ? seg.sing : Array.isArray(seg?.voice));
+    return edgeLimits(take, seg, sings);
+  };
+
   // The right-click menu of a picture in a clip-by-clip take.
   const clipMenuActions = (k, position) => {
     const seg = segments[position] || {};
@@ -1269,7 +1279,8 @@ const LongTakePage = () => {
       position > 0 && k.source !== "carry" && !seg.own && { label: t("longTake.clips.carryOn"), disabled: locked, onClick: () => carryOn(k.index) },
       !k.url && k.frame && k.source !== "carry" && { label: t("longTake.clips.drawPicture"), disabled: locked, onClick: drawPictures },
       canMakeClip(seg) && { label: t("longTake.clips.makeOne"), disabled: locked, onClick: () => makeOneClip(position) },
-      seg.url && !seg.own && { label: t("longTake.clips.redoClip"), disabled: locked, onClick: () => apply(() => makeLongTakeClips(take.id, { redo: position })) },
+      seg.url && !seg.own && { label: t("longTake.clips.redoClip"), disabled: locked, onClick: () => remakeClip(position) },
+      clipLimits(position) && { label: t("longTake.clips.changeLength"), disabled: locked, onClick: () => setLengthFor(position) },
       {
         label: t("longTake.menu.moveEarlier"),
         dividerBefore: true,
@@ -1864,9 +1875,11 @@ const LongTakePage = () => {
           {t("longTake.clips.finishGap", { ready: contiguousReady })}
         </Typography>
       )}
-      {toMake > 0 && take.clip_estimate && (
-        <Typography variant="caption" sx={{ opacity: 0.8 }}>
-          {t("longTake.clips.eachClip", { time: span(take.clip_estimate.seconds) })}
+      {toMake > 0 && take.clip_estimate && take.to_make_estimate_s !== 0 && (
+        <Typography variant="caption" data-testid="make-estimate" sx={{ opacity: 0.8 }}>
+          {toMake === 1 && take.to_make_estimate_s
+            ? t("longTake.clips.oneClip", { time: span(take.to_make_estimate_s) })
+            : t("longTake.clips.eachClip", { time: span(take.clip_estimate.seconds) })}
           {toMake > 1 && take.to_make_estimate_s ? ` ${t("longTake.clips.toMake", { time: span(take.to_make_estimate_s) })}` : ""}
         </Typography>
       )}
@@ -2688,7 +2701,7 @@ const LongTakePage = () => {
       onSing={(index, sing) => patchWide({ segments: [{ index, sing }] }, t("longTake.clips.singConfirm", { number: index + 1 }))}
       noteTools={wandTool}
       suggestions={suggestions}
-      onRedo={(index) => apply(() => makeLongTakeClips(take.id, { redo: index }))}
+      onRedo={remakeClip}
       onMakeOne={makeOneClip}
       onLength={setClipLength}
       onHeading={setClipHeading}
@@ -2832,6 +2845,16 @@ const LongTakePage = () => {
   // A picture clicked in the Library card goes where "Add picture" from the library puts it.
   const editorTools = useEditorTools({
     take,
+    // What a clip of the take can be asked for from the cut that holds it.
+    takeClips: isClips && take ? {
+      locked,
+      canMake: (position) => canMakeClip(segments[position]),
+      canRemake: (position) => Boolean(segments[position]?.url) && !segments[position].own,
+      canSetLength: (position) => Boolean(clipLimits(position)),
+      make: makeOneClip,
+      remake: remakeClip,
+      setLength: setLengthFor,
+    } : null,
     onPickImage: (doc) => {
       if (!take) {
         setNewPictures((rows) => (rows.some((row) => row.id === doc.id) ? rows : [...rows, doc]));
@@ -2959,16 +2982,28 @@ const LongTakePage = () => {
           </Button>
         </DialogActions>
       </Dialog>
+      {lengthFor != null && clipLimits(lengthFor) && (
+        <Dialog open onClose={() => setLengthFor(null)} maxWidth="xs" fullWidth>
+          <DialogTitle>{t("longTake.clips.changeLengthTitle", { number: lengthFor + 1 })}</DialogTitle>
+          <DialogContent>
+            <LengthField
+              length={Number(segments[lengthFor].length_s) > 0 ? Number(segments[lengthFor].length_s) : clipSeconds}
+              limits={clipLimits(lengthFor)} disabled={locked}
+              onSet={(seconds) => { const at = lengthFor; setLengthFor(null); setClipLength(at, seconds); }} />
+          </DialogContent>
+          <DialogActions><Button onClick={() => setLengthFor(null)}>{t("longTake.tools.close")}</Button></DialogActions>
+        </Dialog>
+      )}
       <Dialog open={Boolean(wideConfirm)} onClose={() => setWideConfirm(null)} maxWidth="xs" fullWidth>
         <DialogTitle>
-          {t(wideConfirm?.preview?.clips_to_remake?.length || wideConfirm?.preview?.pictures_to_remake?.length
+          {t(rendersClips(wideConfirm?.preview) || wideConfirm?.preview?.pictures_to_remake?.length
             ? "longTake.clips.confirmRemakeTitle" : "longTake.clips.confirmTitle")}
         </DialogTitle>
         <DialogContent>
           {wideConfirm?.text && <Typography variant="body2" sx={{ mb: 1 }}>{wideConfirm.text}</Typography>}
-          {wideConfirm?.preview?.clips_to_remake?.length > 0 && (
-            <Typography variant="body2">{t("longTake.clips.confirmRemake", { count: wideConfirm.preview.clips_to_remake.length })}</Typography>
-          )}
+          {reachLines(t, wideConfirm?.preview).map((line) => (
+            <Typography key={line} variant="body2" sx={{ mb: 0.5 }}>{line}</Typography>
+          ))}
           {wideConfirm?.preview?.pictures_to_remake?.length > 0 && (
             <Typography variant="body2" sx={{ mt: 1 }}>{t("longTake.clips.confirmPictures", { count: wideConfirm.preview.pictures_to_remake.length })}</Typography>
           )}

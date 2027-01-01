@@ -7,9 +7,9 @@ Cancel stops the trainer and not the worker:
 - Hugging Face tokens are removed from its environment and the Hub,
   transformers and datasets are switched offline, with telemetry and
   experiment trackers off; it loads only the snapshot it is handed.
-- Its working folder is the job's output folder; lines it prints starting
-  with EVENT_PREFIX are JSON events (progress, dataset, eval, done), every
-  other line goes to train.log there.
+- Its working folder is the job's output folder; what follows EVENT_PREFIX on
+  a line it prints is a JSON event (progress, dataset, eval, done), everything
+  else goes to train.log there.
 - It is stopped (process group, SIGTERM then SIGKILL) when ``should_stop``
   says so, at the time limit, or when the reading side ends early; on Linux
   the kernel also kills it if the task process dies.
@@ -206,11 +206,15 @@ def run(command: str, spec: dict, *, workdir: Path,
             if on_start:
                 on_start(proc.pid)
             for line in proc.stdout:
-                if line.startswith(EVENT_PREFIX):
+                # A progress bar leaves its line open, so an event can follow it there.
+                before, prefix, body = line.partition(EVENT_PREFIX)
+                if prefix:
+                    if before:
+                        log.write(before + "\n")
                     try:
-                        event = json.loads(line[len(EVENT_PREFIX):])
+                        event = json.loads(body)
                     except ValueError:
-                        log.write(line)
+                        log.write(prefix + body)
                         continue
                     if event.get("event") == "done":
                         outcome["done"] = event

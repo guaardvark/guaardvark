@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Training libraries install again.** On a new install, Install in Settings > Training libraries always failed, because a package Guaardvark had since updated was too new for the pinned set. The set is now Unsloth 2026.12.19, TRL 1.20.0 and Datasets 5.2.0. If something on your computer cannot work with it, the button names it before anything downloads.
+- **Watch a fine-tune as it runs.** The step and loss of a text fine-tune now reach the Training page while it runs. Nearly all of those updates were being lost in the log.
+- **Folders in the Home page's File Manager.** Folder and file icons are readable in the small card and can be dragged into the order you want, and a double-click opens the folder. Before, the second click could land on the Delete button that had just appeared under it.
 - **Crop on the Image Edit page.** Draw the area to keep, pick a shape such as 1:1, 4:5 or 16:9, or type an exact size in pixels. The crop is cut from the photo at its full size, needs no model, and is saved beside the original. Edit this result takes it straight into the next edit.
 - **Expand by percent.** Expand takes a percentage of the photo for each side, or for every side at once, as well as pixels. The new size and where the photo will sit show before anything runs. A size the editing model cannot fill is refused there with the reason, instead of coming back with its edges trimmed.
 - **Edited pictures show when outputs live in another folder.** With `GUAARDVARK_OUTPUT_DIR` set, pictures made in chat and on the Image Edit page were saved there but looked for in the default folder.
@@ -31,6 +34,8 @@
 - **A finished sample shows its own prompt.** After you edited a character, the tip on a finished picture showed the new prompt instead of the one it was made with. A picture finished and edited before this update may still show the later one.
 - **The right LoRAs for two characters together.** When two characters share only one model, the image LoRA picker for keyframes and Film Crew's storyboards now offer LoRAs for that model.
 - **Long imports are not called timed out while they wait.** A document waiting its turn for more than 45 minutes was marked as timed out. It now has the same day the footer gives it.
+- **Make a long take's clip from the Cut card.** Right-click a clip on the Cut card to make it, make another version or change its length. When the new clip is ready it takes the old one's place in the cut.
+- **See what a change renders before you make it.** Changing a clip's length now names the clips that will be rendered again, with their length and seed, and the ones that are kept. A clip you go back to, or one that only needs cutting shorter, is taken from what you already have and says so. The timeline marks every clip still to be made, and Change length is in each clip's right-click menu.
 - **Stop ends the picture being made.** Cancel on the Image Gen page only kept the next pictures from starting, and the one on the graphics card ran to its end. It now ends at its next step, with every model, and the pictures already finished stay. The same holds for picture edits, looping animations, the first pictures of a video batch, and cancelling from the job list or a connected agent.
 - **Click a thumbnail, see the picture.** The whole tile in Generated Images opens it; the small eye button is gone.
 - **The picture viewer goes back as well as forward.** After stepping on from a batch that was still rendering or had been stopped, there was no way back into it. The arrows now go through the same batches in both directions.

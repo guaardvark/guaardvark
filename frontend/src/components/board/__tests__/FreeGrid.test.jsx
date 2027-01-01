@@ -41,6 +41,18 @@ describe("FreeGrid", () => {
     expect(container.querySelectorAll("[tabindex]")).toHaveLength(0);
   });
 
+  it("leaves a press that does not move as a click when a threshold is set", () => {
+    const onDragStart = vi.fn();
+    const { container, getByTestId } = grid({ onDragStart, dragThreshold: 5 });
+    const bar = getByTestId("a").querySelector(".bar");
+    fireEvent.mouseDown(bar, { button: 0, clientX: 10, clientY: 10 });
+    expect(onDragStart).not.toHaveBeenCalled();
+    expect(container.querySelector(".react-grid-placeholder")).toBeNull();
+    fireEvent.mouseMove(document, { clientX: 30, clientY: 10 });
+    expect(onDragStart).toHaveBeenCalledTimes(1);
+    fireEvent.mouseUp(document);
+  });
+
   it.each([["a resize", ".react-resizable-handle-w"], ["a drag", ".bar"]])("keeps the browser from dragging a row during %s, and only then", (_name, press) => {
     const onRowDrag = vi.fn();
     const { getByTestId } = grid();
