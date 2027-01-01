@@ -1021,7 +1021,8 @@ const ImageEditPage = () => {
         {iconAction("redo", t("imageEdit.picture.redo"), RedoIcon, () => step(1), { disabled: !canRedo })}
         {iconAction("compare", t("imageEdit.picture.compare"), CompareIcon, () => setComparing((on) => !on),
           { disabled: !result?.sources?.length || Boolean(scene), pressed: comparing })}
-        {iconAction("open", t("imageEdit.result.open"), OpenIcon, () => setLightbox(result || { url: primary.url, prompt: "" }), { disabled: !primary })}
+        {iconAction("open", t("imageEdit.result.open"), OpenIcon,
+          () => setLightbox(scene || result || { url: primary.url, prompt: "" }), { disabled: !primary && !scene })}
         <Box sx={{ flex: 1 }} />
         {primary && !scene && (
           <Typography variant="caption" sx={{ color: "text.secondary", mx: 1 }}>
