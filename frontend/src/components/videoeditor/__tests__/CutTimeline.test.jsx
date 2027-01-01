@@ -6,7 +6,8 @@ import { placesOf } from "../cutClips";
 
 const facts = { 1: { seconds: 6, width: 1920, height: 1080, fps: 30 }, 2: { seconds: 3, width: 1280, height: 720, fps: 24 } };
 const clips = [{ uid: "a", id: 1, filename: "harbor.mp4" }, { uid: "b", id: 2, filename: "pier.mp4" }];
-const player = (now = 0) => ({ toggle: vi.fn(), seek: vi.fn(), subscribe: () => () => {}, time: { current: now }, now, playing: false, total: 9 });
+const player = (now = 0) => ({ toggle: vi.fn(), seek: vi.fn(), subscribe: () => () => {}, watch: () => () => {}, time: { current: now },
+  state: { current: { playing: false, shown: { slot: 0, key: null }, broken: null } }, total: 9 });
 
 const show = (props = {}) => {
   const calls = Object.fromEntries(["onBackToTimeline", "onMake", "onCloseNote", "onDropFiles", "onDropItems", "onDropTakeClip", "onWatch", "onShowInLibrary", "onMove", "onTrim", "onSplit", "onRemove",

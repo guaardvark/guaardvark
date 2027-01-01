@@ -7,10 +7,10 @@ import React, { useEffect, useRef, useState } from "react";
 import { Box, Button, IconButton, Slider, Stack, TextField, Tooltip, Typography } from "@mui/material";
 import CloseIcon from "@mui/icons-material/Close";
 import TitleIcon from "@mui/icons-material/Title";
-import PauseIcon from "@mui/icons-material/Pause";
-import PlayArrowIcon from "@mui/icons-material/PlayArrow";
 import OverlayLayer, { onPicture } from "./OverlayLayer";
+import { PlayButton, PlayTime } from "./PlayerControls";
 import { TEXT_SPACE } from "./cutProject";
+import { usePlayerNow, usePlayerState } from "./useCutPlayer";
 import { overlayFontUrl } from "../../api/videoOverlayService";
 import { useUiTranslation } from "../../i18n";
 
@@ -32,12 +32,6 @@ const loadFont = () => {
 
 const seconds = (value) => (value === "" || !Number.isFinite(Number(value)) ? null : Math.max(0, Number(value)));
 
-/** A moment of the video, as 0:07.4. */
-export const momentText = (s) => {
-  const tenths = Math.round(Math.max(0, s) * 10);
-  return `${Math.floor(tenths / 600)}:${String(Math.floor(tenths / 10) % 60).padStart(2, "0")}.${tenths % 10}`;
-};
-
 /**
  * @param {object} player        useCutPlayer's, which owns the two videos shown here
  * @param {string|null} songUrl  the song under the clips
@@ -58,7 +52,8 @@ const CutPreview = ({ player, songUrl, fits, pictureOf, aspect, onShape, texts, 
   const [box, setBox] = useState(null);
   const [room, setRoom] = useState(null); // the space the picture can take, in pixels
   const roomRef = useRef(null);
-  const { now, shown: front } = player;
+  const { shown: front, broken } = usePlayerState(player);
+  const now = usePlayerNow(player, texts.length > 0); // the texts come and go with it
   const shape = aspect || 16 / 9;
 
   useEffect(() => {
@@ -138,7 +133,7 @@ const CutPreview = ({ player, songUrl, fits, pictureOf, aspect, onShape, texts, 
               {empty}
             </Typography>
           )}
-          {filled && player.broken && player.broken === front.key && (
+          {filled && broken && broken === front.key && (
             <Typography variant="caption" data-testid="cut-preview-broken" sx={{ position: "absolute", left: 8, right: 8, bottom: 8, color: "#fff", bgcolor: "rgba(0,0,0,0.7)", px: 1, py: 0.5, borderRadius: 1 }}>
               {t("videoEditor.timeline.cannotPreview")}
             </Typography>
@@ -150,14 +145,8 @@ const CutPreview = ({ player, songUrl, fits, pictureOf, aspect, onShape, texts, 
         </Box>
       </Box>
       <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexShrink: 0 }}>
-        <Tooltip title={t(player.playing ? "videoEditor.timeline.pause" : "videoEditor.timeline.play")}>
-          <span>
-            <IconButton size="small" disabled={!filled} aria-label={t(player.playing ? "videoEditor.timeline.pause" : "videoEditor.timeline.play")} onClick={player.toggle}>
-              {player.playing ? <PauseIcon /> : <PlayArrowIcon />}
-            </IconButton>
-          </span>
-        </Tooltip>
-        <Typography variant="caption" data-testid="cut-preview-time" sx={{ fontVariantNumeric: "tabular-nums" }}>{`${momentText(now)} / ${momentText(player.total)}`}</Typography>
+        <PlayButton player={player} disabled={!filled} />
+        <PlayTime player={player} testid="cut-preview-time" />
         <Typography variant="caption" noWrap data-testid="cut-preview-size" sx={{ flex: 1, minWidth: 0, opacity: 0.7 }}>{caption}</Typography>
         {onWatch && <Button size="small" onClick={onWatch} sx={{ textTransform: "none", whiteSpace: "nowrap" }}>{t("videoEditor.timeline.watch")}</Button>}
         <Tooltip title={t("videoEditor.tools.cut.addTextHelp")}>

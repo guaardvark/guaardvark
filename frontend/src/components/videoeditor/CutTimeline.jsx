@@ -13,8 +13,6 @@ import AddIcon from "@mui/icons-material/Add";
 import CallSplitIcon from "@mui/icons-material/CallSplit";
 import CloseIcon from "@mui/icons-material/Close";
 import MusicNoteIcon from "@mui/icons-material/MusicNote";
-import PauseIcon from "@mui/icons-material/Pause";
-import PlayArrowIcon from "@mui/icons-material/PlayArrow";
 import RemoveIcon from "@mui/icons-material/Remove";
 import UndoIcon from "@mui/icons-material/Undo";
 import VolumeOffIcon from "@mui/icons-material/VolumeOff";
@@ -23,7 +21,8 @@ import EntityContextMenu from "../common/EntityContextMenu";
 import useContextMenu from "../../hooks/useContextMenu";
 import { Wave, tickLabel, tickStep, usePeaks, zoomAfterWheel } from "../longtake/TakeTimeline";
 import { libraryFileUrl } from "../../api/cutService";
-import { momentText } from "./CutPreview";
+import { PlayButton, PlayTime } from "./PlayerControls";
+import { usePlayerNow } from "./useCutPlayer";
 import { carriesTakeClip, droppedTakeClip } from "../longtake/takeClipDrag";
 import { carriesLibraryItem, carriesOnlySound, droppedLibraryItems } from "./LibraryCard";
 import { partOf, splitAt, totalOf, trimEdge } from "./cutClips";
@@ -62,6 +61,66 @@ const Level = ({ label, value, onChange, testid }) => {
   return (
     <Slider size="small" aria-label={label} data-testid={testid} value={held ?? value} min={0} max={1} step={0.05} sx={{ width: 80 }}
       onChange={(_e, next) => setHeld(next)} onChangeCommitted={(_e, next) => { setHeld(null); onChange(next); }} />
+  );
+};
+
+/** One clip of the row. Drawn again only when something of its own changed; `act` is a ref to what the row does with it. */
+const TimelineClip = React.memo(({ uid, id, name, number, left, width, height, seconds, on, shift, held, pulled, still, gone, known, act }) => {
+  const { t } = useUiTranslation();
+  const label = t("videoEditor.timeline.clip", { number, name, seconds });
+  return (
+    <Box role="listitem" aria-label={label} title={gone ? undefined : label} data-testid="cut-timeline-clip" data-uid={uid} data-selected={on || undefined}
+      onPointerDown={(e) => act.current.pickUp(e, uid)}
+      onContextMenu={(e) => act.current.openMenu(e, uid)}
+      style={{ left, width, height, transform: shift ? `translateX(${shift}px)` : undefined, backgroundImage: gone ? undefined : thumbOf(id), transition: held || still ? "none" : "transform 120ms" }}
+      sx={{ position: "absolute", top: 0, boxSizing: "border-box", overflow: "hidden", borderRadius: 1, cursor: held ? "grabbing" : "grab", touchAction: "none",
+        bgcolor: "grey.800", backgroundSize: "auto 100%", backgroundRepeat: "repeat-x", border: 2, borderColor: on ? "primary.main" : "background.paper",
+        opacity: held ? 0.75 : 1, zIndex: held ? 5 : pulled ? 4 : on ? 2 : 1 }}>
+      <ClipFace uid={uid} name={name} seconds={width > 52 ? seconds : null} on={on} gone={gone} closable={width > 44} edges={known && width > EDGE_PX * 2} act={act} />
+    </Box>
+  );
+});
+TimelineClip.displayName = "TimelineClip";
+
+/** What is on a clip: its name, its length, its X and its two edges. */
+const ClipFace = React.memo(({ uid, name, seconds, on, gone, closable, edges, act }) => {
+  const { t } = useUiTranslation();
+  return (
+    <>
+      <Box sx={{ position: "absolute", left: 0, right: 0, top: 0, display: "flex", alignItems: "center", px: 0.75, minHeight: 22, color: "#fff", background: "linear-gradient(rgba(0,0,0,0.75), rgba(0,0,0,0.35))" }}>
+        <Typography variant="caption" noWrap sx={{ flex: 1, minWidth: 0, fontSize: "0.7rem" }}>{name}</Typography>
+        {closable && (
+          <IconButton size="small" title={t("videoEditor.timeline.remove")} aria-label={t("videoEditor.timeline.removeNamed", { name })} onPointerDown={(e) => e.stopPropagation()} onClick={() => act.current.remove(uid)} sx={{ p: 0.25, color: "inherit" }}>
+            <CloseIcon sx={{ fontSize: 14 }} />
+          </IconButton>
+        )}
+      </Box>
+      {gone && <Typography variant="caption" sx={{ position: "absolute", left: 8, right: 8, top: 26, color: "warning.light", lineHeight: 1.2 }}>{t("videoEditor.timeline.missing")}</Typography>}
+      {seconds != null && (
+        <Typography variant="caption" data-testid="cut-timeline-length" sx={{ position: "absolute", right: EDGE_PX + 3, bottom: 3, px: 0.5, borderRadius: 0.5, color: "#fff", bgcolor: "rgba(0,0,0,0.65)", fontSize: "0.65rem", fontVariantNumeric: "tabular-nums" }}>
+          {`${seconds} s`}
+        </Typography>
+      )}
+      {edges && ["start", "end"].map((side) => (
+        <Box key={side} data-testid={`cut-timeline-${side}`} role="separator" aria-orientation="vertical"
+          aria-label={t(side === "start" ? "videoEditor.timeline.trimStart" : "videoEditor.timeline.trimEnd", { name })}
+          onPointerDown={(e) => act.current.pullEdge(e, uid, side)}
+          sx={{ position: "absolute", top: 0, bottom: 0, [side === "start" ? "left" : "right"]: 0, width: EDGE_PX, cursor: "ew-resize", touchAction: "none",
+            bgcolor: on ? "primary.main" : "rgba(255,255,255,0.25)", "&:hover": { bgcolor: "primary.main" } }} />
+      ))}
+    </>
+  );
+});
+ClipFace.displayName = "ClipFace";
+
+const SplitButton = ({ player, canSplit, onSplit }) => {
+  const { t } = useUiTranslation();
+  const now = usePlayerNow(player);
+  const label = t("videoEditor.timeline.split");
+  return (
+    <Tooltip title={label}>
+      <span><IconButton size="small" aria-label={label} disabled={!canSplit(now)} onClick={onSplit}><CallSplitIcon fontSize="small" /></IconButton></span>
+    </Tooltip>
   );
 };
 
@@ -133,14 +192,12 @@ const CutTimeline = ({
   }, [outer]);
 
   // The playhead is moved without drawing the row again.
-  const { subscribe, playing } = player;
-  const playingNow = useRef(playing);
-  playingNow.current = playing;
+  const { subscribe, state: playerState } = player;
   useEffect(() => subscribe((at) => {
     if (!head.current) return;
     const x = at * pxNow.current;
     head.current.style.transform = `translateX(${x}px)`; // the row itself starts LEAD_PX in
-    if (outer && playingNow.current && (x < outer.scrollLeft || x > outer.scrollLeft + outer.clientWidth - 24)) outer.scrollLeft = Math.max(0, x - 40);
+    if (outer && playerState.current.playing && (x < outer.scrollLeft || x > outer.scrollLeft + outer.clientWidth - 24)) outer.scrollLeft = Math.max(0, x - 40);
   }), [subscribe, outer, px, clips.length]);
 
   const timeAt = (clientX) => Math.max(0, (clientX - inner.current.getBoundingClientRect().left) / pxNow.current);
@@ -181,8 +238,9 @@ const CutTimeline = ({
     follow(e, to, () => {});
   };
 
-  const pickUp = (e, clip) => {
-    if (e.button !== 0) return;
+  const pickUp = (e, uid) => {
+    const clip = clips.find((one) => one.uid === uid);
+    if (e.button !== 0 || !clip) return;
     setSelected(clip.uid);
     const from = e.clientX;
     let held = null;
@@ -200,8 +258,9 @@ const CutTimeline = ({
     });
   };
 
-  const pullEdge = (e, clip, side) => {
-    if (e.button !== 0) return;
+  const pullEdge = (e, uid, side) => {
+    const clip = clips.find((one) => one.uid === uid);
+    if (e.button !== 0 || !clip) return;
     e.stopPropagation();
     e.preventDefault();
     setSelected(clip.uid);
@@ -231,9 +290,9 @@ const CutTimeline = ({
   }, [clips, onRemove, onRemoveSong]);
 
   const canSplit = (at) => plays && Boolean(splitAt(clips, facts, at));
-  // player.now changes a few times a second, so the button follows the playhead.
-  const splits = canSplit(player.now);
   const split = () => { if (canSplit(player.time.current)) onSplit(player.time.current); };
+  const act = useRef({});
+  act.current = { pickUp, pullEdge, remove: removeSelected, openMenu: (e, uid) => { setSelected(uid); menu.open(e, uid); } };
 
   // Keys go to the timeline while it is the last thing that was pressed on.
   const keys = useRef(null);
@@ -327,11 +386,9 @@ const CutTimeline = ({
     <Box ref={root} data-testid="cut-timeline" data-cut-area data-cut-player onDragEnter={over} onDragOver={over} onDragLeave={left} onDrop={drop}
       sx={{ height: "100%", display: "flex", flexDirection: "column", overflow: "hidden", userSelect: "none" }}>
       <Box sx={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 0.5, px: 1, py: 0.5, flexShrink: 0 }}>
-        {tool(t(playing ? "videoEditor.timeline.pause" : "videoEditor.timeline.play"), playing ? <PauseIcon /> : <PlayArrowIcon />, player.toggle, !player.total)}
-        <Typography variant="caption" data-testid="cut-timeline-time" sx={{ fontVariantNumeric: "tabular-nums", mr: 0.5 }}>
-          {`${momentText(player.now)} / ${momentText(player.total)}`}
-        </Typography>
-        {tool(t("videoEditor.timeline.split"), <CallSplitIcon fontSize="small" />, split, !splits)}
+        <PlayButton player={player} disabled={!player.total} />
+        <PlayTime player={player} testid="cut-timeline-time" />
+        <SplitButton player={player} canSplit={canSplit} onSplit={split} />
         {tool(t("videoEditor.timeline.undo"), <UndoIcon fontSize="small" />, onUndo, !canUndo)}
         {tool(t("videoEditor.timeline.zoomOut"), <RemoveIcon fontSize="small" />, () => zoomTo(px / 1.5), empty || px <= PX_PER_S[0])}
         {tool(t("videoEditor.timeline.zoomIn"), <AddIcon fontSize="small" />, () => zoomTo(px * 1.5), empty || px >= most)}
@@ -405,48 +462,11 @@ const CutTimeline = ({
                 <Typography variant="body2" color={dropping ? "primary" : "text.secondary"}>{t("videoEditor.timeline.empty")}</Typography>
               </Box>
             )}
-            {clips.map((clip, i) => {
-              const at = drawn[i];
-              const w = Math.max(3, at.length * px);
-              const on = selected === clip.uid;
-              const held = moving?.uid === clip.uid;
-              const gone = facts[clip.id]?.error;
-              const parts = gap != null && i >= gap && !held;
-              const label = t("videoEditor.timeline.clip", { number: i + 1, name: clip.filename, seconds: at.length.toFixed(1) });
-              return (
-                <Box key={clip.uid} role="listitem" aria-label={label} title={gone ? undefined : label} data-testid="cut-timeline-clip" data-uid={clip.uid} data-selected={on || undefined}
-                  onPointerDown={(e) => pickUp(e, clip)}
-                  onContextMenu={(e) => { setSelected(clip.uid); menu.open(e, clip.uid); }}
-                  style={{ left: at.start * px, width: w, transform: held ? `translateX(${moving.x}px)` : parts ? `translateX(${PART_PX}px)` : undefined, backgroundImage: gone ? undefined : thumbOf(clip.id) }}
-                  sx={{ position: "absolute", top: 0, height: clipH, boxSizing: "border-box", overflow: "hidden", borderRadius: 1, cursor: held ? "grabbing" : "grab", touchAction: "none",
-                    bgcolor: "grey.800", backgroundSize: "auto 100%", backgroundRepeat: "repeat-x", border: 2, borderColor: on ? "primary.main" : "background.paper",
-                    transition: held || edge ? "none" : "transform 120ms", opacity: held ? 0.75 : 1, zIndex: held ? 5 : edge?.uid === clip.uid ? 4 : on ? 2 : 1 }}>
-                  <Box sx={{ position: "absolute", left: 0, right: 0, top: 0, display: "flex", alignItems: "center", px: 0.75, minHeight: 22, color: "#fff", background: "linear-gradient(rgba(0,0,0,0.75), rgba(0,0,0,0.35))" }}>
-                    <Typography variant="caption" noWrap sx={{ flex: 1, minWidth: 0, fontSize: "0.7rem" }}>{clip.filename}</Typography>
-                    {w > 44 && (
-                      <Tooltip title={t("videoEditor.timeline.remove")}>
-                        <IconButton size="small" aria-label={t("videoEditor.timeline.removeNamed", { name: clip.filename })} onPointerDown={(e) => e.stopPropagation()} onClick={() => removeSelected(clip.uid)} sx={{ p: 0.25, color: "inherit" }}>
-                          <CloseIcon sx={{ fontSize: 14 }} />
-                        </IconButton>
-                      </Tooltip>
-                    )}
-                  </Box>
-                  {gone && <Typography variant="caption" sx={{ position: "absolute", left: 8, right: 8, top: 26, color: "warning.light", lineHeight: 1.2 }}>{t("videoEditor.timeline.missing")}</Typography>}
-                  {w > 52 && (
-                    <Typography variant="caption" data-testid="cut-timeline-length" sx={{ position: "absolute", right: EDGE_PX + 3, bottom: 3, px: 0.5, borderRadius: 0.5, color: "#fff", bgcolor: "rgba(0,0,0,0.65)", fontSize: "0.65rem", fontVariantNumeric: "tabular-nums" }}>
-                      {`${at.length.toFixed(1)} s`}
-                    </Typography>
-                  )}
-                  {places[i].known && w > EDGE_PX * 2 && ["start", "end"].map((side) => (
-                    <Box key={side} data-testid={`cut-timeline-${side}`} role="separator" aria-orientation="vertical"
-                      aria-label={t(side === "start" ? "videoEditor.timeline.trimStart" : "videoEditor.timeline.trimEnd", { name: clip.filename })}
-                      onPointerDown={(e) => pullEdge(e, clip, side)}
-                      sx={{ position: "absolute", top: 0, bottom: 0, [side === "start" ? "left" : "right"]: 0, width: EDGE_PX, cursor: "ew-resize", touchAction: "none",
-                        bgcolor: on ? "primary.main" : "rgba(255,255,255,0.25)", "&:hover": { bgcolor: "primary.main" } }} />
-                  ))}
-                </Box>
-              );
-            })}
+            {clips.map((clip, i) => (
+              <TimelineClip key={clip.uid} uid={clip.uid} id={clip.id} name={clip.filename} number={i + 1} left={drawn[i].start * px} width={Math.max(3, drawn[i].length * px)}
+                height={clipH} seconds={drawn[i].length.toFixed(1)} on={selected === clip.uid} shift={moving?.uid === clip.uid ? moving.x : gap != null && i >= gap ? PART_PX : 0}
+                held={moving?.uid === clip.uid} pulled={edge?.uid === clip.uid} still={Boolean(edge)} gone={Boolean(facts[clip.id]?.error)} known={places[i].known} act={act} />
+            ))}
           </Box>
 
           {(song || dropping?.song) && (
@@ -480,7 +500,7 @@ const CutTimeline = ({
         </Box>
       </Box>
       <EntityContextMenu anchorPosition={menu.anchorPosition} onClose={menu.close} actions={menu.payload != null ? [
-        { label: t("videoEditor.timeline.split"), disabled: !splits, onClick: split },
+        { label: t("videoEditor.timeline.split"), disabled: !canSplit(player.time.current), onClick: split },
         ...(actionsOf?.current ? actionsOf.current(menu.payload).filter((action) => action && !action.inList) : [{ label: t("videoEditor.timeline.remove"), icon: <CloseIcon fontSize="small" />, onClick: () => removeSelected(menu.payload) }]),
       ] : []} />
     </Box>

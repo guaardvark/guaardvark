@@ -1,13 +1,17 @@
 // Plays the timeline before anything is rendered: the clips one after the
 // other from their own files, with the song under them. Two <video> elements
 // take turns, so the next clip is already loaded when its moment comes. The
-// moment shown is kept in a ref and told to whoever subscribes (the playhead
-// moves every frame); `now` is the same a few times a second, for text.
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+// moment shown and the play state are kept outside React's state and told to
+// whoever asks for them: usePlayerNow for a moment in words, usePlayerState for
+// playing and the clip in front, subscribe for every frame. The page that holds
+// the player is therefore never drawn again because it plays.
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
 // How far the song may drift from the picture before it is set right, in seconds.
 const DRIFT_S = 0.2;
 const TOLD_MS = 120;
+// A video takes about this long to start moving, so the next clip is started, unseen and unheard, this much early.
+const RUN_UP_S = 0.12;
 
 /**
  * @param {Array} items  { key, url, start, length, from }: what plays when (cutClips.placesOf)
@@ -21,29 +25,28 @@ export default function useCutPlayer({ items, song, clipVolume = 1 }) {
   const index = useRef(0);
   const time = useRef(0);
   const audio = useRef(null);
-  const running = useRef(false);
+  const playingNow = useRef(false);
   const listeners = useRef(new Set());
   const list = useRef(items);
   list.current = items;
   const sound = useRef({ song, clipVolume });
   sound.current = { song, clipVolume };
-  const [playing, setPlaying] = useState(false);
-  const [now, setNow] = useState(0);
-  const [shown, setShown] = useState({ slot: 0, key: null }); // which element is in front, and the clip in it
-  const [broken, setBroken] = useState(null); // the key of a clip this browser cannot play
-  const told = useRef(0);
+  // shown: which element is in front, and the clip in it; broken: the key of a clip this browser cannot play.
+  const state = useRef({ playing: false, shown: { slot: 0, key: null }, broken: null });
+  const watchers = useRef(new Set());
+  const change = useCallback((patch) => {
+    state.current = { ...state.current, ...patch };
+    watchers.current.forEach((fn) => fn());
+  }, []);
+  const frame = useRef(0);
+  const started = useRef(null); // the key of the next clip, once it has been started early
 
   const total = items.length ? items[items.length - 1].start + items[items.length - 1].length : 0;
   const totalRef = useRef(total);
   totalRef.current = total;
 
   const tell = useCallback((force) => {
-    listeners.current.forEach((fn) => fn(time.current));
-    const at = performance.now();
-    if (force || at - told.current > TOLD_MS) {
-      told.current = at;
-      setNow(time.current);
-    }
+    listeners.current.forEach((fn) => fn(time.current, force));
   }, []);
 
   /** Put clip `i` into element `slot`, at `at` seconds into its file. */
@@ -71,31 +74,37 @@ export default function useCutPlayer({ items, song, clipVolume = 1 }) {
   const show = useCallback((t) => {
     const all = list.current;
     if (!all.length) return;
-    const at = Math.max(0, Math.min(totalRef.current, t));
+    const moving = started.current; // a clip already moving is left to run
+    started.current = null;
+    let at = Math.max(0, Math.min(totalRef.current, t));
     let i = all.findIndex((item) => at < item.start + item.length);
     if (i < 0) i = all.length - 1;
     const item = all[i];
     const into = item.from + Math.min(Math.max(0, item.length - 0.03), at - item.start);
     let slot = held.current.findIndex((one) => one?.key === item.key && one.url === item.url);
     if (slot < 0) slot = front.current === 0 && held.current[0] ? 1 : 0;
-    load(slot, i, into);
-    if (front.current !== slot) els.current[front.current]?.pause();
+    if (moving === item.key) at = item.start + Math.max(0, Math.min(RUN_UP_S, (els.current[slot]?.currentTime ?? item.from) - item.from));
+    else load(slot, i, into);
+    els.current[1 - slot]?.pause();
+    level();
     front.current = slot;
     index.current = i;
     time.current = at;
-    setShown((was) => (was.slot === slot && was.key === item.key ? was : { slot, key: item.key }));
+    const was = state.current.shown;
+    if (was.slot !== slot || was.key !== item.key) change({ shown: { slot, key: item.key } });
     if (all[i + 1]) load(1 - slot, i + 1, all[i + 1].from);
-    if (audio.current && sound.current.song && !running.current) audio.current.currentTime = at;
+    if (audio.current && sound.current.song && !playingNow.current) audio.current.currentTime = at;
     tell(true);
-  }, [load, tell]);
+  }, [load, level, tell, change]);
 
   const pause = useCallback(() => {
-    running.current = false;
-    setPlaying(false);
+    playingNow.current = false;
+    cancelAnimationFrame(frame.current);
+    if (state.current.playing) change({ playing: false });
     els.current.forEach((el) => el?.pause());
     audio.current?.pause();
     tell(true);
-  }, [tell]);
+  }, [tell, change]);
 
   const startSong = useCallback(() => {
     const el = audio.current;
@@ -105,33 +114,11 @@ export default function useCutPlayer({ items, song, clipVolume = 1 }) {
     el.play().catch(() => {});
   }, []);
 
-  const play = useCallback(() => {
-    if (!list.current.length) return;
-    if (time.current >= totalRef.current - 0.05) time.current = 0;
-    running.current = true;
-    setPlaying(true);
-    level();
-    show(time.current);
-    els.current[front.current]?.play().catch(() => {});
-    startSong();
-  }, [level, show, startSong]);
-
-  const toggle = useCallback(() => (running.current ? pause() : play()), [pause, play]);
-
-  const seek = useCallback((t) => {
-    show(t);
-    if (running.current) {
-      els.current[front.current]?.play().catch(() => {});
-      startSong();
-    }
-  }, [show, startSong]);
-
   // The clock: the clip in front says what moment it is; at its end the next one takes over.
-  useEffect(() => {
-    if (!playing) return undefined;
-    let frame = 0;
+  const run = useCallback(() => {
     let before = performance.now();
     const step = (stamp) => {
+      if (!playingNow.current) return;
       const gone = Math.max(0, (stamp - before) / 1000);
       before = stamp;
       const item = list.current[index.current];
@@ -149,15 +136,45 @@ export default function useCutPlayer({ items, song, clipVolume = 1 }) {
         els.current[front.current]?.play().catch(() => {});
       } else {
         time.current = item.start + Math.max(0, into);
-        const song = audio.current;
-        if (song && sound.current.song && !song.paused && Math.abs(song.currentTime - time.current) > DRIFT_S) song.currentTime = time.current;
+        const under = audio.current;
+        if (under && sound.current.song && !under.paused && Math.abs(under.currentTime - time.current) > DRIFT_S) under.currentTime = time.current;
         tell(false);
+        const next = list.current[index.current + 1];
+        const waiting = els.current[1 - front.current];
+        if (next && item.length - into < RUN_UP_S && started.current !== next.key && held.current[1 - front.current]?.key === next.key && waiting?.readyState >= 2) {
+          started.current = next.key;
+          waiting.muted = true;
+          waiting.play().catch(() => {});
+        }
       }
-      frame = requestAnimationFrame(step);
+      frame.current = requestAnimationFrame(step);
     };
-    frame = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(frame);
-  }, [playing, pause, show, tell]);
+    cancelAnimationFrame(frame.current);
+    frame.current = requestAnimationFrame(step);
+  }, [pause, show, tell]);
+  useEffect(() => () => { playingNow.current = false; cancelAnimationFrame(frame.current); }, []);
+
+  const play = useCallback(() => {
+    if (!list.current.length) return;
+    if (time.current >= totalRef.current - 0.05) time.current = 0;
+    playingNow.current = true;
+    change({ playing: true });
+    level();
+    show(time.current);
+    els.current[front.current]?.play().catch(() => {});
+    startSong();
+    run();
+  }, [level, show, startSong, run, change]);
+
+  const toggle = useCallback(() => (playingNow.current ? pause() : play()), [pause, play]);
+
+  const seek = useCallback((t) => {
+    show(t);
+    if (playingNow.current) {
+      els.current[front.current]?.play().catch(() => {});
+      startSong();
+    }
+  }, [show, startSong]);
 
   // An edit keeps the moment shown where it was, as far as there is still something there.
   const layout = items.map((item) => `${item.key}:${item.url}:${item.start}:${item.length}:${item.from}`).join("|");
@@ -167,7 +184,7 @@ export default function useCutPlayer({ items, song, clipVolume = 1 }) {
       time.current = 0;
       held.current = [null, null];
       els.current.forEach((el) => { if (el) { el.removeAttribute("src"); el.load(); } });
-      setShown({ slot: 0, key: null });
+      change({ shown: { slot: 0, key: null } });
       tell(true);
       return;
     }
@@ -175,7 +192,7 @@ export default function useCutPlayer({ items, song, clipVolume = 1 }) {
   }, [layout]);
   useEffect(level, [level, song?.volume, clipVolume]);
   useEffect(() => {
-    if (running.current) startSong();
+    if (playingNow.current) startSong();
   }, [song?.url, startSong]);
 
   const attach = useMemo(() => [0, 1].map((slot) => (el) => {
@@ -186,14 +203,40 @@ export default function useCutPlayer({ items, song, clipVolume = 1 }) {
   }), [show]);
   const subscribe = useCallback((fn) => {
     listeners.current.add(fn);
-    fn(time.current);
+    fn(time.current, true);
     return () => listeners.current.delete(fn);
   }, []);
   const onError = useCallback((slot) => {
-    if (els.current[slot]?.error) setBroken(held.current[slot]?.key || null);
+    if (els.current[slot]?.error) change({ broken: held.current[slot]?.key || null });
+  }, [change]);
+
+  const watch = useCallback((fn) => {
+    watchers.current.add(fn);
+    return () => watchers.current.delete(fn);
   }, []);
 
-  return { attach, audio, play, pause, toggle, seek, subscribe, time, now, playing, total, shown, broken, onError };
+  return useMemo(() => ({ attach, audio, play, pause, toggle, seek, subscribe, watch, state, time, total, onError }),
+    [attach, play, pause, toggle, seek, subscribe, watch, total, onError]);
+}
+
+/** { playing, shown, broken } of a player, kept up to date where it is used. */
+export const usePlayerState = (player) => useSyncExternalStore(player.watch, () => player.state.current);
+
+/** The moment a player shows, a few times a second; `on` false leaves it as it was. */
+export function usePlayerNow(player, on = true) {
+  const { subscribe, time } = player;
+  const [now, setNow] = useState(time.current);
+  useEffect(() => {
+    if (!on) return undefined;
+    let told = 0;
+    return subscribe((moment, force) => {
+      const at = performance.now();
+      if (!force && at - told < TOLD_MS) return;
+      told = at;
+      setNow(moment);
+    });
+  }, [subscribe, on]);
+  return now;
 }
 
 /** The length of the video at `url` in seconds; null until it is known. */
