@@ -20,6 +20,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import sys
 import urllib.error
 import urllib.request
 from dataclasses import asdict, dataclass, field
@@ -240,6 +241,17 @@ def ollama_chat(model: str, system: str, user: str, *, json_mode: bool = False, 
     return (out.get("message") or {}).get("content", "").strip()
 
 
+def _prose(llm: str, system: str, user: str, temperature: float = 0.7) -> str:
+    """The prompt text a model writes: through Guaardvark's planner inside Guaardvark, else from Ollama itself."""
+    director = _director()
+    if not director:
+        return _clean(ollama_chat(llm, system, user, temperature=temperature))
+    shape = {"type": "object", "properties": {"prompt": {"type": "string"}}, "required": ["prompt"]}
+    reply, _ = director.ask([{"role": "system", "content": system}, {"role": "user", "content": user}], shape,
+                            model=llm, reply_tokens=2000, temperature=temperature)
+    return _clean(str((reply or {}).get("prompt") or ""))
+
+
 def unload(model: str = DEFAULT_LLM) -> None:
     """Drop the LLM from the GPU before a render (keep_alive 0)."""
     req = urllib.request.Request(f"{OLLAMA_URL}/api/generate",
@@ -253,7 +265,10 @@ def unload(model: str = DEFAULT_LLM) -> None:
 
 def _brief(r: Dict[str, Any], slots: Dict[str, str], aspect: str, motion: bool) -> str:
     pub = book.public_recipe(r)
-    lines = [f"Story of the frame: {pub['story']}", f"Frame orientation: {aspect} ({ASPECT_PHRASE.get(aspect, '')})."]
+    lines = [f"Frame orientation: {aspect} ({ASPECT_PHRASE.get(aspect, '')})."]
+    if slots.get("subject") == r["defaults"].get("subject"):
+        # The story tells of the recipe's own cast. Beside another one its people, and how many, are written in too.
+        lines.insert(0, f"Story of the frame: {pub['story']}")
     lines += [f"{k.capitalize()}: {slots[k]}" for k in book.SLOTS]
     lines += [f"Camera {k}: {v}" for k, v in pub["frame"].items()]
     lines += [f"Light {k}: {v}" for k, v in pub["light"].items()]
@@ -280,6 +295,30 @@ HERITAGE_POOL = (
     "Native Hawaiian", "Chinese", "Armenian",
 )
 _HERITAGE_RX = re.compile(r"\b(descent|heritage|[A-Z][a-z]+(?:an|ian|ese|ish|i))\b")
+
+
+def _director():
+    """Guaardvark's planner, which every video plans through, or None for a pack on its own."""
+    root = os.environ.get("GUAARDVARK_ROOT")
+    if root and "CANE_OLLAMA_URL" not in os.environ:
+        if root not in sys.path:
+            sys.path.append(root)
+        try:
+            from backend.services import director_service
+            return director_service
+        except ImportError:
+            pass
+    return None
+
+
+def _slots_from_plan(plan: Dict[str, Any], named) -> Dict[str, str]:
+    """The five slots of a one-shot plan in the Director's scene form."""
+    people, shot = plan.get("people") or [], plan["shots"][0]
+    def each(key: str) -> str:
+        return "; ".join(f"{p['called']}: {p[key]}" if len(people) > 1 else f"{p['called']}, {p[key]}" if key == "looks"
+                         else str(p[key]) for p in people)
+    return {"subject": each("looks"), "wardrobe": each("wears"), "setting": str(shot.get("around") or ""),
+            "action": named(shot.get("action"), people), "detail": named(shot.get("detail"), people)}
 
 
 def heritage_hint(idea: str, n: int = 3) -> List[str]:
@@ -312,11 +351,22 @@ def fill_slots(r: Dict[str, Any], idea: str, llm: str = DEFAULT_LLM) -> Dict[str
     hint = heritage_hint(idea)
     if hint:
         user += ("\nThe idea names no heritage: cast the people as " + ", ".join(hint)
-                 + " (in that order, as many as the shot has people).")
+                 + " (in that order, as many as the shot has people; people of one family share the first).")
     avoid = cast_avoid(r)
     if avoid:
         user += ("\nSteer clear of these looks; each one, in this kind of shot, redraws a famous person or character: "
                  + "; ".join(avoid) + ".")
+    director = _director()
+    if director:
+        rules = (f"This film is one picture, made with a cinematographer's shot recipe: {r['name']}. Its story: {r['story']} "
+                 f"The recipe wants: {json.dumps(hints)}. Write as much as this example of another idea does, every "
+                 f"field specific and visual: {json.dumps(defaults)} There \"subject\" is a person's \"looks\", "
+                 f"\"wardrobe\" is \"wears\", \"setting\" is \"around\". Rules: " + " ".join(GLOBAL_LIMITS))
+        planned = director.plan(director.DirectorBrief(
+            mode=director.DirectorMode.SCENE, concept=idea, num_shots=1, model=llm,
+            scene=director.SceneForm(rules=rules, facts=user.split("\n\n", 1)[1].split("\n")[1:])))
+        got = _slots_from_plan(planned.raw, director.named_text) if planned.shots else {}
+        return {k: str(got.get(k) or defaults[k]).strip() for k in book.SLOTS}
     raw = ollama_chat(llm, system, user, json_mode=True, temperature=0.8)
     try:
         got = json.loads(raw)
@@ -351,9 +401,10 @@ def draft(r: Dict[str, Any], slots: Dict[str, str], model_id: str, aspect: str, 
     system = _system_for(profile, motion, words)
     opening = profile.get("opening") or ""
     user = (f"Write the prompt for this shot.\n\n{_brief(r, slots, aspect, motion)}\n\n"
+            + "Say what each person is in the words of the subject line (a ranger, a boxer), not only how they look.\n"
             + (f"Begin with: \"{opening}\"\n" if opening else ""))
     log: List[str] = []
-    text = _clean(ollama_chat(llm, system, user))
+    text = _prose(llm, system, user)
     for n in range(max_revisions + 1):
         tokens, problems, warnings = check(text, model_id)
         log.append(f"draft {n}: {tokens} tokens; problems={problems}; warnings={warnings}")
@@ -371,7 +422,7 @@ def draft(r: Dict[str, Any], slots: Dict[str, str], model_id: str, aspect: str, 
                          "visible fact")
         revise = (f"Here is your prompt:\n\n{text}\n\nRevise it. Fix every point: " + " | ".join(notes)
                   + "\nOutput only the revised prompt.")
-        text = _clean(ollama_chat(llm, system, user + "\n\n" + revise, temperature=0.5))
+        text = _prose(llm, system, user + "\n\n" + revise, temperature=0.5)
     return text, max_revisions, log
 
 

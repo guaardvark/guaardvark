@@ -691,3 +691,34 @@ def test_a_revised_plan_keeps_its_banner_and_names(monkeypatch, tmp_path):
     made = service._plan_then("k", None, {"brief": "b", "facts": "", "seconds": 30, "shapes": ["wide"]}, tmp_path,
                               review=True, notes="shorter", previous=previous)
     assert {k: made.metadata["plan"][k] for k in ("banner", "say_as")} == {k: previous[k] for k in ("banner", "say_as")}
+
+
+def test_the_planner_call_goes_through_the_director_and_a_stock_subject_goes_back(monkeypatch):
+    from backend.services import director_service
+    from backend.services.varkvid import writer
+    asked = []
+
+    def ask(messages, schema, **kw):
+        asked.append((messages, kw))
+        where = "the old lighthouse" if len(asked) == 1 else "the harbor"
+        shot = {"show": f"Meet at {where}", "say": f"Everyone meets at {where} at noon. Bring a friend and a warm coat."}
+        return {"title": "t", "summary": "s", "mood": "calm", "open": shot, "close": {**shot, "say": "Come along. We will wait for you there."},
+                "middle": [{"kind": "statement", "show": "Bring a friend", "say": "It is better with two. Ask someone you like."}]}, {"seconds": 1.0}
+
+    monkeypatch.setattr(director_service, "ask", ask)
+    plan = writer.write_plan("Our walking club meets at noon.", model="m", seconds=30)
+    assert len(asked) == 2 and "lighthouse" in asked[1][0][-1]["content"] and asked[0][1]["model"] == "m"
+    assert "lighthouse" not in str(plan["shots"]) and plan["planner"]["sent_back"] == ["lighthouse"]
+    asked.clear()
+    plan = writer.write_plan("Our walking club meets at the lighthouse at noon.", model="m", seconds=30)
+    assert len(asked) == 1 and "lighthouse" in str(plan["shots"])
+
+
+def test_varkvid_plans_on_the_directors_model(monkeypatch):
+    from backend.services.varkvid import service
+    monkeypatch.delenv("GUAARDVARK_VARKVID_MODEL", raising=False)
+    monkeypatch.setattr("backend.services.plan_mode.active_chat_model", lambda: "the chat model")
+    monkeypatch.setattr("backend.services.director_service.own_model", lambda: "gemma4:12b")
+    assert service.planner_model() == "gemma4:12b"
+    monkeypatch.setattr("backend.services.director_service.own_model", lambda: None)
+    assert service.planner_model() == "the chat model"

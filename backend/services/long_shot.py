@@ -662,6 +662,132 @@ def _chat_json(model: str, system: str, user: str) -> str:
     raise LongShotError(f"the chat model did not answer: {last}")
 
 
+# What one unbroken take adds to the Director's scene form.
+TAKE_RULES = """This film is ONE continuous shot. It never cuts. The "shots" are its keyframes: still pictures of the same take a
+few seconds apart, and the video model fills in the movement between them.
+
+- One camera move for the whole take, at one slow and steady speed. "move" is its kind and "camera" says it in words.
+  push_in: the camera travels toward one point that stays near the middle; the last picture is the destination.
+  pull_back: the opposite; the first picture is the closest.
+  follow: the camera travels with someone who goes somewhere, in front of them or behind. Whenever a person walks, runs
+  or drives from one place to another, the move is follow or a track.
+  track_left, track_right: the camera slides sideways beside someone walking, who keeps their size and place.
+  pan_left, pan_right, crane_up, crane_down: the camera turns or rises with nobody walking along beside it.
+  static: the camera holds. other: anything else, such as an orbit.
+- "path" says, before the pictures, where the take begins, what it passes and where it ends.
+- Each picture is reachable from the one before it in a few seconds of that move. What the camera reaches later is already
+  in the first picture, small in the distance or half hidden, and grows picture by picture. Nothing large appears from
+  nowhere.
+- Everyone the brief has together is together in the first picture, and stays in the pictures the move keeps them in.
+- "framing" follows the move: with push_in it starts wide and gets closer, with pull_back and crane_up it starts close
+  and gets wider, with follow, a track, a pan or static it stays the same in every picture.
+- Write every picture complete, as a still: never "the camera", never "now", never "same as before".
+- "segments" are the stretches between pictures, in order. Each "motion" is one or two sentences in the present tense, the
+  camera first, in the same words every time. When someone walks, runs or pushes, every motion says that they keep
+  going, step after step, what their legs and arms do, and the pace; the video model lets a person it is not told about
+  stand still.
+- "turn" is true only for a stretch where the brief has the camera turn suddenly to look at something else, with the
+  picture after it showing the new view. In every other stretch it is false."""
+
+
+_ON_THE_MOVE = re.compile(r"\b(walk|run|jog|march|hik|stroll|wander|ride|riding|cycl|driv|push(?:es|ing)? a)", re.IGNORECASE)
+_CAMERA_MOVE = re.compile(r"\b(camera|push(?:es|ing)? in|pull(?:s|ing)? back|crane|pan(?:s|ning)?|orbit|circl|track|static|locked)",
+                          re.IGNORECASE)
+_SUDDEN_TURN = re.compile(r"\b(sudden|quick|sharp|snap|whip|in a flash)\w*\W+(?:\w+\W+){0,3}turn|"
+                          r"\bturn\w*\W+(?:\w+\W+){0,3}(sudden|quick|sharp)", re.IGNORECASE)
+
+
+def _as_still(text: str) -> str:
+    """A picture's words with "toward the camera" said the way a still shows it."""
+    return re.sub(r"\b(towards?|away from|to|at|facing|from|near) the camera\b(?!'s)", r"\1 us", str(text or ""),
+                  flags=re.IGNORECASE)
+
+
+_GOES_ON = re.compile(r"\b(walk|step|strid|run|sprint|push|pull|climb|march|rid(?:e|es|ing)|pedal|driv|crawl|feet|foot|legs)",
+                      re.IGNORECASE)
+
+
+def _mend_take(data: Dict[str, Any], brief: str) -> None:
+    """Put right, in place, what a small model gets wrong about a take and code can: pictures framed
+    against the move, a picture that speaks of the camera it faces, and a stretch that does not say a
+    person keeps going, which the video model takes as leave to let them glide."""
+    from backend.services.director_service import FRAMINGS
+    shots, move, people = data.get("shots") or [], data.get("move"), data.get("people") or []
+    for s in shots:
+        for key in ("action", "around", "detail"):
+            s[key] = _as_still(s.get(key))
+    nearer = move == "push_in"
+    if nearer or move in ("pull_back", "crane_up"):
+        for a, b in zip(shots, shots[1:]):
+            was, now = FRAMINGS.index(a["framing"]), FRAMINGS.index(b["framing"])
+            b["framing"] = FRAMINGS[min(was, now) if nearer else max(was, now)]
+    if people and _ON_THE_MOVE.search(brief) and move in ("follow", "track_left", "track_right"):
+        who = " and ".join(p["id"] for p in people)
+        say = f"{who} keep{'s' if len(people) == 1 else ''} moving forward, one step after the other, at the same pace."
+        for stretch in [*(data.get("segments") or []), *([data] if data.get("ending") else [])]:
+            key = "ending" if stretch is data else "motion"
+            if not _GOES_ON.search(str(stretch.get(key) or "")):
+                stretch[key] = f"{str(stretch.get(key) or '').strip().rstrip('.')}. {say}"
+
+
+def _take_problems(data: Dict[str, Any], brief: str = "") -> List[str]:
+    """What a take's plan gets wrong that the form cannot hold it to and _mend_take cannot put right."""
+    problems, shots, move = [], data.get("shots") or [], data.get("move")
+    seen = [i + 1 for i, s in enumerate(shots)
+            if re.search(r"\bcamera\b", _as_still(f"{s.get('action')} {s.get('around')} {s.get('detail')}"), re.IGNORECASE)]
+    if seen:
+        problems.append(f"picture {', '.join(map(str, seen))} speaks of the camera: say what the picture shows, and leave "
+                        "the camera to \"motion\"")
+    if data.get("people") and _ON_THE_MOVE.search(brief) and not _CAMERA_MOVE.search(brief) \
+            and move not in ("follow", "track_left", "track_right"):
+        problems.append(f"someone goes from one place to another, so the move is follow, track_left or track_right, not {move}")
+    if re.search(r"\b(circl|orbit)", brief, re.IGNORECASE) and move != "other":
+        problems.append("a camera that circles is the move \"other\"")
+    if _SUDDEN_TURN.search(brief) and not any(x.get("turn") for x in data.get("segments") or []):
+        problems.append("the brief has the camera turn suddenly: set \"turn\" to true for that one stretch, and show the new "
+                        "view in the picture after it")
+    return problems
+
+
+def _take_form(layout: Dict[str, Any], facts: List[str], ending: bool, check=None):
+    from backend.services.director_service import SceneForm
+    motion = {"type": "string", "minLength": 30, "maxLength": 320}
+    stretch = {"type": "object", "properties": {"motion": motion, "turn": {"type": "boolean"}},
+               "required": ["motion", "turn"]}
+    n = int(layout["segments"])
+    return SceneForm(
+        rules=TAKE_RULES, facts=facts, check=check,
+        plan_fields={"path": {"type": "string", "minLength": 20, "maxLength": 260},
+                     "move": {"type": "string", "enum": list(MOVES)},
+                     "camera": {"type": "string", "minLength": 8, "maxLength": 120}},
+        after_fields={"segments": {"type": "array", "items": stretch, "minItems": n, "maxItems": n},
+                      **({"ending": motion} if ending else {})},
+    )
+
+
+def _take_draft(brief: str, layout: Dict[str, Any], *, style: Optional[str], facts: List[str], ending: bool,
+                model: Optional[str], check=None) -> Dict[str, Any]:
+    """The Director's plan of a take, in the shape the choreographer answers in."""
+    from backend.services import director_service as director
+    form = _take_form(layout, facts, ending, check)
+    result = director.plan(director.DirectorBrief(
+        mode=director.DirectorMode.SCENE, concept=brief, num_shots=int(layout["keyframes"]), style=style or "",
+        model=model, scene=form))
+    if not result.shots:
+        raise LongShotError("the Director did not write a usable plan: "
+                            f"{(result.diagnostics or {}).get('error') or (result.diagnostics or {}).get('reason')}")
+    data, people = result.raw, result.raw.get("people") or []
+    _mend_take(data, brief)
+    return {
+        "chat_model": (result.diagnostics or {}).get("model"), "title": data.get("title"), "move": data.get("move"),
+        "camera": data.get("camera"), "look": data.get("look"),
+        "keyframes": [{"frame": director.picture_text(shot, people)} for shot in data["shots"]],
+        "segments": [{"motion": director.named_text(s.get("motion"), people), "turn": s.get("turn") is True}
+                     for s in data.get("segments") or []],
+        "ending": director.named_text(data.get("ending"), people),
+    }
+
+
 def _validate_plan(data: Any, layout: Dict[str, Any]) -> List[str]:
     problems = []
     if not isinstance(data, dict):
@@ -844,54 +970,23 @@ def choreograph(brief: str, layout: Dict[str, Any], *, style: Optional[str] = No
     to the description of a picture that stays there. ``character``: the take
     has someone to keep the same (keeps_character). ``ending``: the plan's
     ``ending`` is the note of a clip that runs on from the last keyframe."""
-    from backend.services.music_video_director import _director_candidates
-    chat_model = _director_candidates(model)[0]
     # A push-in is built back from its destination, which nobody supplied here:
     # it would be drawn from words, with someone else in it.
     from_opening = bool(start_caption) and not end_caption and resolve_chain(chain, "other", character) == "edit"
-    user = _choreographer_user(brief, layout, style, start_caption, end_caption, kept, from_opening, ending)
-    raw = _chat_json(chat_model, CHOREOGRAPHER_SYSTEM, user)
-    try:
-        data = json.loads(raw)
-    except ValueError:
-        data = None
+    facts = _choreographer_user(brief, layout, None, start_caption, end_caption, kept, from_opening, ending)
+    draft = _take_draft(
+        brief, layout, style=style, facts=facts.split("\n")[1:], ending=ending, model=model,
+        check=lambda data: _take_problems(data, brief) + (["move cannot be push_in when the shot opens on an existing picture: use follow, static "
+                             'or another move, and say so in "camera" and in every "motion"']
+                                                   if from_opening and data.get("move") == "push_in" else []))
+    chat_model, data = draft.pop("chat_model"), draft
     problems = _validate_plan(data, layout)
-    if from_opening and isinstance(data, dict) and str(data.get("move") or "").strip().lower() == "push_in":
-        problems.append('move cannot be push_in when the shot opens on an existing picture: use follow, static or '
-                        'another move, and say so in "camera" and in every "motion"')
     if problems:
-        logger.info("long shot choreographer retry (%s): %s", chat_model, "; ".join(problems))
-        fix = (user + "\n\nYour previous answer had these problems: " + "; ".join(problems)
-               + ". Answer again with the full JSON, fixing them.")
-        raw = _chat_json(chat_model, CHOREOGRAPHER_SYSTEM, fix)
-        try:
-            data = json.loads(raw)
-        except ValueError:
-            data = None
-        problems = _validate_plan(data, layout)
-        if problems:
-            raise LongShotError(f"the choreographer ({chat_model}) returned an unusable plan: {'; '.join(problems)}")
-    # The review may drop the ending; the draft's stands then. With none at all
-    # the last stretch's note is carried on, never an empty one: the video
-    # model has only the note to go by after the last picture.
-    runs_on = str(data.get("ending") or "").strip()
-    # Turns are the person's choice: the continuity review may rewrite the
-    # pictures, but the stretches the draft turned in keep their turn.
-    turns = [isinstance(seg, dict) and seg.get("turn") is True for seg in data["segments"]]
-    # The review puts everything the camera reaches into the keyframes before
-    # it, which is right for a travelling camera and wrong for a turn: it drew
-    # the view turned to into the opening, and the change of view then came a
-    # stretch before the turn (2026-12-16). A plan with a turn is not reviewed.
-    reviewed = None if any(turns) else _continuity_pass(chat_model, data, layout, bool(start_caption))
-    if reviewed is None:
-        logger.info("long shot continuity review %s; keeping the draft plan",
-                    "skipped for a plan with a quick turn" if any(turns) else "unusable")
-    else:
-        data = reviewed
-        runs_on = str(data.get("ending") or "").strip() or runs_on
-        for seg, turned in zip(data["segments"], turns):
-            if turned and isinstance(seg, dict):
-                seg["turn"] = True
+        raise LongShotError(f"the Director ({chat_model}) returned an unusable plan: {'; '.join(problems)}")
+    # With no note at all the last stretch's is carried on, never an empty one:
+    # the video model has only the note to go by after the last picture.
+    runs_on = data["ending"]
+    turns = [seg["turn"] for seg in data["segments"]]
     if start_caption:
         # What the picture shows, not what the plan would like it to show.
         data["keyframes"][0]["frame"] = start_caption
@@ -913,7 +1008,6 @@ def choreograph(brief: str, layout: Dict[str, Any], *, style: Optional[str] = No
         sources[1:turned_to] = ["hold"] * (turned_to - 1)
     return {
         "chat_model": chat_model,
-        "continuity_reviewed": reviewed is not None,
         "title": str(data.get("title") or "").strip()[:120],
         "move": move,
         "camera": str(data["camera"]).strip(),

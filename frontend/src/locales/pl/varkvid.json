@@ -227,7 +227,7 @@
   },
   "status": {
     "planner": "Planista",
-    "plannerHelp": "Model Czat, który pisze plan. Zmień go w Ustawieniach.",
+    "plannerHelp": "Model, który pisze plan: własny model Reżysera, jeśli jest zainstalowany, w przeciwnym razie Twój model czatu.",
     "noModel": "Brak modelu Czat",
     "voice": "Głos",
     "noVoice": "Brak dostępnych",

@@ -8,7 +8,7 @@ The page is at `/varkvid`, in Studio beside Infographic.
 
 | File | What it holds |
 |---|---|
-| `writer.py` | One model call: brief to reply, held to a JSON schema |
+| `writer.py` | One model call through the Director (`director_service.ask`): brief to reply, held to a JSON schema |
 | `plan.py` | The fixed plan shape and the code that repairs any reply |
 | `templates.py` | The designed shots; each owns its layout |
 | `machine.py` | The inside of a PC in 3D: parts that light up and energy that runs between them |

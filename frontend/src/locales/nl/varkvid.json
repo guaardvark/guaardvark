@@ -223,7 +223,7 @@
   },
   "status": {
     "planner": "Planner",
-    "plannerHelp": "Het chatmodel dat het plan schrijft. Wijzig dit in Instellingen.",
+    "plannerHelp": "Het model dat het plan schrijft: het eigen model van de Director als dat is geïnstalleerd, anders je chatmodel.",
     "noModel": "Geen chatmodel",
     "voice": "Stem",
     "noVoice": "Geen beschikbaar",
