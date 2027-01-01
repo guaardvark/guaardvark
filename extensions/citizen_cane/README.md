@@ -21,7 +21,6 @@ Editing styles as data for Guaardvark: each style says how a video is cut, frame
 | `cane/arrange.py`, `tools/cut.py` | The arranger: footage (a finished Long Take, a folder or a list of clips, with or without a song) and a style become a checked edit and a plan in plain sentences. `tools/cut.py` is the command line for any source. |
 | `extension.json`, `api/`, `plugin/` | What Guaardvark loads: the manifest, the `/api/cane` blueprint, and the sidecar's plugin manifest with `start.sh`, `stop.sh` and `install.sh`. |
 | `tools/check.py` | The build check. |
-| `tools/dist.py` | A clean copy of the committed pack under `dist/`: private notes dropped, machine paths cut to file names, and the copy refused when anything in it still names a private path. |
 | `tools/golden.py` | Renders the sample edit and compares every frame with `examples/sample.golden.json`; `--update` records a new reference after a change that is meant to move pixels. |
 | `tools/render.py` | Render an edit in a style to MP4, and optionally each overlay as a full-frame RGBA clip (MOV, PNG codec) for the Shotcut project. |
 | `cane/mlt.py`, `tools/project.py` | The editable Shotcut project: shots on V1 with the punch-in as Size, Position & Rotate keyframes, lettering as RGBA clip tracks, flashes, bed and stings, the style's limiter. `--render` renders it with melt (`CANE_MELT`, else the first one `cane/config.py` finds; 7.41.0 and 7.36.1 gave the identical picture). |
@@ -91,7 +90,6 @@ The tests run under Guaardvark's backend Python (pytest, jsonschema, flask, tran
 | `test_api.py` | The `/api/cane` blueprint on a real Flask app, bound as Guaardvark's loader binds it, against that sidecar and against a stopped one. |
 | `test_service.py` | Listing and checking; `render()`, `project()`, `full()` and a whole job process on small frames; the sidecar's client against a real sidecar and against nothing. |
 | `test_arrange.py` | The arranger on generated clips and on scratch copies of Long Take records: cuts on the joins and on bar lines, the frame kept or chosen, every refusal as a sentence, and a rendered take checked frame by frame. |
-| `test_dist.py` | The clean copy built from scratch git repositories: what is dropped and rewritten, every way a private path can hide, the source names kept as digests and refused by the copy's own code; and the import and version checks of `tools/check.py`. |
 | `test_lettering.py`, `test_render.py` | Every graphic built and read back as pixels; decoding, single frames, the frame pipeline, the mix (loudness, peak, cues, fades), the mux and the alpha clips, at 180x320. |
 | `test_takes.py` | The takes plan (seeds, names, routes, settings, every refusal at once) and queueing against a stand-in Guaardvark that records what it receives. |
 | `test_bin.py` | Bin to Shotcut: bar-aligned placement, no reuse before every take is used, pins, slowing short takes, a deterministic seed, the beat finder on a synthetic click track, and the tool end to end. |
