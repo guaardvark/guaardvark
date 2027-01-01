@@ -2320,7 +2320,9 @@ class ComfyUIImageGenerator:
         with Image.open(image_path) as opened:
             photo = ImageOps.exif_transpose(opened).convert("RGB")
         canvas = outpaint_join.Canvas.around(photo, pad)
-        text = QWEN_OUTPAINT_INSTRUCTION + (f" The new area shows: {instruction.strip()}" if (instruction or "").strip() else "")
+        # As a sentence of its own: behind "The new area shows:" every margin got
+        # all of it, and a man asked for in boots had a boot on either side.
+        text = f"{QWEN_OUTPAINT_INSTRUCTION} {(instruction or '').strip()}".strip()
         should_stop = self._job_stop()
         with tempfile.TemporaryDirectory(prefix="outpaint_") as folder, \
                 self._edit_graphs_session("chat_qwen_outpaint", _registry_vram("qwen-image-edit"), gpu_wait):

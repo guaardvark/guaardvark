@@ -122,7 +122,7 @@ def test_an_outpaint_keeps_the_best_draft_when_none_meets_the_photo(outpaint):
 def test_an_outpaint_ignores_a_painted_area_and_adds_the_persons_words(outpaint):
     _made, _picture, asked, _photo = outpaint(meets={5}, instruction="tall grass", mask={"noise": "n.png", "blend": "b.png"})
     assert len(asked) == 2
-    assert asked[0]["text"].startswith("Expand the image") and asked[0]["text"].endswith("The new area shows: tall grass")
+    assert asked[0]["text"].startswith("Expand the image") and asked[0]["text"].endswith("unchanged. tall grass")
 
 
 def test_qwen_edit_workflow_samples_the_whole_image():
