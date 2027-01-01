@@ -136,6 +136,10 @@ def build_voice_record(requested: str | None, sent: str | None, meta: dict) -> d
     }
 
 
+class AudioFoundryBusy(RuntimeError):
+    """Audio Foundry has no room on the graphics card yet; the same request can work later."""
+
+
 class AudioFoundryClient:
     """Implements the Editor's AudioFoundry protocol against the :8206 plugin.
 
@@ -167,7 +171,8 @@ class AudioFoundryClient:
             except ValueError:
                 detail = None
             if detail:
-                raise RuntimeError(f"Audio Foundry refused ({resp.status_code}): {detail}") from e
+                # 503 is its answer after waiting for the card in vain (GpuBusy).
+                raise (AudioFoundryBusy if resp.status_code == 503 else RuntimeError)(f"Audio Foundry refused ({resp.status_code}): {detail}") from e
             raise
         data = resp.json()
         src = data.get("path") or data.get("output_path") or data.get("file")
