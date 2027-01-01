@@ -3,7 +3,8 @@
 One call keeps the wait short on a CPU. Ollama's schema output holds the reply to
 the fixed shape, and plan.normalise repairs whatever still comes back wrong.
 
-The planner runs on the active chat model. Measured 2026-11-02 on the two models a
+The planner runs on the Director's model (director_service.DIRECTOR_MODELS), else the active chat
+model, and its one call goes out through director_service.ask. Measured 2026-11-02 on the two models a
 machine without a big GPU gets, CPU only (Ryzen 7 9800X3D, busy with other work),
 8 briefs at 30, 60 and 90 seconds, 24 runs each:
 
@@ -21,13 +22,12 @@ from __future__ import annotations
 
 import json
 import logging
-import os
 import re
-import time
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import requests
 
+from backend.services.director_service import stock_subjects
 from backend.services.varkvid.plan import MAX_SHOTS, MOODS, SECONDS_PER_SHOT, normalise
 
 logger = logging.getLogger(__name__)
@@ -151,14 +151,6 @@ def schema(middle_shots: int, has_numbers: bool = False, speakers: bool = False)
         "close": end,
     })
     return {"type": "object", "properties": properties, "required": list(properties)}
-
-
-def _ollama_url() -> str:
-    try:
-        from backend.config import OLLAMA_BASE_URL
-        return OLLAMA_BASE_URL.rstrip("/")
-    except ImportError:
-        return os.environ.get("OLLAMA_BASE_URL", "http://127.0.0.1:11434").rstrip("/")
 
 
 def _has_numbers(text: str) -> bool:
@@ -296,36 +288,13 @@ def ask(model: str, messages: Sequence[Dict], middle_shots: int, *, has_numbers:
 
     Raises BriefTooLong when the prompt does not fit any window up to MAX_NUM_CTX.
     """
+    from backend.services import director_service
     num_ctx = window_for(messages)
     if num_ctx is None:
         raise BriefTooLong("The brief and facts are too long for the planner to read at once. Shorten them.")
-    options: Dict[str, Any] = {"temperature": 0.5, "num_ctx": num_ctx, "num_predict": REPLY_TOKENS}
-    if cpu_only:
-        options["num_gpu"] = 0
-    body = {"model": model, "messages": list(messages), "stream": False, "think": False,
-            "format": schema(middle_shots, has_numbers, speakers), "options": options}
-    if keep_alive is not None:
-        body["keep_alive"] = keep_alive
-    started = time.monotonic()
-    response = requests.post(f"{_ollama_url()}/api/chat", json=body, timeout=(5, timeout))
-    elapsed = time.monotonic() - started
-    response.raise_for_status()
-    payload = response.json()
-    content = payload.get("message", {}).get("content", "")
-    info = {"seconds": round(elapsed, 1), "tokens": payload.get("eval_count"),
-            "prompt_tokens": payload.get("prompt_eval_count"), "num_ctx": num_ctx,
-            "load_seconds": round((payload.get("load_duration") or 0) / 1e9, 1)}
-    try:
-        return json.loads(content), info
-    except ValueError:
-        match = re.search(r"\{.*\}", content, re.DOTALL)
-        if match:
-            try:
-                return json.loads(match.group(0)), info
-            except ValueError:
-                pass
-    logger.warning("VarkVid planner reply was not JSON: %s", content[:200])
-    return None, info
+    return director_service.ask(
+        messages, schema(middle_shots, has_numbers, speakers), model=model, reply_tokens=REPLY_TOKENS,
+        temperature=0.5, num_ctx=num_ctx, timeout=timeout, cpu_only=cpu_only, keep_alive=keep_alive)
 
 
 def _failure_code(error: requests.exceptions.RequestException) -> str:
@@ -347,8 +316,18 @@ def write_plan(brief: str, *, model: str, seconds: int = 60, shapes: Sequence[st
     messages = build_messages(brief, seconds, facts, notes, previous)
     speakers = wants_speakers(brief, notes, previous)
     try:
-        raw, info = ask(model, messages, shot_count(seconds), has_numbers=_has_numbers(f"{brief} {facts}"),
-                        speakers=speakers, cpu_only=cpu_only, keep_alive=keep_alive)
+        def call(turns: Sequence[Dict]) -> Tuple[Optional[Dict], Dict]:
+            return ask(model, turns, shot_count(seconds), has_numbers=_has_numbers(f"{brief} {facts}"),
+                       speakers=speakers, cpu_only=cpu_only, keep_alive=keep_alive)
+
+        raw, info = call(messages)
+        stock = stock_subjects(json.dumps(raw, ensure_ascii=False), f"{brief} {facts} {notes}") if raw else []
+        sent_back = [*messages, {"role": "assistant", "content": json.dumps(raw, ensure_ascii=False)},
+                     {"role": "user", "content": f"The brief does not mention {', '.join(stock)}. Use something from the "
+                                                 "brief's own world instead. Answer with the whole plan."}]
+        if stock and window_for(sent_back):  # a brief that fills the window keeps its first plan
+            again, more = call(sent_back)
+            raw, info = again or raw, {**more, "seconds": round(info["seconds"] + more["seconds"], 1), "sent_back": stock}
     except requests.exceptions.RequestException as e:
         logger.warning("VarkVid planner call failed: %s", e)
         raw, info = None, {"error": str(e)[:200], "error_code": _failure_code(e)}

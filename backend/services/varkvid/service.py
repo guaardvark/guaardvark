@@ -60,8 +60,9 @@ def planner_model() -> Optional[str]:
     override = os.environ.get("GUAARDVARK_VARKVID_MODEL")
     if override:
         return override
+    from backend.services.director_service import own_model
     from backend.services.plan_mode import active_chat_model
-    return active_chat_model()
+    return own_model() or active_chat_model()
 
 
 def _cpu_planner() -> bool:
