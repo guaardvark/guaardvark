@@ -89,6 +89,9 @@ class SceneForm:
     shot_fields: dict = field(default_factory=dict)
     after_fields: dict = field(default_factory=dict)  # plan fields written after the shots
     max_people: int = 3
+    # Several pictures of one place: the place is described once, as people are, and written into every
+    # picture, and each picture says which side of the people it sees. Off for a single picture.
+    staged: bool = True
     # Problems of a reply only the product can see, as sentences; any sends it back once.
     check: Optional[Callable[[dict], list[str]]] = None
 
@@ -588,6 +591,35 @@ Keep to the brief. Its people, place, hour and event are in the plan as it says 
 open, choose what would really be there. Show a feeling through the body: the pace, the shoulders, the hands, where
 the eyes go. Never write a name, a number or words to be read that the brief does not give."""
 
+# What a staged form asks for in place of the lines above, as (line, its replacement).
+_STAGED_LINES = (
+    ("""- "looks": one phrase saying man, woman, boy or girl, the age, build, skin, hair and face, like "a lean man in his
+  fifties with gray stubble and a crooked nose". Only what stays the same: no mood, no expression.
+""", """- "looks": one phrase saying man, woman, boy or girl, the age, build, skin and hair, as seen from any side, like "a lean
+  man in his fifties with cropped gray hair". Nothing of the face, no mood.
+- "face": the face alone, like "gray stubble and a crooked nose". Only what stays the same: no expression.
+"""),
+    ("""
+"look" is the light,""", """
+"place" is the one place all of it happens in, described once and the same in every shot:
+- "called": what the brief calls it, like "the bus depot".
+- "looks": one phrase saying what it is, its walls, its floor or ground and where its light comes from, like "a long
+  brick hall with a wet concrete floor under two rows of tube lights".
+- "holds": the two or three large things that stand in it and do not move, each with its color or material and where it
+  stands, like "a green ticket booth by the far door". Only things such a place really has. Nobody is in this list.
+
+"look" is the light,"""),
+    ("""- "framing": how""", """- "facing": which side of the people the picture sees: "toward us", "sideways" or "away from us", which shows their
+  backs. With nobody in the shot, "toward us".
+- "framing": how"""),
+    ("""- "around": what surrounds them in this picture, near and far.
+- "detail": one small, particular thing the eye finds.
+""", """- "around": which part of the place is seen from here, and where its things stand in this picture. It is the same place
+  from a little further along: never another room, and no large thing that "holds" does not name.
+- "detail": one small thing the eye finds, on one of the people or on a thing already named.
+"""),
+)
+
 # Subjects a model reaches for when a brief leaves it room. They are fine in a brief that asks for
 # one; in any other they make every plan look like the last, so the reply goes back once.
 STOCK_SUBJECTS = re.compile(
@@ -605,14 +637,26 @@ def _phrase(low: int, high: int) -> dict:
     return {"type": "string", "minLength": low, "maxLength": high}
 
 
+def _scene_system(form: SceneForm) -> str:
+    text = _SCENE_SYSTEM
+    for line, staged in _STAGED_LINES if form.staged else ():
+        text = text.replace(line, staged)
+    return f"{text}\n\n{form.rules.strip()}".strip()
+
+
+FACINGS = ("toward us", "sideways", "away from us")
+CLOSE_FRAMINGS = FRAMINGS[:3]
+
+
 def scene_schema(shots: int, form: SceneForm) -> dict:
     """The fixed form: exactly ``shots`` shots, whatever the model would have written."""
     ids = [f"P{i + 1}" for i in range(form.max_people)]
     person = {"id": {"type": "string", "enum": ids}, "called": _phrase(3, 40), "looks": _phrase(20, 220),
-              "wears": _phrase(8, 180)}
+              **({"face": _phrase(8, 120)} if form.staged else {}), "wears": _phrase(8, 180)}
     shot = {"who": {"type": "array", "items": {"type": "string", "enum": ids}, "maxItems": form.max_people},
+            **({"facing": {"type": "string", "enum": list(FACINGS)}} if form.staged else {}),
             "framing": {"type": "string", "enum": list(FRAMINGS)}, "action": _phrase(20, 260),
-            "around": _phrase(20, 260), "detail": _phrase(8, 130), **form.shot_fields}
+            "around": _phrase(20, 180 if form.staged else 260), "detail": _phrase(8, 130), **form.shot_fields}
 
     def whole(properties: dict) -> dict:
         return {"type": "object", "properties": properties, "required": list(properties)}
@@ -620,6 +664,9 @@ def scene_schema(shots: int, form: SceneForm) -> dict:
     return whole({
         "title": _phrase(3, 80),
         "people": {"type": "array", "items": whole(person), "maxItems": form.max_people},
+        **({"place": whole({"called": _phrase(3, 50), "looks": _phrase(20, 180),
+                            "holds": {"type": "array", "items": _phrase(5, 80), "minItems": 2, "maxItems": 3}})}
+           if form.staged else {}),
         "look": _phrase(30, 260),
         **form.plan_fields,
         "shots": {"type": "array", "items": whole(shot), "minItems": shots, "maxItems": shots},
@@ -637,17 +684,32 @@ def named_text(text: Any, people: Sequence[dict]) -> str:
     return re.sub(r"(^|[.!?]\s+)([a-z])", lambda m: m.group(1) + m.group(2).upper(), out)
 
 
-def picture_text(shot: dict, people: Sequence[dict]) -> str:
+def _place_text(place: Optional[dict], framing: Any) -> str:
+    """The plan's place in its own words, the same in every picture; a close picture has room for its name only."""
+    if not isinstance(place, dict) or not str(place.get("called") or "").strip():
+        return ""
+    called = str(place["called"]).strip().rstrip(".")
+    if framing in CLOSE_FRAMINGS:
+        return f"In {called}"
+    holds = [str(x).strip().rstrip(".") for x in place.get("holds") or [] if str(x).strip()]
+    listed = " and ".join(x for x in (", ".join(holds[:-1]), holds[-1]) if x) if holds else ""
+    return f"The place is {called}, {str(place.get('looks') or '').strip().rstrip('.')}" + (f", with {listed}" if listed else "")
+
+
+def picture_text(shot: dict, people: Sequence[dict], place: Optional[dict] = None) -> str:
     """One shot as a picture prompt that stands on its own. Each person is written out in full the
     first time and by what they are called after that, in the plan's own words, so every picture of
-    someone describes the same person in the same clothes."""
+    someone describes the same person in the same clothes, and every picture the same ``place``.
+    Someone seen from behind has no face in the words: an image model turns them round to show it."""
+    behind = shot.get("facing") == "away from us"
     known = {p.get("id"): p for p in people if isinstance(p, dict)}
     told: set = set()
 
     def full(pid: str) -> str:
         p = known[pid]
         told.add(pid)
-        looks, wears = (str(p.get(k) or "").strip().rstrip(".") for k in ("looks", "wears"))
+        looks, face, wears = (str(p.get(k) or "").strip().rstrip(".") for k in ("looks", "face", "wears"))
+        looks = ", ".join(x for x in (looks, "" if behind else face) if x)
         wears = re.sub(r"^(wears|wearing|in)\s+", "", wears, flags=re.IGNORECASE)
         return ", ".join(x for x in (str(p.get("called") or "someone").strip(), looks, f"wearing {wears}" if wears else "")
                          if x)
@@ -674,8 +736,13 @@ def picture_text(shot: dict, people: Sequence[dict]) -> str:
     action = sentence(shot.get("action"))
     # Someone the shot lists but its action never mentions, or mentions only as an owner.
     missing = [pid for pid in shot.get("who") or [] if pid in known and pid not in told]
-    parts = [sentence(shot.get("framing")), *[sentence(full(pid)) for pid in missing], action,
-             sentence(shot.get("around")), sentence(shot.get("detail"))]
+    seen = [pid for pid in shot.get("who") or [] if pid in known] or sorted(told)
+    framing = str(shot.get("framing") or "")
+    if behind and seen:
+        owner = f"{known[seen[0]].get('called') or 'someone'}'s back" if len(seen) == 1 else "their backs"
+        framing = f"{framing} from behind, {owner} to us"
+    parts = [sentence(framing), *[sentence(full(pid)) for pid in missing], action,
+             sentence(_place_text(place, shot.get("framing"))), sentence(shot.get("around")), sentence(shot.get("detail"))]
     return " ".join(x for x in parts if x)
 
 
@@ -702,7 +769,7 @@ def _plan_scene(brief: DirectorBrief) -> DirectorResult:
     """One brief to a row of shots in the fixed form, in one call; a reply with problems goes back once.
     ``raw`` is the reply, ``diagnostics`` what it cost and any problem left."""
     form, shots = brief.scene or SceneForm(), max(1, int(brief.num_shots or 1))
-    system = f"{_SCENE_SYSTEM}\n\n{form.rules.strip()}".strip()
+    system = _scene_system(form)
     lines = [f"Brief: {(brief.concept or '').strip()}", f"Shots: exactly {shots}."]
     if brief.style:
         lines.append(f"Look the person asked for: {brief.style.strip()}")
@@ -710,7 +777,7 @@ def _plan_scene(brief: DirectorBrief) -> DirectorResult:
     lines += [x for x in (*form.facts, guidance) if x]
     messages = [{"role": "system", "content": system}, {"role": "user", "content": "\n".join(lines)}]
     schema, model = scene_schema(shots, form), scene_model(brief.model)
-    budget = 900 + 340 * shots
+    budget = 1100 + 340 * shots
     data, info = ask(messages, schema, model=model, reply_tokens=budget)
     problems = _scene_problems(data, shots, brief, form)
     if problems:
@@ -729,5 +796,5 @@ def _plan_scene(brief: DirectorBrief) -> DirectorResult:
     people, lock = data.get("people") or [], _cast_lock(brief.cast)
     return DirectorResult(
         treatment=data.get("look"), raw=data, diagnostics=diagnostics,
-        shots=[ShotPrompt(prompt=_apply_lock(picture_text(s, people), lock), index=i, framing=s.get("framing"))
+        shots=[ShotPrompt(prompt=_apply_lock(picture_text(s, people, data.get("place")), lock), index=i, framing=s.get("framing"))
                for i, s in enumerate(data["shots"])])

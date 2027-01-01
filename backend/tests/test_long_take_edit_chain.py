@@ -103,6 +103,22 @@ def test_code_mends_what_a_small_model_gets_wrong_about_a_take(editor, monkeypat
     assert long_shot.choreograph("push in", LAYOUT)["keyframes"][1]["frame"].startswith("Medium shot.")
 
 
+@pytest.mark.parametrize("camera, motion, behind", [
+    ("The camera follows closely behind P1.", "P1 walks on.", True),
+    ("A slow follow.", "The camera stays two steps behind P1. P1 walks on.", True),
+    ("The camera leads P1 down the hall.", "P1 steps out from behind a pillar.", False),
+])
+def test_a_camera_behind_someone_sees_their_back_in_every_picture(editor, monkeypatch, camera, motion, behind):
+    shot = {"who": ["P1"], "facing": "toward us", "framing": "full shot", "action": "P1 walks toward us.", "around": "a hall",
+            "detail": "a key"}
+    _directed(monkeypatch, shots=[shot, {**shot, "action": "P1 passes a door."}], camera=camera,
+              segments=[{"motion": motion, "turn": False}])
+    plan = long_shot.choreograph("a woman walks home", LAYOUT)
+    assert [k["frame"].startswith("Full shot from behind, the woman's back to us.") for k in plan["keyframes"]] == [behind] * 2
+    assert ("walks away from us" in plan["keyframes"][0]["frame"]) is behind
+    assert "P1" not in plan["camera"]
+
+
 @pytest.mark.parametrize("brief, plan, says", [
     ("a ranger walking slowly", {"move": "push_in"}, "the move is follow"),
     ("push in on a ranger walking", {"move": "push_in"}, None),

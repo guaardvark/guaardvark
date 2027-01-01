@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- **Long Takes keep the same person in the same clothes.** The plan of a take now describes everyone in it once, and every picture is written from those words; before, a coat or a face was named in one picture and left out of the next. The framing follows the camera, and a plan no longer fails because the model wrote one stretch too many.
+- **Long Takes keep the same person in the same clothes, and the same place.** The plan of a take now describes everyone in it and the place once, and every picture is written from those words; before, a coat, a face or a room was named in one picture and left out of the next. The framing follows the camera, a camera that follows someone from behind sees their back in every picture, and a plan no longer fails because the model wrote one stretch too many.
 - **Videos have their own planner.** Long Take, VarkVid and Citizen Cane's shot writer plan on gemma4:12b, or qwen3.5:4b on a smaller card, where it is installed, whatever you chat with.
 - **Cards resize from their edge line.** A card could be resized only from the 8 pixels inside its border, so a press on the line itself often did nothing, most noticeably on the left of the Jobs card. The edge now answers on both sides of the line, on every page of cards.
 - **Film Crew films have their music again.** The score was refused because the film itself still held the graphics card. The card is now given back after the last clip, and if another job takes it first the score waits for it.

@@ -678,9 +678,12 @@ few seconds apart, and the video model fills in the movement between them.
 - Each picture is reachable from the one before it in a few seconds of that move. What the camera reaches later is already
   in the first picture, small in the distance or half hidden, and grows picture by picture. Nothing large appears from
   nowhere.
+- "place" is the whole of the place the take moves through, its "holds" the things the camera passes or ends on. When the
+  take opens on an existing picture, the people and the place are the ones it shows.
 - Everyone the brief has together is together in the first picture, and stays in the pictures the move keeps them in.
 - "framing" follows the move: with push_in it starts wide and gets closer, with pull_back and crane_up it starts close
   and gets wider, with follow, a track, a pan or static it stays the same in every picture.
+- "facing" follows the camera: behind someone it is "away from us" in every picture, in front of them "toward us".
 - Write every picture complete, as a still: never "the camera", never "now", never "same as before".
 - "segments" are the stretches between pictures, in order. Each "motion" is one or two sentences in the present tense, the
   camera first, in the same words every time. When someone walks, runs or pushes, every motion says that they keep
@@ -707,15 +710,30 @@ _GOES_ON = re.compile(r"\b(walk|step|strid|run|sprint|push|pull|climb|march|rid(
                       re.IGNORECASE)
 
 
+# A camera that is behind someone: the camera line, or a sentence of a motion that speaks of the camera.
+_FROM_BEHIND = re.compile(r"\b(from|stays?|close(?:ly)?|directly|right|just|follow\w*|travel\w*|track\w*|trail\w*)"
+                          r"\W+(?:\w+\W+){0,3}?behind\b", re.IGNORECASE)
+
+
+def _camera_words(data: Dict[str, Any]) -> str:
+    motions = " ".join(str(x.get("motion") or "") for x in data.get("segments") or [])
+    return " ".join([str(data.get("camera") or ""), *(x for x in re.split(r"(?<=[.!?])\s+", motions)
+                                                       if re.search(r"\bcamera\b", x, re.IGNORECASE))])
+
+
 def _mend_take(data: Dict[str, Any], brief: str) -> None:
     """Put right, in place, what a small model gets wrong about a take and code can: pictures framed
-    against the move, a picture that speaks of the camera it faces, and a stretch that does not say a
-    person keeps going, which the video model takes as leave to let them glide."""
+    against the move, pictures that show the face of someone the camera follows from behind, a picture
+    that speaks of the camera it faces, and a stretch that does not say a person keeps going, which the video model takes as leave to let them glide."""
     from backend.services.director_service import FRAMINGS
     shots, move, people = data.get("shots") or [], data.get("move"), data.get("people") or []
     for s in shots:
         for key in ("action", "around", "detail"):
             s[key] = _as_still(s.get(key))
+    if people and move == "follow" and _FROM_BEHIND.search(_camera_words(data)):
+        for s in shots:
+            s["facing"] = "away from us"
+            s["action"] = re.sub(r"\btowards? us\b", "away from us", s["action"], flags=re.IGNORECASE)
     nearer = move == "push_in"
     if nearer or move in ("pull_back", "crane_up"):
         for a, b in zip(shots, shots[1:]):
@@ -780,8 +798,8 @@ def _take_draft(brief: str, layout: Dict[str, Any], *, style: Optional[str], fac
     _mend_take(data, brief)
     return {
         "chat_model": (result.diagnostics or {}).get("model"), "title": data.get("title"), "move": data.get("move"),
-        "camera": data.get("camera"), "look": data.get("look"),
-        "keyframes": [{"frame": director.picture_text(shot, people)} for shot in data["shots"]],
+        "camera": director.named_text(data.get("camera"), people), "look": data.get("look"),
+        "keyframes": [{"frame": director.picture_text(shot, people, data.get("place"))} for shot in data["shots"]],
         "segments": [{"motion": director.named_text(s.get("motion"), people), "turn": s.get("turn") is True}
                      for s in data.get("segments") or []],
         "ending": director.named_text(data.get("ending"), people),

@@ -51,6 +51,40 @@ def test_every_picture_describes_the_same_person_in_the_same_clothes(replies):
     assert second.prompt.startswith(f"Wide shot. The ranger, {whole}. The path bends past a stump.")
 
 
+DEPOT = {"called": "the bus depot", "looks": "a long brick hall with a wet concrete floor", "holds": ["a green ticket booth by the door", "two parked buses"]}
+
+
+def test_every_picture_describes_the_same_place_and_a_close_one_only_names_it(replies):
+    queue, _ = replies
+    queue.append(_plan(_shot(), _shot(framing="full shot"), _shot(framing="close-up"), place=DEPOT))
+    wide, full, close = (s.prompt for s in director.plan(_brief(3)).shots)
+    whole = ("The place is the bus depot, a long brick hall with a wet concrete floor, with a green ticket booth by the door and "
+             "two parked buses.")
+    assert whole in wide and whole in full
+    assert whole not in close and "In the bus depot." in close
+
+
+def test_someone_seen_from_behind_has_no_face_in_the_words():
+    ranger = {**RANGER, "face": "a crooked nose"}
+    front = director.picture_text(_shot(facing="toward us"), [ranger])
+    behind = director.picture_text(_shot("P1 walks on.", facing="away from us"), [ranger])
+    assert "a crooked nose" in front and "behind" not in front
+    assert behind.startswith("Wide shot from behind, the ranger's back to us. The ranger,") and "nose" not in behind
+    assert "an olive shirt" in behind
+    both = director.picture_text(_shot("P1 and P2 walk on.", who=("P1", "P2"), facing="away from us"), [ranger, BOY])
+    assert both.startswith("Wide shot from behind, their backs to us.")
+    assert "behind" not in director.picture_text(_shot("The hall is empty.", who=(), facing="away from us"), [])
+
+
+def test_a_single_picture_is_asked_for_neither_place_nor_side():
+    staged, single = (director.scene_schema(1, director.SceneForm(staged=x))["properties"] for x in (True, False))
+    assert "place" in staged and "place" not in single
+    assert "facing" in staged["shots"]["items"]["properties"] and "facing" not in single["shots"]["items"]["properties"]
+    assert director._scene_system(director.SceneForm(staged=False)) == director._SCENE_SYSTEM
+    text = director._scene_system(director.SceneForm())
+    assert all(new in text for _, new in director._STAGED_LINES) and "hair and face" not in text
+
+
 @pytest.mark.parametrize("action, says", [
     ("The ranger P1 waits.", "The ranger, a lean woman in her fifties with a gray braid, wearing an olive shirt and dusty boots, waits."),
     ("P1 holds the boy's P2 hand.", "holds the boy's hand."),
@@ -67,7 +101,7 @@ def test_the_form_holds_the_count_and_the_product_adds_its_fields():
     schema = director.scene_schema(4, form)
     shots = schema["properties"]["shots"]
     assert (shots["minItems"], shots["maxItems"]) == (4, 4) and "line" in shots["items"]["required"]
-    assert list(schema["properties"]) == ["title", "people", "look", "move", "shots", "segments"]
+    assert list(schema["properties"]) == ["title", "people", "place", "look", "move", "shots", "segments"]
     assert schema["properties"]["people"]["items"]["properties"]["id"]["enum"] == ["P1", "P2"]
 
 
