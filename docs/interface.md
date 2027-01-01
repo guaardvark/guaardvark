@@ -182,6 +182,7 @@ wider.
 | Media | images inside the page | Moves them between folders. Files from your computer are not taken here; put them in Files. |
 | Video Gen | images, with **Input** set to **Image** | Added as the starting images for image-to-video. |
 | Upscaling | images or videos | Added to the upscaling queue. |
+| Video Editor | Text, from above the Cut card's preview, onto the picture | A text is added where you drop it. Drag it to its place; it is drawn there in the video |
 | Video Editor | a video, song or picture from the Library card, a made cut, or files from your computer, onto the Cut card or onto the take's clips and timeline | On the Cut card a video joins the cut's clips and a song goes under them. On the take it is added where you drop it (files from your computer are uploaded to Files first). |
 | Cast & LoRA | reference images | Added to the subject's reference photos. |
 
@@ -261,6 +262,8 @@ Press **?** anywhere outside a text box to see the main shortcuts in the app.
 | System Map | R / Esc | Reset the view / clear the search and selection |
 | Video Editor | Space | Play or pause the video you last played or clicked |
 | Video Editor | Ctrl+Z | Undo the last change to the cut (after a click in the Cut card) |
+| Video Editor | Ctrl+S | Save the cut as a project; the first time it asks for a name |
+| Video Editor | Delete, or the arrow keys | Remove the selected text from the preview, or move it (Shift moves it further) |
 
 The Files and Media keys use Ctrl on every system, a Mac included.
 
