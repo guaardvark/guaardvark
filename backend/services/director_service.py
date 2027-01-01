@@ -13,8 +13,10 @@ different shapes:
 This module is the single seam they converge on. It does NOT re-implement the vetted
 primitives — it *delegates* to ``music_video_director`` (SONG_CUTPLAN engine + helpers) and
 ``media_director`` (CONCEPT_EXPANSION / PROMPT_LIST engines), and adds ONE new batched
-planner for the film-crew SCRIPT_SCENES path. On top of that it centralizes the two things
-that were divergent everywhere:
+planner for the film-crew SCRIPT_SCENES path. SCENE is the fifth shape: one brief to a row of
+shots in a fixed form (who, framing, action, surroundings, detail: the shot book's fields),
+which Long Take, VarkVid and the Citizen Cane pack plan through, each adding the fields only it
+has. On top of that it centralizes the two things that were divergent everywhere:
 
   1. **Cast identity-lock at PLAN time** — trigger word(s) + bible front-loaded onto every
      shot prompt, uniformly, replacing the three render-time injection sites. Empty cast is a
@@ -39,9 +41,11 @@ from __future__ import annotations
 
 import json
 import logging
+import re
+import time
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import Any, Optional
+from typing import Any, Callable, Optional, Sequence
 
 from backend.services import sampling_profiles
 from backend.services import media_director
@@ -61,6 +65,7 @@ class DirectorMode(str, Enum):
     CONCEPT_EXPANSION = "concept_expansion"  # one idea -> N distinct-but-connected shots
     PROMPT_LIST = "prompt_list"              # enrich N independent prompts
     SCRIPT_SCENES = "script_scenes"          # film-crew scene/shot breakdown -> shot plans
+    SCENE = "scene"                          # one brief -> a row of shots in the fixed scene form
 
 
 @dataclass
@@ -72,6 +77,20 @@ class CastMember:
     lora_path: Optional[str] = None
     lora_strength: Optional[float] = None
     name: Optional[str] = None
+
+
+@dataclass
+class SceneForm:
+    """What a product adds to the fixed scene form (``SCENE``). ``rules`` join the system prompt,
+    ``facts`` the request; the ``*_fields`` are JSON schema properties."""
+    rules: str = ""
+    facts: list[str] = field(default_factory=list)
+    plan_fields: dict = field(default_factory=dict)
+    shot_fields: dict = field(default_factory=dict)
+    after_fields: dict = field(default_factory=dict)  # plan fields written after the shots
+    max_people: int = 3
+    # Problems of a reply only the product can see, as sentences; any sends it back once.
+    check: Optional[Callable[[dict], list[str]]] = None
 
 
 @dataclass
@@ -92,6 +111,7 @@ class DirectorBrief:
     prompts: Optional[list[str]] = None               # PROMPT_LIST
     scenes: Optional[list[dict]] = None               # SCRIPT_SCENES (from screenwriter)
     subjects: Optional[list[dict]] = None             # SCRIPT_SCENES (id/name/description)
+    scene: Optional[SceneForm] = None                 # SCENE (with concept and num_shots)
     # --- optional MV stretch context (passthrough) ---
     max_stretch: Optional[float] = None
     fill_method: Optional[str] = None
@@ -220,8 +240,11 @@ def plan(brief: DirectorBrief) -> DirectorResult:
             return _plan_prompt_list(brief)
         if brief.mode == DirectorMode.SCRIPT_SCENES:
             return _plan_script_scenes(brief)
+        if brief.mode == DirectorMode.SCENE:
+            return _plan_scene(brief)
     except Exception as e:  # noqa: BLE001 — director is best-effort, never sink a caller
         log.warning("director_service.plan(%s) failed (%s); empty result", brief.mode, e)
+        return DirectorResult(treatment=None, shots=[], diagnostics={"reason": "plan_error", "error": str(e)[:300]})
     return DirectorResult(treatment=None, shots=[], diagnostics={"reason": "plan_error"})
 
 
@@ -429,3 +452,277 @@ def _plan_script_scenes(brief: DirectorBrief) -> DirectorResult:
     if not prompts_map:
         diagnostics = {"reason": "empty", "raw_head": (raw_content or "")[:200]}
     return DirectorResult(treatment=parsed.get("treatment"), shots=shots, diagnostics=diagnostics)
+
+
+# --------------------------------------------------------------------------- the Director's own model
+
+# The models the Director is written and tuned for, best first, with the card memory each needs
+# whole at SCENE_NUM_CTX. The small one also plans on the processor.
+DIRECTOR_MODELS = (
+    {"name": "gemma4:12b", "needs_vram_mb": 9500},
+    {"name": "qwen3.5:4b", "needs_vram_mb": 0},
+)
+SCENE_NUM_CTX = 8192
+
+
+def own_model() -> Optional[str]:
+    """The first of DIRECTOR_MODELS that is installed and that this machine's card can hold, or None."""
+    from backend.utils import ollama_resource_manager as orm
+    try:
+        tags = orm.ollama_tags_if_up() or []
+        total = orm.get_system_resources().get("gpu_total_mb") or 0.0
+        for row in DIRECTOR_MODELS:
+            name = orm.installed_name_for(row["name"], tags)
+            if name and total >= row["needs_vram_mb"]:
+                return name
+    except Exception as e:  # noqa: BLE001 - the caller's next choice asks Ollama again and fails loudly
+        log.info("director model lookup failed: %s", e)
+    return None
+
+
+def scene_model(preferred: Optional[str] = None) -> str:
+    """The model a scene is planned with: ``preferred`` when a job names an installed one, else the
+    Director's own, else the one planning used before it had its own (``_director_candidates``). The
+    chat model in Settings does not change it while the Director's own is installed."""
+    from backend.utils.ollama_resource_manager import installed_name_for
+    try:
+        named = installed_name_for(preferred) if preferred else None
+    except Exception:  # noqa: BLE001
+        named = None
+    return named or own_model() or _resolve_model(preferred or DIRECTOR_MODEL)
+
+
+def _make_room(model: str, num_ctx: int) -> None:
+    """Unload the other chat models when the card cannot hold them beside ``model``. Ollama does not
+    unload one that is held loaded (Keep ready), and a request for another then waits without end."""
+    from backend.utils import ollama_resource_manager as orm
+    try:
+        if orm.resident_entry(model) or not orm.resident_models(ttl_s=0):
+            return
+        info = orm.get_model_info(model) or {}
+        needs = float(info.get("size_mb") or 0) + orm.kv_cost(model, info).at(num_ctx)
+        if orm.get_system_resources().get("gpu_free_mb", 0.0) < needs:
+            from backend.services.gpu_resource_policy import evict_ollama_models
+            evict_ollama_models(keep=[model])
+    except Exception as e:  # noqa: BLE001 - Ollama still decides; the request has its own time limit
+        log.info("no room made for %s: %s", model, e)
+
+
+def ask(messages: Sequence[dict], schema: dict, *, model: str, reply_tokens: int, temperature: float = 0.6,
+        num_ctx: Optional[int] = None, timeout: float = 900.0, cpu_only: bool = False,
+        keep_alive: Optional[Any] = None, seed: Optional[int] = None) -> tuple[Optional[dict], dict]:
+    """One planning call held to a JSON ``schema``: (the reply or None when unusable, what it cost).
+
+    Every planner's request to Ollama goes out here. Without ``num_ctx`` a loaded model is asked at
+    the window it has, so it is not reloaded, and one that is not loaded at SCENE_NUM_CTX. Raises
+    requests' exceptions."""
+    import requests
+    from backend.utils.ollama_resource_manager import (
+        get_ollama_base_url, request_options, resident_entry, think_payload,
+    )
+    num_ctx = num_ctx or (None if resident_entry(model) else SCENE_NUM_CTX)
+    if not cpu_only:
+        _make_room(model, num_ctx or SCENE_NUM_CTX)
+    options = request_options(model, temperature=temperature, num_predict=reply_tokens, num_ctx=num_ctx, seed=seed)
+    if cpu_only:
+        options["num_gpu"] = 0
+    body: dict[str, Any] = {"model": model, "messages": list(messages), "stream": False, "format": schema,
+                            "options": options, **think_payload(model)}
+    if keep_alive is not None:
+        body["keep_alive"] = keep_alive
+    started = time.monotonic()
+    response = requests.post(f"{get_ollama_base_url().rstrip('/')}/api/chat", json=body, timeout=(5, timeout))
+    elapsed = time.monotonic() - started
+    response.raise_for_status()
+    payload = response.json()
+    content = (payload.get("message") or {}).get("content") or ""
+    info = {"seconds": round(elapsed, 1), "tokens": payload.get("eval_count"),
+            "prompt_tokens": payload.get("prompt_eval_count"), "num_ctx": options.get("num_ctx"),
+            "load_seconds": round((payload.get("load_duration") or 0) / 1e9, 1)}
+    try:
+        return json.loads(content), info
+    except ValueError:
+        match = re.search(r"\{.*\}", content, re.DOTALL)
+        if match:
+            try:
+                return json.loads(match.group(0)), info
+            except ValueError:
+                pass
+    log.warning("planner reply from %s was not JSON: %s", model, content[:200])
+    return None, info
+
+
+# --------------------------------------------------------------------------- SCENE
+
+FRAMINGS = ("extreme close-up", "close-up", "medium close-up", "medium shot", "full shot", "wide shot",
+            "very wide shot")
+
+_SCENE_SYSTEM = """You are the director of a short film. You turn one brief into a plan that an image model and a
+video model follow shot by shot. They know nothing but your words, so write only what a camera sees.
+You answer with one JSON object in the shape you are given.
+
+"people" comes first: everyone the brief puts on screen, and nobody else. A brief with nobody in it has an empty
+list. Each person is described once and looks the same in every shot:
+- "called": what the brief calls them, like "the ranger" or "the older man". Never a name.
+- "looks": one phrase saying man, woman, boy or girl, the age, build, skin, hair and face, like "a lean man in his
+  fifties with gray stubble and a crooked nose". Only what stays the same: no mood, no expression.
+- "wears": their clothes with colors and materials, like "a faded blue work shirt, brown canvas trousers and worn boots".
+
+"look" is the light, hour, weather, colors and film texture that hold for every shot.
+
+Then "shots", in order:
+- "who": the ids of the people seen in this shot.
+- "framing": how much of them, or of the place, the picture holds.
+- "action": one sentence, in the present tense, saying what happens at this moment: where each one is in the
+  picture, what their body, hands and eyes do. Write a person as their id: "P1 walks toward us with her head down."
+  Do not describe their looks or clothes again. With no people, say what the picture shows.
+- "around": what surrounds them in this picture, near and far.
+- "detail": one small, particular thing the eye finds.
+
+Keep to the brief. Its people, place, hour and event are in the plan as it says them. Where it leaves something
+open, choose what would really be there. Show a feeling through the body: the pace, the shoulders, the hands, where
+the eyes go. Never write a name, a number or words to be read that the brief does not give."""
+
+# Subjects a model reaches for when a brief leaves it room. They are fine in a brief that asks for
+# one; in any other they make every plan look like the last, so the reply goes back once.
+STOCK_SUBJECTS = re.compile(
+    r"\b(fox(?:es)?|lighthouses?|dragons?|koi|paper (?:boats?|airplanes?|planes?)|(?:cozy|cosy) cabins?"
+    r"|greenhouses?|unicorns?|phoenix|elias|elara|mara|thorne|lyra|kael|seraphina)\b", re.IGNORECASE)
+
+
+def stock_subjects(text: str, brief: str) -> list[str]:
+    """The stock subjects ``text`` brings in that ``brief`` does not."""
+    asked = {m.group(0).lower() for m in STOCK_SUBJECTS.finditer(brief or "")}
+    return sorted({m.group(0).lower() for m in STOCK_SUBJECTS.finditer(text or "")} - asked)
+
+
+def _phrase(low: int, high: int) -> dict:
+    return {"type": "string", "minLength": low, "maxLength": high}
+
+
+def scene_schema(shots: int, form: SceneForm) -> dict:
+    """The fixed form: exactly ``shots`` shots, whatever the model would have written."""
+    ids = [f"P{i + 1}" for i in range(form.max_people)]
+    person = {"id": {"type": "string", "enum": ids}, "called": _phrase(3, 40), "looks": _phrase(20, 220),
+              "wears": _phrase(8, 180)}
+    shot = {"who": {"type": "array", "items": {"type": "string", "enum": ids}, "maxItems": form.max_people},
+            "framing": {"type": "string", "enum": list(FRAMINGS)}, "action": _phrase(20, 260),
+            "around": _phrase(20, 260), "detail": _phrase(8, 130), **form.shot_fields}
+
+    def whole(properties: dict) -> dict:
+        return {"type": "object", "properties": properties, "required": list(properties)}
+
+    return whole({
+        "title": _phrase(3, 80),
+        "people": {"type": "array", "items": whole(person), "maxItems": form.max_people},
+        "look": _phrase(30, 260),
+        **form.plan_fields,
+        "shots": {"type": "array", "items": whole(shot), "minItems": shots, "maxItems": shots},
+        **form.after_fields,
+    })
+
+
+_PERSON_ID = re.compile(r"\bP([1-9])\b('s)?")
+
+
+def named_text(text: Any, people: Sequence[dict]) -> str:
+    """``text`` with each person's id as what the plan calls them."""
+    called = {p.get("id"): str(p.get("called") or "someone").strip() for p in people if isinstance(p, dict)}
+    out = _PERSON_ID.sub(lambda m: called.get(f"P{m.group(1)}", "someone") + (m.group(2) or ""), str(text or "").strip())
+    return re.sub(r"(^|[.!?]\s+)([a-z])", lambda m: m.group(1) + m.group(2).upper(), out)
+
+
+def picture_text(shot: dict, people: Sequence[dict]) -> str:
+    """One shot as a picture prompt that stands on its own. Each person is written out in full the
+    first time and by what they are called after that, in the plan's own words, so every picture of
+    someone describes the same person in the same clothes."""
+    known = {p.get("id"): p for p in people if isinstance(p, dict)}
+    told: set = set()
+
+    def full(pid: str) -> str:
+        p = known[pid]
+        told.add(pid)
+        looks, wears = (str(p.get(k) or "").strip().rstrip(".") for k in ("looks", "wears"))
+        wears = re.sub(r"^(wears|wearing|in)\s+", "", wears, flags=re.IGNORECASE)
+        return ", ".join(x for x in (str(p.get("called") or "someone").strip(), looks, f"wearing {wears}" if wears else "")
+                         if x)
+
+    def name(m: re.Match) -> str:
+        pid, owns = f"P{m.group(1)}", bool(m.group(2))
+        if pid not in known:
+            return "someone's" if owns else "someone"
+        called = str(known[pid].get("called") or "someone").strip()
+        if owns:
+            return f"{called}'s"
+        return called if pid in told else f"{full(pid)},"
+
+    def sentence(text: str) -> str:
+        text = str(text or "").strip()
+        for pid, p in known.items():
+            # "The man P1", "the girl's P2 knee": the id already says who.
+            text = re.sub(rf"\b{re.escape(str(p.get('called') or 'someone'))}('s)?,?\s+{pid}\b(?:'s)?",
+                          lambda m: pid + (m.group(1) or ""), text, flags=re.IGNORECASE)
+        text = _PERSON_ID.sub(name, text)
+        text = re.sub(r",\s*([,.;])", r"\1", text).rstrip(" ,.")
+        return f"{text[:1].upper()}{text[1:]}." if text else ""
+
+    action = sentence(shot.get("action"))
+    # Someone the shot lists but its action never mentions, or mentions only as an owner.
+    missing = [pid for pid in shot.get("who") or [] if pid in known and pid not in told]
+    parts = [sentence(shot.get("framing")), *[sentence(full(pid)) for pid in missing], action,
+             sentence(shot.get("around")), sentence(shot.get("detail"))]
+    return " ".join(x for x in parts if x)
+
+
+def _scene_problems(data: Any, shots: int, brief: DirectorBrief, form: SceneForm) -> list[str]:
+    if not isinstance(data, dict) or not isinstance(data.get("shots"), list):
+        return ["the answer is not the JSON object that was asked for"]
+    problems = []
+    if len(data["shots"]) != shots:
+        problems.append(f"it has {len(data['shots'])} shots and needs exactly {shots}")
+    stock = stock_subjects(json.dumps(data, ensure_ascii=False), f"{brief.concept} {brief.style}")
+    if stock:
+        problems.append(f"it brings in {', '.join(stock)}, which the brief does not ask for: use something from the "
+                        "brief's own world")
+    known = {p.get("id") for p in data.get("people") or [] if isinstance(p, dict)}
+    for i, shot in enumerate(data["shots"]):
+        said = {f"P{m.group(1)}" for m in _PERSON_ID.finditer(f"{shot.get('action')} {shot.get('around')}")}
+        unknown = (said | set(shot.get("who") or [])) - known
+        if unknown:
+            problems.append(f"shot {i + 1} shows {', '.join(sorted(unknown))}, who is not in \"people\"")
+    return problems + list(form.check(data) if form.check else [])
+
+
+def _plan_scene(brief: DirectorBrief) -> DirectorResult:
+    """One brief to a row of shots in the fixed form, in one call; a reply with problems goes back once.
+    ``raw`` is the reply, ``diagnostics`` what it cost and any problem left."""
+    form, shots = brief.scene or SceneForm(), max(1, int(brief.num_shots or 1))
+    system = f"{_SCENE_SYSTEM}\n\n{form.rules.strip()}".strip()
+    lines = [f"Brief: {(brief.concept or '').strip()}", f"Shots: exactly {shots}."]
+    if brief.style:
+        lines.append(f"Look the person asked for: {brief.style.strip()}")
+    guidance = _merge_guidance(brief)
+    lines += [x for x in (*form.facts, guidance) if x]
+    messages = [{"role": "system", "content": system}, {"role": "user", "content": "\n".join(lines)}]
+    schema, model = scene_schema(shots, form), scene_model(brief.model)
+    budget = 900 + 340 * shots
+    data, info = ask(messages, schema, model=model, reply_tokens=budget)
+    problems = _scene_problems(data, shots, brief, form)
+    if problems:
+        log.info("scene plan from %s goes back: %s", model, "; ".join(problems))
+        again, more = ask([*messages, {"role": "assistant", "content": json.dumps(data, ensure_ascii=False)},
+                           {"role": "user", "content": "Correct that plan and answer with all of it: "
+                                                       + "; ".join(problems) + "."}],
+                          schema, model=model, reply_tokens=budget)
+        left = _scene_problems(again, shots, brief, form)
+        info = {**more, "seconds": round(info["seconds"] + more["seconds"], 1), "sent_back": problems}
+        if len(left) <= len(problems):
+            data, problems = again, left
+    diagnostics = {"model": model, **info, **({"problems": problems} if problems else {})}
+    if not isinstance(data, dict) or not data.get("shots"):
+        return DirectorResult(treatment=None, shots=[], diagnostics={**diagnostics, "reason": "unusable"})
+    people, lock = data.get("people") or [], _cast_lock(brief.cast)
+    return DirectorResult(
+        treatment=data.get("look"), raw=data, diagnostics=diagnostics,
+        shots=[ShotPrompt(prompt=_apply_lock(picture_text(s, people), lock), index=i, framing=s.get("framing"))
+               for i, s in enumerate(data["shots"])])
