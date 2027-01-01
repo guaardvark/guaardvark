@@ -1125,7 +1125,7 @@
   },
   {
    "name": "install and maintenance scripts",
-   "description": "Installers, start and stop scripts, preflight and dependency reconciliation, release checks and one-off maintenance scripts.",
+   "description": "Installers, start and stop scripts, preflight and dependency reconciliation, release checks and one-off maintenance scripts. The NumPy and OpenCV version lines every pip pass obeys live in backend/constraints.txt and scripts/lib/venv_pins.sh (pin probe and OpenCV realignment), used by start.sh and scripts/heal_backend_venv.sh.",
    "globs": [
     "scripts/*",
     "*.sh",
