@@ -3,6 +3,7 @@
 ## Unreleased
 
 - **Image Edit is one workspace.** Your picture sits large in the middle, the tools are on the left, the settings of the tool you picked on the right, and every picture you made along the bottom. What a tool makes becomes the picture, ready for the next tool, and undo (Ctrl+Z) goes back to the one before. Rotate and flip are new here. The edit button in the picture viewer opens this page, and Save to library puts the result beside the original file or in its place.
+- **With other people, only the chosen faces change.** Putting your person into a group scene used to redraw everyone a little: smiles, sleeves, signs on the wall. Now everything outside the heads you chose is exactly the scene you picked from. Compare shows that scene, and Run again makes another take of the same face.
 - **VarkVid and Citizen Cane have their own planner.** VarkVid and Citizen Cane's shot writer plan on gemma4:12b, or qwen3.5:4b on a smaller card, where it is installed, whatever you chat with.
 - **Planning no longer hangs behind a chat model kept ready.** When the card could not hold both, a video plan on another model waited without end. Room is made first; the chat model loads again with your next message.
 - **Cards resize from their edge line.** A card could be resized only from the 8 pixels inside its border, so a press on the line itself often did nothing, most noticeably on the left of the Jobs card. The edge now answers on both sides of the line, on every page of cards.

@@ -139,7 +139,9 @@ const resultOf = (run) => (run && run.status === "done" && run.result?.image_url
   width: run.result.width || null,
   height: run.result.height || null,
   joinNotes: run.result.join_notes || [],
-  sources: run.sources || [],
+  // A scene with the faces put on was made from that scene.
+  sources: run.request?.scene ? [run.request.scene] : run.sources || [],
+  ofScene: Boolean(run.request?.scene),
   likeness: run.result.likeness || null,
 } : null);
 
@@ -925,7 +927,8 @@ const ImageEditPage = () => {
   const again = () => enqueue({
     ...currentRun.request, settings: { ...currentRun.request.settings, seed: randomSeed() }, takes,
   });
-  const canRunAgain = Boolean(currentRun) && currentRun.status === "done" && currentRun.request?.settings?.seed != null;
+  const canRunAgain = Boolean(currentRun) && currentRun.status === "done"
+    && (currentRun.request?.settings?.seed != null || Boolean(currentRun.request?.scene));
 
   const pickMode = (next) => {
     setMode(next);
@@ -1021,7 +1024,8 @@ const ImageEditPage = () => {
         {iconAction("redo", t("imageEdit.picture.redo"), RedoIcon, () => step(1), { disabled: !canRedo })}
         {iconAction("compare", t("imageEdit.picture.compare"), CompareIcon, () => setComparing((on) => !on),
           { disabled: !result?.sources?.length || Boolean(scene), pressed: comparing })}
-        {iconAction("open", t("imageEdit.result.open"), OpenIcon, () => setLightbox(result || { url: primary.url, prompt: "" }), { disabled: !primary })}
+        {iconAction("open", t("imageEdit.result.open"), OpenIcon,
+          () => setLightbox(scene || result || { url: primary.url, prompt: "" }), { disabled: !primary && !scene })}
         <Box sx={{ flex: 1 }} />
         {primary && !scene && (
           <Typography variant="caption" sx={{ color: "text.secondary", mx: 1 }}>
@@ -1045,6 +1049,7 @@ const ImageEditPage = () => {
         plan={mode === "expand" && expandCaps.adds_canvas && plan && plan.problem?.kind !== "none" ? plan : null}
         overlay={mode === "edit" && sentArea ? sentArea.strokes : null}
         before={comparing && result ? result.sources : null}
+        beforeLabel={result?.ofScene ? t("imageEdit.history.scene") : null}
         transparent={result?.mode === "background" && !result.background}
         uploading={uploadingSlot === "picture"}
         addLabel={faceMode ? t("imageEdit.photos.add") : t("imageEdit.photos.editSource")}
