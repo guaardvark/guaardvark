@@ -124,7 +124,22 @@ def test_a_film_that_moves_writes_each_shot_in_its_own_place(replies):
     system, schema = asked[0][0][0]["content"], asked[0][1]["properties"]
     assert '"places" are where it happens' in system and '"place" is the one place' not in system and '"where": the id' in system
     assert schema["places"]["maxItems"] == 3 and "place" not in schema
+    assert list(schema).index("closes_at") < list(schema).index("places") and "opens_at" not in director.scene_schema(1, director.SceneForm())["properties"]
     assert schema["shots"]["items"]["properties"]["where"]["enum"] == ["L1", "L2", "L3"]
+
+
+@pytest.mark.parametrize("opens, closes, where, says", [
+    ("the workshop", "the farm", ("L1", "L1"), "only one"),
+    ("the workshop", "the farm", ("L1", "L2", "L1"), "tell the brief to its end"),
+    ("the workshop", "the farm", ("L1", "L2"), None),
+    ("the diner booth", "the diner door", ("L1", "L1"), None),
+    ("her kitchen", "her kitchen", ("L1", "L1"), None),
+])
+def test_a_film_that_closes_elsewhere_gets_there(opens, closes, where, says):
+    places = [{"id": x, **DEPOT} for x in sorted(set(where))]
+    data = _plan(*(_shot(f"P1 does step {i}.", where=x) for i, x in enumerate(where)), places=places, opens_at=opens, closes_at=closes)
+    problems = director._scene_problems(data, len(where), _brief(len(where)), director.SceneForm(max_places=4))
+    assert (says in problems[0]) if says else problems == []
 
 
 @pytest.mark.parametrize("action, says", [

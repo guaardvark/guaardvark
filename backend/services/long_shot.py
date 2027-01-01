@@ -953,7 +953,7 @@ SHOTS_RULES = """This film is made of separate shots joined by straight cuts. Ea
 still picture of its own, which a video model then sets in motion.
 
 - The shots tell the brief from its beginning to its end, one step each, and no step twice. The first shot shows where
-  we are and who is there.
+  we are and who is there; the last one shows how the brief ends, in the place it ends in.
 - "framing" changes from shot to shot: wide to show a place, close for what a face or a pair of hands says. Never the
   same framing three times in a row.
 - "action" is the moment the shot opens on, written as a still: never "the camera", never "then".
