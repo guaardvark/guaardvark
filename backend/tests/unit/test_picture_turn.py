@@ -58,7 +58,7 @@ def chat(monkeypatch, tmp_path):
         return {"response": "made"}
 
     class Generator:
-        def resolve_model(self, requested):
+        def fact_page_model(self):
             return "krea2-turbo"
 
         def label_limit(self, model_id):
@@ -232,6 +232,19 @@ def test_the_page_takes_the_shape_of_the_shared_picture(size, aspect):
 def test_a_page_is_planned_with_no_more_labels_than_were_measured():
     generator = InfographicGenerator()
     assert generator.label_limit("krea2-turbo") == 5 and generator.label_limit("zimage-turbo") == 4
+
+
+@pytest.mark.parametrize("installed, chosen", [
+    (["krea2-turbo", "moss-image", "zimage-turbo"], "moss-image"), (["krea2-turbo", "zimage-turbo"], "krea2-turbo"),
+    (["zimage-turbo"], "zimage-turbo"),
+])
+def test_a_page_of_facts_goes_to_the_model_that_spelled_them(monkeypatch, installed, chosen):
+    generator = InfographicGenerator()
+    monkeypatch.setattr(generator, "models", lambda: [
+        {"id": i, "name": i, "default": True, "installed": i in installed, "commercial_blocked": False}
+        for i in ("krea2-turbo", "moss-image", "zimage-turbo")])
+    assert generator.fact_page_model() == chosen
+    assert generator.default_model() == installed[0]
 
 
 def test_a_long_scene_gives_way_to_the_words_on_the_page():

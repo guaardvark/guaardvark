@@ -5810,7 +5810,7 @@ class UnifiedChatEngine:
 
         generator = get_infographic_generator()
         try:
-            model_id = generator.resolve_model(None)
+            model_id = generator.fact_page_model()
         except InfographicModelMissing as e:
             return self._pipeline_usage_notice(session_id, emit_fn, request_id, message, str(e))
         most = generator.label_limit(model_id)

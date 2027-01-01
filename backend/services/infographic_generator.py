@@ -47,10 +47,16 @@ INFOGRAPHIC_MODELS: List[Dict[str, Any]] = [
      "license_note": "Qwen Research License: non-commercial use only."},
 ]
 
-# The most labels in the 2026-10-27 posters. Krea 2 Turbo was clean up to here; a
-# page planned with six on 2026-12-31 came out with "Armsstong", a label twice and
-# one cut short. A page typed on the Infographic page may hold more.
+# The most labels in the 2026-10-27 posters, whose labels were one short phrase.
+# A page planned from a shared picture carries whole facts (names, dates, sums),
+# which is harder. Measured 2026-12-31, one Apollo 11 page with a title and a
+# footer, read by eye: MOSS-Image 2 of 2 clean at five labels; Krea 2 Turbo 0 of 3
+# at five and 0 of 3 at six ("Armshtong", "NACA", labels run together); Z-Image
+# Turbo 1 of 3 at four, one page with the wrong launch date. So such a page goes
+# to MOSS-Image when it is installed (FACT_PAGE_MODEL). A page typed on the
+# Infographic page keeps its own default and may hold more labels.
 MEASURED_LABELS = 5
+FACT_PAGE_MODEL = "moss-image"
 
 # Seconds a render waits for the GPU (another render, or the cooldown after
 # one) before it gives up.
@@ -265,6 +271,14 @@ class InfographicGenerator:
             if row["default"] and row["installed"] and not row["commercial_blocked"]:
                 return row["id"]
         return None
+
+    def fact_page_model(self) -> str:
+        """The model for a page planned from a shared picture. Raises
+        InfographicModelMissing when no infographic model is installed."""
+        try:
+            return self.resolve_model(FACT_PAGE_MODEL)
+        except InfographicModelMissing:
+            return self.resolve_model(None)
 
     def label_limit(self, model_id: Optional[str]) -> int:
         """The most labels to plan a page with for ``model_id``: one fewer than

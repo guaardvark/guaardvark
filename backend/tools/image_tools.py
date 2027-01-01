@@ -3561,7 +3561,8 @@ class GenerateInfographicTool(BaseTool):
             gpu_wait = None
             try:
                 gpu_wait = _chat_gpu_wait()
-                made = get_infographic_generator().generate(spec, seed=seed, gpu_wait=gpu_wait)
+                generator = get_infographic_generator()
+                made = generator.generate(spec, seed=seed, model=generator.fact_page_model(), gpu_wait=gpu_wait)
             except InfographicModelMissing as e:
                 return ToolResult(success=False, error=str(e), metadata={"error_kind": "model_not_installed"})
             except Exception as e:  # noqa: BLE001 - reported to the person
