@@ -615,8 +615,10 @@ the eyes go. Never write a name, a number or words to be read that the brief doe
 _STAGED_LINES = (
     ("""- "looks": one phrase saying man, woman, boy or girl, the age, build, skin, hair and face, like "a lean man in his
   fifties with gray stubble and a crooked nose". Only what stays the same: no mood, no expression.
-""", """- "looks": one phrase saying man, woman, boy or girl, the age, build, skin and hair, as seen from any side, like "a lean
-  man in his fifties with cropped gray hair". Nothing of the face, no mood.
+""", """- "looks": one phrase saying man, woman, boy or girl, the age, build and skin, as seen from any side, like "a lean,
+  sunburned man in his fifties". Nothing of the hair or face, no mood.
+- "hair_color": one of the list, or "bald" for no hair.
+- "hair": how it is worn, like "cropped hair" or "hair in a low bun".
 - "face": the face alone, like "gray stubble and a crooked nose". Only what stays the same: no expression.
 - "at": the side of the picture they keep for the whole film, left, middle or right. Two people are never at the same.
 """),
@@ -683,6 +685,11 @@ def _scene_system(form: SceneForm) -> str:
 
 
 SEEN = ("face", "side", "back")
+# A choice and not words of the model's own: asked in words, and asked again, it wrote "dark hair",
+# which is drawn brown in one picture and black in the next. With "covered" among the answers it put
+# eight people of eleven under a hat; a hat the brief has goes in "hair" or "wears".
+HAIR_COLORS = ("black", "dark brown", "brown", "light brown", "blond", "red", "auburn", "gray", "white",
+               "salt-and-pepper", "pink", "blue", "green", "purple", "bald")
 PLACES_IN_FRAME = ("left", "middle", "right")
 CLOSE_FRAMINGS = FRAMINGS[:3]
 
@@ -691,7 +698,7 @@ def scene_schema(shots: int, form: SceneForm) -> dict:
     """The fixed form: exactly ``shots`` shots, whatever the model would have written."""
     ids = [f"P{i + 1}" for i in range(form.max_people)]
     person = {"id": {"type": "string", "enum": ids}, "called": _phrase(3, 40), "looks": _phrase(20, 220),
-              **({"face": _phrase(8, 120)} if form.staged else {}), "wears": _phrase(8, 180),
+              **({"hair_color": {"type": "string", "enum": list(HAIR_COLORS)}, "hair": _phrase(4, 80), "face": _phrase(8, 120)} if form.staged else {}), "wears": _phrase(8, 180),
               **({"at": {"type": "string", "enum": list(PLACES_IN_FRAME)}} if form.staged else {})}
     one: dict = {"type": "string", "enum": ids}
     if form.staged:
@@ -759,6 +766,19 @@ def _place_text(place: Optional[dict], shot: dict) -> str:
     return f"The place is {called}, {str(place.get('looks') or '').strip().rstrip('.')}" + (f", with {listed}" if listed else "")
 
 
+def _hair_text(person: dict) -> str:
+    """Someone's hair with its color in it, the same words in every picture."""
+    color, hair = str(person.get("hair_color") or ""), str(person.get("hair") or "").strip().rstrip(".")
+    if color == "bald":
+        return "bald"
+    if not color:
+        return hair
+    worn = re.sub(rf"\b(?:{'|'.join(HAIR_COLORS[:-1])}|gr[ae]y|blonde?|dark|light|fair)\b[- ]?", "", hair, flags=re.IGNORECASE).strip(" ,")
+    if re.search(r"\bhair\b", worn, re.IGNORECASE):
+        return re.sub(r"\bhair\b", f"{color} hair", worn, count=1, flags=re.IGNORECASE)
+    return f"{color} hair, {worn}" if worn else f"{color} hair"
+
+
 def place_of(data: dict, shot: dict) -> Optional[dict]:
     """The place a shot of the plan ``data`` is in: the plan's one place, or the one the shot names."""
     places = [x for x in data.get("places") or [] if isinstance(x, dict)]
@@ -783,6 +803,7 @@ def picture_text(shot: dict, people: Sequence[dict], place: Optional[dict] = Non
         p = known[pid]
         told.add(pid)
         looks, face, wears = (str(p.get(k) or "").strip().rstrip(".") for k in ("looks", "face", "wears"))
+        looks = ", ".join(x for x in (looks, _hair_text(p)) if x)
         where = f"{'in' if at[pid] == 'middle' else 'on'} the {at[pid]} of the picture" if sides and pid in at else ""
         looks = ", ".join(x for x in (where, "seen from behind" if pid in backs else "", looks, "" if pid in backs else face)
                           if x)
