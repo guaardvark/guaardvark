@@ -49,6 +49,19 @@ describe("TakeTimeline", () => {
     expect(clipTimes({ layout: { segment_s: 5 }, plan: { segments: [{}, {}] } })).toEqual([{ start: 0, length: 5 }, { start: 5, length: 5 }]);
   });
 
+  it("marks the clips the next render makes and leaves the kept ones unmarked", () => {
+    const now = take({ song: null });
+    now.plan.segments = [
+      { index: 0, id: "s0", state: "ready", url: "/0.mp4", length_s: 5 },
+      { index: 1, id: "s1", state: "out_of_date", url: "/1.mp4", length_s: 3.5, next: { seed: 7, length_s: 3.5, by: "render" } },
+      { index: 2, id: "s2", state: "not_made", length_s: 5, next: { seed: 8, length_s: 5, by: "render" } },
+    ];
+    show({ take: now });
+    const clips = screen.getAllByTestId("timeline-clip");
+    expect(clips.map((c) => c.getAttribute("data-state"))).toEqual(["ready", "out_of_date", "not_made"]);
+    expect(clips.map((c) => Boolean(c.querySelector("[data-testid=timeline-state]")))).toEqual([false, true, true]);
+  });
+
   it("shows a clip per row, naming the video brought in and the clip that sings", () => {
     show();
     const clips = screen.getAllByTestId("timeline-clip");

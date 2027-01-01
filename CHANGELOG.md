@@ -31,6 +31,8 @@
 - **A finished sample shows its own prompt.** After you edited a character, the tip on a finished picture showed the new prompt instead of the one it was made with. A picture finished and edited before this update may still show the later one.
 - **The right LoRAs for two characters together.** When two characters share only one model, the image LoRA picker for keyframes and Film Crew's storyboards now offer LoRAs for that model.
 - **Long imports are not called timed out while they wait.** A document waiting its turn for more than 45 minutes was marked as timed out. It now has the same day the footer gives it.
+- **Make a long take's clip from the Cut card.** Right-click a clip on the Cut card to make it, make another version or change its length. When the new clip is ready it takes the old one's place in the cut.
+- **See what a change renders before you make it.** Changing a clip's length now names the clips that will be rendered again, with their length and seed, and the ones that are kept. A clip you go back to, or one that only needs cutting shorter, is taken from what you already have and says so. The timeline marks every clip still to be made, and Change length is in each clip's right-click menu.
 
 ## 3.12.2 — Pick MOSS-Image and Ideogram 4 to train a character, and full-body cast pictures
 
