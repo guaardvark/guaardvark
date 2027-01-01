@@ -42,6 +42,7 @@ const iconSx = { fontSize: 16 };
 const QueueRow = ({ run, onCancel, onRetry, onAdjust, onDelete, t }) => {
   const active = ACTIVE_RUN.includes(run.status);
   const label = runLabel(run, t);
+  const endLabel = t(`imageEdit.queue.${run.status === "running" ? "stop" : active ? "cancel" : "dismiss"}`);
   return (
     <Box sx={{ ...rowSx, ...(run.status === "running" ? { borderColor: "primary.main", bgcolor: "action.hover" } : {}) }}>
       <Stack direction="row" spacing={1} sx={{ alignItems: "center", minHeight: 30 }}>
@@ -68,12 +69,10 @@ const QueueRow = ({ run, onCancel, onRetry, onAdjust, onDelete, t }) => {
             </Tooltip>
           </>
         )}
-        <Tooltip title={active
-          ? (run.status === "running" ? t("imageEdit.queue.stop") : t("imageEdit.queue.cancel"))
-          : t("imageEdit.queue.dismiss")}>
+        <Tooltip title={endLabel}>
           <span>
             <IconButton size="small" sx={{ p: 0.25 }} disabled={Boolean(run.cancel_requested) && active}
-              aria-label={active ? t("imageEdit.queue.cancel") : t("imageEdit.queue.dismiss")}
+              aria-label={endLabel}
               onClick={() => (active ? onCancel(run) : onDelete(run))}>
               <CloseIcon sx={iconSx} />
             </IconButton>
