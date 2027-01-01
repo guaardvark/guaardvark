@@ -169,6 +169,7 @@ try:
     QWEN_EDIT_MIN_STEPS = int(_QWEN_EDIT.get("min_steps") or 20)
     QWEN_EDIT_WORK_MEGAPIXELS = float(_QWEN_EDIT.get("work_megapixels") or 1.0)
     QWEN_EDIT_WORK_GRID = int(_QWEN_EDIT.get("work_grid") or 16)
+    QWEN_OUTPAINT = dict(_QWEN_EDIT.get("outpaint") or {})
     _QWEN_CLIP = _VMR.get("qwen-image-clip") or {}
     QWEN_EDIT_CLIP = ((_QWEN_CLIP.get("files") or [{}])[0].get("dst")
                       or "qwen_2.5_vl_7b_fp8_scaled.safetensors")
@@ -249,6 +250,7 @@ except Exception:  # pragma: no cover - registry import is environment-specific
     QWEN_EDIT_MIN_STEPS = 20
     QWEN_EDIT_WORK_MEGAPIXELS = 1.0
     QWEN_EDIT_WORK_GRID = 16
+    QWEN_OUTPAINT = {}
     QWEN_EDIT_CLIP = "qwen_2.5_vl_7b_fp8_scaled.safetensors"
     QWEN_EDIT_VAE = "qwen_image_vae.safetensors"
     PULID_FLUX_FILE = "pulid_flux_v0.9.1.safetensors"
@@ -623,20 +625,25 @@ def _engine_cache_put(comfy_url: str, info: dict | None) -> None:
 
 
 
-def restore_size_nodes(image_ref: list, like_ref: list, *, cover: bool = False) -> dict:
+# What the model is told when it outpaints. "A wider shot" and "zoom out" made it
+# draw the scene at another scale, and its margins missed the photo's lines.
+OUTPAINT_MISSED_JOIN = 2.5  # outpaint_join.mismatch above this is a join that shows
+QWEN_OUTPAINT_INSTRUCTION = (
+    "Expand the image: continue the scene past the edges of the photo, in the same focus, detail and lighting. "
+    "Keep everything already in the picture unchanged."
+)
+
+
+def restore_size_nodes(image_ref: list, like_ref: list) -> dict:
     """Graph nodes that resize ``image_ref`` to the exact width and height of
     ``like_ref``. An edit samples at the model's working resolution; this hands
-    back a picture the size of the one that was asked for.
-
-    ``cover`` is for an ``image_ref`` whose shape differs from ``like_ref``'s:
-    it is scaled evenly until it covers that size and the overhang is trimmed
-    equally from both sides, instead of being stretched to fit."""
+    back a picture the size of the one that was asked for."""
     return {
         "out_size": {"class_type": "GetImageSize", "inputs": {"image": like_ref}},
         "out_scale": {"class_type": "ImageScale", "inputs": {
             "image": image_ref, "upscale_method": "lanczos",
             "width": ["out_size", 0], "height": ["out_size", 1],
-            "crop": "center" if cover else "disabled"}},
+            "crop": "disabled"}},
     }
 
 
@@ -1511,40 +1518,10 @@ class ComfyUIImageGenerator:
             model_ref = [nid, 0]
         return nodes, model_ref
 
-    def _build_qwen_edit_workflow(
-        self, *, src_names: list[str], instruction: str, steps: int,
-        cfg: float, seed: int, pad: dict | None = None, lora_stack: list | None = None,
-        mask: dict | None = None,
-    ) -> dict:
-        """Official Comfy Qwen-Image-Edit 2509 graph (FP8, AuraFlow shift 3, CFGNorm).
-
-        ``lora_stack`` (``_edit_lora_stack``) chains model-only between the UNET
-        and CFGNorm.
-
-        ``mask`` confines an edit to a painted area: ``{"noise", "blend"}`` name
-        two uploaded pictures the photo's size, white where the edit goes. Only
-        the ``noise`` area is sampled, and the result is laid over the photo
-        through ``blend`` (the same area with a soft edge), so everything
-        outside it is the photo's own pixels. Not used with ``pad``.
-
-        Sampler floor is the Comfy Original table: 20 steps / CFG 2.5. The 4-step
-        Lightning LoRA is not in this graph — it is a different quality contract.
-
-        An edit is sampled at the registry's working area with the picture's
-        shape kept, then resized back to the picture's own width and height.
-
-        An outpaint is sampled at the Kontext preset size nearest the padded
-        canvas's shape, then scaled to cover the canvas, so the result has the
-        canvas's width and height. Up to a few percent of the canvas is trimmed
-        from two opposite edges where the preset's shape differs from it.
-        """
-        n = max(int(steps), QWEN_EDIT_MIN_STEPS)
-        cfg = float(cfg) if cfg else 2.5
-        names = [s for s in (src_names or []) if s][:3]
-        if not names:
-            raise RuntimeError("Qwen-Image-Edit needs at least one source image")
+    def _qwen_edit_model_nodes(self, lora_stack: list | None) -> dict:
+        """The loaders and sampling patches every Qwen-Image-Edit graph starts with; the model ends at ``shift``."""
         lora_nodes, model_ref = self._chain_loras(["unet", 0], lora_stack)
-        wf: dict = {
+        return {
             "unet": {
                 "class_type": "UNETLoader",
                 "inputs": {"unet_name": QWEN_EDIT_UNET, "weight_dtype": "default"},
@@ -1564,47 +1541,54 @@ class ComfyUIImageGenerator:
                 "inputs": {"model": ["cfg_norm", 0], "shift": 3.0},
             },
         }
+
+    def _build_qwen_edit_workflow(
+        self, *, src_names: list[str], instruction: str, steps: int,
+        cfg: float, seed: int, lora_stack: list | None = None,
+        mask: dict | None = None,
+    ) -> dict:
+        """Official Comfy Qwen-Image-Edit 2509 graph (FP8, AuraFlow shift 3, CFGNorm).
+
+        ``lora_stack`` (``_edit_lora_stack``) chains model-only between the UNET
+        and CFGNorm.
+
+        ``mask`` confines an edit to a painted area: ``{"noise", "blend"}`` name
+        two uploaded pictures the photo's size, white where the edit goes. Only
+        the ``noise`` area is sampled, and the result is laid over the photo
+        through ``blend`` (the same area with a soft edge), so everything
+        outside it is the photo's own pixels.
+
+        Sampler floor is the Comfy Original table: 20 steps / CFG 2.5. The 4-step
+        Lightning LoRA is not in this graph — it is a different quality contract.
+
+        An edit is sampled at the registry's working area with the picture's
+        shape kept, then resized back to the picture's own width and height.
+        """
+        n = max(int(steps), QWEN_EDIT_MIN_STEPS)
+        cfg = float(cfg) if cfg else 2.5
+        names = [s for s in (src_names or []) if s][:3]
+        if not names:
+            raise RuntimeError("Qwen-Image-Edit needs at least one source image")
+        wf = self._qwen_edit_model_nodes(lora_stack)
         image_src = None
         for i, name in enumerate(names):
             nid = f"load{i+1}"
             wf[nid] = {"class_type": "LoadImage", "inputs": {"image": name}}
             img_ref = [nid, 0]
             if i == 0:
-                if pad and any(int(pad.get(k) or 0) for k in ("left", "top", "right", "bottom")):
-                    wf["pad"] = {
-                        "class_type": "ImagePadForOutpaint",
-                        "inputs": {
-                            "image": img_ref,
-                            "left": int(pad.get("left") or 0),
-                            "top": int(pad.get("top") or 0),
-                            "right": int(pad.get("right") or 0),
-                            "bottom": int(pad.get("bottom") or 0),
-                            "feathering": int(pad.get("feathering") or 40),
-                        },
-                    }
-                    img_ref = ["pad", 0]
                 canvas_ref = img_ref
-                if "pad" in wf:
-                    # Neither scale ties the new margins' tone to the picture,
-                    # so an outpaint uses the one that was measured: ten sampled
-                    # at the preset size (20 steps, feathering 40) joined their
-                    # margins to the picture, one with a faint line; the one
-                    # sampled at the canvas's own shape (1856x896 at 1472x704)
-                    # had darker top and right margins with a straight join.
-                    wf["scale"] = {"class_type": "FluxKontextImageScale", "inputs": {"image": img_ref}}
-                else:
-                    # Not FluxKontextImageScale: it centre-crops the picture to
-                    # the nearest of a fixed list of sizes, which cuts its edges
-                    # and changes its shape.
-                    wf["scale"] = {"class_type": "ImageScaleToTotalPixels", "inputs": {
-                        "image": img_ref, "upscale_method": "lanczos",
-                        "megapixels": QWEN_EDIT_WORK_MEGAPIXELS, "resolution_steps": QWEN_EDIT_WORK_GRID}}
+                # Not FluxKontextImageScale: it centre-crops the picture to
+                # the nearest of a fixed list of sizes, which cuts its edges
+                # and changes its shape.
+                wf["scale"] = {"class_type": "ImageScaleToTotalPixels", "inputs": {
+                    "image": img_ref, "upscale_method": "lanczos",
+                    "megapixels": QWEN_EDIT_WORK_MEGAPIXELS, "resolution_steps": QWEN_EDIT_WORK_GRID}}
                 image_src = ["scale", 0]
                 wf["encode"] = {
                     "class_type": "VAEEncode",
                     "inputs": {"pixels": ["scale", 0], "vae": ["vae_loader", 0]},
                 }
-            # Plus node: image1 is the scaled/padded primary; 2 and 3 are extra refs.
+            # Plus node: image1 is the scaled primary; 2 and 3 are extra refs.
             if i == 0:
                 wf["_img1"] = image_src
             elif i == 1:
@@ -1628,18 +1612,7 @@ class ComfyUIImageGenerator:
         neg_inputs["prompt"] = ""
         wf["neg"] = {"class_type": "TextEncodeQwenImageEditPlus", "inputs": neg_inputs}
         latent = ["encode", 0]
-        if "pad" in wf:
-            # Outpaint. The edit model copies what its reference image shows, so a
-            # padded reference came back with its grey bars unfilled (and a full
-            # regenerate could erase the subject). The reference is the original
-            # picture; the padded canvas is sampled only where the pad mask is set.
-            wf["scale_ref"] = {"class_type": "FluxKontextImageScale", "inputs": {"image": ["load1", 0]}}
-            wf["pos"]["inputs"]["image1"] = ["scale_ref", 0]
-            wf["neg"]["inputs"]["image1"] = ["scale_ref", 0]
-            wf["outpaint_mask"] = {"class_type": "SetLatentNoiseMask",
-                                   "inputs": {"samples": ["encode", 0], "mask": ["pad", 1]}}
-            latent = ["outpaint_mask", 0]
-        elif mask:
+        if mask:
             wf["mask_noise"] = {"class_type": "LoadImageMask", "inputs": {"image": mask["noise"], "channel": "red"}}
             wf["masked"] = {"class_type": "SetLatentNoiseMask",
                             "inputs": {"samples": ["encode", 0], "mask": ["mask_noise", 0]}}
@@ -1654,15 +1627,54 @@ class ComfyUIImageGenerator:
             },
         }
         wf["vae"] = {"class_type": "VAEDecode", "inputs": {"samples": ["sampler", 0], "vae": ["vae_loader", 0]}}
-        wf.update(restore_size_nodes(["vae", 0], canvas_ref, cover="pad" in wf))
+        wf.update(restore_size_nodes(["vae", 0], canvas_ref))
         result = ["out_scale", 0]
-        if mask and "pad" not in wf:
+        if mask:
             wf["mask_blend"] = {"class_type": "LoadImageMask", "inputs": {"image": mask["blend"], "channel": "red"}}
             wf["composite"] = {"class_type": "ImageCompositeMasked", "inputs": {
                 "destination": ["load1", 0], "source": ["out_scale", 0], "x": 0, "y": 0,
                 "resize_source": False, "mask": ["mask_blend", 0]}}
             result = ["composite", 0]
         wf["save"] = {"class_type": "SaveImage", "inputs": {"filename_prefix": "edit-qwen", "images": result}}
+        return wf
+
+    def _build_qwen_outpaint_workflow(
+        self, *, canvas: str, mask: str, photo: str, reference: str, instruction: str,
+        steps: int, cfg: float, seed: int, denoise: float = 1.0, lora_stack: list | None = None,
+    ) -> dict:
+        """Paint the margins of a canvas on Qwen-Image-Edit (the pictures are outpaint_join's).
+
+        ``canvas`` is sampled at its own size, only where ``mask`` is white; the
+        mask's soft edge is opened step by step (DifferentialDiffusion). The text
+        encoder sees the whole ``photo``. The sampler's reference is
+        ``reference``, encoded here at its own size: TextEncodeQwenImageEditPlus
+        would scale it to a megapixel, and a reference lines up with the canvas
+        pixel for pixel.
+        """
+        wf = self._qwen_edit_model_nodes(lora_stack)
+        for name, picture in (("canvas", canvas), ("photo", photo), ("reference", reference)):
+            wf[name] = {"class_type": "LoadImage", "inputs": {"image": picture}}
+        for name, source in (("encode", "canvas"), ("encode_ref", "reference")):
+            wf[name] = {"class_type": "VAEEncode", "inputs": {"pixels": [source, 0], "vae": ["vae_loader", 0]}}
+        for name, text in (("pos", instruction), ("neg", "")):
+            wf[name] = {"class_type": "TextEncodeQwenImageEditPlus",
+                        "inputs": {"clip": ["clip", 0], "prompt": text, "image1": ["photo", 0]}}
+            wf[f"{name}_ref"] = {"class_type": "ReferenceLatent",
+                                 "inputs": {"conditioning": [name, 0], "latent": ["encode_ref", 0]}}
+        wf["mask"] = {"class_type": "LoadImageMask", "inputs": {"image": mask, "channel": "red"}}
+        wf["masked"] = {"class_type": "SetLatentNoiseMask", "inputs": {"samples": ["encode", 0], "mask": ["mask", 0]}}
+        wf["soft"] = {"class_type": "DifferentialDiffusion", "inputs": {"model": ["shift", 0]}}
+        wf["sampler"] = {
+            "class_type": "KSampler",
+            "inputs": {
+                "seed": seed, "steps": int(steps), "cfg": float(cfg) if cfg else 2.5,
+                "sampler_name": "euler", "scheduler": "simple", "denoise": float(denoise),
+                "model": ["soft", 0], "positive": ["pos_ref", 0],
+                "negative": ["neg_ref", 0], "latent_image": ["masked", 0],
+            },
+        }
+        wf["vae"] = {"class_type": "VAEDecode", "inputs": {"samples": ["sampler", 0], "vae": ["vae_loader", 0]}}
+        wf["save"] = {"class_type": "PreviewImage", "inputs": {"images": ["vae", 0]}}
         return wf
 
     def _build_qwen21_workflow(
@@ -2250,33 +2262,110 @@ class ComfyUIImageGenerator:
 
     def _run_edit_graph(self, workflow: dict, output_path: str, *, job: str, vram_mb: int, timeout: int,
                         gpu_wait: dict | None = None, should_stop=None) -> str:
-        import uuid as _uuid
+        should_stop = self._job_stop(should_stop)
+        with self._edit_graphs_session(job, vram_mb, gpu_wait):
+            return self._render_edit_graph(workflow, output_path, timeout=timeout, should_stop=should_stop)
+
+    @staticmethod
+    def _job_stop(should_stop=None):
+        """``should_stop``, or the tool job's own: one that was asked to stop cancels its prompt."""
         from backend.services import tool_jobs
-        from backend.services.gpu_resource_policy import raise_if_stopped
-        if should_stop is None and tool_jobs.in_job():
-            # A tool job that was asked to stop cancels its prompt.
-            should_stop = tool_jobs.stop_requested
-        with self._edit_gpu_session(
-            f"{job}_{_uuid.uuid4().hex[:8]}", gpu_wait,
+        return tool_jobs.stop_requested if should_stop is None and tool_jobs.in_job() else should_stop
+
+    def _edit_graphs_session(self, job: str, vram_mb: int, gpu_wait: dict | None):
+        """The GPU claim around one or more edit graphs."""
+        return self._edit_gpu_session(
+            f"{job}_{_uuid_hex()[:8]}", gpu_wait,
             evict_ollama=True, free_comfyui=True,
             vram_estimate_mb=vram_mb, require_fit=True, cross_process=True,
-        ):
-            raise_if_stopped(should_stop, "before ComfyUI was given the graph")
-            bridge = self._step_bridge(workflow)
-            try:
-                prompt_id = self._queue(workflow, client_id=bridge.client_id if bridge else None)
-                if not prompt_id:
-                    raise RuntimeError(_failure(K.NODE_ERROR, "ComfyUI did not accept the image workflow"))
-                outputs = self._wait(prompt_id, timeout=timeout, should_stop=should_stop, bridge=bridge)
-            finally:
-                if bridge is not None:
-                    bridge.stop(wait=True)
-            if outputs is None:
-                raise RuntimeError(_failure(K.RENDER_TIMEOUT, f"ComfyUI image job timed out (prompt {prompt_id})"))
-            result = self._fetch_first_image(outputs, output_path)
-            if result is None:
-                raise RuntimeError(_failure(K.OUTPUT_MISSING, f"ComfyUI produced no image for prompt {prompt_id}"))
+        )
+
+    def _render_edit_graph(self, workflow: dict, output_path: str, *, timeout: int, should_stop=None) -> str:
+        """One graph's first picture, saved to ``output_path``. Call inside ``_edit_graphs_session``."""
+        from backend.services.gpu_resource_policy import raise_if_stopped
+        raise_if_stopped(should_stop, "before ComfyUI was given the graph")
+        bridge = self._step_bridge(workflow)
+        try:
+            prompt_id = self._queue(workflow, client_id=bridge.client_id if bridge else None)
+            if not prompt_id:
+                raise RuntimeError(_failure(K.NODE_ERROR, "ComfyUI did not accept the image workflow"))
+            outputs = self._wait(prompt_id, timeout=timeout, should_stop=should_stop, bridge=bridge)
+        finally:
+            if bridge is not None:
+                bridge.stop(wait=True)
+        if outputs is None:
+            raise RuntimeError(_failure(K.RENDER_TIMEOUT, f"ComfyUI image job timed out (prompt {prompt_id})"))
+        result = self._fetch_first_image(outputs, output_path)
+        if result is None:
+            raise RuntimeError(_failure(K.OUTPUT_MISSING, f"ComfyUI produced no image for prompt {prompt_id}"))
         return result
+
+    def _outpaint_qwen(
+        self, *, image_path: str, instruction: str, output_path: str, steps: int, cfg: float, seed: int,
+        pad: dict, gpu_wait: dict | None, lora_stack: list,
+    ) -> str:
+        """Add ``pad`` pixels around a photo, painted to go on from it.
+
+        Small drafts decide what the margins show: where the model puts a limb or
+        a line past the photo's edge is settled by the seed, and some seeds miss.
+        Drafts on successive seeds from ``seed`` are measured against the photo
+        (outpaint_join.mismatch) until one meets it; the best is then finished at
+        the model's working size, and the photo's own pixels are laid back. The
+        numbers are the registry entry's ``outpaint``.
+        """
+        import tempfile
+        from PIL import Image, ImageOps
+        from backend.services import outpaint_join
+        tune = {"draft_megapixels": 0.5, "drafts": 4, "good_join": 1.5, "finish_denoise": 0.6, **QWEN_OUTPAINT}
+        with Image.open(image_path) as opened:
+            photo = ImageOps.exif_transpose(opened).convert("RGB")
+        canvas = outpaint_join.Canvas.around(photo, pad)
+        text = QWEN_OUTPAINT_INSTRUCTION + (f" The new area shows: {instruction.strip()}" if (instruction or "").strip() else "")
+        should_stop = self._job_stop()
+        with tempfile.TemporaryDirectory(prefix="outpaint_") as folder, \
+                self._edit_graphs_session("chat_qwen_outpaint", _registry_vram("qwen-image-edit"), gpu_wait):
+
+            def send(picture) -> str:
+                path = os.path.join(folder, f"outpaint_{_uuid_hex()[:12]}.png")
+                picture.save(path)
+                name = self._upload_image_to_comfyui(path)
+                if not name:
+                    raise RuntimeError("Failed to upload the picture to ComfyUI")
+                return name
+
+            shown = photo.copy()
+            shown.thumbnail((1024, 1024), Image.LANCZOS)
+            shown = send(shown)
+
+            def paint(on, size, name, **sampling):
+                workflow = self._build_qwen_outpaint_workflow(
+                    canvas=send(on), mask=send(outpaint_join.mask(canvas, size)), photo=shown,
+                    reference=send(outpaint_join.reference(photo, canvas, size)),
+                    instruction=text, cfg=cfg, lora_stack=lora_stack, **sampling)
+                path = self._render_edit_graph(workflow, os.path.join(folder, f"{name}.png"), timeout=600, should_stop=should_stop)
+                with Image.open(path) as made:
+                    return made.convert("RGB")
+
+            size = canvas.sampled(tune["draft_megapixels"], QWEN_EDIT_WORK_GRID)
+            best = None
+            for i in range(int(tune["drafts"])):
+                draft = paint(outpaint_join.start(photo, canvas, size), size, f"draft{i}",
+                              steps=round(steps * 0.6), seed=seed + i)
+                missed = outpaint_join.mismatch(draft, photo, canvas)
+                logger.info("Outpaint draft %s, seed %s: mismatch %.2f", i + 1, seed + i, missed)
+                if best is None or missed < best[0]:
+                    best = (missed, seed + i, draft)
+                if missed <= tune["good_join"]:
+                    break
+            self.last_join = best[0]
+            size = canvas.sampled(QWEN_EDIT_WORK_MEGAPIXELS, QWEN_EDIT_WORK_GRID)
+            first = outpaint_join.lay_back(best[2], photo, canvas, grain=False)
+            finished = paint(first.resize(size, Image.LANCZOS), size, "finished",
+                             steps=round(steps * 0.8), seed=best[1], denoise=tune["finish_denoise"])
+        Path(output_path).parent.mkdir(parents=True, exist_ok=True)
+        outpaint_join.lay_back(finished, photo, canvas).save(output_path)
+        logger.info("Qwen-Image-Edit outpaint complete: %s", output_path)
+        return output_path
 
     def edit_image_qwen(
         self, *, image_paths: list[str], instruction: str, output_path: str,
@@ -2287,12 +2376,21 @@ class ComfyUIImageGenerator:
         raised to it; ``last_steps`` and ``last_steps_notice`` say what was rendered.
         ``loras`` (``{"path", "strength"}`` each) stack on the model. ``mask``
         (``{"noise", "blend"}`` file paths, edit_area_masks) keeps the edit to
-        a painted area of the first picture."""
+        a painted area of the first picture. ``pad`` (pixels per side) outpaints it
+        instead; ``instruction`` then says what the new area shows, and may be empty."""
         if not self.qwen_edit_installed():
             from backend.services.image_editing_packs import missing_message
             raise RuntimeError(_failure(K.MODEL_NOT_INSTALLED, missing_message("edit_image")))
         self._require_up(f"ComfyUI not reachable at {self.comfy_url} — cannot edit image")
         lora_stack = self._edit_lora_stack(loras)
+        if pad and any(int(pad.get(side) or 0) > 0 for side in ("left", "right", "top", "bottom")):
+            if not image_paths or not os.path.exists(image_paths[0] or ""):
+                raise RuntimeError(f"Source image not found: {image_paths[0] if image_paths else None}")
+            self.last_steps, self.last_steps_notice = edit_steps(
+                steps, floor=QWEN_EDIT_MIN_STEPS, default=QWEN_EDIT_MIN_STEPS, label="Qwen-Image-Edit")
+            return self._outpaint_qwen(
+                image_path=image_paths[0], instruction=instruction, output_path=output_path, steps=self.last_steps,
+                cfg=cfg, seed=seed, pad=pad, gpu_wait=gpu_wait, lora_stack=lora_stack)
         names = []
         for p in image_paths:
             if not p or not os.path.exists(p):
@@ -2302,7 +2400,7 @@ class ComfyUIImageGenerator:
                 raise RuntimeError("Failed to upload the source image to ComfyUI")
             names.append(name)
         mask_names = None
-        if mask and not pad:
+        if mask:
             mask_names = {}
             for key in ("noise", "blend"):
                 mask_names[key] = self._upload_image_to_comfyui(mask[key])
@@ -2312,7 +2410,7 @@ class ComfyUIImageGenerator:
             steps, floor=QWEN_EDIT_MIN_STEPS, default=QWEN_EDIT_MIN_STEPS, label="Qwen-Image-Edit")
         workflow = self._build_qwen_edit_workflow(
             src_names=names, instruction=instruction,
-            steps=self.last_steps, cfg=cfg, seed=seed, pad=pad, lora_stack=lora_stack, mask=mask_names,
+            steps=self.last_steps, cfg=cfg, seed=seed, lora_stack=lora_stack, mask=mask_names,
         )
         result = self._run_edit_graph(
             workflow, output_path, job="chat_qwen_edit",
