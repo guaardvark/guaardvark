@@ -151,23 +151,6 @@ export const renameDocument = async (documentId, filename) => {
   }
 };
 
-export const getDocumentSources = async (docId) => {
-  if (!docId) return { error: "Document ID is required." };
-  try {
-    const response = await fetch(`${BASE_URL}/docs/${docId}/sources`);
-    const data = await handleResponse(response);
-    if (typeof data === "object" && data !== null && data.error)
-      throw new Error(data.error);
-    return Array.isArray(data) ? data : [];
-  } catch (error) {
-    console.error(
-      `documentService: Error fetching sources for document ${docId}:`,
-      error.message,
-    );
-    throw error;
-  }
-};
-
 export const getDocumentContent = async (documentId) => {
   if (!documentId)
     return { error: "Invalid Document ID provided for content fetch." };
