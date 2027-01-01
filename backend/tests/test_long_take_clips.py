@@ -2371,6 +2371,9 @@ def test_a_described_video_is_a_row_of_separate_shots(takes, director):
     assert "In the bakery" in close and "brick" not in close and "wet cobbles" in last and "brick" not in last
     assert asked[0][1]["properties"]["shots"]["minItems"] == 3 and not plan["small_planner"]
     assert p["settings"]["hold_face"] is False
+    assert plan["keyframes"][1]["says"] == "Close-up. The baker does step 1."
+    edited = long_shot.update_plan(p["id"], {"keyframes": [{"index": 1, "frame": "Hands in flour."}]})
+    assert "says" not in edited["plan"]["keyframes"][1] and edited["plan"]["keyframes"][1]["cut"] is True
 
 
 def test_a_shot_ends_where_the_next_begins_only_without_a_cut(takes, director, tmp_path):

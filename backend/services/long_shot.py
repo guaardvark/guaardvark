@@ -1001,6 +1001,9 @@ def plan_shots(brief: str, layout: Dict[str, Any], *, style: Optional[str] = Non
         "title": str(data.get("title") or "").strip()[:120], "move": "other", "camera": "",
         "look": (style or "").strip() or director.named_text(data.get("look"), people),
         "keyframes": [{"index": i, "t": round(i * float(layout["segment_s"]), 2), "frame": shot.prompt, "source": "render",
+                       # What the row says while the picture is not drawn; ``frame`` opens with who is in it.
+                       "says": f"{str(data['shots'][i].get('framing') or '').capitalize()}. "
+                               f"{director.named_text(data['shots'][i].get('action'), people)}",
                        "path": None, "status": "pending", "error": None, **({"cut": True} if i else {})}
                       for i, shot in enumerate(result.shots)],
         "segments": [_clip_row(i, director.named_text(s.get("motion"), people)) for i, s in enumerate(data["shots"])],
@@ -2898,6 +2901,7 @@ def _update_plan_body(project_id: str, patch: Dict[str, Any], *, notes_by_hand: 
             k.pop("change_kind", None)
             k.pop("manual_change", None)
             k.pop("background", None)
+            k.pop("says", None)
         if isinstance(row.get("change"), str):
             k["change"] = row["change"].strip() or None
             k["manual_change"] = bool(k["change"])

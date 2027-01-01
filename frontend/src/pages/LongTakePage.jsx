@@ -734,7 +734,9 @@ const LongTakePage = () => {
 
   // described: { brief, durationS } of a whole video, planned as separate shots; without it the form's one-shot brief.
   const handleCreate = async (described = null) => {
-    const data = await apply(() => createLongTake({
+    // Opened inside the press, so a press sent again after an install opens its take too.
+    await apply(async () => {
+      const data = await createLongTake({
       brief: described?.brief || brief.trim(), durationS: described?.durationS || durationNumber, shots: Boolean(described),
       title: newTitle.trim(), style: look.trim(), speedProfile: newSpeed,
       keyframeModel: newModel, subjectIds: newCast, pictureEditor: newEditor,
@@ -748,12 +750,14 @@ const LongTakePage = () => {
           ? { image_loras: imageLoraPayload(newImageLoras, imageLoraRows, loraFamilies) }
           : {}),
       },
-    }));
-    if (data?.id) {
-      setNewTitle("");
-      openTake(data.id);
-      refreshList();
-    }
+      });
+      if (data?.id) {
+        setNewTitle("");
+        openTake(data.id);
+        refreshList();
+      }
+      return data;
+    });
   };
 
   const handleCreateFromTemplate = async () => {

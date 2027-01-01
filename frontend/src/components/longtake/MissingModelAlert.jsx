@@ -18,22 +18,35 @@ export default function MissingModelAlert({ need, onInstalled, onClose }) {
   const version = useModelDownloadsStore((s) => (kind ? s.versions[kind] || 0 : 0));
   const downloading = useModelDownloadsStore((s) => Boolean(kind && s.statuses[kind]?.is_downloading));
   const failed = useModelDownloadsStore((s) => (kind ? s.statuses[kind]?.status === "failed" : false));
+  const progress = useModelDownloadsStore((s) => Math.round((kind && s.statuses[kind]?.progress) || 0));
+  const refusals = useModelDownloadsStore((s) => (kind ? s.refusals[kind]?.n || 0 : 0));
   const from = useRef(null);
+  const refusedBefore = useRef(refusals);
   const [asked, setAsked] = useState(false);
   const done = useRef(onInstalled);
   done.current = onInstalled;
 
   // The downloader counts every download it ends; ours ended when the count moved on.
   useEffect(() => {
-    if (!asked || from.current == null || version <= from.current || downloading) return;
+    if (from.current == null || version <= from.current || downloading) return;
     from.current = null;
     setAsked(false);
     if (!failed) done.current?.();
-  }, [asked, version, downloading, failed]);
+  }, [version, downloading, failed]);
+
+  // A download that could not start offers Install again. One that starts after all (Network Access
+  // turned on from the notice) is still ours.
+  useEffect(() => {
+    if (from.current == null) return;
+    if (refusals > refusedBefore.current) setAsked(false);
+    else if (downloading) setAsked(true);
+    refusedBefore.current = refusals;
+  }, [refusals, downloading]);
 
   const install = () => {
     const { body } = need.install;
     from.current = version;
+    refusedBefore.current = refusals;
     setAsked(true);
     useModelDownloadsStore.getState().installAll(kind, [
       { body, name: need.model, status: { current_model: body.model_id || body.model_path || body.model } },
@@ -47,7 +60,7 @@ export default function MissingModelAlert({ need, onInstalled, onClose }) {
       data-testid="take-needs-model"
       action={need.install ? (
         <Button color="inherit" size="small" disabled={asked} onClick={install}>
-          {asked ? t("longTake.needsModel.installing") : t("longTake.needsModel.install", { model: need.model })}
+          {asked ? `${t("longTake.needsModel.installing")}${downloading && progress ? ` ${progress}%` : ""}` : t("longTake.needsModel.install", { model: need.model })}
         </Button>
       ) : null}
     >
