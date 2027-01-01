@@ -350,7 +350,14 @@
     "sentToModel": "Sent to the model: {{prompt}}",
     "seedUsed": "Seed {{seed}} is in the Seed box. Clear it to get random seeds again.",
     "stepsChanged_one": "Rendered at {{count}} step ({{requested}} asked for)",
-    "stepsChanged_other": "Rendered at {{count}} steps ({{requested}} asked for)"
+    "stepsChanged_other": "Rendered at {{count}} steps ({{requested}} asked for)",
+    "details": {
+      "steps_one": "{{count}} step",
+      "steps_other": "{{count}} steps",
+      "guidance": "guidance {{value}}",
+      "seed": "seed {{seed}}",
+      "time": "{{value}} s"
+    }
   },
   "preview": {
     "titleQuantity": "Preview Generated Prompts ({{count}} × {{quantity}})",
