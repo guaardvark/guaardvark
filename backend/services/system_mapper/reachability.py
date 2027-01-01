@@ -53,6 +53,7 @@ says so, instead of every route being reported as uncalled.
 """
 from __future__ import annotations
 
+import ast
 import re
 from collections import defaultdict
 from itertools import chain
@@ -499,17 +500,95 @@ def _settled_overlap(root: Path, first: dict, second: dict) -> bool:
         head = _normalize(second["path"][:tail]).split("/")
         if any(seg != "<param>" for seg in _normalize(first["path"]).split("/")[len(head):]):
             return True
+    handler = _handler_node(root, first)
+    return handler is not None and _hands_over(handler, second["function"]) and not _turned_away(handler)
+
+
+def _handler_node(root: Path, route: dict):
+    """The syntax tree of the function that serves ``route``, or None."""
     try:
-        lines = (root / first["file"]).read_text(encoding="utf-8", errors="replace").splitlines()
-    except OSError:
+        tree = ast.parse((root / route["file"]).read_text(encoding="utf-8", errors="replace"))
+    except (OSError, SyntaxError, ValueError):
+        return None
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            start = min([node.lineno, *(d.lineno for d in node.decorator_list)])
+            if start <= route["line"] <= (node.end_lineno or node.lineno):
+                return node
+    return None
+
+
+def _called_name(node) -> str:
+    func = node.func if isinstance(node, ast.Call) else None
+    return func.id if isinstance(func, ast.Name) else func.attr if isinstance(func, ast.Attribute) else ""
+
+
+def _hands_over(handler, function: str) -> bool:
+    return any(isinstance(n, ast.Return) and _called_name(n.value) == function for n in ast.walk(handler))
+
+
+def _refusal_status(node) -> int | None:
+    """The 4xx status a statement answers with: ``abort(404)``, ``return x, 404``,
+    ``return error(..., 404)`` or ``raise NotFound()``."""
+    if isinstance(node, ast.Raise):
+        raised = _called_name(node.exc) or getattr(node.exc, "id", "")
+        return {"NotFound": 404, "BadRequest": 400, "Forbidden": 403, "Unauthorized": 401}.get(raised)
+    call = None
+    if isinstance(node, ast.Expr) and _called_name(node.value) == "abort":
+        call = node.value
+    elif isinstance(node, ast.Return):
+        call = node.value
+    values = (call.elts if isinstance(call, ast.Tuple)
+              else [*call.args, *(k.value for k in call.keywords)] if isinstance(call, ast.Call) else [])
+    return next((v.value for v in values if isinstance(v, ast.Constant) and type(v.value) is int
+                 and 400 <= v.value < 500), None)
+
+
+def _is_path_safety(test) -> bool:
+    """A condition no address of a real file meets: ``'..' in name`` or
+    ``name == '..'``, ``'/' in name`` in a one-segment rule, or an empty name."""
+    if isinstance(test, ast.BoolOp) and isinstance(test.op, ast.Or):
+        return all(_is_path_safety(v) for v in test.values)
+    if isinstance(test, ast.UnaryOp) and isinstance(test.op, ast.Not):
+        return isinstance(test.operand, ast.Name)
+    if not isinstance(test, ast.Compare) or not isinstance(test.ops[0], (ast.In, ast.Eq)):
         return False
-    start = max(0, first["line"] - 1)
-    body = [lines[start]] if start < len(lines) else []
-    for line in lines[start + 1:]:
-        if re.match(r"@|def |async def |class ", line):
-            break
-        body.append(line)
-    return bool(re.search(rf"\breturn\s+(?:\w+\.)*{re.escape(second['function'])}\(", "\n".join(body)))
+    part = test.left if isinstance(test.ops[0], ast.In) else test.comparators[0]
+    return isinstance(part, ast.Constant) and part.value in ("..", "/", "\\", "\0")
+
+
+def _turned_away(handler) -> list[int]:
+    """Lines where a handler refuses an address another handler might serve.
+    Refusals for who is asking (401, 403), for an unsafe path, and in an
+    ``except`` are not about what it serves."""
+    lines: list[int] = []
+
+    def walk(body, safe: bool) -> None:
+        for node in body:
+            status = _refusal_status(node)
+            if status and status not in (401, 403) and not safe:
+                lines.append(node.lineno)
+            if isinstance(node, ast.If):
+                walk(node.body, safe or _is_path_safety(node.test))
+                walk(node.orelse, safe)
+            elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                continue
+            else:
+                for block in ("body", "orelse", "finalbody"):
+                    walk(getattr(node, block, None) or [], safe)
+    walk(handler.body, False)
+    return lines
+
+
+def still_turned_away(root: Path, finding: dict) -> list[str]:
+    """For an overlap whose first handler already hands addresses over, the
+    places (file:line) where it still refuses one."""
+    found: list[str] = []
+    for first, _second in (finding.get("evidence") or {}).get("pairs") or []:
+        m = re.match(r"(\S+?):(\d+) ", first)
+        handler = _handler_node(root, {"file": m.group(1), "line": int(m.group(2))}) if m else None
+        found += [f"{m.group(1)}:{n}" for n in (_turned_away(handler) if handler is not None else [])]
+    return list(dict.fromkeys(found))
 
 
 def _matched_first(path: str) -> tuple[int, int]:

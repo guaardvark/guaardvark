@@ -59,7 +59,7 @@ Routes that ran are known from the runtime record: the 12-hour audit stores what
 | `kind` | `severity` | What it means |
 |---|---|---|
 | `url-path-collision` | `high` | Two files register the same rule with an overlapping method (`<x>` and `<path:x>` are different rules, reported as an overlap) |
-| `url-prefix-collision` | `medium` | Two files share `/api/<segment>` and a variable route in one also matches a fixed path the other serves. Sharing a prefix alone is counted in `stats.reachability.shared_prefixes` |
+| `url-prefix-collision` | `medium` | Two files share `/api/<segment>` and a variable route in one also matches a fixed path the other serves. Settled, and not reported, when the handler tried first passes on every address it does not serve: one that hands over some and still answers 400 or 404 to others stays a finding. Sharing a prefix alone is counted in `stats.reachability.shared_prefixes` |
 | `ghost-endpoint` | `low` | Routes no client calls (web UI, mobile app, CLI, plugins, scripts, backend, agent skills) and that never ran. One finding per file, every route listed in `evidence.routes` |
 | `stranded-code` | `low`/`info` | Code no real surface reaches: one finding per Python file with 25 lines or more outside the surface tier (its definitions and their tiers in `evidence.symbols`), one per frontend file the app never loads, one per frontend file with exports nothing imports |
 | `duplicate-code` | `low`/`info` | The same function body in more than one file, or a specific helper name defined in three or more modules |

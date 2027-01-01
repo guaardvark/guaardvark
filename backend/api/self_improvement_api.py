@@ -245,10 +245,11 @@ def count_pending_fixes():
     sets Reject out of date and Clear act on.
     """
     from backend.models import db, PendingFix
-    waiting_query = db.session.query(PendingFix).filter(PendingFix.status.in_(WAITING_FIX_STATUSES))
+    from backend.services import pending_fix_review as review
+    waiting_query = review.offered(
+        db.session.query(PendingFix).filter(PendingFix.status.in_(WAITING_FIX_STATUSES)))
     data = {"waiting": waiting_query.count()}
     if request.args.get("detail", "").lower() in ("1", "true"):
-        from backend.services import pending_fix_review as review
         data["out_of_date"] = sum(
             1 for fix in waiting_query.all() if review.freshness(fix)["state"] == review.OUT_OF_DATE)
         finished = db.session.query(PendingFix).filter(PendingFix.status.in_(review.FINISHED_STATUSES))
@@ -265,12 +266,14 @@ def list_pending_fixes():
 
     Finished fixes that Clear took off the list are left out unless
     ``include_cleared=1``. Each fix still waiting on a person carries
-    ``freshness``: how it stands against the file as it is now.
+    ``freshness``: how it stands against the file as it is now. A fix its run
+    is still checking is not listed yet.
     """
     from backend.models import db, PendingFix
     from backend.services import pending_fix_review as review
+    _close_stale_runs()  # a run whose worker died would keep its fixes off the list
     status_filter = request.args.get("status")
-    query = db.session.query(PendingFix).order_by(PendingFix.created_at.desc())
+    query = review.offered(db.session.query(PendingFix)).order_by(PendingFix.created_at.desc())
     if status_filter:
         query = query.filter_by(status=status_filter)
     if request.args.get("include_cleared", "").lower() not in ("1", "true"):
@@ -329,10 +332,9 @@ def approve_fix(fix_id):
     if fix.status not in ("proposed", "triaged"):
         return error_response(f"Cannot approve fix in status: {fix.status}", 400)
     from backend.services import pending_fix_review as review
-    checked = review.checks([fix])[fix.id]
-    if checked["state"] == "failed":
-        return error_response(f"Fix #{fix.id} failed its checks, so it cannot be approved: {checked['reason']}. "
-                              "Reject it.", 409, error_code="FIX_FAILED_CHECKS")
+    refused = review.refusal(fix)
+    if refused:
+        return error_response(refused, 409, error_code="FIX_FAILED_CHECKS")
     data = request.get_json() or {}
     fix.status = "approved"
     fix.reviewed_by = data.get("reviewer", "user")
@@ -387,6 +389,9 @@ def apply_fix(fix_id):
     try:
         if fix.original_content is None or fix.proposed_new_content is None:
             return error_response("Fix is missing original or new content", 400)
+        refused = review.refusal(fix)
+        if refused:
+            return error_response(refused, 409, error_code="FIX_FAILED_CHECKS")
         fresh = review.freshness(fix)
         if fresh["state"] == review.MANUAL:
             return error_response(f"Fix #{fix.id} was not applied. {fresh['detail']}", 409,

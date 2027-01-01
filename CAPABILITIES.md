@@ -170,7 +170,7 @@ Guaardvark can autonomously test itself, find bugs, and fix them.
 1. Runs `pytest` on configured test files
 2. Parses `FAILED` lines from output (with fallback regex for edge cases)
 3. Sends a code agent to read the test and the source and propose a fix; a System Map finding goes with the map's brief on it: the code it names, its callers, the commit that explains it, its tests
-4. Tries the fix in a scratch copy of the checkout: the changed modules import, the covering tests pass, the map no longer reports the finding, and no route in use is gone
+4. Tries the fix in a scratch copy of the checkout: the changed modules import, the covering tests pass, the map no longer reports the finding, and no route or function in use is gone
 5. Returns a fix that fails to the agent with the reason, up to three tries; only one that holds, or that nothing can check, waits for your review
 6. Keeps what each run concluded beside the finding, which is not looked into again until its files change
 7. Records all runs and shares staged fixes with other machines via Interconnector

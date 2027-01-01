@@ -5,6 +5,8 @@ and an unmatched ${BASE_URL} path is flagged as a ghost caller.
 """
 from pathlib import Path
 
+import pytest
+
 from backend.services.system_mapper import reachability
 from backend.services.system_mapper.core import FindingKind
 
@@ -121,6 +123,28 @@ def test_a_first_handler_that_hands_over_what_it_does_not_serve_is_not_a_collisi
     first.write_text(first.read_text().replace(
         "    return {}", "    if True:\n        from backend.api.download_api import send_it\n        return send_it()\n    return {}"))
     assert _prefix_findings(tmp_path)[1] == []
+
+
+@pytest.mark.parametrize("body,settled", [
+    # Everything it does not serve goes on to the other handler.
+    ("    if '..' in name or '/' in name:\n        abort(400)\n    if not name.endswith('.json'):\n        return send_it(name)\n    return {}\n", True),
+    ("    try:\n        path = contained(name)\n    except ValueError:\n        abort(403)\n    return send_it(name)\n", True),
+    # It hands over addresses it never gets, and still refuses the ones it does.
+    ("    if '/' in name or '..' in name:\n        return send_it(name)\n    if not name.endswith('.json'):\n        abort(400)\n    return {}\n", False),
+    ("    if not name.endswith('.json'):\n        return send_it(name)\n    if not exists(name):\n        abort(404)\n    return {}\n", False),
+    ("    if name.startswith('x'):\n        return send_it(name)\n    return {'error': 'no'}, 404\n", False),
+    # Only says so.
+    ("    # return send_it(name)\n    return {}\n", False),
+    ("    \"\"\"Should return send_it(name).\"\"\"\n    return {}\n", False),
+])
+def test_a_hand_over_counts_only_when_nothing_else_is_turned_away(tmp_path, body, settled):
+    _blueprint(tmp_path, "details", "/api/outputs", [("/<name>", ["GET"])])
+    _blueprint(tmp_path, "download", "/api/outputs", [("/<path:name>", ["GET"])])
+    first = tmp_path / "backend" / "api" / "details_api.py"
+    second = tmp_path / "backend" / "api" / "download_api.py"
+    second.write_text(second.read_text().replace("def h0", "def send_it"))
+    first.write_text(first.read_text().replace("def h0():\n    return {}\n", "def h0(name):\n" + body))
+    assert (_prefix_findings(tmp_path)[1] == []) is settled
 
 
 def test_tree_without_frontend_sources_reports_no_ghosts(tmp_path):

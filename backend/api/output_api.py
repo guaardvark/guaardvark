@@ -220,7 +220,7 @@ def get_output_details(filename):
     (a chat file card's link) is handed on to it, under its access rule.
     """
     try:
-        if '..' in filename or '/' in filename:
+        if filename == '..' or '/' in filename:
             abort(400, "Invalid filename")
 
         filepath = contained_path(TRACKING_DIR, filename)

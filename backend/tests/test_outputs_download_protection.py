@@ -113,7 +113,9 @@ def test_a_file_directly_in_the_output_folder_opens_from_its_card_too(client, mo
 
     def get(name, addr=LOCAL):
         return client.get(f"/api/outputs/{name}", environ_base={"REMOTE_ADDR": addr})
+    (tmp_path / "outputs" / "wait... what.csv").write_bytes(b"c,d")
     assert get("report.csv").data == b"a,b"
+    assert get("wait... what.csv").data == b"c,d"
     assert get("notes.json").data == b"{}"
     assert get("job.json").get_json()["data"] == {"rows": 3}
     assert get("missing.csv").status_code == 404

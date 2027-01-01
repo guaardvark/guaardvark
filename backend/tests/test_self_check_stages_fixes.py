@@ -588,6 +588,155 @@ def test_a_fix_that_breaks_its_own_module_is_caught_before_any_test(
     assert "the change breaks the code it is in" in PendingFix.query.one().fix_description
 
 
+def test_a_fix_that_breaks_a_test_file_with_an_old_failure_is_turned_down(app, checkout, gates_open, real_pytest):
+    """The file no longer loads with the fix; that it also failed before hides nothing."""
+    _add(checkout, "backend/tests/test_pair.py",
+         "from backend.a import value\n\nONE = value()\nassert ONE == 1\n\n\ndef test_old():\n    assert ONE == 'never'\n")
+    svc = _service()
+    svc.MAX_FIX_ATTEMPTS = 1
+    with patch.object(svc, "_attempt_fix", side_effect=_stages_a_fix(svc, checkout)):
+        run = _heal(svc, checkout)
+    [after] = json.loads(run.test_results_after)
+    assert after["failed_tests"] == ["backend/tests/test_pair.py"] and run.status == "failed"
+
+
+def test_a_fix_that_makes_a_test_hang_is_turned_down(app, checkout, gates_open, real_pytest, monkeypatch):
+    svc = _service()
+    svc.MAX_FIX_ATTEMPTS = 1
+    monkeypatch.setattr(svc, "COVERING_TIMEOUT_SECONDS", 15, raising=False)
+    monkeypatch.setattr(svc, "HANG_CHECK_SECONDS", 1, raising=False)
+    with patch.object(svc, "_attempt_fix", side_effect=_stages_a_fix(
+            svc, checkout, new_text="    while True:\n        pass\n")):
+        run = _heal(svc, checkout)
+    [after] = json.loads(run.test_results_after)
+    assert after["failed_tests"] == ["backend/tests/test_a.py"] and run.status == "failed"
+    assert "did not finish" in after["failures"][0]["error"]
+
+
+def test_a_fix_that_changes_the_test_itself_is_not_called_verified(app, checkout, gates_open, real_pytest):
+    from backend.models import db, PendingFix
+    svc = _service()
+
+    def attempt(failure, message=None):
+        db.session.add(PendingFix(
+            run_id=svc._current_run_id, file_path=str(checkout / "backend" / "tests" / "test_a.py"), status="proposed",
+            proposed_diff="-2", original_content="    assert value() == 2\n", proposed_new_content="    assert value()\n"))
+        db.session.commit()
+        return {"fix_description": "Corrected the test.", "iterations": 1}
+
+    with patch.object(svc, "_attempt_fix", side_effect=attempt):
+        svc.submit_directed_task("value() should return 2", ["backend/a.py"])
+    fix = PendingFix.query.one()
+    assert json.loads(_latest_run().test_results_after)[0]["all_passed"] is False
+    assert "changes the test itself (backend/tests/test_a.py)" in fix.fix_description
+
+
+@pytest.fixture
+def ghost_call(checkout):
+    """An interface function that calls an address nothing serves, and is used."""
+    src = checkout / "frontend" / "src"
+    src.mkdir(parents=True)
+    (src / "api.js").write_text("export const getSources = async (id) => fetch(`/api/docs/${id}/sources`);\n"
+                                "export const other = () => 1;\n")
+    (src / "main.jsx").write_text("import { getSources } from './api';\ngetSources(1);\n")
+    (checkout / "backend" / "api").mkdir()
+    (checkout / "backend" / "api" / "x_api.py").write_text(
+        "from flask import Blueprint\nbp = Blueprint('x', __name__, url_prefix='/api/x')\n\n\n"
+        "@bp.route('/one')\ndef one():\n    return 'one'\n")
+    _git(checkout, "add", ".")
+    _git(checkout, "commit", "-q", "-m", "A call nothing answers")
+    from backend.services.system_mapper import store
+    [finding] = [f for f in store.build(checkout)["findings"] if f["kind"] == "ghost-api-caller"]
+    return finding
+
+
+def _work_on(svc, finding, path, old, new=""):
+    from backend.models import db, PendingFix
+
+    def attempt(failure, message=None):
+        db.session.add(PendingFix(run_id=svc._current_run_id, file_path=str(path), status="proposed",
+                                  proposed_diff="-x", original_content=old, proposed_new_content=new))
+        db.session.commit()
+        return {"fix_description": "Removed it.", "iterations": 1}
+
+    svc.MAX_FIX_ATTEMPTS = 1
+    with patch("backend.services.self_improvement_service.get_self_improvement_service", return_value=svc), \
+         patch.object(svc, "_attempt_fix", side_effect=attempt):
+        return svc.work_on_finding(finding)
+
+
+def test_a_fix_that_removes_a_function_in_use_is_turned_down(app, checkout, gates_open, real_pytest, ghost_call):
+    line = "export const getSources = async (id) => fetch(`/api/docs/${id}/sources`);\n"
+    result = _work_on(_service(), ghost_call, checkout / "frontend" / "src" / "api.js", line)
+    assert result["success"] is False
+    assert "it removes getSources, which is in use (frontend/src/main.jsx" in result["reason"]
+
+
+def test_a_function_moved_with_its_users_is_not_a_removed_one(tmp_path):
+    from backend.services.system_mapper import core, query
+
+    def view(text_a, text_b, user):
+        pkg = tmp_path / "backend"
+        pkg.mkdir(exist_ok=True)
+        for name, text in (("a", text_a), ("b", text_b), ("user", user)):
+            (pkg / f"{name}.py").write_text(text)
+        smap = core.codebase_map(tmp_path, with_index=True)
+        return query.View(tmp_path, smap.to_dict(), smap.index)
+
+    lazy = "def run():\n    from backend.{} import go\n    return go()\n"
+    go = "def go():\n    return 1\n"
+    before = view(go, "", lazy.format("a"))
+    changed = ["backend/a.py"]
+    assert query.removed_in_use(before, view("X = 1\n", "", lazy.format("a")), changed)[0][0] == "go"
+    assert query.removed_in_use(before, view("X = 1\n", go, lazy.format("b")), changed) == []
+    assert query.removed_in_use(before, view("from backend.b import go\n", go, lazy.format("a")), changed) == []
+
+
+def test_a_fix_that_removes_a_function_nobody_uses_holds(app, checkout, gates_open, real_pytest, ghost_call):
+    (checkout / "frontend" / "src" / "main.jsx").write_text("import { other } from './api';\nother();\n")
+    _git(checkout, "commit", "-q", "-am", "No longer used")
+    from backend.services.system_mapper import store
+    store.build(checkout)
+    line = "export const getSources = async (id) => fetch(`/api/docs/${id}/sources`);\n"
+    result = _work_on(_service(), ghost_call, checkout / "frontend" / "src" / "api.js", line)
+    assert result["success"] is True, result
+
+
+def test_a_fix_the_map_could_not_check_is_not_called_verified(app, checkout, gates_open, real_pytest, overlap):
+    from backend.models import PendingFix
+    svc = _service()
+    path = checkout / "backend" / "api" / "spare_api.py"
+    with patch("backend.services.system_mapper.core.codebase_map", side_effect=RuntimeError("no map")):
+        _work_on(svc, overlap, path, "@bp.route('/<int:thing>/open')\n")
+    fix = PendingFix.query.one()
+    assert json.loads(_latest_run().test_results_after)[0]["all_passed"] is False
+    assert "The System Map could not check it" in fix.fix_description
+
+
+def test_a_fix_is_not_offered_while_its_checks_run(app, checkout, gates_open, real_pytest):
+    """Approved or applied in that time, it would be changed under the person."""
+    from backend.api.self_improvement_api import self_improvement_bp
+    from backend.models import PendingFix
+    app.register_blueprint(self_improvement_bp)
+    client = app.test_client()
+    svc = _service()
+    real, seen = svc._verify_fix, {}
+
+    def during(test_files, fixes, finding=None):
+        base = "/api/self-improvement/pending-fixes"
+        seen["listed"] = client.get(base).get_json()["data"]
+        seen["waiting"] = client.get(f"{base}/count").get_json()["data"]["waiting"]
+        seen["approve"] = client.post(f"{base}/{fixes[0].id}/approve", json={})
+        return real(test_files, fixes, finding)
+
+    with patch.object(svc, "_attempt_fix", side_effect=_stages_a_fix(svc, checkout)), \
+         patch.object(svc, "_verify_fix", side_effect=during):
+        svc.submit_directed_task("value() should return 2", ["backend/a.py"])
+    assert seen["listed"] == [] and seen["waiting"] == 0
+    assert seen["approve"].status_code == 409 and PendingFix.query.one().status == "proposed"
+    assert len(client.get("/api/self-improvement/pending-fixes").get_json()["data"]) == 1
+
+
 def test_covering_tests_past_the_limit_are_named(app, checkout, gates_open, real_pytest, monkeypatch):
     from backend.models import PendingFix
     _add(checkout, "backend/tests/test_more.py",
