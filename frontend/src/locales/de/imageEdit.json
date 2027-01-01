@@ -161,7 +161,11 @@
     "seed": "Seed {{seed}}",
     "loras": "LoRAs: {{names}}",
     "masked": "nur bemalte Fläche",
-    "size": "{{width}} × {{height}} Pixel"
+    "size": "{{width}} × {{height}} Pixel",
+    "joinNotes": {
+      "words_left_out": "Was du beschrieben hast, konnte nicht in dieses Foto eingepasst werden, daher setzt der neue Bereich das Foto ohne diesen Teil fort.",
+      "may_not_line_up": "Der neue Bereich passt möglicherweise nicht exakt an der Kante zum Foto. Führe es erneut für einen anderen Versuch aus."
+    }
   },
   "likeness": {
     "strong": "Ähnlichkeit {{score}}: stark",

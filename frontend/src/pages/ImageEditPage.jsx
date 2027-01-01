@@ -128,6 +128,7 @@ const resultOf = (run) => (run && run.status === "done" && run.result?.image_url
   background: run.result.background || null,
   width: run.result.width || null,
   height: run.result.height || null,
+  joinNotes: run.result.join_notes || [],
   sources: run.sources || [],
   likeness: run.result.likeness || null,
 } : null);
@@ -1632,6 +1633,9 @@ const ImageEditPage = () => {
                 {restageMissed && (
                   <Typography variant="caption" sx={{ color: "text.secondary" }}>{t("imageEdit.likeness.retryPulidHelp")}</Typography>
                 )}
+                {result.joinNotes.map((note) => (
+                  <Typography key={note} variant="caption" sx={{ color: "warning.main" }}>{t(`imageEdit.result.joinNotes.${note}`)}</Typography>
+                ))}
                 {(resultSize || result.seed != null || result.loras?.length > 0 || result.masked) && (
                   <Typography variant="caption" sx={{ color: "text.secondary" }}>
                     {[

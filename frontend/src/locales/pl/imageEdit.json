@@ -161,7 +161,11 @@
     "seed": "Ziarno {{seed}}",
     "loras": "LoRAs: {{names}}",
     "masked": "tylko zaznaczony obszar",
-    "size": "{{width}} × {{height}} pikseli"
+    "size": "{{width}} × {{height}} pikseli",
+    "joinNotes": {
+      "words_left_out": "Opisane elementy nie zmieściły się na tym zdjęciu, więc nowa sekcja kontynuuje zdjęcie bez nich.",
+      "may_not_line_up": "Nowa sekcja może nie pokrywać się ze zdjęciem na krawędzi. Uruchom ponownie, aby uzyskać inny wynik."
+    }
   },
   "likeness": {
     "strong": "Podobieństwo {{score}}: silne",
