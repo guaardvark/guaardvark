@@ -14,7 +14,7 @@ import FinishedVideo from "./FinishedVideo";
 import useCutPlayer, { useVideoLength } from "./useCutPlayer";
 import { uploadDroppedMedia } from "./useExternalDrop";
 import { directedFor } from "./CutDirector";
-import { fillsFrame, frameOf, insertAt, moveTo, placesOf, splitAt, totalOf, withUids } from "./cutClips";
+import { fillsFrame, frameOf, insertAt, moveTo, placesOf, splitAt, withUids } from "./cutClips";
 import { sortDropped } from "../longtake/clips";
 import TextOverlayCard from "./TextOverlayCard";
 import { cutError, libraryFileUrl, listCutStyles } from "../../api/cutService";
@@ -468,7 +468,6 @@ export default function useEditorTools({ take, onPickImage, takeClips = null, on
 
   const editClips = (next) => { if (next) setCut({ ...cutRef.current, source: "clips", clips: next }); };
   const places = useMemo(() => placesOf(clips, facts), [clips, facts]);
-  const length = totalOf(places);
 
   // What the video will be made from, when that is not the timeline as it lies there.
   const directed = directedFor(cut);
