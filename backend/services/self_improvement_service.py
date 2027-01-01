@@ -71,6 +71,9 @@ Only the latest tool result stays in view, so read the few lines you need, then 
 # is the smaller of its family.) When the chat model is one that cannot do this
 # work, an installed one that can does it instead.
 FIX_MODELS = ("gemma4:12b",)
+# Tokens such a model is loaded with. Left to itself it keeps the window it was
+# last loaded with (4,096 was seen), which one page of a file overflows.
+FIX_WINDOW = 16384
 TOO_SMALL_TO_FIX = frozenset({"qwen3.5:4b", "qwen3.5:2b", "gemma4:e2b"})
 
 MAP_FINDINGS_SETTING = "self_improvement_map_findings"
@@ -690,7 +693,7 @@ class SelfImprovementService:
         if not name:
             return None
         logger.info(f"Self-improvement works with {name}")
-        return get_llm_instance(model=name, request_timeout=600)
+        return get_llm_instance(model=name, request_timeout=600, num_ctx=FIX_WINDOW)
 
     def _send_written_edit(self, answer: str, executor) -> None:
         """Make the edit_code call an answer spells out as text. Some local
@@ -769,10 +772,12 @@ class SelfImprovementService:
                          "why no change is needed:\n" + "\n".join(f"- {t}" for t in out["turned_down"]))
             out["answer"] = self._attempt_fix(failure, message=told)
             fixes = [f for f in self._staged_fixes(run_id) if f.id not in before]
-            if not fixes and out["answer"] and not asked and not self._cancel_requested(run_id):
-                # Small models often explain the right change and stop there.
+            if not fixes and not asked and not self._cancel_requested(run_id) and self._gates_open():
+                # Small models often explain the right change and stop there,
+                # or lose the thread and conclude nothing.
                 asked = True
-                again = self._attempt_fix(failure, message=f"{told}\n\n{self._SEND_IT.format(out['answer']['fix_description'])}")
+                again = self._attempt_fix(failure, message=told + (
+                    f"\n\n{self._SEND_IT.format(out['answer']['fix_description'])}" if out["answer"] else ""))
                 out["answer"] = again or out["answer"]
                 fixes = [f for f in self._staged_fixes(run_id) if f.id not in before]
             if not fixes:
@@ -808,6 +813,8 @@ class SelfImprovementService:
         place of the instructions it was given."""
         from backend.models import db
         said = ((answer or {}).get("fix_description") or "").strip()
+        # The diff shows the change; code the answer wrote out is not repeated.
+        said = re.sub(r"\n{3,}", "\n\n", re.sub(r"```.*?(?:```|\Z)", "", said, flags=re.S)).strip()
         what = (failure.get("about") or f"{failure['test_name']} ({failure['file']}): {failure['error']}").strip()
         for fix in fixes:
             fix.fix_description = what[:1500] + (f"\n\nWhat this changes: {said}" if said else "")

@@ -156,7 +156,7 @@ def test_the_scheduled_check_runs_the_agent_on_a_failing_test(app, checkout, gat
          patch.object(svc, "_attempt_fix", side_effect=attempt):
         result = svc.run_self_check()
 
-    assert attempts == ["test_one"]
+    assert set(attempts) == {"test_one"}
     assert result["message"] == "No fix staged for 1 failure(s)"
     assert svc._running is False and svc._current_trigger is None
 
@@ -794,6 +794,7 @@ def test_an_edit_written_out_in_the_answer_is_sent_through_the_edit_tool(app, ch
     fix = PendingFix.query.one()
     assert result["success"] is True and fix.status == "proposed"
     assert "+    return (2)  # uncommitted" in fix.proposed_diff
+    assert "The value is wrong, so:" in fix.fix_description and "edit_code(" not in fix.fix_description
 
 
 @pytest.mark.parametrize("text", [

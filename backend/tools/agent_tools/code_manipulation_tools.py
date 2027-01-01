@@ -670,6 +670,7 @@ class EditCodeTool(BaseTool):
                         metadata={"staged": True, "pending_fix_id": pending_id, "filepath": filepath}
                     )
                 except GuardedCodeError as e:
+                    logger.info(f"Fix for {filepath} not staged: {e}")
                     return ToolResult(
                         success=False,
                         error=f"Failed to stage fix for review: {e}",
