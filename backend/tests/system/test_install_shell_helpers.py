@@ -217,3 +217,18 @@ def test_npm_cause_names_a_full_disk(tmp_path):
 
 def test_npm_cause_is_silent_when_unknown(tmp_path):
     assert _npm_cause(tmp_path, "verbose exit 1\n") == ""
+
+
+def test_board_rows_return_to_column_zero_while_sudo_holds_the_terminal_raw(tmp_path):
+    """sudo leaves the terminal raw while its command runs, so a bare newline
+    does not return to column 0 and the board staircases across the screen."""
+    out = tmp_path / "tty.out"
+    r = _bash(f'. "{UI_SH}"; SCRIPT_DIR="{tmp_path}"; _vader_set_mode_start; _VADER_PHASE=4; '
+              f'_VADER_LABEL=database; _VADER_ACTIVITY="Installing pgvector"; _vader_status_write; '
+              f'_vader_paint_once 9 0 "$_VADER_DIR" "{out}"')
+    assert r.returncode == 0, r.stderr
+    raw = out.read_bytes()
+    assert b"Installing pgvector" in raw
+    assert raw.count(b"\n") == raw.count(b"\r\n") > 0
+    # Column 0 before moving up over the previous frame.
+    assert raw.index(b"\r") < raw.index(b"\x1b[9A")

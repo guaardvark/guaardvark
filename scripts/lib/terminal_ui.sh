@@ -967,7 +967,7 @@ _vader_board_erase() {
         ''|*[!0-9]*) n=0 ;;
     esac
     if [ "$n" -gt 0 ] && [ "$_VADER_TTY" = 1 ]; then
-        printf '\033[%dA\033[J' "$n" > "$_VADER_OUT" 2>/dev/null || true
+        printf '\r\033[%dA\033[J' "$n" > "$_VADER_OUT" 2>/dev/null || true
     fi
     printf '0\n' > "$dir/boot.rows" 2>/dev/null || true
 }
@@ -1271,17 +1271,21 @@ _vader_paint_once() {
     local count=${#board[@]}
     {
         printf '\033]0;%s  Guaardvark  ·  %s  ·  %s\007' "$fr" "${_VS_LABEL:-starting}" "$clock"
+        # sudo runs its command on its own pty and leaves this terminal raw until
+        # it returns, so \n moves down without going back to column 0. Every row
+        # carries its own \r or the board staircases across the screen.
+        printf '\r'
         if [ "$prev" -gt 0 ]; then
             printf '\033[%dA' "$prev"
         fi
         for line in "${board[@]}"; do
             # Colours are already real ESC bytes. %s keeps backslashes in tool output.
-            printf '%s\033[K\n' "$line"
+            printf '%s\033[K\r\n' "$line"
         done
         if [ "$prev" -gt "$count" ]; then
             extra=$((prev - count))
             for ((j=0; j<extra; j++)); do
-                printf '\033[K\n'
+                printf '\033[K\r\n'
             done
             printf '\033[%dA' "$extra"
         fi
@@ -1598,7 +1602,7 @@ _vader_consume() {
         [ -z "$clean" ] && continue
         if printf '%s' "$clean" | grep -q '\[sudo\]\|[Pp]assword for\|Password:'; then
             printf '1\n' > "$hold"
-            printf '%s\n' "$clean" > /dev/tty 2>/dev/null || true
+            printf '%s\r\n' "$clean" > /dev/tty 2>/dev/null || true
         else
             printf '0\n' > "$hold"
             clean=$(_vader_fit "$clean" 180)
