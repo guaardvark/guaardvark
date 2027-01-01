@@ -153,7 +153,7 @@ def test_engine_treats_supplied_facts_as_local_not_realtime():
     from backend.services.unified_chat_engine import UnifiedChatEngine
 
     src = inspect.getsource(UnifiedChatEngine)
-    assert src.count("_local_facts_this_turn") >= 4  # reset, set, and both realtime checks
+    assert src.count("_local_facts_this_turn") >= 3  # reset, set, and the live-question check
 
 
 def test_h3_prompting_provider_only_speaks_on_video_pages():

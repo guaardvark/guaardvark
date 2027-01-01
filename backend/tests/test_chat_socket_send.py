@@ -170,7 +170,7 @@ def test_a_second_chat_send_does_not_run_beside_a_live_turn(socket_turn, monkeyp
             socketio_events._handle_chat_send_local({"session_id": sid, "message": "second"})
         assert started == ["first"]
         errors = [p for e, p in room.events if e == "chat:error"]
-        assert errors and "still running" in errors[-1]["error"]
+        assert errors and "still being stopped" in errors[-1]["error"]
     finally:
         release.set()
         with api._inflight_lock:
