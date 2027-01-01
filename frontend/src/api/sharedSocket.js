@@ -7,6 +7,7 @@
 // that listens to the backend therefore shares the connection opened here.
 
 import { io } from "socket.io-client";
+import { needsCredentials, onSessionChanged } from "./apiAuth";
 import { SOCKET_URL } from "./apiClient";
 
 let shared = null;
@@ -26,7 +27,12 @@ const sharedSocket = () => {
       reconnectionDelay: 1000,
       reconnectionDelayMax: 10000,
       timeout: 10000,
+      withCredentials: needsCredentials(SOCKET_URL),
     });
+    // The backend knows a connection by the sign-in it was opened with, and
+    // approving a tool needs one from another device. Signing in or out opens
+    // it again; rooms are joined on every connect.
+    onSessionChanged(() => shared.disconnect().connect());
   }
   return shared;
 };
