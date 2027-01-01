@@ -410,8 +410,9 @@ def test_melt_shows_the_same_source_frames_as_the_direct_render(tiny_style, tiny
     corner_m, corner_d = m[:, 170, 10], d[:, 170, 10]          # clear of the lettering
     assert np.abs(corner_m - corner_d)[[*range(0, 15), *range(30, 45)]].max() <= 6   # footage and flash agree
     assert [int(v) // 2 for v in corner_d[:15, 0]] == pytest.approx(list(range(30, 45)), abs=2)
-    # The still holds for its whole shot. melt reads a PNG's colours a little differently (20, 254, 7 for pure green).
-    assert (np.abs(corner_m[15:30] - (0, 255, 0)) <= 30).all() and (corner_d[15:30] == (0, 255, 0)).all()
+    # The still holds for its whole shot. melt reads a PNG's colours a little differently (20, 254, 7 for pure green),
+    # and some ffmpeg builds decode the direct render's green as 254.
+    assert (np.abs(corner_m[15:30] - (0, 255, 0)) <= 30).all() and (np.abs(corner_d[15:30] - (0, 255, 0)) <= 2).all()
     assert [int(v) // 2 for v in corner_m[34:45, 0]] == pytest.approx(list(range(68, 90, 2)), abs=3)
     # The flash: both brighten the same three frames, then return.
     for frames in (m, d):
