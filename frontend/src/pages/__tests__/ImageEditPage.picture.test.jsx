@@ -110,10 +110,13 @@ describe("the picture in the middle", () => {
     api.sizes["/placed.png"] = [300, 400];
     api.runs = [{ id: "placed", mode: "identity", status: "done", created: 3, sources: ["/me.png"],
       request: { mode: "identity", image: "/me.png", scene: "/scene.png", prompt: "at the lanes", settings: { face: 2, weight: 1 } },
-      result: { image_url: "/placed.png", stage: "faces" } }];
+      result: { image_url: "/placed.png", stage: "faces",
+        likeness: { people: [{ person: 1, band: "strong", score: 0.8, faces_with_likeness: 2 }] } } }];
     await openPage();
     await press(/at the lanes/);
     await waitFor(() => expect(shown()).toBe("/placed.png"));
+    expect(screen.getByText("Likeness 0.80: strong")).toBeInTheDocument();
+    expect(screen.queryByText(/went onto 2 people/)).not.toBeInTheDocument();
     await press("Compare with the picture it was made from");
     expect(screen.getByText("Scene: /scene.png")).toBeInTheDocument();
     await press("Run again");
