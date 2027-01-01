@@ -107,6 +107,7 @@
               "kind": true, "dur": true, "dim": true,
               "src": {"type": "string", "minLength": 1},
               "from": {"description": "Seconds into the source where the shot starts.", "type": "number", "minimum": 0},
+              "fit": {"description": "\"whole\" shows all of the picture over a blurred copy of itself; without it the picture fills the frame and is cropped.", "enum": ["whole"]},
               "speed": {"description": "2.0 plays the source twice as fast.", "type": "number", "exclusiveMinimum": 0},
               "cam": {
                 "description": "The shot's own camera move, instead of the style's punch-in.",

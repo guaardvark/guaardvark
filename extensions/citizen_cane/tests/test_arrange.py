@@ -695,3 +695,46 @@ def test_a_rendered_take_keeps_every_join_on_its_frame(tmp_path):
     own, slipped = match(0), match(1)
     assert (len(own), len(slipped)) == (65, 64)
     assert own[0] > 30 > slipped[-1], (own[0], slipped[-1])
+
+
+# --------------------------------------------------------------------------- clips as arranged on the timeline
+
+def test_the_largest_clip_sets_the_size_and_the_fastest_the_rate(tmp_path):
+    clips = [video(tmp_path / "small.mp4", 16, size="160x90"), video(tmp_path / "again.mp4", 16, size="160x90"),
+             video(tmp_path / "large.mp4", 24, fps=24, size="640x360")]
+    plan = build({"kind": "files", "files": [str(c) for c in clips]}, tmp_path, style="straight-cut")
+    assert (plan["frame"]["w"], plan["frame"]["h"], plan["frame"]["fps"]) == (640, 360, 24)
+    assert any("largest clip" in line for line in plan["summary"])
+
+
+def test_one_file_can_be_used_in_two_parts(tmp_path):
+    a = str(video(tmp_path / "a.mp4", 48))
+    plan = build({"kind": "files", "files": [a, a], "ranges": [[0, 1], [2, None]]}, tmp_path, style="straight-cut")
+    assert [(s.get("from", 0), s["dur"]) for s in plan["edit"]["shots"]] == [(0, 1), (2.0, 1)]
+
+
+def test_a_clip_of_another_shape_is_shown_whole_and_a_near_one_fills_the_frame(tmp_path):
+    clips = [video(tmp_path / "wide.mp4", 16, size="640x360"), video(tmp_path / "tall.mp4", 16, size="90x160"),
+             video(tmp_path / "near.mp4", 16, size="320x184")]
+    plan = build({"kind": "files", "files": [str(c) for c in clips]}, tmp_path, style="straight-cut")
+    assert [s.get("fit") for s in plan["edit"]["shots"]] == [None, "whole", None]
+
+
+def test_a_song_can_lie_under_the_order_given(tmp_path):
+    clips = [video(tmp_path / "a.mp4", 32, sound=True), video(tmp_path / "b.mp4", 16)]
+    source = {"kind": "files", "files": [str(c) for c in clips], "song": str(tone(tmp_path / "song.wav", 9))}
+    plan = build(source, tmp_path, style="straight-cut", options={"song_use": "under", "song_volume": 0.5})
+    assert plan["ok"] and plan["seconds"] == 3.0 and [s["dur"] for s in plan["edit"]["shots"]] == [2, 1]
+    assert any("song" in line and "own sound" in line for line in plan["summary"])
+    bed = plan["edit"]["audio"]["bed"]["path"]
+    length = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", bed],
+                                  capture_output=True, text=True).stdout)
+    assert abs(length - 3.0) < 0.05   # the song ends with the last clip
+    assert not build(source, tmp_path, style="straight-cut", options={"song_use": "loud"})["ok"]
+
+
+def test_a_video_stored_on_its_side_is_read_upright():
+    from cane.timeline import shown_size
+    assert shown_size({"width": 1920, "height": 1080, "side_data_list": [{"rotation": -90}]}) == (1080, 1920)
+    assert shown_size({"width": 1920, "height": 1080, "side_data_list": [{"rotation": 180}]}) == (1920, 1080)
+    assert shown_size({"width": 1920, "height": 1080}) == (1920, 1080)

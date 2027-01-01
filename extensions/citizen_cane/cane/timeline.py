@@ -34,6 +34,13 @@ def resolve_export(gx: Dict[str, Any], export: Export = None) -> Tuple[str, Dict
     return name, {**presets[name], "w": custom["w"], "h": custom["h"], "fps": custom["fps"]}
 
 
+def shown_size(stream: Dict[str, Any]) -> Tuple[int, int]:
+    """Width and height of an ffprobe stream with its rotation applied."""
+    turned = next((d["rotation"] for d in stream.get("side_data_list") or [] if "rotation" in d), 0)
+    w, h = stream["width"], stream["height"]
+    return (h, w) if round(float(turned)) % 180 else (w, h)
+
+
 @dataclass(frozen=True)
 class Shot:
     index: int
@@ -49,6 +56,11 @@ class Shot:
     @property
     def end(self) -> int:
         return self.start + self.frames
+
+    @property
+    def whole(self) -> bool:
+        """Shown whole, over a blurred copy of itself, where a shot otherwise fills the frame."""
+        return self.spec.get("fit") == "whole"
 
     @property
     def panels(self) -> bool:
@@ -111,7 +123,12 @@ class Timeline:
         return motion.shake(t, self.shakes, **self.shake) if self.shake else (0, 0)
 
     def box(self, shot: Shot, i: int, src_w: int, src_h: int) -> Box:
-        """Source crop for the shot's frame i: the shot's camera move plus any shake."""
+        """Source crop for the shot's frame i: the shot's camera move plus any shake. A shot shown
+        whole keeps still, and its crop reaches past the source on the sides the blur fills."""
+        if shot.whole:
+            k = min(self.W / src_w, self.H / src_h)
+            w, h = self.W / k, self.H / k
+            return (src_w - w) / 2, (src_h - h) / 2, (src_w + w) / 2, (src_h + h) / 2
         return motion.punch_in(src_w, src_h, self.W, self.H, shot.progress(i), frm=shot.cam["from"],
                                to=shot.cam.get("to"), ease_name=shot.ease,
                                shake_px=self.shake_at(self.time(shot, i)))
