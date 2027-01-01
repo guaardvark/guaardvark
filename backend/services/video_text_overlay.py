@@ -1,9 +1,10 @@
-"""ffmpeg drawtext-based video text overlay.
+"""Text burned into a video with ffmpeg.
 
-Wraps `ffmpeg -vf drawtext=...` so the API/UI layer doesn't have to know
-about ffmpeg filter-graph escaping rules. Single text element per call;
-chain calls if you need multiple. Output is a new file; we never overwrite
-the input.
+add_text_to_video draws one text at a named position. It wraps
+`ffmpeg -vf drawtext=...` so the API/UI layer doesn't have to know about
+ffmpeg filter-graph escaping rules. burn_texts draws any number of texts
+where a person put them on the picture, turned and timed. Output is a new
+file; we never overwrite the input.
 
 Why not write the filter expression on the frontend? Because escaping
 ffmpeg's drawtext is genuinely awful — single quotes, colons, commas,
@@ -14,11 +15,14 @@ overlay.
 """
 from __future__ import annotations
 
+import json
 import logging
+import math
 import re
 import shutil
 import os
 import subprocess
+import tempfile
 from pathlib import Path
 from typing import Optional
 
@@ -247,3 +251,101 @@ def add_text_to_video(
         )
 
     logger.info("ffmpeg drawtext wrote %s (%d bytes)", output_path, output_path.stat().st_size)
+
+
+# The frame a placed text's numbers are written in, whatever the video's own size: x is a part of
+# 1920 across, y and fontSize a part of 1080 down. Video Editor projects store texts this way.
+TEXT_SPACE = (1920, 1080)
+MAX_TEXTS = 50
+# The outline's width as a part of the text's size, drawn outside the letters.
+TEXT_OUTLINE = 0.05
+
+
+def _frame_size(path: Path) -> tuple[int, int]:
+    """Width and height of the picture as it is shown, a turned phone video included."""
+    try:
+        out = subprocess.run(
+            ["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
+             "stream=width,height:stream_side_data=rotation", "-of", "json", str(path)],
+            capture_output=True, text=True, timeout=60)
+        stream = json.loads(out.stdout)["streams"][0]
+        w, h = int(stream["width"]), int(stream["height"])
+    except (OSError, subprocess.SubprocessError, ValueError, LookupError, TypeError) as e:
+        raise VideoOverlayError(f"the size of {path.name} could not be read") from e
+    turned = next((d["rotation"] for d in stream.get("side_data_list") or [] if "rotation" in d), 0)
+    return (h, w) if int(float(turned)) % 180 else (w, h)
+
+
+def _number(element: dict, key: str, default: float) -> float:
+    try:
+        value = float(element.get(key, default))
+    except (TypeError, ValueError):
+        return default
+    return value if math.isfinite(value) else default
+
+
+def _text_picture(element: dict, frame: tuple[int, int], font_path: str):
+    """(the text as a transparent picture, its left, its top) in the video's pixels. x and y are the
+    top left of the text before it is turned about its middle, as the page shows it."""
+    from PIL import Image, ImageColor, ImageDraw, ImageFont
+    w, h = frame
+    size = max(1, round(_number(element, "fontSize", 48) * h / TEXT_SPACE[1]))
+    font = ImageFont.truetype(font_path, size)
+    outline = max(1, round(size * TEXT_OUTLINE))
+    lines = re.sub(r"[\x00-\x08\x0b-\x1f\x7f]", "", str(element.get("text") or "")).split("\n")
+    line_h = sum(font.getmetrics())
+    text_w, text_h = max(1, math.ceil(max(font.getlength(line) for line in lines))), line_h * len(lines)
+    try:
+        color = ImageColor.getrgb(str(element.get("fontColor") or "white"))
+    except ValueError:
+        color = ImageColor.getrgb("white")
+    picture = Image.new("RGBA", (text_w + 2 * outline, text_h + 2 * outline), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(picture)
+    for n, line in enumerate(lines):
+        draw.text((outline, outline + n * line_h), line, font=font, fill=color, stroke_width=outline, stroke_fill="black")
+    middle = (_number(element, "x", 0) * w / TEXT_SPACE[0] + text_w / 2, _number(element, "y", 0) * h / TEXT_SPACE[1] + text_h / 2)
+    turn = _number(element, "rotation", 0)
+    if turn:
+        # Pillow turns against the clock; the page turns with it.
+        picture = picture.rotate(-turn, expand=True, resample=Image.BICUBIC)
+    return picture, round(middle[0] - picture.width / 2), round(middle[1] - picture.height / 2)
+
+
+def burn_texts(input_path: Path, output_path: Path, elements: list[dict], timeout_s: int = 1800) -> None:
+    """Draw ``elements`` into a copy of the video where they were placed:
+    {text, x, y, fontSize, fontColor, rotation, startSeconds?, endSeconds?} in
+    TEXT_SPACE. A text without a start or an end stays to that side of the
+    video. The sound is copied. Raises VideoOverlayError."""
+    if shutil.which("ffmpeg") is None:
+        raise VideoOverlayError("ffmpeg not found on PATH; cannot overlay text")
+    if not input_path.is_file():
+        raise VideoOverlayError(f"Input video not found: {input_path}")
+    wanted = [el for el in elements if isinstance(el, dict) and str(el.get("text") or "").strip()]
+    if not wanted:
+        raise VideoOverlayError("Empty text — nothing to overlay")
+    frame, font_path = _frame_size(input_path), resolve_font_path()
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="texts_", dir=output_path.parent) as folder:
+        cmd, chain, before = ["ffmpeg", "-y", "-i", str(input_path)], [], "0:v"
+        for n, element in enumerate(wanted, start=1):
+            picture, left, top = _text_picture(element, frame, font_path)
+            file = Path(folder) / f"text{n}.png"
+            picture.save(file)
+            cmd += ["-i", str(file)]
+            start, end = element.get("startSeconds"), element.get("endSeconds")
+            when = [f"gte(t,{_number(element, 'startSeconds', 0):.3f})"] if start not in (None, "") else []
+            when += [f"lt(t,{_number(element, 'endSeconds', 0):.3f})"] if end not in (None, "") else []
+            shown = f":enable='{'*'.join(when)}'" if when else ""
+            chain.append(f"[{before}][{n}:v]overlay={left}:{top}{shown}[v{n}]")
+            before = f"v{n}"
+        cmd += ["-filter_complex", ";".join(chain), "-map", f"[{before}]", "-map", "0:a?", "-c:v", "libx264", "-preset", "fast",
+                "-crf", "18", "-pix_fmt", "yuv420p", "-c:a", "copy", "-movflags", "+faststart", str(output_path)]
+        try:
+            result = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout_s)
+        except subprocess.TimeoutExpired as e:
+            raise VideoOverlayError(f"ffmpeg timed out after {timeout_s}s") from e
+    if result.returncode != 0 or not output_path.is_file() or not output_path.stat().st_size:
+        output_path.unlink(missing_ok=True)
+        tail = "\n".join(result.stderr.strip().splitlines()[-8:])
+        logger.error("burn_texts: ffmpeg exit %d:\n%s", result.returncode, tail)
+        raise VideoOverlayError(f"The text could not be drawn: {tail}")

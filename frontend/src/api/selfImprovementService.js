@@ -27,6 +27,16 @@ export const selfImprovementService = {
     return handleResponse(res);
   },
 
+  // Whether a clean self-check goes on to work on a System Map finding.
+  async setMapFindings(enabled) {
+    const res = await fetch(`${BASE_URL}/self-improvement/map-findings`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ enabled }),
+    });
+    return handleResponse(res);
+  },
+
   async lockCodebase(locked) {
     const res = await fetch(`${BASE_URL}/self-improvement/lock-codebase`, {
       method: "POST",

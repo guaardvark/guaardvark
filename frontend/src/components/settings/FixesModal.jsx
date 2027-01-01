@@ -62,6 +62,9 @@ const FRESHNESS_COLOR = {
   manual: "default",
 };
 
+// The server tested the fix in a scratch copy and it failed: nothing to approve.
+const failedChecks = (fix) => fix?.checks?.state === "failed";
+
 const freshnessOf = (fix) => fix?.freshness?.state || "current";
 
 // The server's words for a severity or status it sends that this page has no name for.
@@ -231,11 +234,12 @@ export default function FixesModal({ open, onClose, showMessage }) {
     () => fixes.filter((f) => f.status === "proposed" || f.status === "triaged"),
     [fixes],
   );
+  const approvableFixes = useMemo(() => proposedFixes.filter((f) => !failedChecks(f)), [proposedFixes]);
   const approvedFixes = useMemo(() => fixes.filter((f) => f.status === "approved"), [fixes]);
   // Apply all takes only the fixes that still fit today's code. One written
   // for a file that has since changed is applied on its own, after a look.
   const applicableFixes = useMemo(
-    () => approvedFixes.filter((f) => freshnessOf(f) === "current"),
+    () => approvedFixes.filter((f) => freshnessOf(f) === "current" && !failedChecks(f)),
     [approvedFixes],
   );
   const heldBackCount = approvedFixes.length - applicableFixes.length;
@@ -434,6 +438,15 @@ export default function FixesModal({ open, onClose, showMessage }) {
                                 sx={{ height: 16, fontSize: "0.6rem" }}
                               />
                             )}
+                            {fix.freshness && failedChecks(fix) && (
+                              <Chip
+                                label={t("settingsAccess.fixes.checksFailedChip")}
+                                size="small"
+                                variant="outlined"
+                                color="error"
+                                sx={{ height: 16, fontSize: "0.6rem" }}
+                              />
+                            )}
                             <Typography variant="caption" sx={{ color: "text.secondary" }}>
                               {formatRelative(fix.created_at)}
                             </Typography>
@@ -488,6 +501,12 @@ export default function FixesModal({ open, onClose, showMessage }) {
                       />
                     )}
                   </Stack>
+
+                  {selected.freshness && failedChecks(selected) && (
+                    <Alert severity="error" variant="outlined">
+                      {t("settingsAccess.fixes.checksFailed", { reason: selected.checks.reason })}
+                    </Alert>
+                  )}
 
                   {FRESHNESS_COLOR[selectedFreshness] && (
                     <Alert severity={selectedFreshness === "file_changed" ? "warning" : selectedFreshness === "out_of_date" ? "error" : "info"} variant="outlined">
@@ -588,15 +607,15 @@ export default function FixesModal({ open, onClose, showMessage }) {
               {t("settingsAccess.fixes.rejectOutOfDate", { count: outOfDateCount })}
             </Button>
           )}
-          {proposedFixes.length > 1 && (
+          {approvableFixes.length > 1 && (
             <Button
               size="small"
               color="primary"
               startIcon={<DoneAllIcon />}
               disabled={actionBusy}
-              onClick={() => runAction("approve", proposedFixes)}
+              onClick={() => runAction("approve", approvableFixes)}
             >
-              {t("settingsAccess.fixes.approveAll", { count: proposedFixes.length })}
+              {t("settingsAccess.fixes.approveAll", { count: approvableFixes.length })}
             </Button>
           )}
           {approvedFixes.length > 1 && (
@@ -652,19 +671,21 @@ export default function FixesModal({ open, onClose, showMessage }) {
               >
                 {t("settingsAccess.fixes.reject")}
               </Button>
-              <Button
-                size="small"
-                variant="contained"
-                color="primary"
-                startIcon={<CheckCircleIcon />}
-                disabled={actionBusy}
-                onClick={() => handleApprove(selected)}
-              >
-                {t("settingsAccess.fixes.approve")}
-              </Button>
+              {!failedChecks(selected) && (
+                <Button
+                  size="small"
+                  variant="contained"
+                  color="primary"
+                  startIcon={<CheckCircleIcon />}
+                  disabled={actionBusy}
+                  onClick={() => handleApprove(selected)}
+                >
+                  {t("settingsAccess.fixes.approve")}
+                </Button>
+              )}
             </>
           )}
-          {selected && selected.status === "approved" && (
+          {selected && selected.status === "approved" && !failedChecks(selected) && (
             <Button
               size="small"
               variant="contained"

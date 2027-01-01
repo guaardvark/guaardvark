@@ -53,7 +53,9 @@
     "reviewFixes": "Revisiona correzioni",
     "unlockedChip": "Codice sbloccato",
     "lock": "Blocca",
-    "unlock": "Sblocca"
+    "unlock": "Sblocca",
+    "mapFindingsChip": "Lavoro sulle scoperte della Mappa di Sistema",
+    "mapFindingsTooltip": "Dopo un controllo automatico programmato, esamina una scoperta della Mappa di Sistema e proponi una correzione se necessaria. Utilizza il tuo modello di chat e la GPU per qualche minuto. Le scoperte serie vengono esaminate in ogni caso."
   },
   "runStatus": {
     "running": "in corso",

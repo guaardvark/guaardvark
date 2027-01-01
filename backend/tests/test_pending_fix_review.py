@@ -142,3 +142,52 @@ def test_clear_hides_finished_fixes_and_keeps_their_rows(app, tmp_path):
     assert review.clear_finished() == 0
     assert PendingFix.query.count() == 3
     assert waiting.id not in review.cleared_ids()
+
+
+@pytest.mark.parametrize("result,state", [
+    ({"import_error": "backend/a.py: line 40: invalid syntax", "all_passed": False}, "failed"),
+    ({"failed_tests": ["backend/tests/test_a.py"], "all_passed": False}, "failed"),
+    ({"map": {"problem": "it removes GET /api/x"}, "all_passed": False}, "failed"),
+    ({"tests": ["backend/tests/test_a.py"], "all_passed": True}, "passed"),
+    ({"error": "no test that can run here covers a.py", "all_passed": False}, "unchecked"),
+])
+def test_a_fix_that_failed_its_checks_cannot_be_approved(app, tmp_path, result, state):
+    import json
+    from backend.api.self_improvement_api import self_improvement_bp
+    from backend.models import PendingFix, SelfImprovementRun, db
+    run = SelfImprovementRun(trigger="directed", status="success")
+    db.session.add(run)
+    db.session.commit()
+    fix = PendingFix(run_id=run.id, file_path=str(tmp_path / "a.py"), proposed_diff="-a", status="proposed",
+                     original_content="a", proposed_new_content="b")
+    db.session.add(fix)
+    db.session.commit()
+    run.test_results_after = json.dumps([{"pending_fix_ids": [fix.id], **result}])
+    db.session.commit()
+    app.register_blueprint(self_improvement_bp)
+    client = app.test_client()
+
+    [listed] = client.get("/api/self-improvement/pending-fixes").get_json()["data"]
+    assert listed["checks"]["state"] == state
+    answer = client.post(f"/api/self-improvement/pending-fixes/{fix.id}/approve", json={})
+    assert answer.status_code == (409 if state == "failed" else 200)
+    assert db.session.get(PendingFix, fix.id).status == ("proposed" if state == "failed" else "approved")
+
+
+def test_an_approved_fix_that_failed_its_checks_is_not_applied(app, tmp_path):
+    """One approved before the checks stood in the way of approving."""
+    import json
+    from backend.api.self_improvement_api import self_improvement_bp
+    from backend.models import SelfImprovementRun, db
+    path = _aged(tmp_path / "a.py", "a = 1\n", 2)
+    fix = _fix(path, "a = 1", "a = 2")
+    run = SelfImprovementRun(trigger="scheduled", status="success", test_results_after=json.dumps(
+        [{"pending_fix_ids": [fix.id], "failed_tests": ["backend/tests/test_a.py"], "all_passed": False}]))
+    db.session.add(run)
+    db.session.flush()
+    fix.run_id = run.id
+    db.session.commit()
+    app.register_blueprint(self_improvement_bp)
+    answer = app.test_client().post(f"/api/self-improvement/pending-fixes/{fix.id}/apply", json={})
+    assert answer.status_code == 409 and answer.get_json()["error"]["code"] == "FIX_FAILED_CHECKS"
+    assert path.read_text() == "a = 1\n"

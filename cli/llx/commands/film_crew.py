@@ -139,6 +139,26 @@ def film_crew_status(
         raise output.fail(e)
 
 
+@film_crew_app.command("cancel")
+def film_crew_cancel(
+    prod_id: int = typer.Argument(..., help="Production id"),
+    server: str = typer.Option(None, "--server", "-s", help="Override server URL"),
+    json_out: bool = typer.Option(False, "--json", "-j", help="Output as JSON"),
+):
+    """Stop a running production at its stage. Finished pictures and clips are kept."""
+    json_out = json_out or get_global_json()
+    output.set_json_mode(json_out)
+    try:
+        data = _unwrap(_client(server).post(f"/api/production/{prod_id}/cancel"))
+        if json_out or output.is_pipe():
+            output.print_json({"status": "success", "data": data})
+            return
+        stage = str(data.get("cancelled", "")).replace("_", " ")
+        output.print_success(f"Cancelled production {prod_id} at {stage}; Retry stage in Studio goes on from there")
+    except LlxError as e:
+        raise output.fail(e)
+
+
 @film_crew_app.command("delete")
 def film_crew_delete(
     prod_id: int = typer.Argument(..., help="Production id"),

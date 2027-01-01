@@ -309,7 +309,7 @@ def dispatch(finding_id):
             "self_improvement.run_directed_async",
             kwargs={"task_description": description,
                     "target_files": target_files, "priority": priority,
-                    "proposal": proposal},
+                    "proposal": proposal, "finding": finding},
         )
         actions.record_dispatch(root, finding, {"task_id": getattr(async_res, "id", None)})
         reason = (

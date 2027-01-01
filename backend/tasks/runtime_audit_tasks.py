@@ -14,10 +14,9 @@ Beat-driven tasks:
                                     compute liveness consensus and store those
                                     findings on their own (every later rebuild
                                     merges them back in, so a refresh of the
-                                    static map never drops them), then DIFF
-                                    findings vs the prior snapshot and dispatch
-                                    ONLY genuinely-new HIGH findings whose kind is
-                                    in DISPATCHABLE_KINDS. By construction this
+                                    static map never drops them), then queue the
+                                    HIGH findings of a kind in DISPATCHABLE_KINDS
+                                    that no run has looked into yet. By construction this
                                     EXCLUDES every liveness kind — it is a drift
                                     alarm, never an auto-prune.
 """
@@ -29,6 +28,9 @@ from datetime import datetime, timedelta
 from celery import Celery
 
 logger = logging.getLogger(__name__)
+
+# Findings one pass may queue; the rest wait for the next pass.
+MAX_FINDINGS_PER_PASS = 3
 
 
 def create_runtime_audit_tasks(celery_app: Celery):
@@ -95,9 +97,9 @@ def create_runtime_audit_tasks(celery_app: Celery):
           4. liveness.analyze(hits, map) — consensus findings.
           5. store those findings (store.write_liveness) and merge them into the
              snapshot so /api/system-map/findings surfaces them.
-          6. diff findings vs the PRIOR cached snapshot by fingerprint(); for NEW
-             findings, dispatch ONLY those with kind in DISPATCHABLE_KINDS AND
-             severity == HIGH. Liveness kinds are never dispatchable → drift alarm,
+          6. queue the findings of actions.waiting_findings: kind in
+             DISPATCHABLE_KINDS, severity HIGH, not dismissed, no fix open, and
+             not looked into since their files last changed. Liveness kinds are never dispatchable → drift alarm,
              not auto-prune.
         """
         try:
@@ -127,7 +129,7 @@ def _ensure_reconcile_deps():
         from backend.services.system_mapper.store import build as _build
         build_map = _build
     if dispatch_finding is None:
-        from backend.services.system_mapper.actions import dispatch_finding as _df
+        from backend.services.system_mapper.actions import queue_finding as _df
         dispatch_finding = _df
 
 
@@ -166,7 +168,7 @@ def _reconcile_and_emit_impl():
     from backend.services.execution_context_tracker import get_tracker
     from backend.services.system_mapper import liveness as liveness_mod
     from backend.services.system_mapper import store
-    from backend.services.system_mapper.actions import DISPATCHABLE_KINDS
+    from backend.services.system_mapper.actions import waiting_findings
 
     _ensure_reconcile_deps()
 
@@ -178,9 +180,7 @@ def _reconcile_and_emit_impl():
 
     root = Path(GUAARDVARK_ROOT).resolve()
 
-    # 2. The PRIOR snapshot, for the diff, then a fresh static map (stored).
-    prior, _age = store.read_snapshot(root)
-    prior_ids = {f.get("id") for f in (prior or {}).get("findings", []) if f.get("id")}
+    # 2. A fresh static map (stored).
     payload = build_map(root)
     payload.pop("_cache", None)
 
@@ -207,29 +207,23 @@ def _reconcile_and_emit_impl():
     except Exception as e:
         logger.warning("reconcile_and_emit: storing liveness failed: %s", e)
 
-    # 6. Diff vs prior by fingerprint; dispatch ONLY new HIGH dispatchable.
-    #    Liveness kinds are excluded from DISPATCHABLE_KINDS by construction, so
-    #    they can NEVER be dispatched here — this is a drift alarm, not a pruner.
-    #    dispatch_finding itself skips a finding whose earlier fix is still open.
+    # 6. Queue the HIGH findings no run has looked into. The ledger decides, not
+    #    a comparison with the last stored map: anything may have rebuilt that
+    #    map since this task last ran. Liveness kinds are never in
+    #    DISPATCHABLE_KINDS, so this is a drift alarm, not a pruner.
     dispatched = []
-    for f in payload["findings"]:
+    for f in waiting_findings(payload, root, severities=("high",))[:MAX_FINDINGS_PER_PASS]:
         fid = f.get("id")
-        if fid in prior_ids:
-            continue  # not new
-        if f.get("kind") not in DISPATCHABLE_KINDS:
-            continue  # excludes all liveness kinds + advisory kinds
-        if f.get("severity") != "high":
-            continue
         try:
             result = dispatch_finding(f, priority="high")
-            if not (isinstance(result, dict) and result.get("skipped")):
+            if isinstance(result, dict) and result.get("success"):
                 dispatched.append(fid)
         except Exception as e:
             logger.warning("reconcile_and_emit: dispatch of %s failed: %s", fid, e)
 
     logger.info(
         "runtime_audit.reconcile_and_emit: %s hits reconciled, %s liveness findings, "
-        "%s new HIGH dispatchable dispatched",
+        "%s HIGH findings sent to self-improvement",
         len(hits), len(liveness_findings), len(dispatched),
     )
     return {

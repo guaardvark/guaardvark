@@ -14,13 +14,15 @@
     "castLibraryTab": "Biblioteka obsady",
     "newProduction": "Nowa produkcja",
     "productionCard": "Produkcja",
-    "reviseFailed": "Nie można ponownie otworzyć produkcji."
+    "reviseFailed": "Nie można ponownie otworzyć produkcji.",
+    "cancelFailed": "Nie można anulować produkcji."
   },
   "list": {
     "failedAt": "błąd: {{stage}}",
     "title": "Produkcje",
     "empty": "Brak produkcji. Stwórz nową, aby zacząć!",
-    "waitingForGpu": "Oczekiwanie na GPU"
+    "waitingForGpu": "Oczekiwanie na GPU",
+    "cancelledAt": "anulowano: {{stage}}"
   },
   "detail": {
     "selectProduction": "Wybierz produkcję, aby wyświetlić szczegóły.",
@@ -42,7 +44,11 @@
     "waitingForGpu": "Oczekiwanie na GPU: {{reason}}. Ten etap rozpocznie się sam, gdy GPU będzie wolne.",
     "revise": "Edytuj",
     "revising": "Ponowne otwieranie…",
-    "reviseTooltip": "Ponownie otwórz w storyboardzie. Ponowne zatwierdzenie renderuje tylko zmienione ujęcia; pozostałe klipy zostają zachowane."
+    "reviseTooltip": "Ponownie otwórz w storyboardzie. Ponowne zatwierdzenie renderuje tylko zmienione ujęcia; pozostałe klipy zostają zachowane.",
+    "cancel": "Anuluj",
+    "cancelling": "Anulowanie…",
+    "cancelTooltip": "Zatrzymaj bieżącą produkcję. Gotowe obrazy i klipy zostaną zachowane, a etap Powtórz rozpocznie się od tego miejsca.",
+    "cancelled": "Anulowano. Gotowe obrazy i klipy zostaną zachowane; etap Powtórz rozpocznie się od tego miejsca."
   },
   "create": {
     "required": "Nazwa i tekst scenariusza są wymagane.",
@@ -77,7 +83,8 @@
     "unknownError": "Nieznany błąd",
     "failed": "Nieudane",
     "actionNeeded": "Wymagane działanie",
-    "waitingForGpu": "Oczekiwanie na GPU"
+    "waitingForGpu": "Oczekiwanie na GPU",
+    "cancelled": "Anulowano"
   },
   "voiceFallback": {
     "title_one": "1 linia nie została wypowiedziana w żądanym Głosie",

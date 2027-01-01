@@ -248,7 +248,9 @@
     "rejectOutOfDateTitle_one": "{{count}} veralteten Fix ablehnen",
     "applySkips_one": "{{count}} genehmigter Fix wurde weggelassen, da sich der Code nach seiner Erstellung geändert hat. Öffne ihn, um ihn separat anzuwenden oder abzulehnen.",
     "bulkNotShown": "{{count}} davon sind älter als die neuesten 100 Fixes, die diese Liste anzeigt, und sind ebenfalls enthalten.",
-    "bulkNotShown_one": "{{count}} davon ist älter als die neuesten 100 Fixes, die diese Liste anzeigt, und ist ebenfalls enthalten."
+    "bulkNotShown_one": "{{count}} davon ist älter als die neuesten 100 Fixes, die diese Liste anzeigt, und ist ebenfalls enthalten.",
+    "checksFailedChip": "Prüfung fehlgeschlagen",
+    "checksFailed": "Dieser Fix wurde in einer Scratch-Kopie getestet und ist fehlgeschlagen: {{reason}}. Er kann nicht genehmigt werden; lehne ihn ab."
   },
   "inboundGuard": {
     "modes": {

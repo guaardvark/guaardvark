@@ -16,6 +16,8 @@ def create_self_improvement_tasks(celery_app: Celery):
                 from backend.services.self_improvement_service import get_self_improvement_service
                 service = get_self_improvement_service()
                 result = service.run_self_check()
+                if result.get("success") and not result.get("failures"):
+                    result["next_finding"] = service.work_on_next_finding()
                 logger.info(f"Scheduled self-check result: {result}")
                 return result
         except Exception as e:
@@ -81,9 +83,10 @@ def create_self_improvement_tasks(celery_app: Celery):
 
     @celery_app.task(name="self_improvement.run_directed_async", bind=True)
     def run_directed_async(self, task_description: str, target_files=None, priority: str = "medium",
-                           proposal=None):
+                           proposal=None, finding=None):
         """On-demand directed improvement (dispatched from API / System-Map).
-        ``proposal`` is a mechanical change already derived from the finding."""
+        ``proposal`` is a mechanical change already derived from the finding,
+        ``finding`` the System Map finding the task came from."""
         try:
             app = celery_app.flask_app if hasattr(celery_app, 'flask_app') else None
             if not app:
@@ -94,7 +97,7 @@ def create_self_improvement_tasks(celery_app: Celery):
                 service = get_self_improvement_service()
                 result = service.submit_directed_task(
                     task_description, target_files=target_files, priority=priority,
-                    proposal=proposal)
+                    proposal=proposal, finding=finding)
                 logger.info(f"Async directed task result: {result}")
                 return result
         except Exception as e:

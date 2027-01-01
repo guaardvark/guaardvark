@@ -152,6 +152,8 @@ def _cancel_unified_progress(native_id: str) -> bool:
         if footer_jobs.request_stop(native_id):
             return True
         additional = state.get("additional_data") or {}
+        if _production_of(additional) is not None:
+            return _cancel_production(str(_production_of(additional)))
         if _is_cast_pictures(additional):
             from backend.services.character_generation_cancel import cancel_character_generation
             return bool(cancel_character_generation(int(additional["subject_id"])).get("cancelled"))
@@ -245,6 +247,21 @@ def _cancel_music_video(native_id: str) -> bool:
     return mv.current_stage in ("complete", "cancelled", "failed")
 
 
+def _cancel_production(native_id: str) -> bool:
+    """Cancel a Film Crew production as its page does."""
+    from backend.models import Production, db
+    from backend.services.production_service import ProductionService
+    if ProductionService(db.session).cancel(int(native_id)) is not None:
+        return True
+    prod = db.session.get(Production, int(native_id))
+    return prod is not None and (prod.status or "").startswith("cancelled")
+
+
+def _production_of(additional: dict):
+    """The production a render's progress entry belongs to, or None."""
+    return additional.get("production_id")
+
+
 def _cancel_lora_train(native_id: str) -> bool:
     try:
         from backend.services.lora_train_dispatch import cancel_lora_train
@@ -287,7 +304,12 @@ def _cancel_video_render(native_id: str) -> bool:
     process, which is left for a render queue in the editor
     (plans/2026-04-29-video-editor.md)."""
     from backend.services import footer_jobs
-    return footer_jobs.request_stop(str(native_id))
+    if footer_jobs.request_stop(str(native_id)):
+        return True
+    from backend.utils.unified_progress_system import get_unified_progress
+    state = get_unified_progress().get_job_status(str(native_id)) or {}
+    production = _production_of(state.get("additional_data") or {})
+    return production is not None and not state.get("is_complete") and _cancel_production(str(production))
 
 
 def _cancel_video_analysis(native_id: str) -> bool:
@@ -338,6 +360,7 @@ CANCEL_DISPATCH: dict[JobKind, Callable[[str], bool]] = {
     JobKind.VIDEO_ANALYSIS: _cancel_video_analysis,
     JobKind.VIDEO_RENDER: _cancel_video_render,
     JobKind.LORA_TRAIN: _cancel_lora_train,
+    JobKind.PRODUCTION: _cancel_production,
     JobKind.AUDIO: _cancel_audio,
     JobKind.UPSCALE: _cancel_upscale,
     JobKind.SWARM: _cancel_swarm,
@@ -362,7 +385,7 @@ def can_cancel(job: Job) -> bool:
         return bool(job.cancellable)
     from backend.services import footer_jobs
     additional = job.metadata.get("additional_data") or {}
-    if footer_jobs.can_stop(additional):
+    if footer_jobs.can_stop(additional) or _production_of(additional) is not None:
         return True
     if job.kind == JobKind.VIDEO_RENDER or additional.get("stopping"):
         return False

@@ -53,7 +53,9 @@
     "reviewFixes": "Revisar correcciones",
     "unlockedChip": "Código base desbloqueado",
     "lock": "Bloquear",
-    "unlock": "Desbloquear"
+    "unlock": "Desbloquear",
+    "mapFindingsChip": "Trabajo en hallazgos del Mapa del sistema",
+    "mapFindingsTooltip": "Tras un autocontrol programado y limpio, analiza un hallazgo del Mapa del sistema y propone una solución si es necesaria. Utiliza tu modelo de chat y la GPU durante unos minutos. Los hallazgos graves se analizan de todos modos."
   },
   "runStatus": {
     "running": "ejecutando",

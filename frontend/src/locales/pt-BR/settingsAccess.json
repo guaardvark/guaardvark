@@ -248,7 +248,9 @@
     "rejectOutOfDateTitle_one": "Rejeitar {{count}} correção desatualizada",
     "applySkips_one": "{{count}} correção aprovada foi deixada de fora porque o código mudou após ela ter sido escrita. Abra para aplicá-la sozinha ou rejeite-a.",
     "bulkNotShown": "{{count}} destes são mais antigos que as 100 correções mais recentes que esta lista mostra, e também estão incluídos.",
-    "bulkNotShown_one": "{{count}} destes é mais antigo que as 100 correções mais recentes que esta lista mostra, e também está incluído."
+    "bulkNotShown_one": "{{count}} destes é mais antigo que as 100 correções mais recentes que esta lista mostra, e também está incluído.",
+    "checksFailedChip": "falhou nos testes",
+    "checksFailed": "Este ajuste foi testado em uma cópia temporária e falhou: {{reason}}. Ele não pode ser aprovado; rejeite-o."
   },
   "inboundGuard": {
     "modes": {

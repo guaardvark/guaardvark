@@ -222,9 +222,9 @@ class TestMapAndDispatch:
 
         def boom(*_a, **_k):
             called["n"] += 1
-            raise AssertionError("dispatch_finding must not run when locked")
+            raise AssertionError("queue_finding must not run when locked")
 
-        monkeypatch.setattr("backend.services.system_mapper.actions.dispatch_finding", boom)
+        monkeypatch.setattr("backend.services.system_mapper.actions.queue_finding", boom)
         result = wt.DispatchMapFindingTool().execute(finding_id="abc123")
         assert not result.success
         assert "locked" in result.error.lower()
@@ -247,12 +247,12 @@ class TestMapAndDispatch:
             lambda: Svc(),
         )
         monkeypatch.setattr(
-            "backend.services.system_mapper.actions.dispatch_finding",
-            lambda finding, priority="medium", root=None: {"success": True, "change": {"file": finding["paths"][0]}},
+            "backend.services.system_mapper.actions.queue_finding",
+            lambda finding, priority="medium", root=None: {"success": True, "queued": finding["paths"][0]},
         )
         result = wt.DispatchMapFindingTool().execute(finding_id="abc123")
         assert result.success
-        assert result.output["change"]["file"] == "a.py"
+        assert result.output["queued"] == "a.py"
 
 
 class TestSwarmHonesty:

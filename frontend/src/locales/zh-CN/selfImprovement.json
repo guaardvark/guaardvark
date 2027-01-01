@@ -52,7 +52,9 @@
     "reviewFixes": "审核修复",
     "unlockedChip": "代码库已解锁",
     "lock": "锁定",
-    "unlock": "解锁"
+    "unlock": "解锁",
+    "mapFindingsChip": "处理“系统地图”发现项",
+    "mapFindingsTooltip": "在完成预定的清理自检后，检查一项“系统地图”发现项，并在需要时提出修复建议。此操作将使用您的对话模型和 GPU 运行几分钟。无论如何，都会对严重发现项进行检查。"
   },
   "runStatus": {
     "running": "运行中",

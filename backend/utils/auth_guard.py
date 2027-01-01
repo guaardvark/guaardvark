@@ -330,6 +330,13 @@ network_access_open = trust_local_network_open
 #   display (whose desktop runs as the same user), demonstrations it replays,
 #   and the display's live stream. Every agent-control write is covered but
 #   the stop (AGENT_STOP_PATHS), which stays open to anyone who can start one.
+# - running an agent or a tool outside the chat, where no approval card is
+#   shown: an agent by id, the older agent chat, the orchestrator's plans, a
+#   message routed straight to a tool, and a chat tool called by name;
+# - giving Guaardvark work on its own code, or putting back files an agent's
+#   edit changed, wherever they are.
+# Answering an approval card is the same permission, asked in
+# caller_may_approve_tools because the answer arrives on the live connection.
 # Network access does not open these to other devices, and the
 # GUAARDVARK_PROTECT_TOOL_ENDPOINTS opt-out does not open them to other hosts:
 # they answer this machine, and the key once there is one, from any address.
@@ -342,17 +349,25 @@ RUNS_CODE_PATHS = (
     '/api/code-execution/shell',
     '/api/code-execution/build',
     '/api/tools/execute',
+    '/api/tools/route-and-execute',
+    '/api/chat/unified/direct-tool',
+    '/api/agents/execute',
+    '/api/agent/chat',
     '/api/automation/mcp/execute',
     '/api/automation/mcp/connect',
     '/api/automation/mcp/reload-config',
     '/api/swarm/launch',
     '/api/swarm/merge',
     '/api/swarm/cleanup',
+    '/api/swarm/templates/save',
     '/api/agent-control/stream',
 )
 RUNS_CODE_MUTATION_PREFIXES = (
     '/api/automation/mcp/servers/',
-    '/api/self-improvement/pending-fixes/',
+    '/api/orchestrator/',
+    '/api/self-improvement/',
+    '/api/self-edits/',
+    '/api/agent-undo/',
     '/api/settings/chat_tools_always_approved',
     '/api/settings/agent_taint_approval',
     '/api/agent-control/',
@@ -360,6 +375,16 @@ RUNS_CODE_MUTATION_PREFIXES = (
     '/api/update/',
     # Installing an extension clones a repository and runs its setup script.
     '/api/extensions/',
+)
+# Writes under an id: (prefix, suffix), the id in between.
+RUNS_CODE_MUTATION_SUFFIXES = (
+    # A website's code task, for the coding agents of a swarm.
+    ('/api/websites/', '/code-run'),
+    # A finding handed to a coding agent.
+    ('/api/system-map/findings/', '/dispatch'),
+    # Notes the running coding agents of a swarm read and act on.
+    ('/api/swarm/', '/bus/broadcast'),
+    ('/api/swarm/', '/bus/state'),
 )
 AGENT_STOP_PATHS = (
     '/api/agent-control/kill',
@@ -381,7 +406,11 @@ def request_runs_code() -> bool:
         return True
     if _whole_path() in AGENT_STOP_PATHS:
         return False
-    return request.method not in ('GET', 'HEAD', 'OPTIONS') and path.startswith(RUNS_CODE_MUTATION_PREFIXES)
+    if request.method in ('GET', 'HEAD', 'OPTIONS'):
+        return False
+    return path.startswith(RUNS_CODE_MUTATION_PREFIXES) or any(
+        path.startswith(prefix) and _whole_path().endswith(suffix)
+        for prefix, suffix in RUNS_CODE_MUTATION_SUFFIXES)
 
 
 # Listing, downloading, creating, restoring and deleting backups, and the older
@@ -529,6 +558,8 @@ MUTATION_PROTECTED_PREFIXES = (
     '/api/automation/mcp/reload-config',
     # Turning the project-folder limit off widens what tools may read.
     '/api/settings/confine_tool_paths',
+    # So does a library folder: chat reads the files in one without a card.
+    '/api/library/folders',
     # Network Access and its sub-options decide what this machine reaches and
     # who reaches it (see NETWORK_CONTROL_MUTATION_PREFIXES).
     '/api/settings/network_access',
@@ -926,6 +957,26 @@ def credential_rejected() -> bool:
     return sent_key or session_state() == REJECTED
 
 
+def caller_may_approve_tools() -> bool:
+    """Whether this caller's yes lets a tool run: this machine, or a request with
+    the key. Network access does not give it, as for the routes that run code:
+    another device could otherwise ask for a tool and approve it itself. On the
+    live connection the request is the one that opened it."""
+    return request_is_from_this_machine() or request_carries_valid_key() or request_has_valid_session()
+
+
+def approval_refusal() -> dict:
+    """The refusal for a yes from a caller that may not give one, worded and coded as the guard's own."""
+    keyed = bool(configured_api_key())
+    machine = machine_name()
+    return {
+        "error": (API_KEY_MESSAGE if keyed else RUNS_CODE_MESSAGE).format(machine=machine),
+        "code": API_KEY_CODE if keyed else RUNS_CODE_CODE,
+        "credential_rejected": credential_rejected(),
+        "machine": machine,
+    }
+
+
 def caller_is_authorized() -> bool:
     """The rule every protected route applies: any device on the local network
     while network access is on, except on a route that runs code, touches
@@ -971,6 +1022,8 @@ def protected_summary() -> list[str]:
     items += [
         "Code execution",
         "Launching, merging and cleaning up a swarm",
+        "Approving a tool that chat asks about, and running an agent outside chat",
+        "Self-improvement runs, and undoing an agent's edits",
         "Giving the agent a task, steering it, sending keys to its screen and watching it "
         "(stopping it stays open)",
         "Starting, stopping, installing and configuring plugins",

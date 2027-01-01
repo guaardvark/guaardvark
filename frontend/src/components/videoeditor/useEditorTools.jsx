@@ -8,18 +8,22 @@ import CutCard from "./CutCard";
 import TextOverlayCard from "./TextOverlayCard";
 import { cutError, listCutStyles } from "../../api/cutService";
 import { listLibraryPage } from "../../api/videoOverlayService";
-import { longTakeClipsAmong, longTakeLibraryClips } from "../../api/longTakeService";
+import { getLongTake, longTakeClipsAmong, longTakeLibraryClips } from "../../api/longTakeService";
 import { loadBoardState, saveBoardState } from "../board/boardState";
+import { createProject, openProject, renameProject, saveProject } from "../../api/videoEditorService";
+import { cutFromProject, cutHasWork, projectFromCut, projectMark } from "./cutProject";
 import { formatUiError } from "../../utils/uiError";
 import { useUiTranslation } from "../../i18n";
 
 // Plain hard cuts at the footage's own size: a cut that looks like its clips.
 const PLAIN_STYLE = "straight-cut";
-const NEW_CUT = { source: "clips", clips: [], song: null, style: PLAIN_STYLE, frame: "source", barsPerCut: 2 };
+const NEW_CUT = { source: "clips", clips: [], song: null, texts: [], style: PLAIN_STYLE, frame: "source", barsPerCut: 2 };
 const UNDO_STEPS = 20;
+// Changes to a text within this long of each other are one edit: a word typed, a slider moved.
+const TEXT_EDIT_MS = 1200;
 
-/** What the person edits on a cut, without the records of the video made from it and of the clips being made again. */
-export const cutEdits = ({ made: _made, making: _making, remaking: _remaking, ...edits }) => JSON.stringify(edits);
+/** What the person edits on a cut, without the records of the video made from it, of the clips being made again and of the project it is saved as. */
+export const cutEdits = ({ made: _made, making: _making, remaking: _remaking, project: _project, ...edits }) => JSON.stringify(edits);
 
 /**
  * The cut with library file `oldId` replaced by `doc`, a new version of the same clip. The clip's notes go
@@ -51,8 +55,9 @@ export const cutStateKey = (takeId) =>
  * @param {function} [onPickImage]   (doc) => a library picture was chosen for the take
  * @param {object|null} [takeClips]  what a clip of the take can be asked for, by its place in the row:
  *   { locked, canMake, canRemake, canSetLength, make, remake, setLength }; make and remake answer the take, or null when refused
+ * @param {function} [onOpenTake]    (id) => show that take; a project saved beside a take opens beside it
  */
-export default function useEditorTools({ take, onPickImage, takeClips = null }) {
+export default function useEditorTools({ take, onPickImage, takeClips = null, onOpenTake }) {
   const { t } = useUiTranslation();
   const library = useLibraryPages();
   // undefined while asked, null when this install has no cut engine.
@@ -71,6 +76,10 @@ export default function useEditorTools({ take, onPickImage, takeClips = null }) 
   // The cuts before each of the last edits, oldest first; a take's history ends when another take opens.
   const history = useRef([]);
   const [canUndo, setCanUndo] = useState(false);
+  const textEditedAt = useRef(0);
+  // A project being opened beside another take: put on that take's cut once it is read.
+  const arriving = useRef(null); // { key, cut }
+  const placeArrived = useRef(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -102,9 +111,18 @@ export default function useEditorTools({ take, onPickImage, takeClips = null }) 
     history.current = [];
     setCanUndo(false);
     loadBoardState(stateKey)
-      .then((saved) => { if (!cancelled) setCutState(saved?.cut ? { ...NEW_CUT, ...saved.cut } : NEW_CUT); })
-      .catch(() => { if (!cancelled) setCutState(NEW_CUT); })
-      .finally(() => { if (!cancelled) loadedKey.current = stateKey; });
+      .then((saved) => (saved?.cut ? { ...NEW_CUT, ...saved.cut } : NEW_CUT))
+      .catch(() => NEW_CUT)
+      .then((found) => {
+        if (cancelled) return;
+        cutRef.current = found;
+        setCutState(found);
+      })
+      .finally(() => {
+        if (cancelled) return;
+        loadedKey.current = stateKey;
+        placeArrived.current?.();
+      });
     return () => { cancelled = true; };
   }, [stateKey]);
 
@@ -120,7 +138,10 @@ export default function useEditorTools({ take, onPickImage, takeClips = null }) 
   const setCut = useCallback((next) => {
     const before = cutRef.current;
     // An edit can be undone; noting the video made from the cut is not an edit.
-    if (loadedKey.current === stateKey && cutEdits(next) !== cutEdits(before)) {
+    const sameEdit = next.texts !== before.texts && cutEdits({ ...next, texts: null }) === cutEdits({ ...before, texts: null })
+      && next.texts?.length === before.texts?.length && Date.now() - textEditedAt.current < TEXT_EDIT_MS;
+    textEditedAt.current = next.texts !== before.texts ? Date.now() : 0;
+    if (!sameEdit && loadedKey.current === stateKey && cutEdits(next) !== cutEdits(before)) {
       history.current = [...history.current.slice(-(UNDO_STEPS - 1)), before];
       setCanUndo(true);
     }
@@ -134,8 +155,87 @@ export default function useEditorTools({ take, onPickImage, takeClips = null }) 
     history.current = history.current.slice(0, -1);
     setCanUndo(history.current.length > 0);
     const now = cutRef.current;
-    write({ ...before, made: now.made, making: now.making, remaking: now.remaking });
+    textEditedAt.current = 0;
+    write({
+      ...before, made: now.made, making: now.making, remaking: now.remaking,
+      // The same project may have been saved since that edit; another one was opened by it.
+      project: before.project?.id === now.project?.id ? now.project : before.project,
+    });
   }, [write]);
+
+  // ---- The named project the cut is saved as: cut.project = { id, name, mark } ----
+  const [saving, setSaving] = useState(false);
+  const [projectError, setProjectError] = useState(null);
+  const project = cut.project || null;
+  const dirty = project ? project.mark !== projectMark(cut) : cutHasWork(cut);
+  const ask = useCallback(async (call) => {
+    setSaving(true);
+    setProjectError(null);
+    try {
+      return await call();
+    } catch (e) {
+      setProjectError(e.videoEditorMessage || formatUiError(e));
+      return null;
+    } finally {
+      setSaving(false);
+    }
+  }, []);
+  const saveAs = (name) => ask(async () => {
+    const now = cutRef.current;
+    const made = await createProject(name, projectFromCut(now, takeId));
+    write({ ...cutRef.current, project: { id: made.id, name: made.name, mark: projectMark(now) } });
+  });
+  const save = () => ask(async () => {
+    const now = cutRef.current;
+    if (!now.project) return;
+    const { id, name } = now.project;
+    try {
+      const saved = await saveProject(id, projectFromCut(now, takeId));
+      write({ ...cutRef.current, project: { id, name: saved.name || name, mark: projectMark(now) } });
+    } catch (e) {
+      if (e?.response?.status !== 404) throw e;
+      // Its file was deleted meanwhile; the work is saved under the same name again.
+      const made = await createProject(name, projectFromCut(now, takeId));
+      write({ ...cutRef.current, project: { id: made.id, name: made.name, mark: projectMark(now) } });
+    }
+  });
+  const rename = (name) => ask(async () => {
+    const now = cutRef.current.project;
+    if (!now) return;
+    const renamed = await renameProject(now.id, name);
+    write({ ...cutRef.current, project: { ...now, name: renamed.name || name } });
+  });
+  const open = (id) => ask(async () => {
+    const found = await openProject(id);
+    const meta = found._meta || { id: found.id, name: found.name };
+    const opened = { ...NEW_CUT, ...cutFromProject(found) };
+    // Work an earlier version kept as an unsaved draft is still unsaved.
+    opened.project = { id: meta.id, name: meta.name, mark: meta.isDirty ? "draft" : projectMark(opened) };
+    const beside = found.ui?.takeId;
+    const there = beside && beside !== takeId && onOpenTake ? await getLongTake(beside).then(() => true, () => false) : false;
+    if (there) {
+      arriving.current = { key: cutStateKey(beside), cut: opened };
+      onOpenTake(beside);
+      return;
+    }
+    // The joined take it was cut from is gone or is not this one: its listed clips are what is left.
+    if (beside !== takeId) opened.source = "clips";
+    setCut(opened);
+    setNote(null);
+  });
+  placeArrived.current = () => {
+    const held = arriving.current;
+    if (held?.key !== stateKey) return;
+    arriving.current = null;
+    setCut(held.cut);
+  };
+  const startNew = () => {
+    setProjectError(null);
+    setCut({ ...NEW_CUT });
+  };
+  const forgetProject = (id) => {
+    if (cutRef.current.project?.id === id) write({ ...cutRef.current, project: undefined });
+  };
 
   const pick = useCallback(async (item, kind) => {
     const now = cutRef.current;
@@ -274,6 +374,10 @@ export default function useEditorTools({ take, onPickImage, takeClips = null }) 
       onMakeClip={makeFromCut}
       onTakeNewest={takeNewest}
       onLibraryChanged={refreshLibrary}
+      project={{
+        id: project?.id || null, name: project?.name || null, dirty, saving, error: projectError, clearError: () => setProjectError(null),
+        onNew: startNew, onOpen: open, onSave: save, onSaveAs: saveAs, onRename: rename, onDeleted: forgetProject,
+      }}
       onUndo={undo}
       canUndo={canUndo}
     />

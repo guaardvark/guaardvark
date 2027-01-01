@@ -53,7 +53,9 @@
     "reviewFixes": "Bekijk reparaties",
     "unlockedChip": "Codebase ontgrendeld",
     "lock": "Vergrendelen",
-    "unlock": "Ontgrendelen"
+    "unlock": "Ontgrendelen",
+    "mapFindingsChip": "Werk aan Systeemkaart-bevindingen",
+    "mapFindingsTooltip": "Na een geplande zelfcontrole, bekijk een Systeemkaart-bevinding en stel een oplossing voor als dat nodig is. Gebruikt je chatmodel en de GPU voor een paar minuten. Ernstige bevindingen worden in elk geval bekeken."
   },
   "runStatus": {
     "running": "bezig",

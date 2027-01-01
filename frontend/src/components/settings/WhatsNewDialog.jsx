@@ -5,7 +5,7 @@
 // load nothing and run nothing.
 
 import React from "react";
-import { Box, Dialog, DialogActions, DialogContent, DialogTitle, Typography } from "@mui/material";
+import { Box, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, Typography } from "@mui/material";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { ActionButton } from "./ui";
@@ -30,7 +30,8 @@ const COMPONENTS = {
 /**
  * @param {boolean} open
  * @param {function} onClose
- * @param {{version: string, title?: string, markdown: string, truncated?: boolean}|null} notes
+ * @param {{version: string, title?: string, markdown: string, truncated?: boolean, loading?: boolean}|null} notes
+ *   loading: they are on their way
  * @param {boolean} [installed] the notes are for the version running now
  */
 const WhatsNewDialog = ({ open, onClose, notes, installed = false }) => {
@@ -46,7 +47,11 @@ const WhatsNewDialog = ({ open, onClose, notes, installed = false }) => {
         )}
       </DialogTitle>
       <DialogContent dividers>
-        {notes?.markdown ? (
+        {notes?.loading ? (
+          <Box sx={{ display: "flex", justifyContent: "center", py: 3 }}>
+            <CircularProgress size={28} aria-label={t("common.loading")} />
+          </Box>
+        ) : notes?.markdown ? (
           <Box
             sx={{
               fontSize: "0.875rem",

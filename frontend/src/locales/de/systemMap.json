@@ -68,7 +68,13 @@
     "dispatch": "An den Agenten für Selbstverbesserung senden, um eine Lösung vorzuschlagen",
     "dismiss": "Abbrechen — bestätigen und diese Anzeige ausblenden",
     "planFix": "Fix planen: öffnet den Chat im Planungsmodus mit diesem Befund; es ändert sich nichts, bis du den Plan genehmigst",
-    "planFixPrompt": "Plane einen Fix für diesen Systemübersicht-Befund: {{summary}} ({{kind}}; Dateien: {{files}}). Überprüfe zuerst im Code, ob der Befund real ist; falls nicht, sage dies an, anstatt zu planen."
+    "planFixPrompt": "Plane einen Fix für diesen Systemübersicht-Befund: {{summary}} ({{kind}}; Dateien: {{files}}). Überprüfe zuerst im Code, ob der Befund real ist; falls nicht, sage dies an, anstatt zu planen.",
+    "lastRun": {
+      "staged": "Lauf #{{id}} hat eine Korrektur vorgeschlagen.",
+      "no_change": "Lauf #{{id}} hat es geprüft und keine Änderung vorgeschlagen.",
+      "not_solved": "Lauf #{{id}} hat keine Korrektur gefunden, die die Prüfungen besteht.",
+      "changed": "Der Code hat sich seitdem geändert."
+    }
   },
   "activity": {
     "title": "Live-Aktivität",

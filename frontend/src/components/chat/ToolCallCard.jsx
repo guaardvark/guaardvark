@@ -21,7 +21,9 @@ import ThumbDownOutlinedIcon from "@mui/icons-material/ThumbDownOutlined";
 import SecurityIcon from "@mui/icons-material/Security";
 import Tooltip from "@mui/material/Tooltip";
 import CodeHighlighter from "../common/CodeHighlighter";
+import { AUTH_REFUSED_EVENT } from "../../api/apiAuth";
 import { BASE_URL } from "../../api/apiClient";
+import { APPROVAL_EVENT } from "../../api/unifiedChatService";
 import { ActionButton } from "../settings/ui";
 import { guardedMediaSrc } from "../../utils/assetGuard";
 import ArtifactCard, { CSVTable, artifactShape } from "./ArtifactCard";
@@ -80,6 +82,16 @@ const ToolCallCard = ({
 
   // scope "always": run this tool without a card from now on (withdrawn on
   // the Agent Tools page). Plain Approve covers this call only.
+  // A yes this device may not give leaves the card waiting: show its buttons again.
+  useEffect(() => {
+    if (!responded || !isPending) return undefined;
+    const onRefused = (event) => {
+      if (event.detail?.url === APPROVAL_EVENT) setResponded(false);
+    };
+    window.addEventListener(AUTH_REFUSED_EVENT, onRefused);
+    return () => window.removeEventListener(AUTH_REFUSED_EVENT, onRefused);
+  }, [responded, isPending]);
+
   const handleApproval = (approved, scope) => {
     setResponded(true);
     if (onApproval) {

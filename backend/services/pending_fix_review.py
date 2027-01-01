@@ -108,6 +108,60 @@ def freshness(fix) -> Dict[str, Any]:
     return _state(CURRENT, "fits", "", modified_iso)
 
 
+def offered(query):
+    """``query`` over PendingFix without the fixes their run is still checking:
+    a fix may yet be turned down, so nobody is asked about it before that."""
+    from backend.models import PendingFix, SelfImprovementRun, db
+    running = db.session.query(SelfImprovementRun.id).filter(SelfImprovementRun.status == "running")
+    return query.filter(db.or_(PendingFix.run_id.is_(None), PendingFix.status != "proposed",
+                               PendingFix.run_id.notin_(running)))
+
+
+def refusal(fix) -> Optional[str]:
+    """Why ``fix`` may be neither approved nor applied, or None."""
+    checked = checks([fix])[fix.id]
+    if checked["state"] == "failed":
+        return f"Fix #{fix.id} failed its checks, so it cannot be approved: {checked['reason']}. Reject it."
+    if checked["state"] == "checking":
+        return f"Fix #{fix.id} is still being checked. It is listed when the run that proposed it ends."
+    return None
+
+
+def checks(fixes: Iterable) -> Dict[int, Dict[str, Any]]:
+    """What testing each fix in a scratch copy showed: {fix id: {"state":
+    passed | failed | unchecked | checking, "reason": a sentence or ""}}. A
+    failed one is not offered for approval: applying it would be undone by the
+    same checks. Read from the run that staged it; a fix with no run is
+    unchecked, and one whose run has not ended yet is being checked."""
+    from backend.models import SelfImprovementRun
+    from backend.services.self_improvement_service import SelfImprovementService
+    from backend.utils.display_paths import display_text
+
+    fixes = list(fixes)
+    run_ids = {f.run_id for f in fixes if f.run_id}
+    found: Dict[int, Dict[str, Any]] = {}
+    running = set()
+    if run_ids:
+        for run in SelfImprovementRun.query.filter(SelfImprovementRun.id.in_(run_ids)):
+            if run.status == "running":
+                running.add(run.id)
+            try:
+                entries = json.loads(run.test_results_after or "[]")
+            except ValueError:
+                continue
+            for entry in entries if isinstance(entries, list) else []:
+                if isinstance(entry, dict):
+                    found.update({i: entry for i in entry.get("pending_fix_ids") or []})
+    out = {}
+    for fix in fixes:
+        entry = found.get(fix.id)
+        why = SelfImprovementService.why_it_fails(entry)
+        state = "failed" if why else "passed" if (entry or {}).get("all_passed") else (
+            "checking" if fix.status == "proposed" and fix.run_id in running else "unchecked")
+        out[fix.id] = {"state": state, "reason": display_text(why) if why else ""}
+    return out
+
+
 def _absolute(path: str) -> str:
     """A stored path as a place on disk; relative ones are under the install."""
     if os.path.isabs(path):

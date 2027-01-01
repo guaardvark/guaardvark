@@ -53,7 +53,9 @@
     "reviewFixes": "Examiner les corrections",
     "unlockedChip": "Base de code déverrouillée",
     "lock": "Verrouiller",
-    "unlock": "Déverrouiller"
+    "unlock": "Déverrouiller",
+    "mapFindingsChip": "Travail sur les résultats de la Carte système",
+    "mapFindingsTooltip": "Après un auto-contrôle programmé, examinez un résultat de la Carte système et proposez une correction si nécessaire. Utilise votre modèle de chat et la carte graphique pendant quelques minutes. Les résultats graves sont examinés dans tous les cas."
   },
   "runStatus": {
     "running": "en cours",

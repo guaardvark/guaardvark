@@ -8,7 +8,9 @@ from celery import Celery
 from flask import current_app
 
 from backend.models import db, Production, Subject, ProductionShot, ProductionShotSubject, ProductionSubject, SwarmMessage, Document
-from backend.services.production_service import ProductionService, record_gpu_wait
+from backend.services.production_service import (
+    STILLS_DONE_KEY, ProductionService, ProductionStopped, record_gpu_wait,
+)
 from backend.services.swarm.agents.screenwriter import Screenwriter
 from backend.services.swarm.agents.cinematographer import Cinematographer, ShotPlan, ShotPlanList
 from backend.services.swarm.agents.casting_director import CastingDirector
@@ -30,8 +32,20 @@ class _AgentRunContext:
         self.production = production
         self.agent_name = agent_name
         self.stage = stage
+        self.prod_id = production.id
+        self.run_id = ProductionService(db.session).begin_run(production.id)
+
+    def stopped(self) -> bool:
+        """Whether the person cancelled (or deleted) the production since this run began."""
+        return not ProductionService(db.session).run_is_current(self.prod_id, self.run_id)
+
+    def raise_if_stopped(self) -> None:
+        if self.stopped():
+            raise ProductionStopped(f"production {self.prod_id} was cancelled")
 
     def persist(self, inv, input_json: dict):
+        # The model answered after a cancel: the answer is dropped.
+        self.raise_if_stopped()
         msg = SwarmMessage(
             production_id=self.production.id,
             agent_name=self.agent_name,
@@ -67,7 +81,7 @@ def _agent_run(prod_id: int, *, agent_name: str, expected_stage: str, next_agent
     # worker boots and resumes in-flight runs while one is already queued)
     # would pass the check above and run under a "failed" status. Retry
     # clears the failure first; nothing else re-runs it.
-    if (prod.status or "").startswith("failed"):
+    if (prod.status or "").startswith(("failed", "cancelled")):
         import logging
         logging.getLogger(__name__).info(
             "production %s: %s skipped, stage %s is marked %s (Retry re-runs it)",
@@ -76,20 +90,31 @@ def _agent_run(prod_id: int, *, agent_name: str, expected_stage: str, next_agent
         return
 
     ctx = _AgentRunContext(production=prod, agent_name=agent_name, stage=expected_stage)
+    service = ProductionService(db.session)
     try:
         yield ctx
+        ctx.raise_if_stopped()
     except _AgentNonOK:
         # Already failed via persist or fail
-        pass
+        service.end_run(prod_id, ctx.run_id)
     except Exception as e:
+        db.session.rollback()
+        if type(e).__name__ in ("RenderStopped", "GpuWaitStopped") and not ctx.stopped():
+            # Stopped from the progress footer: the same cancel, from there.
+            service.cancel(prod_id)
+        if ctx.stopped():
+            # What a stopped render raises is the cancel arriving, not a failure.
+            import logging
+            logging.getLogger(__name__).info("production %s: %s stopped at %s", prod_id, agent_name, expected_stage)
+            return
         # Catch all other exceptions, fail stage, and absorb.
         # Absorbing is safer because Celery retry behavior is default, which WILL retry.
         # A stage that died in a flush or commit leaves the session unusable;
         # without the rollback the failure itself could not be recorded.
-        db.session.rollback()
         ProductionService(db.session).fail_stage(prod_id, stage=expected_stage, error=str(e), kind=_render_kind(e))
-        pass
+        service.end_run(prod_id, ctx.run_id)
     else:
+        service.end_run(prod_id, ctx.run_id)
         # Clean exit
         advanced = ProductionService(db.session).advance_if_predecessor(prod_id, expected_predecessor=expected_stage)
         if advanced and next_agent:
@@ -142,6 +167,12 @@ _GPU_TURN_RETRY_S = 10
 _GPU_TURN_MAX_WAIT_S = 2 * 3600
 
 
+# How long a stage waits for its claim on the card once it runs: past the
+# cooldown after the last job, so Retry pressed right after a cancel does not
+# fail on it.
+_GPU_CLAIM_WAIT_S = 60
+
+
 def _gpu_turn_wait_reason(needs_chat_model: bool) -> str | None:
     """Why a stage has to wait for the GPU, or None when it can run now.
 
@@ -178,6 +209,10 @@ def create_production_swarm_tasks(celery_app: Celery):
         production stage (``stage``, with the production id first in ``args``)
         is failed with the reason, so the page says why and offers Retry.
         """
+        if stage:
+            prod = db.session.get(Production, args[0])
+            if prod is None or (prod.status or "").startswith("cancelled"):
+                return False  # the stage itself sees that it has nothing to do
         reason = _gpu_turn_wait_reason(needs_chat_model)
         if reason is None:
             if stage:
@@ -761,20 +796,30 @@ def run_storyboard_artist(prod_id: int, image_generator=None):
             return
 
         shots = ProductionShot.query.filter_by(production_id=prod_id).all()
+        # Pictures an earlier, cancelled run finished stand.
+        done = set((ctx.production.settings_json or {}).get(STILLS_DONE_KEY) or [])
+        todo = [(i, shot) for i, shot in enumerate(shots)
+                if not (shot.id in done and shot.storyboard_image_path and os.path.exists(shot.storyboard_image_path))]
+        done &= {shot.id for shot in shots} - {shot.id for _i, shot in todo}
 
         # Claim the GPU exclusively around the still generate loop. Storyboard
         # gen rides VIDEO_RENDER; Z-Image cast LoRAs go offline via
         # character_still_pipeline (never force Comfy/SDXL).
         from backend.services.job_types import JobKind
-        from backend.services.gpu_resource_policy import gpu_session
+        from backend.services.gpu_resource_policy import gpu_session_when_free
         from backend.services.character_still_pipeline import render_character_still
         vram_mb = _storyboard_vram_mb(
             [_shot_keyframe_model(shot, image_generator) for shot in shots],
             _still_canvas(ctx.production),
         )
-        with gpu_session(
+        from backend.services import footer_jobs
+        # Opened here and not by the GPU claim, so a cancel can name it: it also
+        # ends the picture being drawn.
+        with footer_jobs.footer_job("image_generation", "Storyboard pictures") as entry, gpu_session_when_free(
             JobKind.VIDEO_RENDER,
             f"storyboard_{prod_id}",
+            wait_s=_GPU_CLAIM_WAIT_S,
+            should_stop=ctx.stopped,
             evict_ollama=True,
             free_comfyui=True,
             vram_estimate_mb=vram_mb,
@@ -784,8 +829,11 @@ def run_storyboard_artist(prod_id: int, image_generator=None):
             kept_pipeline = False
             still_settings = dict(ctx.production.settings_json or {})
             drawn_with = {}
+            ProductionService(db.session).name_run_job(prod_id, ctx.run_id, entry.process_id)
             try:
-                for i, shot in enumerate(shots):
+                for n, (i, shot) in enumerate(todo):
+                    ctx.raise_if_stopped()
+                    entry.update(f"Storyboard picture {n + 1} of {len(todo)}", int(100 * n / len(todo)))
                     lora_paths, prompt = _shot_loras_and_prompt(shot)
                     extras, drawn_with[shot.id], prompt = _shot_image_loras(still_settings, shot, lora_paths, prompt)
                     output_path = _storyboard_path(
@@ -814,6 +862,10 @@ def run_storyboard_artist(prod_id: int, image_generator=None):
                         shot.storyboard_image_path = image_generator.generate_image(
                             prompt=prompt, loras=lora_paths, output_path=output_path,
                         )
+                    done.add(shot.id)
+            except Exception:
+                _keep_finished_stills(prod_id, done, ctx, drawn_with)
+                raise
             finally:
                 # The stills keep the pipeline loaded from shot to shot; nothing
                 # later in a production uses it, and its weights are system RAM.
@@ -822,7 +874,35 @@ def run_storyboard_artist(prod_id: int, image_generator=None):
                     unload_after_stills()
 
             _record_storyboard_loras(ctx.production, drawn_with)
+            _clear_finished_stills(ctx.production)
             db.session.commit()
+
+
+def _keep_finished_stills(prod_id: int, done: set, ctx, drawn_with: dict) -> None:
+    """After a cancel: keep the pictures drawn so far and remember them, so a
+    Retry draws only the rest. A stage that failed is drawn anew, as before."""
+    if not ctx.stopped() and not _stopped_from_footer():
+        return
+    production = db.session.get(Production, prod_id)
+    if production is None:
+        db.session.rollback()
+        return
+    _record_storyboard_loras(production, {k: v for k, v in drawn_with.items() if k in done})
+    db.session.commit()
+    db.session.refresh(production, ["settings_json"])
+    production.settings_json = {**(production.settings_json or {}), STILLS_DONE_KEY: sorted(done)}
+    db.session.commit()
+
+
+def _clear_finished_stills(production) -> None:
+    settings = dict(production.settings_json or {})
+    if settings.pop(STILLS_DONE_KEY, None) is not None:
+        production.settings_json = settings
+
+
+def _stopped_from_footer() -> bool:
+    from backend.services import footer_jobs
+    return footer_jobs.stop_requested()
 
 
 def run_curator(prod_id: int) -> dict:
@@ -987,6 +1067,10 @@ def run_editor(prod_id: int, i2v=None, audio_foundry=None, ffmpeg=None):
         # declares audio_out renders each scene as one window with its own
         # soundtrack instead of per-shot silent clips plus TTS.
         settings = dict(getattr(ctx.production, "settings_json", None) or {})
+        # Every clip is queued under this name, so a cancel stops this film's
+        # clip in ComfyUI and nobody else's.
+        from backend.services.comfyui_prompt_owner import job_owner
+        comfy_owner = job_owner("production", prod_id)
         video_model = str(settings.get("video_model") or "").strip() or None
         scene_renderer = None
         vram_estimate_mb = 14000
@@ -1018,14 +1102,14 @@ def run_editor(prod_id: int, i2v=None, audio_foundry=None, ffmpeg=None):
         from backend.services.film_render_plan import film_clip_generator, renders_scene_windows
         if renders_scene_windows(caps):
             from backend.services.comfyui_video_generator import MiniMaxH3SceneGenerator
-            scene_renderer = MiniMaxH3SceneGenerator(model=resolved, settings=settings)
+            scene_renderer = MiniMaxH3SceneGenerator(model=resolved, settings=settings, owner=comfy_owner)
 
         if i2v is None:
             # Animate each LoRA-consistent storyboard frame into a clip. Identity
             # rides in the frame either way. GUAARDVARK_FILM_I2V=cogvideox reverts
             # to the CogVideoX-backed adapter. Otherwise the resolved registry id.
             # Built by the function the storyboard gate's render plan uses.
-            i2v = film_clip_generator(resolved, settings)
+            i2v = film_clip_generator(resolved, settings, owner=comfy_owner)
 
         # The real service clients. ffmpeg is a system binary. The editable
         # timeline is an extra: without the video_editor plugin the film still
@@ -1079,7 +1163,7 @@ def run_editor(prod_id: int, i2v=None, audio_foundry=None, ffmpeg=None):
                 if problem:
                     ctx.fail(problem)
                     return
-                talking = TalkingShotGenerator(settings)
+                talking = TalkingShotGenerator(settings, metadata={"comfy_owner": comfy_owner})
                 vram_estimate_mb = max(vram_estimate_mb, admission_vram_mb(TALKING_MODEL, default=14000))
             reuse = kept_shot_renders(settings, shot_ids, shot_inputs, resolved, voices_available)
 
@@ -1091,6 +1175,7 @@ def run_editor(prod_id: int, i2v=None, audio_foundry=None, ffmpeg=None):
             scene_renderer=scene_renderer,
             talking=talking,
             reuse=reuse,
+            stopped=ctx.stopped,
         )
 
         # The film, its clips and its timeline are registered as documents by
@@ -1109,7 +1194,7 @@ def run_editor(prod_id: int, i2v=None, audio_foundry=None, ffmpeg=None):
         # exactly like a standalone editor render.
         from backend.utils.unified_progress_system import get_unified_progress, ProcessType
         from backend.services.job_operation_gate import GpuBusyError
-        from backend.services.gpu_resource_policy import gpu_session
+        from backend.services.gpu_resource_policy import gpu_session_when_free
         from backend.services.job_types import JobKind
         from backend.services.production_documents import register_production_output
 
@@ -1121,7 +1206,7 @@ def run_editor(prod_id: int, i2v=None, audio_foundry=None, ffmpeg=None):
             additional_data={"production_id": prod_id},
         )
         # Claim the GPU exclusively for the render via the unified front door.
-        # gpu_session delegates to the in-memory gate (same fail-fast GpuBusyError,
+        # gpu_session delegates to the in-memory gate (a GpuBusyError past the wait is
         # caught below -> progress.error_process; _agent_run marks the stage failed)
         # and, once we hold the slot, evicts Ollama (a chat's resident gemma can't
         # fight WAN on 16GB — parity with the music-video render) and frees ComfyUI
@@ -1131,9 +1216,11 @@ def run_editor(prod_id: int, i2v=None, audio_foundry=None, ffmpeg=None):
             # vram_estimate_mb debits the GPU orchestrator budget so this ~14GB render is
             # VISIBLE to it (it can evict competing in-process models) — without it the
             # render and a resident chat model both think they own the 16GB card.
-            with gpu_session(
+            with gpu_session_when_free(
                 JobKind.VIDEO_RENDER,
                 render_id,
+                wait_s=_GPU_CLAIM_WAIT_S,
+                should_stop=ctx.stopped,
                 evict_ollama=True,
                 free_comfyui=True,
                 vram_estimate_mb=vram_estimate_mb,
@@ -1223,8 +1310,31 @@ def run_editor(prod_id: int, i2v=None, audio_foundry=None, ffmpeg=None):
             progress.error_process(job_id, f"Production render deferred — GPU busy: {e}")
             raise
         except Exception as e:
+            db.session.rollback()
+            if ctx.stopped():
+                if scene_renderer is None:
+                    _keep_finished_clips(prod_id, editor, settings, shot_ids, shot_inputs, resolved, voices_available)
+                progress.cancel_process(job_id, "Production render cancelled")
+                raise ProductionStopped(str(e)) from e
             progress.error_process(job_id, f"Production render failed: {e}")
             raise
+
+
+def _keep_finished_clips(prod_id: int, editor, settings: dict, shot_ids: list, shot_inputs: list,
+                         model: str, voices_available: bool) -> None:
+    """After a cancel: record the clips that were finished, so a Retry renders
+    only the rest (film_render_plan.kept_shot_renders)."""
+    from backend.services.film_render_plan import SHOT_RENDERS_KEY, shot_render_records
+    production = db.session.get(Production, prod_id)
+    clips, lines = editor.finished()
+    if production is None or not any(clips):
+        return
+    records = shot_render_records(settings, shot_ids, shot_inputs, model, clips, lines, voices_available)
+    db.session.refresh(production, ["settings_json"])
+    kept = dict(production.settings_json or {})
+    kept[SHOT_RENDERS_KEY] = {**(kept.get(SHOT_RENDERS_KEY) or {}), **records}
+    production.settings_json = kept
+    db.session.commit()
 
 
 def regen_storyboard_shot(shot_id: int, prompt_override: str | None = None, image_generator=None):

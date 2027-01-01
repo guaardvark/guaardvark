@@ -68,7 +68,13 @@
     "dispatch": "Verstuur naar de Zelfverbetering-agent om een oplossing voor te stellen",
     "dismiss": "Sluiten — erken en stop met het tonen van deze bevinding",
     "planFix": "Fix plannen: opent de chat in planmodus met deze bevinding; niets verandert totdat je het plan goedkeurt",
-    "planFixPrompt": "Plan een fix voor deze Systeemkaart bevinding: {{summary}} ({{kind}}; bestanden: {{files}}). Controleer eerst in de code of de bevinding echt is; zo niet, geef dat dan aan in plaats van te plannen."
+    "planFixPrompt": "Plan een fix voor deze Systeemkaart bevinding: {{summary}} ({{kind}}; bestanden: {{files}}). Controleer eerst in de code of de bevinding echt is; zo niet, geef dat dan aan in plaats van te plannen.",
+    "lastRun": {
+      "staged": "Run #{{id}} stelde een oplossing voor.",
+      "no_change": "Run #{{id}} heeft het bekeken en stelde geen wijziging voor.",
+      "not_solved": "Run #{{id}} vond geen oplossing die de controles doorstaat.",
+      "changed": "De code is sindsdien gewijzigd."
+    }
   },
   "activity": {
     "title": "Live activiteit",

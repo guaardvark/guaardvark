@@ -660,6 +660,7 @@ class EditCodeTool(BaseTool):
                         run_id=ctx.get("_run_id"),
                         reviewed_by=reviewed_by,
                         review_notes=review_notes,
+                        meant=ctx.get("_places"),
                     )
                     return ToolResult(
                         success=True,
@@ -669,6 +670,7 @@ class EditCodeTool(BaseTool):
                         metadata={"staged": True, "pending_fix_id": pending_id, "filepath": filepath}
                     )
                 except GuardedCodeError as e:
+                    logger.info(f"Fix for {filepath} not staged: {e}")
                     return ToolResult(
                         success=False,
                         error=f"Failed to stage fix for review: {e}",

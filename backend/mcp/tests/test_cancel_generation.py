@@ -94,11 +94,14 @@ def test_a_music_video_past_its_last_stage_reports_the_route_reason(backend):
     assert not result.success and "Cannot cancel at stage 'complete'" in result.error
 
 
-def test_a_production_has_no_cancel_and_is_refused_without_a_call(backend):
-    fake = backend({})
+def test_a_production_is_cancelled_through_its_own_route(backend):
+    fake = backend({("POST", "/api/production/4/cancel"): (200, {"cancelled": "storyboard_gen"})})
     result = _cancel("production:4")
-    assert not result.success and "no cancel" in result.error
-    assert fake.calls == []
+    assert result.success and "at storyboard gen" in result.output
+    assert fake.calls == [("POST", "/api/production/4/cancel")]
+    backend({("POST", "/api/production/4/cancel"): (409, {"error": "this production has ended"})})
+    ended = _cancel("production:4")
+    assert not ended.success and "this production has ended" in ended.error
 
 
 def test_a_tool_job_is_asked_to_stop(backend):

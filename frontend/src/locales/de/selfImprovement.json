@@ -53,7 +53,9 @@
     "reviewFixes": "Korrekturen prüfen",
     "unlockedChip": "Codebasis freigeschaltet",
     "lock": "Sperren",
-    "unlock": "Entsperren"
+    "unlock": "Entsperren",
+    "mapFindingsChip": "Arbeit an Systemübersicht-Ergebnissen",
+    "mapFindingsTooltip": "Nach einem sauberen geplanten Selbstcheck wird ein Systemübersicht-Ergebnis untersucht und bei Bedarf eine Korrektur vorgeschlagen. Nutzt dein Chat-Modell und die GPU für einige Minuten. Ernsthafte Ergebnisse werden in jedem Fall untersucht."
   },
   "runStatus": {
     "running": "läuft",

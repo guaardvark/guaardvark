@@ -3274,8 +3274,9 @@ class SvdI2VGenerator:
 
     MODEL = "cogvideox-5b-i2v"
 
-    def __init__(self, fps: int = 7):
+    def __init__(self, fps: int = 7, owner: Optional[str] = None):
         self.fps = fps
+        self.owner = owner
 
     def i2v_from_image(
         self, *, image_path: str, prompt: str, loras: list[str],
@@ -3293,7 +3294,7 @@ class SvdI2VGenerator:
             fps=self.fps,
             enhance_prompt=False,
             output_dir=out_dir,                      # known base → result path resolves
-            metadata={"image_path": image_path},
+            metadata={"image_path": image_path, "comfy_owner": self.owner},
         )
         result = gen.generate_video(req)
         if not result.success or not result.video_path:
@@ -3314,8 +3315,11 @@ class MiniMaxH3SceneGenerator:
     """
 
     def __init__(self, model: str = "minimax-h3-int8", fps: int = 24, style: str = "cinematic",
-                 language: str = "English", prefer_references: bool = True, settings: Optional[dict] = None):
+                 language: str = "English", prefer_references: bool = True, settings: Optional[dict] = None,
+                 owner: Optional[str] = None):
         self.model = model
+        # The job its ComfyUI prompts are queued for (comfyui_prompt_owner).
+        self.owner = owner
         # The production's settings: its LoRAs and text encoder are read per
         # window, for whichever build renders it (video_adapter_choices).
         self.settings = settings or {}
@@ -3399,7 +3403,7 @@ class MiniMaxH3SceneGenerator:
             ref_images=refs if ref_model else [],
             h3_intent=h3.intent_to_dict(intent),
             language=self.language,
-            metadata={"source": "film_crew", "scene_mood": scene_mood or ""},
+            metadata={"source": "film_crew", "scene_mood": scene_mood or "", "comfy_owner": self.owner},
             **video_adapter_choices.effective(self.settings, model),
         )
         gen = get_video_generator()
@@ -3424,9 +3428,12 @@ class Wan22I2VGenerator:
     """
 
     def __init__(self, model: str = "wan22-5b", fps: int | None = None,
-                 canvas: tuple[int, int] | None = None, settings: Optional[dict] = None):
+                 canvas: tuple[int, int] | None = None, settings: Optional[dict] = None,
+                 owner: Optional[str] = None):
         from backend.services.video_model_registry import model_capabilities
         self.model = model
+        # The job its ComfyUI prompts are queued for (comfyui_prompt_owner).
+        self.owner = owner
         # The production's settings, for its video LoRAs and text encoder.
         self.settings = settings or {}
         caps = model_capabilities(model)
@@ -3467,7 +3474,7 @@ class Wan22I2VGenerator:
             # Identity comes from the LoRA-locked init frame. This lora_name is an
             # image-model LoRA, so generate_video leaves it out and logs that.
             lora_name=(loras[0] if loras else None),
-            metadata={"image_path": image_path},
+            metadata={"image_path": image_path, "comfy_owner": self.owner},
             **video_adapter_choices.effective(self.settings, self.model, adapters),
         )
         result = gen.generate_video(req)

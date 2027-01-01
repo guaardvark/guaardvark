@@ -785,3 +785,56 @@ def test_no_production_is_made_when_no_video_model_can_render_its_clips(client, 
     assert resp.status_code == 409 and resp.get_json() == {"error": "No installed video model is ready for this card."}
     with app.app_context():
         assert Production.query.count() == 0
+
+
+def _running(stage="storyboard_gen"):
+    p = Production(name="Harbor", script_text="x", current_stage=stage, status=stage)
+    db.session.add(p)
+    db.session.commit()
+    return p.id
+
+
+def test_cancel_then_retry_goes_on_at_the_same_stage(client, app, monkeypatch):
+    sent = []
+    monkeypatch.setattr("backend.services.production_service.ProductionService.dispatch_agent",
+                        lambda self, row_id, agent: sent.append(agent))
+    monkeypatch.setattr("backend.api.production_api._comfyui_blocked", lambda: None)
+    pid = _running()
+    assert client.get(f"/api/production/{pid}").get_json()["can_cancel"] is True
+    done = client.post(f"/api/production/{pid}/cancel")
+    body = done.get_json()
+    assert done.status_code == 200 and body["cancelled"] == "storyboard_gen"
+    assert body["status"] == "cancelled" and body["current_stage"] == "storyboard_gen" and body["can_cancel"] is False
+    again = client.post(f"/api/production/{pid}/cancel")
+    assert again.status_code == 409 and "already cancelled" in again.get_json()["error"]
+    retried = client.post(f"/api/production/{pid}/retry").get_json()
+    assert retried["status"] == "storyboard_gen" and sent == ["storyboard_artist"]
+
+
+def test_cancel_says_why_when_nothing_runs(client, app):
+    assert client.post("/api/production/999/cancel").status_code == 404
+    waits = client.post(f"/api/production/{_running('awaiting_approval')}/cancel")
+    assert waits.status_code == 409 and "waits for you" in waits.get_json()["error"]
+
+
+def test_deleting_a_running_production_stops_its_work(client, app, monkeypatch):
+    stopped = []
+    monkeypatch.setattr("backend.services.footer_jobs.request_stop", lambda job: stopped.append(job))
+    pid = _running()
+    p = db.session.get(Production, pid)
+    p.settings_json = {"stage_run": {"id": "r1", "job": "image_generation_1"}}
+    db.session.commit()
+    assert client.delete(f"/api/production/{pid}").status_code == 200
+    assert stopped == ["image_generation_1"]
+
+
+def test_activity_can_cancel_a_production_and_its_render_entry(client, app):
+    from backend.services.job_cancel import can_cancel, cancel_job
+    from backend.services.job_registry import adapt_production
+    from backend.services.job_types import JobKind
+    pid = _running()
+    assert can_cancel(adapt_production(db.session.get(Production, pid))) is True
+    assert cancel_job(JobKind.PRODUCTION, str(pid)) is True
+    db.session.expire_all()
+    row = db.session.get(Production, pid)
+    assert row.status == "cancelled" and can_cancel(adapt_production(row)) is False

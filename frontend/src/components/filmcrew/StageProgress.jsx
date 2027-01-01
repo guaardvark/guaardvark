@@ -41,6 +41,12 @@ const StageProgress = ({ currentStage, status, errorBlob, waitingForGpu = false 
                 </Typography>
               </Tooltip>
             );
+          } else if (status?.startsWith('cancelled') && currentStage === stage.key) {
+            labelProps.optional = (
+              <Typography variant="caption" sx={{ color: "text.secondary" }}>
+                {t('filmCrew.stages.cancelled')}
+              </Typography>
+            );
           } else if (isGated) {
             labelProps.optional = (
               <Typography variant="caption" sx={{ color: "warning.main", fontWeight: 'bold' }}>

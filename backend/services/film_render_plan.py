@@ -20,11 +20,12 @@ def legacy_film_engine() -> bool:
     return os.environ.get("GUAARDVARK_FILM_I2V", "").strip().lower() in _LEGACY_ENGINES
 
 
-def film_clip_generator(model: str, settings: dict | None):
-    """The per-shot image-to-video adapter a production renders with."""
+def film_clip_generator(model: str, settings: dict | None, owner: str | None = None):
+    """The per-shot image-to-video adapter a production renders with. ``owner``
+    tags its ComfyUI prompts, so a cancel can find them."""
     if legacy_film_engine():
         from backend.services.comfyui_video_generator import SvdI2VGenerator
-        return SvdI2VGenerator()
+        return SvdI2VGenerator(owner=owner)
     from backend.services.comfyui_video_generator import Wan22I2VGenerator
     from backend.services.video_model_registry import model_capabilities
     shape = film_frame_shape(settings)
@@ -33,6 +34,7 @@ def film_clip_generator(model: str, settings: dict | None):
         fps=int(model_capabilities(model).get("native_fps") or 24),
         canvas=shape["clip"] if shape else None,
         settings=settings,
+        owner=owner,
     )
 
 

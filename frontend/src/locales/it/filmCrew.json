@@ -13,13 +13,15 @@
     "castLibraryTab": "Libreria Cast",
     "newProduction": "Nuova Produzione",
     "productionCard": "Produzione",
-    "reviseFailed": "Impossibile riaprire la produzione."
+    "reviseFailed": "Impossibile riaprire la produzione.",
+    "cancelFailed": "Impossibile annullare la produzione."
   },
   "list": {
     "failedAt": "fallito: {{stage}}",
     "title": "Produzioni",
     "empty": "Nessuna produzione ancora. Creane una per iniziare!",
-    "waitingForGpu": "In attesa della GPU"
+    "waitingForGpu": "In attesa della GPU",
+    "cancelledAt": "annullato: {{stage}}"
   },
   "detail": {
     "selectProduction": "Seleziona una produzione per visualizzare i dettagli.",
@@ -41,7 +43,11 @@
     "waitingForGpu": "In attesa della GPU: {{reason}}. Questa fase parte da sola quando la GPU è libera.",
     "revise": "Revisione",
     "revising": "Riapertura in corso…",
-    "reviseTooltip": "Riapri nello storyboard. L'approvazione di nuovo renderizza solo le inquadrature modificate; gli altri clip vengono mantenuti."
+    "reviseTooltip": "Riapri nello storyboard. L'approvazione di nuovo renderizza solo le inquadrature modificate; gli altri clip vengono mantenuti.",
+    "cancel": "Annulla",
+    "cancelling": "Annullamento in corso…",
+    "cancelTooltip": "Ferma ciò che questa produzione sta facendo. Le immagini e i clip completati vengono mantenuti, e lo stadio Riprova continua da lì.",
+    "cancelled": "Annullato. Le immagini e i clip completati vengono mantenuti; lo stadio Riprova continua da qui."
   },
   "create": {
     "required": "Nome e Testo Script sono obbligatori.",
@@ -76,7 +82,8 @@
     "unknownError": "Errore sconosciuto",
     "failed": "Fallito",
     "actionNeeded": "Azione richiesta",
-    "waitingForGpu": "In attesa della GPU"
+    "waitingForGpu": "In attesa della GPU",
+    "cancelled": "Annullato"
   },
   "voiceFallback": {
     "title_one": "1 linea non è stata pronunciata nella Voce richiesta",

@@ -1280,6 +1280,16 @@ function FindingsView({
                   </Typography>
                 ))}
               </Box>
+              {f.last_run && (
+                <Typography
+                  variant="caption"
+                  sx={{ color: P.ink(0.6), display: "block", mt: 0.5, whiteSpace: "pre-wrap", fontSize: "0.68rem" }}
+                >
+                  {t(`systemMap.findings.lastRun.${f.last_run.outcome}`, { id: f.last_run.run_id })}
+                  {f.last_run.reason ? ` ${f.last_run.reason.slice(0, 400)}` : ""}
+                  {f.last_run.current ? "" : ` ${t("systemMap.findings.lastRun.changed")}`}
+                </Typography>
+              )}
               <Stack direction="row" spacing={0.5} sx={{ mt: 0.6 }}>
                 {onPlanFix && (
                   <Tooltip title={t("systemMap.findings.planFix")}>

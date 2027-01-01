@@ -407,6 +407,21 @@ _approval_batch_meta: Dict[str, Dict[str, Any]] = {}
 _plan_runs: Dict[str, Dict[str, Any]] = {}
 
 
+# Sessions whose current turn came from a device that may not approve tools
+# (auth_guard.caller_may_approve_tools): what was allowed ahead of time is not
+# theirs to use, so their calls ask like the first time.
+_guest_turns: set = set()
+
+
+def note_turn_caller(session_id: str, may_approve: bool) -> None:
+    """Record who sent the turn about to start on ``session_id``."""
+    with _approval_lock:
+        if may_approve:
+            _guest_turns.discard(session_id)
+        else:
+            _guest_turns.add(session_id)
+
+
 def begin_plan_run(session_id: str, mode: str, tools) -> None:
     with _approval_lock:
         _plan_runs[session_id] = {"mode": mode, "tools": set(tools or ())}
@@ -445,6 +460,9 @@ def clear_task_scoped_tool_grants(session_id: str) -> None:
 
 
 def _preapproved_tool_names(session_id: str) -> set:
+    with _approval_lock:
+        if session_id in _guest_turns:
+            return set(_task_tool_grants.get(session_id, set()))
     try:
         from backend.services.tool_approval_prefs import always_approved
         s: set = set(always_approved())

@@ -12,13 +12,15 @@
     "castLibraryTab": "演员库",
     "newProduction": "新建作品",
     "productionCard": "生产",
-    "reviseFailed": "无法重新打开制作内容。"
+    "reviseFailed": "无法重新打开制作内容。",
+    "cancelFailed": "无法取消生产。"
   },
   "list": {
     "failedAt": "失败：{{stage}}",
     "title": "作品",
     "empty": "暂无作品。创建一个作品开始吧！",
-    "waitingForGpu": "正在等待显卡"
+    "waitingForGpu": "正在等待显卡",
+    "cancelledAt": "已取消：{{stage}}"
   },
   "detail": {
     "selectProduction": "选择一个作品以查看详情。",
@@ -40,7 +42,11 @@
     "waitingForGpu": "正在等待显卡：{{reason}}。显卡空闲后，此阶段会自动开始。",
     "revise": "重新打开",
     "revising": "正在重新打开…",
-    "reviseTooltip": "在分镜中重新打开。再次批准仅渲染更改过的镜头；其他片段将保留。"
+    "reviseTooltip": "在分镜中重新打开。再次批准仅渲染更改过的镜头；其他片段将保留。",
+    "cancel": "取消",
+    "cancelling": "正在取消…",
+    "cancelTooltip": "停止当前生产任务。已完成的图片和片段将被保留，重试阶段将从此处继续。",
+    "cancelled": "已取消。已完成的图片和片段将被保留；重试阶段将从此处继续。"
   },
   "create": {
     "required": "名称和剧本内容必填。",
@@ -75,7 +81,8 @@
     "unknownError": "未知错误",
     "failed": "失败",
     "actionNeeded": "需要操作",
-    "waitingForGpu": "正在等待显卡"
+    "waitingForGpu": "正在等待显卡",
+    "cancelled": "已取消"
   },
   "voiceFallback": {
     "title_other": "有 {{count}} 行未能在请求的语音中生成",

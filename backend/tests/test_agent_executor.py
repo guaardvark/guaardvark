@@ -535,3 +535,45 @@ class TestJSONToolCallParsing:
         formatted = format_tool_result_for_llm("tool", result, format='xml')
         assert "<observation tool='tool'>" in formatted
         assert "data here" in formatted
+
+
+def test_the_facts_carried_in_every_prompt_stay_within_their_share():
+    from backend.services.agent_executor import ExtractedFact, FactsRegistry
+    registry = FactsRegistry()
+    import inspect
+    fields = inspect.signature(ExtractedFact).parameters
+    for n in range(60):
+        given = {"fact_id": n, "content": f"fact number {n}", "source_tool": "read_code", "iteration": n,
+                 "confidence": 0.5, "raw_evidence": "x" * 300, "timestamp": ""}
+        registry.facts.append(ExtractedFact(**{k: v for k, v in given.items() if k in fields}))
+    text = registry.format_facts_for_prompt()
+    assert len(text) < FactsRegistry.FACTS_PROMPT_CHARS + 200
+    assert "fact number 59" in text and "fact number 3\n" not in text
+    assert "earlier facts left out" in text.splitlines()[0]
+
+
+def test_a_garbled_native_call_is_asked_again_before_native_calls_are_given_up():
+    from unittest.mock import MagicMock
+    from backend.services.agent_executor import AgentExecutor
+    garbled = RuntimeError('invalid arguments in call to tool "read_code": invalid character (status code: 500)')
+    fine = MagicMock()
+    fine.message.content = "Nothing to change."
+    fine.message.blocks = []
+
+    def run(errors):
+        ex = object.__new__(AgentExecutor)
+        ex.llm = MagicMock()
+        ex.llm.chat_with_tools.side_effect = [*errors, fine]
+        ex.llm.get_tool_calls_from_response.return_value = []
+        ex._li_tools, ex._native_tools_supported, ex._described_tool_nudged = [], True, True
+        ex._tool_filter, ex.tool_registry = None, MagicMock()
+        ex._resolve_system_prompt = lambda *a, **k: ""
+        ex._execute_iteration = lambda *a, **k: {"fell_back": True}
+        return ex, ex._execute_iteration_native("task", "", 2, None)
+
+    ex, step = run([garbled, garbled])
+    assert step.get("is_final") is True and ex._native_tools_supported is True
+    ex, step = run([garbled] * 3)
+    assert step == {"fell_back": True}
+    ex, step = run([RuntimeError("connection refused")])
+    assert step == {"fell_back": True} and ex.llm.chat_with_tools.call_count == 1

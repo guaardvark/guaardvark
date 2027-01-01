@@ -13,13 +13,15 @@
     "castLibraryTab": "Cast-Bibliothek",
     "newProduction": "Neue Produktion",
     "productionCard": "Produktion",
-    "reviseFailed": "Produktion konnte nicht neu geöffnet werden."
+    "reviseFailed": "Produktion konnte nicht neu geöffnet werden.",
+    "cancelFailed": "Produktion konnte nicht abgebrochen werden."
   },
   "list": {
     "failedAt": "fehlgeschlagen: {{stage}}",
     "title": "Produktionen",
     "empty": "Noch keine Produktionen. Erstelle eine, um zu beginnen!",
-    "waitingForGpu": "Wartet auf die GPU"
+    "waitingForGpu": "Wartet auf die GPU",
+    "cancelledAt": "abgebrochen: {{stage}}"
   },
   "detail": {
     "selectProduction": "Wähle eine Produktion aus, um Details anzuzeigen.",
@@ -41,7 +43,11 @@
     "waitingForGpu": "Wartet auf die GPU: {{reason}}. Diese Phase startet von selbst, sobald die GPU frei ist.",
     "revise": "Überarbeiten",
     "revising": "Wird neu geöffnet…",
-    "reviseTooltip": "Im Storyboard neu öffnen. Eine erneute Genehmigung rendert nur die geänderten Shots; die anderen Clips bleiben erhalten."
+    "reviseTooltip": "Im Storyboard neu öffnen. Eine erneute Genehmigung rendert nur die geänderten Shots; die anderen Clips bleiben erhalten.",
+    "cancel": "Abbrechen",
+    "cancelling": "Abbruch läuft…",
+    "cancelTooltip": "Stoppt die aktuelle Produktion. Fertige Bilder und Clips bleiben erhalten, und die „Erneut versuchen“-Stufe geht von dort weiter.",
+    "cancelled": "Abgebrochen. Fertige Bilder und Clips bleiben erhalten; die „Erneut versuchen“-Stufe geht von hier weiter."
   },
   "create": {
     "required": "Name und Script-Text sind erforderlich.",
@@ -76,7 +82,8 @@
     "unknownError": "Unbekannter Fehler",
     "failed": "Fehlgeschlagen",
     "actionNeeded": "Aktion erforderlich",
-    "waitingForGpu": "Wartet auf die GPU"
+    "waitingForGpu": "Wartet auf die GPU",
+    "cancelled": "Abgebrochen"
   },
   "voiceFallback": {
     "title_one": "Die {{count}} Zeile wurde nicht in der gewünschten Sprache gesprochen",

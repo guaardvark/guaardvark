@@ -17388,6 +17388,10 @@
       "en": "e9a56de02a05",
       "out": "ab5ee8b5e034"
     },
+    "page.cancelFailed": {
+      "en": "3fcf2ffb662c",
+      "out": "942f7eecc744"
+    },
     "list.failedAt": {
       "en": "9418f9b0413b",
       "out": "77084d823b3b"
@@ -17403,6 +17407,10 @@
     "list.waitingForGpu": {
       "en": "70f95642b354",
       "out": "b8a30b88f5e9"
+    },
+    "list.cancelledAt": {
+      "en": "570f03b43952",
+      "out": "f2c9b359bd75"
     },
     "detail.selectProduction": {
       "en": "674f9707de98",
@@ -17483,6 +17491,22 @@
     "detail.reviseTooltip": {
       "en": "f60d3455b9a4",
       "out": "4cc043b9b154"
+    },
+    "detail.cancel": {
+      "en": "77dfd2135f4d",
+      "out": "49ba3292420c"
+    },
+    "detail.cancelling": {
+      "en": "cee18487b5d3",
+      "out": "83478290c0fa"
+    },
+    "detail.cancelTooltip": {
+      "en": "7c1aa179543c",
+      "out": "34122d7a9f98"
+    },
+    "detail.cancelled": {
+      "en": "f65db9955634",
+      "out": "f3f8a9f23ab5"
     },
     "create.required": {
       "en": "1e0fb64e5e22",
@@ -17607,6 +17631,10 @@
     "stages.waitingForGpu": {
       "en": "70f95642b354",
       "out": "b8a30b88f5e9"
+    },
+    "stages.cancelled": {
+      "en": "a1bf92eff40d",
+      "out": "34cd87cc9eca"
     },
     "voiceFallback.title_one": {
       "en": "7346161e2970",
@@ -38129,6 +38157,14 @@
       "en": "1526a17ee757",
       "out": "bb0a246110ef"
     },
+    "controls.mapFindingsChip": {
+      "en": "e162bcb1facd",
+      "out": "25d7229662d4"
+    },
+    "controls.mapFindingsTooltip": {
+      "en": "f8557534e364",
+      "out": "43abb82c58da"
+    },
     "runStatus.running": {
       "en": "3c49d9cc3c0c",
       "out": "db22a7865601"
@@ -41205,6 +41241,14 @@
     "fixes.bulkNotShown_one": {
       "en": "edc0de28efa6",
       "out": "94f908fa8000"
+    },
+    "fixes.checksFailedChip": {
+      "en": "07400ffd31cd",
+      "out": "1012ba0bdcda"
+    },
+    "fixes.checksFailed": {
+      "en": "6729d496d608",
+      "out": "a3c909330c6a"
     },
     "inboundGuard.modes.off": {
       "en": "e3de5ab0ca4c",
@@ -46908,6 +46952,22 @@
       "en": "1371efa99f79",
       "out": "4ea28926363b"
     },
+    "findings.lastRun.staged": {
+      "en": "03d09e0b2576",
+      "out": "a1e464e3f8eb"
+    },
+    "findings.lastRun.no_change": {
+      "en": "d1de37d5ec77",
+      "out": "59f565647d9b"
+    },
+    "findings.lastRun.not_solved": {
+      "en": "9e3bf44c0699",
+      "out": "98eeda334a24"
+    },
+    "findings.lastRun.changed": {
+      "en": "b3288bf83493",
+      "out": "f33f5f434be3"
+    },
     "activity.title": {
       "en": "97935e2e0f08",
       "out": "d1bda454d3c8"
@@ -51571,6 +51631,62 @@
     "tools.cut.removeClip": {
       "en": "acdd3dc71ddb",
       "out": "49c631c4ac2f"
+    },
+    "tools.cut.projectUnnamed": {
+      "en": "f52675c4495f",
+      "out": "107f868fb79a"
+    },
+    "tools.cut.projectCopy": {
+      "en": "53244ddd047e",
+      "out": "873c2bcf8e32"
+    },
+    "tools.cut.addTextHelp": {
+      "en": "e956f098296f",
+      "out": "4a0e5220d79f"
+    },
+    "tools.cut.newText": {
+      "en": "c8a65d39412e",
+      "out": "eef945e6d630"
+    },
+    "tools.cut.previewAt": {
+      "en": "f683beae8cdd",
+      "out": "74ed35d24f90"
+    },
+    "tools.cut.removeText": {
+      "en": "1ab0ae977154",
+      "out": "9d5380c91b2b"
+    },
+    "tools.cut.textFrom": {
+      "en": "e28285cc56f7",
+      "out": "7ac6b46d482a"
+    },
+    "tools.cut.textTo": {
+      "en": "a8d9b2f4450c",
+      "out": "d1bc60f23569"
+    },
+    "tools.cut.textToEnd": {
+      "en": "a2bb9d34b8a1",
+      "out": "4251065f15a4"
+    },
+    "tools.cut.withTextName": {
+      "en": "4b4c5cf4e738",
+      "out": "103361987f41"
+    },
+    "tools.cut.drawingText": {
+      "en": "8bf338bc96c8",
+      "out": "d13a03809c18"
+    },
+    "tools.cut.textChanged": {
+      "en": "0fe02ed7757b",
+      "out": "530a93d4b717"
+    },
+    "tools.cut.textNotDrawn": {
+      "en": "0595d4c4453d",
+      "out": "e83cb48ae49d"
+    },
+    "tools.cut.shotcutNoText": {
+      "en": "061fc983913c",
+      "out": "1b5475d13732"
     },
     "tools.cut.useNewer": {
       "en": "147bde176165",

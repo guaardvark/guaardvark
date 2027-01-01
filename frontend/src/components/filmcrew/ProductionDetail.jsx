@@ -31,6 +31,8 @@ const ProductionDetail = ({
   onApproveStoryboard,
   onRetry,
   onDelete,
+  onCancel,
+  cancelling,
   onRevise,
   onProductionChanged,
   retrying,
@@ -65,9 +67,10 @@ const ProductionDetail = ({
   }
 
   const isFailed = Boolean(production.status?.startsWith('failed'));
+  const isCancelled = Boolean(production.status?.startsWith('cancelled'));
   // A finished film, or a render that failed or was cancelled, can go back to the storyboard gate.
   const canRevise = production.current_stage === 'complete'
-    || (production.current_stage === 'rendering' && (isFailed || Boolean(production.status?.startsWith('cancelled'))));
+    || (production.current_stage === 'rendering' && (isFailed || isCancelled));
   const errText =
     production.error_blob?.error
     || production.error_blob?.message
@@ -91,6 +94,15 @@ const ProductionDetail = ({
           </Typography>
         </Box>
         <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap', '& .MuiButton-root': { whiteSpace: 'nowrap' } }}>
+          {production.can_cancel && onCancel && (
+            <Tooltip title={t('filmCrew.detail.cancelTooltip')}>
+              <span>
+                <Button size="small" variant="outlined" disabled={cancelling} onClick={() => onCancel(production.id)}>
+                  {cancelling ? t('filmCrew.detail.cancelling') : t('filmCrew.detail.cancel')}
+                </Button>
+              </span>
+            </Tooltip>
+          )}
           {canRevise && onRevise && (
             <Tooltip title={t('filmCrew.detail.reviseTooltip')}>
               <span>
@@ -127,6 +139,20 @@ const ProductionDetail = ({
           <Typography variant="body2" sx={{ whiteSpace: 'pre-wrap' }}>
             {errText}
           </Typography>
+        </Alert>
+      )}
+
+      {isCancelled && (
+        <Alert
+          severity="info"
+          sx={{ mb: 2 }}
+          action={
+            <Button color="inherit" size="small" disabled={retrying} onClick={() => onRetry?.(production.id)}>
+              {retrying ? t('filmCrew.detail.retrying') : t('filmCrew.detail.retry')}
+            </Button>
+          }
+        >
+          {t('filmCrew.detail.cancelled')}
         </Alert>
       )}
 

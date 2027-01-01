@@ -14,6 +14,7 @@ import { useUiTranslation, translate, uiLocale } from '../../i18n';
 const getStatusColor = (status, stage) => {
   if (status === 'complete' || stage === 'complete') return 'success';
   if (status?.startsWith('failed')) return 'error';
+  if (status?.startsWith('cancelled')) return 'default';
   if (['casting', 'awaiting_approval'].includes(stage) || ['casting', 'awaiting_approval'].includes(status)) {
     return 'warning';
   }
@@ -25,6 +26,9 @@ const sentenceCase = (text) => text.charAt(0).toUpperCase() + text.slice(1);
 const chipLabel = (p) => {
   if (p.status?.startsWith('failed')) {
     return sentenceCase(translate('filmCrew.list.failedAt', { stage: (p.current_stage || '').replace(/_/g, ' ') }));
+  }
+  if (p.status?.startsWith('cancelled')) {
+    return sentenceCase(translate('filmCrew.list.cancelledAt', { stage: (p.current_stage || '').replace(/_/g, ' ') }));
   }
   if (p.gpu_wait) return translate('filmCrew.list.waitingForGpu');
   return sentenceCase((p.current_stage || p.status || '').replace(/_/g, ' '));

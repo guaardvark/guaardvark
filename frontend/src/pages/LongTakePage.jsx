@@ -2855,6 +2855,7 @@ const LongTakePage = () => {
       remake: remakeClip,
       setLength: setLengthFor,
     } : null,
+    onOpenTake: openTake,
     onPickImage: (doc) => {
       if (!take) {
         setNewPictures((rows) => (rows.some((row) => row.id === doc.id) ? rows : [...rows, doc]));

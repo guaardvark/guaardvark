@@ -21,6 +21,7 @@ from backends.base import GenerationCancelled, GenerationResult, stop_between_la
 from backends.music_gen_acestep import ACEStepBackend  # noqa: E402
 from backends.voice_gen_kokoro import KokoroBackend  # noqa: E402
 from service import app as app_module  # noqa: E402
+from service.dispatcher import Dispatcher, Intent  # noqa: E402
 from service.jobs import JobCancel, JobManager  # noqa: E402
 
 DAEMON = '''
@@ -129,6 +130,42 @@ def test_a_daemon_engine_is_ended_with_its_partial_file(tmp_path):
     assert time.monotonic() - started < 10
     assert not engine.is_loaded
     assert list(out.iterdir()) == []
+
+
+def test_a_cancel_while_the_model_loads_ends_the_load_and_the_next_job_loads_again(tmp_path):
+    script = tmp_path / "slow.py"
+    script.write_text(DAEMON.replace('command["op"] == "generate"', 'command["op"] == "load"').replace(
+        'pathlib.Path(command["params"]["out_path"]).write_bytes(b"half a song")',
+        f'pathlib.Path({str(tmp_path / "loading")!r}).touch()'))
+    quick = tmp_path / "quick.py"
+    quick.write_text(DAEMON.replace("time.sleep(60)", "pass").replace(
+        '{"ok": True}', '{"ok": True, "duration_s": 10, "sample_rate": 44100, "generation_seconds": 1}'))
+
+    class Engine(ACEStepBackend):
+        script_path = script
+
+        def availability(self):
+            return True, None
+
+        def load(self):
+            self._start_daemon(Path(sys.executable), self.script_path)
+            self._send({"op": "load"}, timeout_s=60)
+
+    engine = Engine(output_root=tmp_path / "out")
+    dispatcher = Dispatcher()
+    dispatcher.register(Intent.MUSIC, engine)
+    cancel = threading.Event()
+    threading.Thread(target=lambda: (_wait_for((tmp_path / "loading").exists), cancel.set()), daemon=True).start()
+    started = time.monotonic()
+    with pytest.raises(GenerationCancelled):
+        dispatcher.generate(Intent.MUSIC, style_prompt="waltz", duration_s=10, cancel_event=cancel)
+    assert time.monotonic() - started < 10
+    assert not engine.is_loaded
+
+    Engine.script_path = quick
+    dispatcher.generate(Intent.MUSIC, style_prompt="waltz", duration_s=10, cancel_event=threading.Event())
+    assert engine.is_loaded
+    engine._kill_proc()
 
 
 def _manager(tmp_path, monkeypatch, generate) -> tuple[JobManager, list]:

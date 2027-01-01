@@ -23,12 +23,14 @@ def client(tmp_path, monkeypatch):
     monkeypatch.setattr(output_api, "TRACKING_DIR", str(tmp_path))
     app = Flask(__name__)
     app.config["TESTING"] = True
+    app.config["OUTPUT_DIR"] = str(tmp_path)
     app.register_blueprint(output_api.output_bp)
     return app.test_client()
 
 
 @pytest.mark.parametrize("method,url", [
     ("GET", "/api/outputs/missing.json"),
+    ("GET", "/api/outputs/notes.txt"),  # any other name is a file of the output folder
     ("GET", "/api/outputs/missing.json/csv"),
     ("GET", "/api/outputs/missing.json/xml"),
     ("DELETE", "/api/outputs/missing.json"),
@@ -39,7 +41,6 @@ def test_a_missing_tracking_file_is_404(client, method, url):
 
 
 @pytest.mark.parametrize("method,url", [
-    ("GET", "/api/outputs/notes.txt"),
     ("GET", "/api/outputs/notes.txt/csv"),
     ("DELETE", "/api/outputs/notes.txt"),
 ])

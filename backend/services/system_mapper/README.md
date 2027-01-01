@@ -58,8 +58,8 @@ Routes that ran are known from the runtime record: the 12-hour audit stores what
 
 | `kind` | `severity` | What it means |
 |---|---|---|
-| `url-path-collision` | `high` | Two files register the same path with an overlapping method |
-| `url-prefix-collision` | `medium` | Two files share `/api/<segment>` and a variable route in one also matches a fixed path the other serves. Sharing a prefix alone is counted in `stats.reachability.shared_prefixes` |
+| `url-path-collision` | `high` | Two files register the same rule with an overlapping method (`<x>` and `<path:x>` are different rules, reported as an overlap) |
+| `url-prefix-collision` | `medium` | Two files share `/api/<segment>` and a variable route in one also matches a fixed path the other serves. Settled, and not reported, when the handler tried first passes on every address it does not serve: one that hands over some and still answers 400 or 404 to others stays a finding. Sharing a prefix alone is counted in `stats.reachability.shared_prefixes` |
 | `ghost-endpoint` | `low` | Routes no client calls (web UI, mobile app, CLI, plugins, scripts, backend, agent skills) and that never ran. One finding per file, every route listed in `evidence.routes` |
 | `stranded-code` | `low`/`info` | Code no real surface reaches: one finding per Python file with 25 lines or more outside the surface tier (its definitions and their tiers in `evidence.symbols`), one per frontend file the app never loads, one per frontend file with exports nothing imports |
 | `duplicate-code` | `low`/`info` | The same function body in more than one file, or a specific helper name defined in three or more modules |
@@ -125,6 +125,8 @@ Call resolution is static and best effort: calls through variables, `getattr` or
 - `map_codebase`: the most severe findings first, as text, then the numbers.
 - `system_map_query`: the questions above. Read-only, offered over MCP, pinned for questions about the code.
 - `dispatch_map_finding`: hands a finding to self-improvement; needs a person's approval and is not offered over MCP. A finding whose earlier fix is still open is not sent again (`actions.open_dispatch`).
+- What goes with it: `actions.brief` (how to judge the kind, the code at each place the evidence names, its callers, the commit that explains it, its tests). What comes back: `actions.record_outcome`, shown as `last_run` on the finding. `runtime_audit.reconcile_and_emit` queues the high findings of `actions.waiting_findings` every 12 hours: none a run has finished with while its files are unchanged.
+- A fix for a finding is mapped in its scratch copy before anyone sees it (`SelfImprovementService._map_check`): the finding has to be gone, and no route with a caller may be.
 
 No finding kind has a mechanical fix today (`actions.mechanical_proposal`): every dispatch asks the agent, and its proposal waits for review.
 

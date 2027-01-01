@@ -3,6 +3,7 @@
  * WebSocket-based chat service that streams thinking, tool calls, and responses.
  */
 
+import { announceRefusal, authRefusalCode } from "./apiAuth";
 import { BASE_URL, handleResponse } from "./apiClient";
 import { useAppStore } from "../stores/useAppStore";
 import { debugLog } from "../utils/debugLog";
@@ -12,6 +13,9 @@ import { markTurn, noteTurn } from "../utils/turnTimeline";
 import { noteTurnSent } from "./stoppedTurns";
 
 const API_BASE = BASE_URL.replace(/\/api$/, "");
+
+/** The answer to an approval card, on the live connection. */
+export const APPROVAL_EVENT = "chat:tool_approval_response";
 
 class UnifiedChatService {
   constructor(socket) {
@@ -193,6 +197,13 @@ class UnifiedChatService {
   }
   onToolApprovalRequest(callback) {
     this._on("chat:tool_approval_request", callback);
+    // A yes from a device that has neither the key nor a sign-in is refused and
+    // the card keeps waiting; say what to do about it where the page says it
+    // for every other refusal.
+    this._on("chat:tool_approval_ignored", (data) => {
+      const code = authRefusalCode(data);
+      if (code) announceRefusal({ code, rejected: Boolean(data.credential_rejected), url: APPROVAL_EVENT });
+    });
   }
   /** Plan mode: one step of an approved plan finished (the step's own chat:complete). */
   onPlanStepDone(callback) {
@@ -212,7 +223,7 @@ class UnifiedChatService {
       if (opts?.tools?.length) payload.tools = opts.tools;
       if (opts?.approvalId) payload.approval_id = opts.approvalId;
       if (opts?.requestId) payload.request_id = opts.requestId;
-      this.socket.emit("chat:tool_approval_response", payload);
+      this.socket.emit(APPROVAL_EVENT, payload);
     }
   }
 

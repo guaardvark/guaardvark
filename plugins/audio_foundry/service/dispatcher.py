@@ -24,7 +24,7 @@ import threading
 from enum import Enum
 from typing import Any, Callable, Optional
 
-from backends.base import AudioBackend, GenerationResult, raise_if_cancelled
+from backends.base import AudioBackend, GenerationResult, cancels_load, raise_if_cancelled
 from service.orchestrator_client import REFUSED, OrchestratorClient
 
 logger = logging.getLogger(__name__)
@@ -253,7 +253,8 @@ class Dispatcher:
                         )
 
                     if not backend.is_loaded:
-                        self._load_with_orchestrator(intent, backend)
+                        with cancels_load(cancel_event):
+                            self._load_with_orchestrator(intent, backend)
                     else:
                         self._claim_card_again(intent, backend)
                     return backend
@@ -267,7 +268,7 @@ class Dispatcher:
             self._last_used[intent] = time.monotonic()
             
             try:
-                # A cancel that came during the load, which is not interrupted.
+                # A cancel that came during a load inside this process, which cannot be interrupted.
                 raise_if_cancelled(cancel_event, "before the render started")
                 result = backend.generate(
                     progress_cb=progress_cb, cancel_event=cancel_event, **params,

@@ -53,8 +53,10 @@ says so, instead of every route being reported as uncalled.
 """
 from __future__ import annotations
 
+import ast
 import re
 from collections import defaultdict
+from itertools import chain
 from pathlib import Path
 from typing import Any
 
@@ -66,8 +68,13 @@ from .core import Finding, FindingKind, Severity, source_files
 ROUTE_DECORATORS = {"route", "get", "post", "put", "delete", "patch"}
 
 
+# extensions/<id>/api/; an id starting with "_" (the template) is not mounted.
+_EXTENSION_API = re.compile(r"extensions/[^_./][^/]*/api/")
+
+
 def _backend_routes(root: Path, extra_excludes: frozenset[str], corpus=None) -> list[dict]:
-    """Flask route registrations under backend/.
+    """Flask route registrations under backend/ and in the api/ folder of each
+    extension, which blueprint discovery mounts on the same app.
 
     Returns a list of dicts: {path, methods, file, line, blueprint_var, function},
     the path carrying its Blueprint(url_prefix=...) prefix.
@@ -79,7 +86,11 @@ def _backend_routes(root: Path, extra_excludes: frozenset[str], corpus=None) -> 
         return []
 
     out: list[dict] = []
-    for rel, f in _file_facts(root, extra_excludes, corpus, under="backend/", suffixes=(".py",)):
+    surveyed = chain(
+        _file_facts(root, extra_excludes, corpus, under="backend/", suffixes=(".py",)),
+        ((rel, f) for rel, f in _file_facts(root, extra_excludes, corpus, under="extensions/", suffixes=(".py",))
+         if _EXTENSION_API.match(rel)))
+    for rel, f in surveyed:
         # Relative to root, so a checkout under a folder named tests keeps its routes.
         rel_str = "/" + rel
         name = rel.rsplit("/", 1)[-1]
@@ -246,7 +257,7 @@ def _frontend_callers(root: Path, extra_excludes: frozenset[str], corpus=None) -
                 "file": rel,
                 "line": call["line"],
             }
-            passed = _passed_urls(corpus, rel, call["line"], resolved, sites)
+            passed = _passed_urls(corpus, rel, call["line"], resolved, sites) or _table_urls(corpus, rel, resolved)
             if passed:
                 entry["passed"] = passed
             out.append(entry)
@@ -309,6 +320,34 @@ def _passed_urls(corpus, rel: str, line: int, resolved: str, sites: dict) -> lis
     return [u for u in urls if u != resolved]
 
 
+_TABLE_PICK = re.compile(r"\$\{\s*(\w+)\s*(\[[^\]]*\])?\s*\}")
+
+
+def _table_urls(corpus, rel: str, resolved: str) -> list[str]:
+    """``resolved`` once per value of a lookup table it takes a segment from:
+    ``${ROUTES[kind]}``, or ``${route}`` after ``const route = ROUTES[kind]``
+    (or ``const [route] = ...``), with ROUTES an object of string literals, or
+    of lists led by one, in the same file. Empty when there is no such table."""
+    picks = _TABLE_PICK.findall(resolved)
+    if not picks:
+        return []
+    try:
+        text = (corpus.root / rel).read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return []
+    for name, index in picks:
+        token = re.compile(r"\$\{\s*" + name + r"\s*" + (re.escape(index) if index else "") + r"\s*\}")
+        table = name if index else None
+        if table is None:
+            taken = re.search(r"\bconst\s+(?:\[\s*)?" + name + r"\b[^=;\n]*=\s*(\w+)\[", text)
+            table = taken.group(1) if taken else None
+        body = re.search(r"\bconst\s+" + table + r"\s*=\s*\{(.*?)\};", text, re.S) if table else None
+        values = re.findall(r":\s*(?:\[\s*)?[\"']([\w./-]+)[\"']", body.group(1)) if body else []
+        if values:
+            return [token.sub(lambda _m, v=v: v, resolved) for v in dict.fromkeys(values)][:_MAX_PASSED]
+    return []
+
+
 # ── Path normalization: turn `/api/u/123` and `/api/u/<int:id>` into a common shape ──
 
 _PARAM_PATTERNS = [
@@ -350,6 +389,13 @@ def _normalize(path: str) -> str:
         p = rx.sub(sub, p)
     p = re.sub(r"/+", "/", p).rstrip("/")
     return p or "/"
+
+
+def rule_key(path: str) -> str:
+    """``path`` as Flask tells rules apart: the names of variables do not
+    matter, but ``<x>`` (one segment) and ``<path:x>`` (the rest of the
+    address) are different rules, and the first is matched first."""
+    return _normalize(re.sub(r"<path:[^>]+>", "__path_tail__", path.split("?")[0]))
 
 
 # A path segment chosen between two string literals:
@@ -432,15 +478,123 @@ def _overlapping_rules(routes: list[dict]) -> list[tuple[dict, dict]]:
     out: list[tuple[dict, dict]] = []
     for i, (ra, na, ta) in enumerate(shaped):
         for rb, nb, tb in shaped[i + 1:]:
-            if ra["file"] == rb["file"] or na == nb or not set(ra["methods"]) & set(rb["methods"]):
+            if ra["file"] == rb["file"] or rule_key(ra["path"]) == rule_key(rb["path"]) or not set(ra["methods"]) & set(rb["methods"]):
                 continue
             hit = _segments_match(na, nb)
             for tail, other in ((ta, nb), (tb, na)):
                 if tail is not None and len(other) > len(tail) and _segments_match(tail, other[:len(tail)]):
                     hit = True
             if hit:
-                out.append((ra, rb))
+                out.append((ra, rb) if _matched_first(ra["path"]) <= _matched_first(rb["path"]) else (rb, ra))
+    # The rule with the fewest fixed words first: it catches the most addresses meant for the other.
+    out.sort(key=lambda pair: sum(1 for seg in _normalize(pair[0]["path"]).split("/") if seg != "<param>"))
     return out
+
+
+def _settled_overlap(root: Path, first: dict, second: dict) -> bool:
+    """An overlap that loses no address: ``first`` has a fixed word of its own
+    under the ``<path:...>`` tail of ``second`` (a folder with its own handler
+    beside a catch-all), or it hands what it does not serve to ``second``."""
+    tail = second["path"].find("<path:")
+    if tail >= 0:
+        head = _normalize(second["path"][:tail]).split("/")
+        if any(seg != "<param>" for seg in _normalize(first["path"]).split("/")[len(head):]):
+            return True
+    handler = _handler_node(root, first)
+    return handler is not None and _hands_over(handler, second["function"]) and not _turned_away(handler)
+
+
+def _handler_node(root: Path, route: dict):
+    """The syntax tree of the function that serves ``route``, or None."""
+    try:
+        tree = ast.parse((root / route["file"]).read_text(encoding="utf-8", errors="replace"))
+    except (OSError, SyntaxError, ValueError):
+        return None
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            start = min([node.lineno, *(d.lineno for d in node.decorator_list)])
+            if start <= route["line"] <= (node.end_lineno or node.lineno):
+                return node
+    return None
+
+
+def _called_name(node) -> str:
+    func = node.func if isinstance(node, ast.Call) else None
+    return func.id if isinstance(func, ast.Name) else func.attr if isinstance(func, ast.Attribute) else ""
+
+
+def _hands_over(handler, function: str) -> bool:
+    return any(isinstance(n, ast.Return) and _called_name(n.value) == function for n in ast.walk(handler))
+
+
+def _refusal_status(node) -> int | None:
+    """The 4xx status a statement answers with: ``abort(404)``, ``return x, 404``,
+    ``return error(..., 404)`` or ``raise NotFound()``."""
+    if isinstance(node, ast.Raise):
+        raised = _called_name(node.exc) or getattr(node.exc, "id", "")
+        return {"NotFound": 404, "BadRequest": 400, "Forbidden": 403, "Unauthorized": 401}.get(raised)
+    call = None
+    if isinstance(node, ast.Expr) and _called_name(node.value) == "abort":
+        call = node.value
+    elif isinstance(node, ast.Return):
+        call = node.value
+    values = (call.elts if isinstance(call, ast.Tuple)
+              else [*call.args, *(k.value for k in call.keywords)] if isinstance(call, ast.Call) else [])
+    return next((v.value for v in values if isinstance(v, ast.Constant) and type(v.value) is int
+                 and 400 <= v.value < 500), None)
+
+
+def _is_path_safety(test) -> bool:
+    """A condition no address of a real file meets: ``'..' in name`` or
+    ``name == '..'``, ``'/' in name`` in a one-segment rule, or an empty name."""
+    if isinstance(test, ast.BoolOp) and isinstance(test.op, ast.Or):
+        return all(_is_path_safety(v) for v in test.values)
+    if isinstance(test, ast.UnaryOp) and isinstance(test.op, ast.Not):
+        return isinstance(test.operand, ast.Name)
+    if not isinstance(test, ast.Compare) or not isinstance(test.ops[0], (ast.In, ast.Eq)):
+        return False
+    part = test.left if isinstance(test.ops[0], ast.In) else test.comparators[0]
+    return isinstance(part, ast.Constant) and part.value in ("..", "/", "\\", "\0")
+
+
+def _turned_away(handler) -> list[int]:
+    """Lines where a handler refuses an address another handler might serve.
+    Refusals for who is asking (401, 403), for an unsafe path, and in an
+    ``except`` are not about what it serves."""
+    lines: list[int] = []
+
+    def walk(body, safe: bool) -> None:
+        for node in body:
+            status = _refusal_status(node)
+            if status and status not in (401, 403) and not safe:
+                lines.append(node.lineno)
+            if isinstance(node, ast.If):
+                walk(node.body, safe or _is_path_safety(node.test))
+                walk(node.orelse, safe)
+            elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                continue
+            else:
+                for block in ("body", "orelse", "finalbody"):
+                    walk(getattr(node, block, None) or [], safe)
+    walk(handler.body, False)
+    return lines
+
+
+def still_turned_away(root: Path, finding: dict) -> list[str]:
+    """For an overlap whose first handler already hands addresses over, the
+    places (file:line) where it still refuses one."""
+    found: list[str] = []
+    for first, _second in (finding.get("evidence") or {}).get("pairs") or []:
+        m = re.match(r"(\S+?):(\d+) ", first)
+        handler = _handler_node(root, {"file": m.group(1), "line": int(m.group(2))}) if m else None
+        found += [f"{m.group(1)}:{n}" for n in (_turned_away(handler) if handler is not None else [])]
+    return list(dict.fromkeys(found))
+
+
+def _matched_first(path: str) -> tuple[int, int]:
+    """Sorts two overlapping rules in the order Flask tries them: a rule with
+    a ``<path:...>`` tail last, then the one with more variable segments."""
+    return ("<path:" in path, path.count("<"))
 
 
 def _js_reach(corpus, start: str, is_page) -> list[tuple[str, dict]]:
@@ -662,6 +816,8 @@ def _route_clients(routes: list[dict], norm_calls: dict, called_prefixes: list[s
     def is_loaded(rel: str) -> bool:
         return loaded is None or rel in loaded
 
+    whole_rules = [_normalize(r["path"]).split("/") for r in routes if "<path:" not in r["path"]]
+
     for r in routes:
         norm = _normalize(r["path"])
         parts = norm.split("/")
@@ -677,6 +833,13 @@ def _route_clients(routes: list[dict], norm_calls: dict, called_prefixes: list[s
                 # A helper whose call sites pass literal paths is judged by
                 # those (above), not by its prefix.
                 front += [c for c in norm_calls.get(prefix, ()) if not c.get("passed") or norm == prefix]
+        if re.search(r"<path:[^>]+>$", r["path"]):
+            # The tail takes an address of any depth that no other rule serves.
+            for path, calls in norm_calls.items():
+                c_parts = path.split("/")
+                if len(c_parts) > len(parts) and _route_takes(parts[:-1], c_parts[:len(parts) - 1]) \
+                        and not any(_route_takes(rule, c_parts) for rule in whole_rules):
+                    front += calls
         for c in front:
             where = f"{c['file']}:{c['line']}"
             (clients["frontend"] if is_loaded(c["file"]) else named["frontend file the app never loads"]).add(where)
@@ -754,8 +917,12 @@ def analyze(root: Path, extra_excludes: frozenset[str] = frozenset(), corpus=Non
 
     findings: list[Finding] = []
 
-    # 1. URL_PATH_COLLISION: same exact path served by 2+ different files
-    for norm_path, route_list in norm_routes.items():
+    # 1. URL_PATH_COLLISION: the same rule registered by 2+ different files
+    same_rule: dict[str, list[dict]] = defaultdict(list)
+    for r in routes:
+        same_rule[rule_key(r["path"])].append(r)
+    for route_list in same_rule.values():
+        norm_path = _normalize(route_list[0]["path"])
         files = {r["file"] for r in route_list}
         if len(files) <= 1:
             continue
@@ -772,6 +939,8 @@ def analyze(root: Path, extra_excludes: frozenset[str] = frozenset(), corpus=Non
                 summary=f"{norm_path} registered with overlapping methods {sorted(method_intersect)} by {len(files)} files",
                 paths=sorted(files),
                 evidence={"path": norm_path, "methods": sorted(method_intersect),
+                          "routes": [f"{r['file']}:{r['line']} {'/'.join(r['methods'])} {r['path']} {r['function']}()"
+                                     for r in route_list[:6]],
                           "key": f"{norm_path}|{','.join(sorted(method_intersect))}"},
             ))
 
@@ -790,7 +959,7 @@ def analyze(root: Path, extra_excludes: frozenset[str] = frozenset(), corpus=Non
         if len({r["file"] for r in prefix_routes}) < 2:
             continue
         shared_prefixes += 1
-        pairs = _overlapping_rules(prefix_routes)
+        pairs = [pair for pair in _overlapping_rules(prefix_routes) if not _settled_overlap(root, *pair)]
         if not pairs:
             continue
         files = sorted({r["file"] for pair in pairs for r in pair})
@@ -799,7 +968,7 @@ def analyze(root: Path, extra_excludes: frozenset[str] = frozenset(), corpus=Non
             kind=FindingKind.URL_PREFIX_COLLISION,
             severity=Severity.MEDIUM,
             summary=(f"{prefix}/*: {len(pairs)} route pair(s) in different files match the same URL "
-                     f"(e.g. {first_a['path']} and {first_b['path']})"),
+                     f"(e.g. {first_a['path']} is tried before {first_b['path']})"),
             paths=files,
             evidence={"prefix": prefix, "file_count": len(files), "key": prefix,
                       "pairs": [[f"{a['file']}:{a['line']} {a['path']}",
