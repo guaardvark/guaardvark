@@ -379,7 +379,9 @@ def read_infographic_answer(reply: str, *, max_labels: int, message: str = "") -
     labels = _texts(data.get("labels"))[:max_labels]
     if not scene or not (title or labels):
         return None
-    facts = list(dict.fromkeys(_texts(data.get("facts"))))
+    # A fact is what something is and its value, so a lone word is none; a small
+    # model has listed the reply's own field names here.
+    facts = [f for f in dict.fromkeys(_texts(data.get("facts"))) if len(re.findall(r"\w+", f)) > 1]
     if not facts and footer and not _on_page(footer, [message]):
         footer = ""
     skipped = _texts(data.get("skip"))

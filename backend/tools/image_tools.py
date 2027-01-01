@@ -13,7 +13,7 @@ from typing import Optional
 
 from backend.services import tool_jobs as _tool_jobs
 from backend.services.agent_tools import BaseTool, ToolParameter, ToolResult
-from backend.services.infographic_generator import ASPECT_DIMS, STYLE_PRESETS
+from backend.services.infographic_generator import ASPECT_DIMS, FACT_PAGE_MODEL, STYLE_PRESETS
 from backend.utils.backend_http import BackendError
 from backend.utils.backend_http import backend_base_url as _backend_base_url
 from backend.utils.backend_http import http_json as _http_json
@@ -3562,7 +3562,8 @@ class GenerateInfographicTool(BaseTool):
             try:
                 gpu_wait = _chat_gpu_wait()
                 generator = get_infographic_generator()
-                made = generator.generate(spec, seed=seed, model=generator.fact_page_model(), gpu_wait=gpu_wait)
+                made = generator.generate(spec, seed=seed, model=generator.fact_page_model(), gpu_wait=gpu_wait,
+                                          attempts=1 if seed is not None else 2)
             except InfographicModelMissing as e:
                 return ToolResult(success=False, error=str(e), metadata={"error_kind": "model_not_installed"})
             except Exception as e:  # noqa: BLE001 - reported to the person
@@ -3578,6 +3579,13 @@ class GenerateInfographicTool(BaseTool):
             lines = [f"Here's the infographic, made with {made['model_name']}."]
             if improve:
                 lines.append("What this page sets out to do better:\n" + "\n".join(f"- {point}" for point in improve))
+            if made["misdrawn"]:
+                lines.append("Some of the text came out wrong. It should read:\n"
+                             + "\n".join(f"- {text}" for text in made["misdrawn"])
+                             + "\nAsk me to try again for another version.")
+                if made["model"] != FACT_PAGE_MODEL:
+                    lines.append("MOSS-Image spells pages like this best. Install it from Settings > Generation > "
+                                 "Infographic and I'll use it.")
             if own_words:
                 lines.append("There was no writing to take from your picture, so the words on this page are mine. "
                              "Check them before you use it.")

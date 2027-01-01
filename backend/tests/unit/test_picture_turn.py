@@ -247,6 +247,69 @@ def test_a_page_of_facts_goes_to_the_model_that_spelled_them(monkeypatch, instal
     assert generator.default_model() == installed[0]
 
 
+def test_a_lone_word_is_not_a_fact():
+    plan = _plan(facts=["title", "label", *FACTS])
+    assert plan["labels"] == FACTS and plan["left_out"] == []
+
+
+@pytest.fixture
+def press(monkeypatch, tmp_path):
+    """InfographicGenerator with the render, the card and the reader stubbed."""
+    from contextlib import nullcontext
+    from types import SimpleNamespace
+    generator, drawn = InfographicGenerator(), []
+
+    def render(prompt, *, seed, output_dir, **kwargs):
+        path = tmp_path / f"raw_{seed}.png"
+        path.write_bytes(b"png")
+        drawn.append(seed)
+        return SimpleNamespace(image_path=str(path))
+
+    generator.render_still = render
+    generator.models = lambda: [{"id": "zimage-turbo", "name": "Z", "installed": True, "default": True,
+                                 "commercial_blocked": False}]
+    generator.canvas = lambda aspect, model: (64, 64)
+    monkeypatch.setattr("backend.services.infographic_generator._output_dir", lambda: tmp_path)
+    monkeypatch.setattr("backend.services.gpu_resource_policy.gpu_session_when_free", lambda *a, **k: nullcontext())
+    monkeypatch.setattr("backend.services.gpu_resource_policy.compositor_vram_reserve_mb", lambda: 0)
+    monkeypatch.setattr("backend.services.offline_image_generator.get_image_generator", lambda: SimpleNamespace(
+        _vram_estimate_mb=lambda *a: 1, _ram_estimate_gb=lambda *a: 1))
+    monkeypatch.setattr("backend.services.output_registration.register_file", lambda *a, **k: None)
+    generator.drawn, generator.folder = drawn, tmp_path
+    return generator
+
+
+@pytest.mark.parametrize("errors, drawn, kept, wrong", [
+    ([[]], [7], 7, []), ([["a"], []], [7, 8], 8, []), ([["a"], ["a", "b"]], [7, 8], 7, ["a"]),
+])
+def test_a_page_with_a_wrong_text_is_drawn_once_more(press, errors, drawn, kept, wrong):
+    readings = iter(errors)
+    press.misdrawn = lambda path, spec: next(readings)
+    made = press.generate(InfographicSpec(title="T", scene="S"), seed=7, attempts=2)
+    assert press.drawn == drawn and made["seed"] == kept and made["misdrawn"] == wrong
+    assert [p.name for p in press.folder.glob("*.png")] == [made["filename"]]
+
+
+def test_one_attempt_is_not_read_back(press):
+    press.misdrawn = lambda path, spec: pytest.fail("read")
+    assert press.generate(InfographicSpec(title="T", scene="S"), seed=7)["misdrawn"] == []
+
+
+@pytest.mark.parametrize("page, wrong", [
+    ('{"texts": ["Launch:\\nJuly 16, 1969", "Saturn V", "height: 363 feet"]}', []),
+    ('{"texts": ["Launch: July 20, 1969", "Saturn V height: 363 feet"]}', FACTS[:1]),
+])
+def test_the_page_is_compared_letter_by_letter(monkeypatch, tmp_path, page, wrong):
+    from PIL import Image
+    from backend.utils.vision_analyzer import VisionAnalyzer, VisionResult
+    monkeypatch.setattr("backend.utils.chat_utils.vision_model_need", lambda: None)
+    monkeypatch.setattr(VisionAnalyzer, "__init__", lambda self: None)
+    monkeypatch.setattr(VisionAnalyzer, "analyze_images",
+                        lambda self, *a, **k: VisionResult(description=page, success=True, model_used="m"))
+    Image.new("RGB", (8, 8)).save(tmp_path / "p.png")
+    assert InfographicGenerator.misdrawn(tmp_path / "p.png", InfographicSpec(callouts=FACTS)) == wrong
+
+
 def test_a_long_scene_gives_way_to_the_words_on_the_page():
     spec = InfographicSpec(title="Apollo 11", scene="a wide navy sky " * 200, callouts=FACTS, footer="nasa.gov")
     text = spec.prompt_for("krea2-turbo")
