@@ -63,7 +63,11 @@
     "sync": "Sincronizar identidade das fotos",
     "bibleCount": "{{chars}} de {{limit}} caracteres.",
     "bibleOver": "O texto inteiro fica salvo, mas uma imagem feita com o LoRA treinado lê só os primeiros {{limit}}, até “… {{words}}”. Coloque o mais importante no começo ou encurte o texto.",
-    "bibleFullBody": "Uma imagem de corpo inteiro lê no máximo {{limit}} deles."
+    "bibleFullBody": "Uma imagem de corpo inteiro lê no máximo {{limit}} deles.",
+    "bibleChars": "{{chars}} caracteres.",
+    "bibleWhole": "Quando este personagem está sozinho na imagem, o LoRA treinado no {{model}} lê o texto inteiro.",
+    "bibleShared": "Ao lado de outro personagem, são lidos os primeiros {{limit}} caracteres de cada um, para que as aparências não se misturem.",
+    "bibleCrowded": "O texto inteiro fica salvo, mas o {{model}} lê cerca de {{room}} caracteres ao todo, e seu pedido vem primeiro. Coloque o mais importante no começo ou encurte o texto."
   },
   "generate": {
     "replanConfirm_one": "O replanejamento descartará a planilha atual, incluindo sua {{count}} amostra aprovada. Para ADICIONAR mais sem perder estas, use \"Gerar adicional\" em vez disso.\n\nReplanejar do zero mesmo?",

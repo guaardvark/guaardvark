@@ -17,7 +17,7 @@ from backend.utils.clock import iso_utc
 from backend.celery_dispatch import TaskNotStarted, mark_progress_not_started
 from backend.models import db, Subject, SubjectSample
 from backend.services import cast_ref_processing
-from backend.services.cast_lock import DEFAULT_BIBLE_LOCK_MAX_CHARS, FULL_BODY_BIBLE_MAX_CHARS
+from backend.services.cast_lock import FULL_BODY_BIBLE_MAX_CHARS, bible_max_chars
 from backend.services.cast_lora_selection import (
     CastLoraRefusal,
     record_subject_lora,
@@ -222,13 +222,34 @@ def _serialize(s: Subject) -> dict:
         ),
         # What this member trains and renders as, and where that was read from.
         "class_choice": class_choice(s),
-        # How much of the bible a picture drawn with the member's LoRA reads
-        # (cast_lock.bible_for_lock). The stored text is never shortened.
-        "bible_limits": {"picture": DEFAULT_BIBLE_LOCK_MAX_CHARS, "full_body": FULL_BODY_BIBLE_MAX_CHARS},
+        "bible_limits": _bible_limits(s, base_id),
         # Captioning of uploaded photos in the background (None if never uploaded).
         "ref_processing": cast_ref_processing.read_status(s.id),
         # Whether Generate keeps the reference photos' face (PuLID) (#533).
         "face_from_photos": _face_state_for(s),
+    }
+
+
+def _bible_limits(s: Subject, train_base: str) -> dict:
+    """How much of the bible a picture drawn with the member's LoRA reads
+    (cast_lock). The stored text is never shortened.
+
+    ``picture``: characters, or None when all of it is read as far as the prompt
+    has room; ``room`` is then that room in characters, about, the request
+    included (None: no limit). ``shared``: the same beside another member. ``model``: the base it is for,
+    the default LoRA's or else the one the member trains on."""
+    from backend.services.cast_lora_selection import default_base
+    from backend.services.prompt_token_budget import CHARS_PER_TOKEN, max_prompt_tokens
+    from backend.services.stills_pipeline import zimage_via_comfyui_enabled
+    prof = get_profile(default_base(s, s.lora_versions or []) or train_base) or {}
+    family = prof.get("family")
+    tokens = None if family == "zimage" and zimage_via_comfyui_enabled() else max_prompt_tokens(family)
+    return {
+        "picture": bible_max_chars(family),
+        "shared": bible_max_chars(family, members=2),
+        "full_body": FULL_BODY_BIBLE_MAX_CHARS,
+        "room": tokens * CHARS_PER_TOKEN // 500 * 500 if tokens else None,
+        "model": prof.get("name"),
     }
 
 

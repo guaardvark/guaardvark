@@ -10,8 +10,13 @@ describe('bibleReach', () => {
   });
 
   it('names the last words read when the text is longer', () => {
-    const reach = bibleReach('one two three four five, six seven', '', 27);
-    expect(reach).toEqual({ count: 34, over: true, lastWords: 'two three four five' });
+    const reach = bibleReach('one two three four five six seven', '', 26);
+    expect(reach).toEqual({ count: 33, over: true, lastWords: 'two three four five' });
+  });
+
+  it('stops at the end of a phrase', () => {
+    const reach = bibleReach('Red hair, a green coat with brass buttons, round glasses', '', 30);
+    expect(reach.lastWords).toBe('Red hair');
   });
 
   it('says nothing about a limit it was not given', () => {
