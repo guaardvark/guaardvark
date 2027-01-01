@@ -81,14 +81,14 @@ describe("the Art Director's arrangement on a cut", () => {
   });
 
   it("counts the video made from a cut as no edit, so undo never steps over it", () => {
-    expect(cutEdits({ ...cut, made: { key: "k" }, making: { job: "j" } })).toBe(cutEdits(cut));
+    expect(cutEdits({ ...cut, made: { key: "k" }, making: { job: "j" }, project: { id: "p" } })).toBe(cutEdits(cut));
     expect(cutEdits({ ...cut, song: null })).not.toBe(cutEdits(cut));
   });
 });
 
 describe("a project saved on the earlier editor page", () => {
   it("comes onto the cut with its clips, song, recipe, scan and notes", async () => {
-    const { cutFromProject } = await import("./CutCard");
+    const { cutFromProject } = await import("./cutProject");
     const project = {
       styleRecipeName: "Dark",
       scanMode: "motion",
@@ -108,6 +108,7 @@ describe("a project saved on the earlier editor page", () => {
       recipe: "Dark",
       scanMode: "motion",
       notes: { 7: { energy: "high" } },
+      texts: [],
     });
     expect(cutFromProject({ timeline: { bin: [] } }).clips).toEqual([]);
   });

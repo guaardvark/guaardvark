@@ -5,6 +5,14 @@ import axios from "axios";
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || "/api";
 
+/** The font the texts of a video are drawn with. */
+export const overlayFontUrl = `${API_BASE}/video-overlay/font`;
+
+// Draws a cut's texts onto a copy of the library video `documentId`, each where it was placed on the
+// preview (components/videoeditor/cutProject.js TEXT_SPACE). Answers the new library file.
+export const drawCutTexts = async ({ documentId, texts, name }) =>
+  (await axios.post(`${API_BASE}/video-overlay/text`, { document_id: documentId, text_elements: texts, name })).data?.data;
+
 export const overlayText = async ({
   documentId,
   text,
