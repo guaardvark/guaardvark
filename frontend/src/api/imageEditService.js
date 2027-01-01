@@ -53,6 +53,19 @@ export const startRun = (payload) => postJson("/run", payload);
 // finished crop. It is cut while the page waits, with no model.
 export const cropPhoto = (payload) => postJson("/crop", payload);
 
+// { image, settings: { turn: "left" | "right" | "mirror" | "flip" } } -> { runs }: the turned picture, made while the page waits.
+export const turnPhoto = (image, turn) => postJson("/turn", { image, settings: { turn } });
+
+// Saves one of the page's pictures over the library file `documentId`, or beside it as a copy.
+export const saveToLibrary = async ({ documentId, picture, saveMode, format, quality }) => {
+  const response = await fetch(`${API_BASE_URL}/files/image/edit`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ document_id: documentId, picture, save_mode: saveMode, quality, ...(format ? { format } : {}) }),
+  });
+  return handleResponse(response);
+};
+
 // { runs }: newest first, each with what was asked (request) and what came out (result)
 export const listRuns = async () => {
   const response = await fetch(`${BASE_URL}/runs`, { method: "GET" });

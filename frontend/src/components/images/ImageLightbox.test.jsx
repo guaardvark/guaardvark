@@ -5,6 +5,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 const copied = [];
 vi.mock("../../utils/copyText", () => ({ default: (text) => { copied.push(text); return Promise.resolve(true); } }));
 
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import ImageLightbox from "./ImageLightbox";
 
 const URL_ = "/api/batch-image/image/b1/one.png";
@@ -79,5 +80,43 @@ describe("ImageLightbox icon button names", () => {
     expect(screen.getByRole("button", { name: "Next image" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Download image" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Close" })).toBeInTheDocument();
+  });
+});
+
+describe("ImageLightbox edit", () => {
+  const Where = () => {
+    const { pathname, search } = useLocation();
+    return <p>{pathname + search}</p>;
+  };
+  const inApp = (props, at = "/images") => render(
+    <MemoryRouter initialEntries={[at]}>
+      <Routes>
+        <Route path="/images" element={<ImageLightbox imageUrl={URL_} onClose={() => {}} {...props} />} />
+        <Route path="/image-edit" element={<Where />} />
+      </Routes>
+    </MemoryRouter>,
+  );
+
+  it("opens the Image Edit page with the picture and the library file it came from", () => {
+    inApp({ documentId: 7 });
+    fireEvent.click(screen.getByRole("button", { name: "Edit image (E)" }));
+    expect(screen.getByText(`/image-edit?image=${encodeURIComponent(URL_)}&document=7`)).toBeInTheDocument();
+  });
+
+  it("does so on E and when it is opened to edit", () => {
+    const first = inApp({});
+    fireEvent.keyDown(window, { key: "e" });
+    expect(screen.getByText(`/image-edit?image=${encodeURIComponent(URL_)}`)).toBeInTheDocument();
+    first.unmount();
+    inApp({ documentId: 7, initialEditMode: true });
+    expect(screen.getByText(/document=7/)).toBeInTheDocument();
+  });
+
+  it("keeps its own editor where the page cannot be reached", () => {
+    vi.stubGlobal("fetch", vi.fn(() => Promise.resolve({ json: () => ({ success: false }) })));
+    render(<ImageLightbox imageUrl={URL_} documentId={7} onClose={() => {}} />);
+    fireEvent.click(screen.getByRole("button", { name: "Edit image (E)" }));
+    expect(screen.getByText(/Scroll to zoom/)).toBeInTheDocument();
+    vi.unstubAllGlobals();
   });
 });
