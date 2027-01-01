@@ -13,13 +13,15 @@
     "castLibraryTab": "Biblioteca de Elenco",
     "newProduction": "Nova Produção",
     "productionCard": "Produção",
-    "reviseFailed": "Não foi possível reabrir a produção."
+    "reviseFailed": "Não foi possível reabrir a produção.",
+    "cancelFailed": "Não foi possível cancelar a produção."
   },
   "list": {
     "failedAt": "falhou: {{stage}}",
     "title": "Produções",
     "empty": "Nenhuma produção ainda. Crie uma para começar!",
-    "waitingForGpu": "Aguardando a GPU"
+    "waitingForGpu": "Aguardando a GPU",
+    "cancelledAt": "cancelado: {{stage}}"
   },
   "detail": {
     "selectProduction": "Selecione uma produção para ver detalhes.",
@@ -41,7 +43,11 @@
     "waitingForGpu": "Aguardando a GPU: {{reason}}. Esta etapa começa sozinha quando a GPU estiver livre.",
     "revise": "Revisar",
     "revising": "Reabrindo…",
-    "reviseTooltip": "Reabrir no storyboard. Aprovar novamente renderiza apenas as cenas que mudaram; os outros clipes são mantidos."
+    "reviseTooltip": "Reabrir no storyboard. Aprovar novamente renderiza apenas as cenas que mudaram; os outros clipes são mantidos.",
+    "cancel": "Cancelar",
+    "cancelling": "Cancelando…",
+    "cancelTooltip": "Interromper o que esta produção está fazendo. Imagens e clipes finalizados são mantidos, e a etapa de Tentar novamente continua a partir dali.",
+    "cancelled": "Cancelado. Imagens e clipes finalizados são mantidos; a etapa de Tentar novamente continua a partir daqui."
   },
   "create": {
     "required": "Nome e Texto do Roteiro são obrigatórios.",
@@ -76,7 +82,8 @@
     "unknownError": "Erro desconhecido",
     "failed": "Falhou",
     "actionNeeded": "Ação necessária",
-    "waitingForGpu": "Aguardando a GPU"
+    "waitingForGpu": "Aguardando a GPU",
+    "cancelled": "Cancelado"
   },
   "voiceFallback": {
     "title_one": "A linha {{count}} não foi falada na Voz solicitada",

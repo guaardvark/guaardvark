@@ -13,13 +13,15 @@
     "castLibraryTab": "Cast Bibliotheek",
     "newProduction": "Nieuwe Productie",
     "productionCard": "Productie",
-    "reviseFailed": "Productie kon niet opnieuw worden geopend."
+    "reviseFailed": "Productie kon niet opnieuw worden geopend.",
+    "cancelFailed": "Productie kon niet worden geannuleerd."
   },
   "list": {
     "failedAt": "mislukt: {{stage}}",
     "title": "Producties",
     "empty": "Nog geen producties. Maak er een aan om te beginnen!",
-    "waitingForGpu": "Wachten op de GPU"
+    "waitingForGpu": "Wachten op de GPU",
+    "cancelledAt": "geannuleerd: {{stage}}"
   },
   "detail": {
     "selectProduction": "Selecteer een productie om details te bekijken.",
@@ -41,7 +43,11 @@
     "waitingForGpu": "Wachten op de GPU: {{reason}}. Deze fase start vanzelf zodra de GPU vrij is.",
     "revise": "Herzien",
     "revising": "Opnieuw openen…",
-    "reviseTooltip": "Opnieuw openen bij het storyboard. Door opnieuw goed te keuren worden alleen de shots die zijn gewijzigd gerenderd; de andere clips blijven behouden."
+    "reviseTooltip": "Opnieuw openen bij het storyboard. Door opnieuw goed te keuren worden alleen de shots die zijn gewijzigd gerenderd; de andere clips blijven behouden.",
+    "cancel": "Annuleren",
+    "cancelling": "Annuleren…",
+    "cancelTooltip": "Stop wat deze productie doet. Voltooide afbeeldingen en clips worden behouden, en de Opnieuw proberen-fase gaat vanaf daar verder.",
+    "cancelled": "Geannuleerd. Voltooide afbeeldingen en clips worden behouden; de Opnieuw proberen-fase gaat vanaf hier verder."
   },
   "create": {
     "required": "Naam en Scripttekst zijn verplicht.",
@@ -76,7 +82,8 @@
     "unknownError": "Onbekende fout",
     "failed": "Mislukt",
     "actionNeeded": "Actie vereist",
-    "waitingForGpu": "Wachten op de GPU"
+    "waitingForGpu": "Wachten op de GPU",
+    "cancelled": "Geannuleerd"
   },
   "voiceFallback": {
     "title_one": "1 regel werd niet gesproken in de gevraagde Stem",
