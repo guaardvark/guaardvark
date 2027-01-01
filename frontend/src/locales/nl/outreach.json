@@ -143,8 +143,6 @@
     "empty": "Nog niets om te promoten. Concepten, zelf-shares en fragmenten blijven leeg totdat je een naam en een pitch toevoegt."
   },
   "queue": {
-    "changed": "Dit concept is elders gewijzigd. Bij opnieuw laden gaan niet-opgeslagen wijzigingen verloren.",
-    "loadMore": "Meer concepten laden",
     "title": "Wachtrij ({{count}})",
     "newTooltip": "Start een nieuw concept vanaf nul",
     "new": "Nieuw",
@@ -164,6 +162,8 @@
     "empty": "Geen concepten in afwachting. Voeg een Outreach-pas toe aan de Job Queue, of wacht op de geplande ticks en klik daarna op Vernieuwen om nieuwe items te zien.",
     "grade": "grade {{grade}}",
     "emptyDraft": "(leeg concept)",
+    "changed": "Dit concept is elders gewijzigd. Bij opnieuw laden gaan niet-opgeslagen wijzigingen verloren.",
+    "loadMore": "Meer concepten laden",
     "rejectAll": "Alles weigeren ({{count}})",
     "rejectAllTooltip": "Weiger elk concept hier, wachtend of goedgekeurd, zodat geen van deze wordt geplaatst",
     "approvedEditNote": "De goedgekeurde versie kan worden geplaatst totdat je opslaat. Daarna is opnieuw goedkeuring nodig.",
@@ -207,7 +207,6 @@
     "insert": "Citatie invoegen"
   },
   "preflight": {
-    "ungraded": "Niet beoordeeld",
     "title": "Pre-flight",
     "draftPresent": "Concept aanwezig",
     "lengthOk": "Lengte OK",
@@ -215,16 +214,17 @@
     "noCap": "(geen platformlimiet)",
     "linksOk": "Links correct gevormd",
     "none": "(geen)",
+    "ungraded": "Niet beoordeeld",
     "gradeOk": "Score ≥ 0,7",
     "noDraftSelected": "(geen concept geselecteerd)"
   },
   "action": {
-    "saveForReview": "Opslaan ter beoordeling",
-    "regrade": "Opgeslagen concept opnieuw beoordelen",
-    "reload": "Concept opnieuw laden",
     "title": "Actie",
     "approve": "Goedkeuren voor publicatie",
     "fixWarnings": "Corrigeer pre-flight waarschuwingen (lengte / beoordeling / leeg concept) voordat je goedkeurt.",
+    "reload": "Concept opnieuw laden",
+    "regrade": "Opgeslagen concept opnieuw beoordelen",
+    "saveForReview": "Opslaan ter beoordeling",
     "saveEdits": "Wijzigingen opslaan",
     "reject": "Weigeren",
     "note": "Een goedgekeurd Reddit-, YouTube- of Facebook-concept komt in de wachtrij en wordt automatisch geplaatst; de Discord-bot verzendt Discord-concepten. Weigeren verwijdert het uit de wachtrij.",

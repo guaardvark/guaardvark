@@ -121,8 +121,7 @@
     "tallHelp": "Pionowe wideo pokazuje ten plik.",
     "holdSeconds_one": "{{count}} sekunda dłużej",
     "holdSeconds_few": "{{count}} sekundy dłużej",
-    "holdSeconds_many": "{{count}} sekund dłużej",
-    "holdSeconds_other": "{{count}} sekundy dłużej"
+    "holdSeconds_many": "{{count}} sekund dłużej"
   },
   "hear": {
     "voice": "Posłuchaj: {{voice}}",

@@ -113,7 +113,8 @@
       "tool_call": "Инструмент",
       "music": "Песня",
       "film_crew": "Film Crew",
-      "varkvid": "VarkVid"
+      "varkvid": "VarkVid",
+      "long_take": "Длинный план"
     },
     "when": {
       "night": "Ночная смена",

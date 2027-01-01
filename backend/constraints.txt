@@ -44,8 +44,8 @@ opencv-python==5.0.0.93; sys_platform == "darwin" and platform_release < "24"
 opencv-python-headless==5.0.0.93; sys_platform == "darwin" and platform_release < "24"
 opencv-contrib-python==5.0.0.93; sys_platform == "darwin" and platform_release < "24"
 
-fsspec<=2026.2.0             # datasets 4.8.5 (Training libraries) needs it; the torch install would move
-                             # it to the index's newest. 2026.2.0 is on every download.pytorch.org index.
+fsspec<=2026.9.0             # datasets 5.2.0 (Training libraries) needs it; the torch install would move
+                             # it to the index's newest. 2026.9.0 is on every download.pytorch.org index.
 Pillow<14                    # docling-core / docling-parse / docling-ibm-models / docling-slim declare
                              # Pillow<14 (from docling 2.142.0); the post-torch re-pin in
                              # install_pytorch.sh runs --no-deps and would otherwise take a new major.

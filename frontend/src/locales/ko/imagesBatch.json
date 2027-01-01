@@ -53,7 +53,11 @@
     "noModel": "설치된 이미지 모델이 없습니다. 자동 기능을 사용하려면 {{model}}을(를) 설치하세요.",
     "startOff": "시작 비활성화: {{model}}이 설치되지 않았습니다.",
     "startOffCast": "시작 비활성화됨: 이 캐릭터를 렌더링하는 {{model}}이 설치되어 있지 않습니다.",
-    "noModelShort": "설치된 이미지 모델이 없습니다."
+    "noModelShort": "설치된 이미지 모델이 없습니다.",
+    "noneFitsWsl": "현재 실행 가능한 이미지 모델이 없습니다: Ubuntu의 RAM이 너무 부족합니다. {{model}}이 최소 사양입니다. %UserProfile%\\.wslconfig 파일의 [wsl2] 항목 아래에 memory={{memory}}GB를 입력하고, PowerShell에서 wsl --shutdown을 실행한 뒤 Guaardvark를 다시 시작하여 설치하세요. PC 전체에서 {{memory}} GB 이상의 메모리가 필요합니다.",
+    "noneFitsApp": "현재 실행 가능한 이미지 모델이 없습니다: Guaardvark의 메모리가 너무 부족합니다. 16 GB 이상의 PC에서 Alt를 누르고 Guaardvark 메뉴를 열어 Guaardvark용 메모리를 선택하고 재시작한 뒤, 최소 사양인 {{model}}을 설치하세요.",
+    "noneFits": "이 PC의 RAM으로는 이미지 모델을 실행할 수 없습니다. {{model}}이 최소 사양입니다: Guaardvark가 사용하는 메모리 외에 {{ram}} GB의 여유 공간이 필요합니다.",
+    "noneFitsShort": "현재 RAM으로는 이미지 모델을 실행할 수 없습니다. 설정에서 변경 사항을 확인하세요."
   },
   "dimensions": {
     "square": "정사각형 ({{width}}x{{height}})",

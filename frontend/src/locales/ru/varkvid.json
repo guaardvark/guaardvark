@@ -121,8 +121,7 @@
     "tallHelp": "В вертикальном видео показан этот файл.",
     "holdSeconds_one": "ещё {{count}} секунда",
     "holdSeconds_few": "ещё {{count}} секунды",
-    "holdSeconds_many": "ещё {{count}} секунд",
-    "holdSeconds_other": "ещё {{count}} секунды"
+    "holdSeconds_many": "ещё {{count}} секунд"
   },
   "hear": {
     "voice": "Прослушать: {{voice}}",

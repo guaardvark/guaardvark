@@ -143,8 +143,6 @@
     "empty": "Noch nichts zu bewerben. Entwürfe, Selbst-Shares und Snippets bleiben leer, bis du einen Namen und einen Pitch hinzufügst."
   },
   "queue": {
-    "changed": "Dieser Entwurf wurde anderswo geändert. Beim Neuladen gehen ungespeicherte Änderungen verloren.",
-    "loadMore": "Weitere Entwürfe laden",
     "title": "Warteschlange ({{count}})",
     "newTooltip": "Einen neuen Entwurf von Grund auf erstellen",
     "new": "Neu",
@@ -164,6 +162,8 @@
     "empty": "Keine Entwürfe ausstehend. Füge einen Outreach-Durchgang zur Auftragsliste hinzu oder warte auf die geplanten Ticks, dann aktualisiere die Seite, um neue Einträge zu sehen.",
     "grade": "Stufe {{grade}}",
     "emptyDraft": "(leerer Entwurf)",
+    "changed": "Dieser Entwurf wurde anderswo geändert. Beim Neuladen gehen ungespeicherte Änderungen verloren.",
+    "loadMore": "Weitere Entwürfe laden",
     "rejectAll": "Alle ablehnen ({{count}})",
     "rejectAllTooltip": "Lehne jeden Entwurf hier ab, egal ob wartend oder freigegeben, damit keiner davon gepostet wird",
     "approvedEditNote": "Die genehmigte Version kann bis zum Speichern veröffentlicht werden. Gespeicherte Änderungen müssen erneut genehmigt werden.",
@@ -207,7 +207,6 @@
     "insert": "Zitat einfügen"
   },
   "preflight": {
-    "ungraded": "Ohne Bewertung",
     "title": "Pre-Flight",
     "draftPresent": "Entwurf vorhanden",
     "lengthOk": "Länge OK",
@@ -215,16 +214,17 @@
     "noCap": "(keine Plattformbegrenzung)",
     "linksOk": "Links korrekt formatiert",
     "none": "(keine)",
+    "ungraded": "Ohne Bewertung",
     "gradeOk": "Bewertung ≥ 0,7",
     "noDraftSelected": "(kein Entwurf ausgewählt)"
   },
   "action": {
-    "saveForReview": "Zur Prüfung speichern",
-    "regrade": "Gespeicherten Entwurf neu bewerten",
-    "reload": "Entwurf neu laden",
     "title": "Aktion",
     "approve": "Für Veröffentlichung freigeben",
     "fixWarnings": "Prüfungs-Warnungen beheben (Länge / Bewertung / leerer Entwurf), bevor du freigibst.",
+    "reload": "Entwurf neu laden",
+    "regrade": "Gespeicherten Entwurf neu bewerten",
+    "saveForReview": "Zur Prüfung speichern",
     "saveEdits": "Änderungen speichern",
     "reject": "Ablehnen",
     "note": "Ein freigegebener Reddit-, YouTube- oder Facebook-Entwurf wird der Posting-Warteschlange hinzugefügt und wird von selbst veröffentlicht; der Discord-Bot sendet Discord-Entwürfe. Ablehnen entfernt ihn aus der Warteschlange.",

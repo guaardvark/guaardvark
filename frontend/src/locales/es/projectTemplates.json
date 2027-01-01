@@ -1,0 +1,21 @@
+{
+  "save": "Guardar como plantilla",
+  "saveTooltip": "Guarda el texto y los Ajustes de este proyecto como un archivo que puedes compartir o desde el cual iniciar un nuevo proyecto. Se excluyen la Multimedia, los casts y cualquier dato sobre este ordenador.",
+  "saved": "Plantilla guardada como {{filename}}",
+  "saveFailed": "No se pudo guardar la plantilla.",
+  "load": "Cargar plantilla",
+  "loadTooltip": "Inicia desde un archivo de plantilla (.gvtemplate.json) guardado desde otro proyecto.",
+  "loadFailed": "No se pudo leer la plantilla.",
+  "notATemplate": "{{filename}} no es una plantilla de Guaardvark.",
+  "using": "Plantilla: {{name}}",
+  "usingCuts_one": "Plantilla: {{name}} · {{count}} corte",
+  "usingCuts_other": "Plantilla: {{name}} · {{count}} cortes",
+  "usingPictures_one": "Plantilla: {{name}} · {{count}} imagen",
+  "usingPictures_other": "Plantilla: {{name}} · {{count}} imágenes",
+  "musicVideoHelp": "Los prompts de la plantilla se superponen a los cortes de tu canción, sección por sección, y esperan tu aprobación antes de renderizar nada. Un estilo que cambies aquí reemplaza el de la plantilla en cada corte. La historia se mantiene con el vídeo: el Director la usa si pides nuevos prompts más tarde.",
+  "longTakeHelp": "La toma se realiza con el resumen, la estética, las líneas de imagen y las Notas del clip de la plantilla. No se dibuja ni se renderiza nada hasta que lo pidas.",
+  "longTakeCreate": "Crear toma desde plantilla",
+  "filmCrewLoaded": "Cargado {{name}}. Revisa los campos y luego crea la producción.",
+  "remove": "Dejar de usar esta plantilla",
+  "dropEdits": "El plan tiene ediciones sin guardar. ¿Guardar la plantilla sin ellas?"
+}

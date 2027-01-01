@@ -214,5 +214,5 @@ def test_storyboards_waiting_for_the_gpu_read_as_queued_until_they_start():
     p = compute_progress(current_stage="awaiting_approval", status="awaiting_approval",
                          clips=_clips(6), settings=started, now=NOW)
     row = _stage(p, "storyboards")
-    assert row["state"] == "active" and "message" not in row
+    assert (row["state"], row["message"]) == ("active", "Drawing storyboards: 2 of 6 done")
     assert row["detail"] == {"done": 2, "total": 6}

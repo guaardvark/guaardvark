@@ -2,9 +2,16 @@
 
 ## Unreleased
 
+- **Cancel works while storyboards are drawn.** On the Music Video page the button was grayed out for as long as pictures were being made. It now reads Stop storyboards and ends the picture in progress and the ones after it. Finished pictures stay, and Generate Storyboards draws the rest.
+- **Storyboards give their memory back.** With Z-Image Turbo, a music video's storyboards left the picture model in main memory after the last picture, about 30 GB of it, until the worker closed. It is unloaded as soon as they end or are stopped.
+- **Change a music video after you made it.** The song, cast, photos and LoRAs of any music video can be changed from the video itself. Before anything happens you see which pictures and clips the change makes out of date; only those are made again, and the video as it was is saved under Versions. A new mix of the same song keeps every cut that lands on the same beats.
+- **Training libraries install again.** On a new install, Install in Settings > Training libraries always failed, because a package Guaardvark had since updated was too new for the pinned set. The set is now Unsloth 2026.12.19, TRL 1.20.0 and Datasets 5.2.0. If something on your computer cannot work with it, the button names it before anything downloads.
+- **Watch a fine-tune as it runs.** The step and loss of a text fine-tune now reach the Training page while it runs. Nearly all of those updates were being lost in the log.
+- **Folders in the Home page's File Manager.** Folder and file icons are readable in the small card and can be dragged into the order you want, and a double-click opens the folder. Before, the second click could land on the Delete button that had just appeared under it.
 - **Crop on the Image Edit page.** Draw the area to keep, pick a shape such as 1:1, 4:5 or 16:9, or type an exact size in pixels. The crop is cut from the photo at its full size, needs no model, and is saved beside the original. Edit this result takes it straight into the next edit.
 - **Expand by percent.** Expand takes a percentage of the photo for each side, or for every side at once, as well as pixels. The new size and where the photo will sit show before anything runs. A size the editing model cannot fill is refused there with the reason, instead of coming back with its edges trimmed.
 - **Edited pictures show when outputs live in another folder.** With `GUAARDVARK_OUTPUT_DIR` set, pictures made in chat and on the Image Edit page were saved there but looked for in the default folder.
+- **Watch a video in the terminal.** `guaardvark play clip.mp4` shows a muted preview in the terminal window, in color, on Linux and macOS with FFmpeg installed. Space pauses, q quits, `--loop` repeats.
 - **Video packages.** A VarkVid video can now be one file: a zip with its script, pictures, clips and music. Open a package on the VarkVid page (or drop it on the Plan card), check the shots and approve; the words are used exactly as written. Save as package turns any VarkVid video back into one, to share or to render on another computer. `guaardvark varkvid open` and `pack` do the same in a terminal, and the format is described in docs/video-packages.md.
 - **VarkVid gives you time to read.** A shot stays up long enough to read what is on it, however short its line, and Stay on this shot adds more. A clip is shown for at least six seconds, or its whole length.
 - **Drop a picture or video on a shot.** The shot becomes a picture or clip shot and keeps its words. When both shapes are made, the tall one can have its own file.
@@ -33,6 +40,9 @@
 - **Long imports are not called timed out while they wait.** A document waiting its turn for more than 45 minutes was marked as timed out. It now has the same day the footer gives it.
 - **Make a long take's clip from the Cut card.** Right-click a clip on the Cut card to make it, make another version or change its length. When the new clip is ready it takes the old one's place in the cut.
 - **See what a change renders before you make it.** Changing a clip's length now names the clips that will be rendered again, with their length and seed, and the ones that are kept. A clip you go back to, or one that only needs cutting shorter, is taken from what you already have and says so. The timeline marks every clip still to be made, and Change length is in each clip's right-click menu.
+- **Stop ends the picture being made.** Cancel on the Image Gen page only kept the next pictures from starting, and the one on the graphics card ran to its end. It now ends at its next step, with every model, and the pictures already finished stay. The same holds for picture edits, looping animations, a Long Take's pictures, the first pictures of a video batch, and cancelling from the job list or a connected agent.
+- **Click a thumbnail, see the picture.** The whole tile in Generated Images opens it; the small eye button is gone.
+- **The picture viewer goes back as well as forward.** After stepping on from a batch that was still rendering or had been stopped, there was no way back into it. The arrows now go through the same batches in both directions.
 
 ## 3.12.2 — Pick MOSS-Image and Ideogram 4 to train a character, and full-body cast pictures
 

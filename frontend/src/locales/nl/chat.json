@@ -76,6 +76,7 @@
     "stop": "Stop (Esc)",
     "preparingImage": "Afbeelding wordt voorbereid...",
     "analyzeImage": "Beeld analyseren",
+    "clearImages": "Verwijder de bijgevoegde afbeeldingen",
     "send": "Bericht verzenden",
     "planModeBadge": "PLAN MODUS",
     "planModeToggle": "Planmodus",

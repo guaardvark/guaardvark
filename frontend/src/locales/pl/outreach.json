@@ -148,8 +148,6 @@
     "empty": "Nic do promowania. Szkice, udostępnienia własne i fragmenty pozostaną puste, dopóki nie dodasz nazwy i opisu."
   },
   "queue": {
-    "changed": "Szkic zmieniono w innym miejscu. Ponowne wczytanie usunie niezapisane zmiany.",
-    "loadMore": "Wczytaj więcej szkiców",
     "title": "Kolejka ({{count}})",
     "newTooltip": "Rozpocznij nowy szkic od zera",
     "new": "Nowy",
@@ -169,6 +167,8 @@
     "empty": "Brak oczekujących szkiców. Dodaj przejście Outreach do Kolejki Zadań lub poczekaj na zaplanowane cykle, a następnie Odśwież, aby zobaczyć nowe wpisy.",
     "grade": "ocena {{grade}}",
     "emptyDraft": "(pusty szkic)",
+    "changed": "Szkic zmieniono w innym miejscu. Ponowne wczytanie usunie niezapisane zmiany.",
+    "loadMore": "Wczytaj więcej szkiców",
     "rejectAll": "Odrzuć wszystkie ({{count}})",
     "rejectAllTooltip": "Odrzuć wszystkie szkice tutaj, czekające lub zatwierdzone, aby żadna z nich nie została opublikowana",
     "approvedEditNote": "Do chwili zapisania zmian zatwierdzona wersja może zostać opublikowana. Po zapisaniu wymaga ponownej akceptacji.",
@@ -213,7 +213,6 @@
     "insert": "Wstaw cytowanie"
   },
   "preflight": {
-    "ungraded": "Bez oceny",
     "title": "Przedlot",
     "draftPresent": "Wersja robocza obecna",
     "lengthOk": "Długość OK",
@@ -221,16 +220,17 @@
     "noCap": "(brak limitu platformy)",
     "linksOk": "Linki poprawne",
     "none": "(brak)",
+    "ungraded": "Bez oceny",
     "gradeOk": "Ocena ≥ 0,7",
     "noDraftSelected": "(brak wybranej wersji roboczej)"
   },
   "action": {
-    "saveForReview": "Zapisz do sprawdzenia",
-    "regrade": "Oceń ponownie zapisany szkic",
-    "reload": "Wczytaj szkic ponownie",
     "title": "Akcja",
     "approve": "Zatwierdź do publikacji",
     "fixWarnings": "Napraw ostrzeżenia przedlotu (długość / ocena / pusta wersja robocza) przed zatwierdzeniem.",
+    "reload": "Wczytaj szkic ponownie",
+    "regrade": "Oceń ponownie zapisany szkic",
+    "saveForReview": "Zapisz do sprawdzenia",
     "saveEdits": "Zapisz edycje",
     "reject": "Odrzuć",
     "note": "Zatwierdzony szkic Reddit, YouTube lub Facebook trafia do kolejki publikacji i jest publikowany automatycznie; bot Discord wysyła szkice Discord. Odrzucenie usuwa go z kolejki.",

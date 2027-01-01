@@ -64,11 +64,13 @@ class AnimationGenerator:
         self.output_dir.mkdir(parents=True, exist_ok=True)
 
     def generate(self, request: AnimationRequest) -> AnimationResult:
-        """Main entry point: generate an animation from a request."""
+        """Main entry point: generate an animation from a request. Raises RenderStopped
+        when the work was stopped; nothing is written then."""
         result = AnimationResult()
         start_time = time.time()
         temp_frame_paths: List[str] = []
 
+        from backend.services.gpu_resource_policy import RenderStopped, raise_if_stopped
         try:
             from backend.services.offline_image_generator import (
                 get_image_generator, ImageGenerationRequest
@@ -124,6 +126,7 @@ class AnimationGenerator:
             )
 
             frame1_result = generator.generate_image(frame1_request)
+            raise_if_stopped(None, "after the first frame")
             if not frame1_result.success or not frame1_result.image_path:
                 result.error = f"Frame 1 generation failed: {frame1_result.error}"
                 result.generation_time = time.time() - start_time
@@ -169,6 +172,7 @@ class AnimationGenerator:
                     model=request.model,
                     keep_pipeline_loaded=True,
                 )
+                raise_if_stopped(None, f"at frame {i + 1} of {request.num_frames}")
 
                 if not frame_result.success or not frame_result.image_path:
                     logger.warning(f"Frame {i+1} failed: {frame_result.error}. Using previous frame.")
@@ -234,6 +238,8 @@ class AnimationGenerator:
                 f"(GIF: {result.gif_url}, MP4: {result.mp4_url})"
             )
 
+        except RenderStopped:
+            raise
         except Exception as e:
             logger.error(f"Animation generation failed: {e}", exc_info=True)
             result.error = str(e)

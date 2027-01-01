@@ -56,7 +56,8 @@
   "loading": "Systeem in kaart brengen…",
   "panel": {
     "findings": "Bevindingen",
-    "activity": "Activiteit"
+    "activity": "Activiteit",
+    "blueprint": "Blueprint"
   },
   "findings": {
     "actionable": "Actiegericht",
@@ -87,5 +88,37 @@
     "missing": "Nog geen codezoekindex, dus matcht search_codebase alleen woorden en namen. Klik om er een te bouwen met de zvec_grep plugin; er wordt niets gedownload.",
     "notInstalled": "Installeer de zvec_grep plugin vanaf de Plugins-pagina om een codezoekindex te bouwen.",
     "failed": "Fout bij bouwen van de codezoekindex: {{reason}}"
+  },
+  "blueprint": {
+    "intro": "Welk proces draait wat, en hoe deelt elk de GPU. Klik op een proces voor de taken, op een taak voor de flow.",
+    "kind": {
+      "web": "{{name}} (webproces)",
+      "celery_worker": "{{name}} worker",
+      "celery_beat": "{{name}} (Celery beat)"
+    },
+    "onDemand": "gestart op aanvraag, stopt bij inactiviteit",
+    "startedBy": "gestart door {{file}}",
+    "noGpu": "kan de GPU niet zien",
+    "routes_one": "{{count}} HTTP-route",
+    "routes_other": "{{count}} HTTP-routes",
+    "schedules_one": "verstuurt {{count}} geplande taak",
+    "schedules_other": "verstuurt {{count}} geplande taken",
+    "tasks_one": "{{count}} taak",
+    "tasks_other": "{{count}} taken",
+    "claims_one": "{{count}} claimt de GPU",
+    "claims_other": "{{count}} claimen de GPU",
+    "waits_one": "{{count}} wacht erop",
+    "waits_other": "{{count}} wachten erop",
+    "checks_one": "{{count}} controleert het",
+    "checks_other": "{{count}} controleren het",
+    "unguarded_one": "{{count}} kan een model aanroepen zonder GPU-check",
+    "unguarded_other": "{{count}} kan een model aanroepen zonder GPU-check",
+    "unconsumed": "Gerouteerd naar een wachtrij die geen worker consumeert: {{tasks}}",
+    "taskListIntro": "Taken die het {{name}} proces uitvoert. Klik op één voor de flow.",
+    "flowIntro": "Volg een route of een Celery-taak: zijn handler, de taken die het start, het worker-proces van elk en het GPU-Werk ervan.",
+    "show": "Tonen",
+    "staticNote": "Lezen uit de code, niet uit een draaiend Systeem. Oproepen op objecten van onbekende types worden niet gevolgd, dus een ontbrekende GPU- of modelregel is geen bewijs dat deze er niet is.",
+    "computing": "De kaart wordt gebouwd. Probeer het over een paar seconden opnieuw.",
+    "unavailable": "Deze kaart heeft geen runtime-sectie."
   }
 }

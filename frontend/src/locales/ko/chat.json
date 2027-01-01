@@ -71,6 +71,7 @@
     "stop": "중지 (Esc)",
     "preparingImage": "이미지 준비 중...",
     "analyzeImage": "이미지 분석",
+    "clearImages": "첨부된 이미지 삭제",
     "send": "메시지 전송",
     "planModeBadge": "계획 모드",
     "planModeToggle": "계획 모드",

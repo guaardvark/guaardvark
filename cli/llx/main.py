@@ -29,6 +29,7 @@ from llx.commands.clients import clients_app
 from llx.commands.websites import websites_app
 from llx.commands.tasks import tasks_app
 from llx.commands.images import images_app
+from llx.commands.play import play
 from llx.commands.videos import videos_app
 from llx.commands.music_video import music_video_app
 from llx.commands.style import style_app
@@ -230,6 +231,7 @@ app.add_typer(websites_app, name="websites", rich_help_panel=_KNOWLEDGE)
 app.add_typer(tasks_app, name="tasks", rich_help_panel=_AGENTS)
 app.add_typer(images_app, name="images", rich_help_panel=_CREATE)
 app.add_typer(videos_app, name="videos", rich_help_panel=_CREATE)
+app.command("play", rich_help_panel=_CREATE)(play)
 app.add_typer(music_video_app, name="music-video", rich_help_panel=_CREATE)
 app.add_typer(style_app, name="style", rich_help_panel=_CREATE)
 app.add_typer(film_crew_app, name="film-crew", rich_help_panel=_CREATE)

@@ -53,7 +53,11 @@
     "noModel": "Aún no hay ningún modelo de imagen instalado. Instala {{model}} para que Auto lo use.",
     "startOff": "Inicio desactivado: {{model}} no está instalado.",
     "startOffCast": "Inicio desactivado: {{model}}, en el que se renderiza este personaje, no está instalado.",
-    "noModelShort": "Aún no hay ningún modelo de imagen instalado."
+    "noModelShort": "Aún no hay ningún modelo de imagen instalado.",
+    "noneFitsWsl": "Ningún modelo de imagen puede ejecutarse todavía: Ubuntu tiene muy poca RAM. {{model}} es el que menos necesita. Escribe memory={{memory}}GB bajo [wsl2] en %UserProfile%\\.wslconfig, ejecuta wsl --shutdown en PowerShell y vuelve a iniciar Guaardvark, luego instálalo. El PC necesita más de {{memory}} GB en total.",
+    "noneFitsApp": "Ningún modelo de imagen puede ejecutarse todavía: Guaardvark tiene muy poca memoria. En un PC con 16 GB o más, presiona Alt, abre el menú de Guaardvark, elige Memoria para Guaardvark y deja que se reinicie, luego instala {{model}}, el que menos necesita.",
+    "noneFits": "Ningún modelo de imagen puede ejecutarse con la RAM de este PC. {{model}} es el que menos necesita: {{ram}} GB libres además de lo que usa Guaardvark.",
+    "noneFitsShort": "Ningún modelo de imagen puede ejecutarse con la RAM aquí todavía; Ajustes indica qué cambiar."
   },
   "dimensions": {
     "square": "Cuadrado ({{width}}x{{height}})",

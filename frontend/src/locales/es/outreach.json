@@ -143,8 +143,6 @@
     "empty": "Aún no hay nada que promocionar. Los borradores, el auto-compartido y los fragmentos permanecen vacíos hasta que añadas un nombre y un discurso."
   },
   "queue": {
-    "changed": "Este borrador cambió en otro lugar. Si lo recargas, perderás los cambios sin guardar.",
-    "loadMore": "Cargar más borradores",
     "title": "Cola ({{count}})",
     "newTooltip": "Iniciar un nuevo borrador desde cero",
     "new": "Nuevo",
@@ -164,6 +162,8 @@
     "empty": "No hay borradores pendientes. Añade una pasada de Difusión a la Cola de Tareas, o espera a los ciclos programados, y luego actualiza para ver nuevas entradas.",
     "grade": "calificar {{grade}}",
     "emptyDraft": "(borrador vacío)",
+    "changed": "Este borrador cambió en otro lugar. Si lo recargas, perderás los cambios sin guardar.",
+    "loadMore": "Cargar más borradores",
     "rejectAll": "Rechazar todo ({{count}})",
     "rejectAllTooltip": "Rechaza todos los borradores aquí, ya sea en espera o aprobados, para que ninguno se publique.",
     "approvedEditNote": "La versión aprobada puede publicarse hasta que guardes los cambios. Después necesitará otra aprobación.",
@@ -207,7 +207,6 @@
     "insert": "Insertar cita"
   },
   "preflight": {
-    "ungraded": "Sin evaluar",
     "title": "Pre-vuelo",
     "draftPresent": "Borrador presente",
     "lengthOk": "Longitud OK",
@@ -215,16 +214,17 @@
     "noCap": "(sin límite de plataforma)",
     "linksOk": "Enlaces bien formados",
     "none": "(ninguno)",
+    "ungraded": "Sin evaluar",
     "gradeOk": "Puntuación ≥ 0,7",
     "noDraftSelected": "(sin borrador seleccionado)"
   },
   "action": {
-    "saveForReview": "Guardar para revisión",
-    "regrade": "Reevaluar borrador guardado",
-    "reload": "Recargar borrador",
     "title": "Acción",
     "approve": "Aprobar para publicar",
     "fixWarnings": "Corrige las advertencias de pre-vuelo (longitud / grado / borrador vacío) antes de aprobar.",
+    "reload": "Recargar borrador",
+    "regrade": "Reevaluar borrador guardado",
+    "saveForReview": "Guardar para revisión",
     "saveEdits": "Guardar ediciones",
     "reject": "Rechazar",
     "note": "Un borrador de Reddit, YouTube o Facebook aprobado se une a la cola de publicación y se publica solo; el bot de Discord envía los borradores de Discord. Rechazarlo lo elimina de la cola.",

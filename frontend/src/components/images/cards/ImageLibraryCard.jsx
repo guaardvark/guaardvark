@@ -19,7 +19,6 @@ import {
   Tooltip,
 } from '@mui/material';
 import {
-  Visibility,
   Image as ImageIcon,
   ViewList as ViewListIcon,
   ViewModule as ViewModuleIcon,
@@ -167,13 +166,20 @@ function ImageLibraryCard({
 
             <Box sx={aboveListBodySx}>
             <ImageList
+              component="div"
               cols={imageListCols}
               gap={8}
               sx={{
                 '& .MuiImageListItem-root': {
                   borderRadius: 1,
-                  overflow: 'hidden'
-                }
+                  overflow: 'hidden',
+                  cursor: 'pointer',
+                },
+                '& .MuiImageListItem-root:focus-visible': {
+                  outline: '2px solid',
+                  outlineColor: 'primary.main',
+                  outlineOffset: -2,
+                },
               }}
             >
               {generatedImages.map((image) => {
@@ -192,14 +198,26 @@ function ImageLibraryCard({
                 }
 
                 return (
-                  <ImageListItem key={image.id}>
+                  // The whole tile opens the picture, its caption bar included.
+                  <ImageListItem
+                    key={image.id}
+                    component="div"
+                    role="button"
+                    tabIndex={0}
+                    aria-label={t('imagesBatch.gallery.viewFull', { name: image.prompt || t('imagesBatch.gallery.generatedImage') })}
+                    onClick={() => openImageViewer(image)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        openImageViewer(image);
+                      }
+                    }}
+                  >
                     <img
                       src={thumbnailUrl}
                       alt={image.prompt || t('imagesBatch.gallery.generatedImage')}
                       loading="lazy"
                       decoding="async"
-                      style={{ cursor: 'pointer' }}
-                      onClick={() => openImageViewer(image)}
                       onError={(e) => {
                         console.error('Failed to load image thumbnail:', image.id, thumbnailUrl);
                         const batchIdForUrl = image.batchId || (activeBatch && activeBatch.batch_id);
@@ -214,14 +232,6 @@ function ImageLibraryCard({
                           e.target.dataset.hidden = 'true';
                         }
                       }}
-                      role="button"
-                      tabIndex={0}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' || e.key === ' ') {
-                          e.preventDefault();
-                          openImageViewer(image);
-                        }
-                      }}
                     />
                     <ImageListItemBar
                       title={image.prompt ? image.prompt.substring(0, 30) + '...' : t('imagesBatch.gallery.noPrompt')}
@@ -229,15 +239,6 @@ function ImageLibraryCard({
                         image.metadata?.seed_used != null ? t('imagesBatch.gallery.seed', { seed: image.metadata.seed_used }) : null,
                         image.rewrittenPrompt ? t('imagesBatch.gallery.rewritten') : null,
                       ].filter(Boolean).join(' · ') || undefined}
-                      actionIcon={
-                        <IconButton
-                          sx={{ color: 'rgba(255, 255, 255, 0.54)' }}
-                          onClick={() => openImageViewer(image)}
-                          aria-label={t('imagesBatch.gallery.viewFull', { name: image.prompt || t('imagesBatch.gallery.generatedImage') })}
-                        >
-                          <Visibility />
-                        </IconButton>
-                      }
                     />
                   </ImageListItem>
                 );

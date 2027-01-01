@@ -113,7 +113,8 @@
       "tool_call": "工具",
       "music": "歌曲",
       "film_crew": "Film Crew",
-      "varkvid": "VarkVid"
+      "varkvid": "VarkVid",
+      "long_take": "长镜头"
     },
     "when": {
       "night": "夜班",

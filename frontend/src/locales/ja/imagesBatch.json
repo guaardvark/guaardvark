@@ -53,7 +53,11 @@
     "noModel": "画像モデルがまだインストールされていません。Autoで使用するには{{model}}をインストールしてください。",
     "startOff": "「開始」はオフです: {{model}}がインストールされていません。",
     "startOffCast": "開始オフ: {{model}} がインストールされていません。このキャラクターのレンダリングに使用されます。",
-    "noModelShort": "画像モデルがまだインストールされていません。"
+    "noModelShort": "画像モデルがまだインストールされていません。",
+    "noneFitsWsl": "まだ画像モデルを実行できません：UbuntuのRAMが少なすぎます。{{model}}は最小のメモリを必要とします。%UserProfile%\\.wslconfigの[wsl2]セクションにwrite memory={{memory}}GBと記述し、PowerShellでwsl --shutdownを実行してからGuaardvarkを再起動し、インストールしてください。PCには合計で{{memory}} GB以上のメモリが必要です。",
+    "noneFitsApp": "まだ画像モデルを実行できません：Guaardvarkのメモリが少なすぎます。16 GB以上のメモリを搭載したPCで、Altキーを押してGuaardvarkメニューを開き、GuaardvarkのMemoryを選択して再起動した後、最小メモリを必要とする{{model}}をインストールしてください。",
+    "noneFits": "このPCのRAMでは画像モデルを実行できません。{{model}}が最小のメモリを必要とします：Guaardvarkの使用分を除いて{{ram}} GBの空きが必要です。",
+    "noneFitsShort": "現在のRAMではまだ画像モデルを実行できません。設定で変更内容を確認してください。"
   },
   "dimensions": {
     "square": "正方形 ({{width}}x{{height}})",

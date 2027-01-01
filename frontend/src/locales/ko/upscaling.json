@@ -85,7 +85,9 @@
     "dropImages": "여기에 이미지를 드래그 앤 드롭하거나 클릭하여 찾아보기",
     "dropVideos": "여기에 비디오를 드래그 앤 드롭하거나 클릭하여 찾아보기",
     "filesReady_other": "준비된 파일 {{count}}개",
-    "clearAll": "모두 지우기"
+    "clearAll": "모두 지우기",
+    "previewFile": "{{name}} 미리보기",
+    "removeFile": "{{name}} 삭제"
   },
   "result": {
     "original": "원본",

@@ -113,7 +113,8 @@
       "tool_call": "ツール",
       "music": "楽曲",
       "film_crew": "Film Crew",
-      "varkvid": "VarkVid"
+      "varkvid": "VarkVid",
+      "long_take": "ロングテイク"
     },
     "when": {
       "night": "夜間シフト",

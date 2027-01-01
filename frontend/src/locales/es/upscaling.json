@@ -86,7 +86,9 @@
     "dropVideos": "Arrastra y suelta los videos aquí, o haz clic para buscar",
     "filesReady_one": "{{count}} archivo listo",
     "filesReady_other": "{{count}} archivos listos",
-    "clearAll": "Limpiar todo"
+    "clearAll": "Limpiar todo",
+    "previewFile": "Vista previa de {{name}}",
+    "removeFile": "Eliminar {{name}}"
   },
   "result": {
     "original": "Original",

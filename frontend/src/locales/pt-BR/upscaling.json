@@ -86,7 +86,9 @@
     "dropVideos": "Arraste e solte os vídeos aqui, ou clique para navegar",
     "filesReady_one": "{{count}} arquivo pronto",
     "filesReady_other": "{{count}} arquivos prontos",
-    "clearAll": "Limpar tudo"
+    "clearAll": "Limpar tudo",
+    "previewFile": "Visualizar {{name}}",
+    "removeFile": "Remover {{name}}"
   },
   "result": {
     "original": "Original",

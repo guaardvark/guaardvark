@@ -110,7 +110,7 @@
     "blocked": "{{reason}}. Przyciski zostaną odblokowane, gdy karta graficzna będzie wolna.",
     "job": "Zlecenie: {{detail}}",
     "noGpu": {
-      "images": "Ten komputer nie posiada GPU, a generowanie obrazów wymaga karty: modele obrazów są zbyt duże lub zbyt wolne, aby działać na procesorze.",
+      "images": "Ten komputer nie posiada GPU, więc obrazy są generowane na procesorze. Jest to wolne (minuty na każdy obraz) i w ten sposób działają tylko mniejsze modele obrazów.",
       "imageEdit": "Ten komputer nie posiada GPU, a edycja zdjęć wymaga karty: modele edycyjne działają w ComfyUI na karcie graficznej.",
       "video": "Ten komputer nie posiada GPU, a generowanie wideo wymaga karty: modele wideo działają tylko na karcie graficznej.",
       "musicVideo": "Ten komputer nie posiada GPU, a klipy muzyczne wymagają karty: każdy kadr jest renderowany przez model obrazu i model wideo.",

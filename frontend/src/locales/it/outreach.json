@@ -143,8 +143,6 @@
     "empty": "Nulla da promuovere ancora. Bozze, condivisioni personali e frammenti rimangono vuoti finché non aggiungi un nome e una presentazione."
   },
   "queue": {
-    "changed": "La bozza è stata modificata altrove. Ricaricandola perderai le modifiche non salvate.",
-    "loadMore": "Carica altre bozze",
     "title": "Coda ({{count}})",
     "newTooltip": "Inizia una nuova bozza da zero",
     "new": "Nuovo",
@@ -164,6 +162,8 @@
     "empty": "Nessuna bozza in attesa. Aggiungi un passaggio Outreach alla Job Queue, oppure attendi i cicli programmati, quindi Aggiorna per vedere le nuove voci.",
     "grade": "valuta {{grade}}",
     "emptyDraft": "(bozza vuota)",
+    "changed": "La bozza è stata modificata altrove. Ricaricandola perderai le modifiche non salvate.",
+    "loadMore": "Carica altre bozze",
     "rejectAll": "Rifiuta tutto ({{count}})",
     "rejectAllTooltip": "Rifiuta ogni draft qui, in attesa o approvato, in modo che nessuno di essi venga pubblicato",
     "approvedEditNote": "La versione approvata può essere pubblicata fino al salvataggio. Le modifiche salvate richiedono una nuova approvazione.",
@@ -207,7 +207,6 @@
     "insert": "Inserisci citazione"
   },
   "preflight": {
-    "ungraded": "Da valutare",
     "title": "Pre-volo",
     "draftPresent": "Bozza presente",
     "lengthOk": "Lunghezza OK",
@@ -215,16 +214,17 @@
     "noCap": "(nessun limite piattaforma)",
     "linksOk": "Link ben formati",
     "none": "(nessuno)",
+    "ungraded": "Da valutare",
     "gradeOk": "Voto ≥ 0,7",
     "noDraftSelected": "(nessuna bozza selezionata)"
   },
   "action": {
-    "saveForReview": "Salva per revisione",
-    "regrade": "Rivaluta la bozza salvata",
-    "reload": "Ricarica bozza",
     "title": "Azione",
     "approve": "Approva per la pubblicazione",
     "fixWarnings": "Correggi gli avvisi di pre-volo (lunghezza / grado / bozza vuota) prima di approvare.",
+    "reload": "Ricarica bozza",
+    "regrade": "Rivaluta la bozza salvata",
+    "saveForReview": "Salva per revisione",
     "saveEdits": "Salva modifiche",
     "reject": "Rifiuta",
     "note": "Un draft approvato di Reddit, YouTube o Facebook entra nella coda di pubblicazione e viene pubblicato autonomamente; il bot di Discord invia i draft di Discord. Rifiuta lo rimuove dalla coda.",

@@ -86,7 +86,9 @@
     "dropVideos": "Glisser-déposer les vidéos ici, ou cliquer pour parcourir",
     "filesReady_one": "{{count}} fichier prêt",
     "filesReady_other": "{{count}} fichiers prêts",
-    "clearAll": "Tout effacer"
+    "clearAll": "Tout effacer",
+    "previewFile": "Aperçu de {{name}}",
+    "removeFile": "Supprimer {{name}}"
   },
   "result": {
     "original": "Original",

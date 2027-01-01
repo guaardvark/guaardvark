@@ -53,7 +53,11 @@
     "noModel": "Noch kein Bildmodell installiert. Installiere {{model}}, damit Auto es nutzen kann.",
     "startOff": "Start ist deaktiviert: {{model}} ist nicht installiert.",
     "startOffCast": "Start ist aus: {{model}}, auf dem dieser Charakter gerendert wird, ist nicht installiert.",
-    "noModelShort": "Noch kein Bildmodell installiert."
+    "noModelShort": "Noch kein Bildmodell installiert.",
+    "noneFitsWsl": "Noch kein Bildmodell ausführbar: Ubuntu hat zu wenig RAM. {{model}} benötigt am wenigsten. Schreibe memory={{memory}}GB unter [wsl2] in %UserProfile%\\.wslconfig, führe wsl --shutdown in PowerShell aus und starte Guaardvark neu, dann installiere es. Der PC benötigt insgesamt mehr als {{memory}} GB.",
+    "noneFitsApp": "Noch kein Bildmodell ausführbar: Guaardvark hat zu wenig Speicher. Auf einem PC mit 16 GB oder mehr drücke Alt, öffne das Guaardvark-Menü, wähle Speicher für Guaardvark und lass es neu starten, dann installiere {{model}}, das am wenigsten benötigt.",
+    "noneFits": "Kein Bildmodell kann mit dem RAM dieses PCs ausgeführt werden. {{model}} benötigt am wenigsten: {{ram}} GB frei zusätzlich zu dem, was Guaardvark nutzt.",
+    "noneFitsShort": "Noch kein Bildmodell mit dem vorhandenen RAM ausführbar; Einstellungen zeigt an, was zu ändern ist."
   },
   "dimensions": {
     "square": "Quadratisch ({{width}}x{{height}})",

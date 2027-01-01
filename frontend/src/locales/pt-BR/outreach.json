@@ -143,8 +143,6 @@
     "empty": "Nada para promover ainda. Rascunhos, compartilhamentos próprios e trechos permanecem vazios até que você adicione um nome e um pitch."
   },
   "queue": {
-    "changed": "Este rascunho foi alterado em outro lugar. Recarregar descarta as alterações não salvas.",
-    "loadMore": "Carregar mais rascunhos",
     "title": "Fila ({{count}})",
     "newTooltip": "Iniciar um novo rascunho do zero",
     "new": "Novo",
@@ -164,6 +162,8 @@
     "empty": "Nenhum rascunho pendente. Adicione uma passagem de Alcance à Fila de Tarefas, ou aguarde os ciclos agendados, e depois atualize para ver novas entradas.",
     "grade": "nota {{grade}}",
     "emptyDraft": "(rascunho vazio)",
+    "changed": "Este rascunho foi alterado em outro lugar. Recarregar descarta as alterações não salvas.",
+    "loadMore": "Carregar mais rascunhos",
     "rejectAll": "Rejeitar tudo ({{count}})",
     "rejectAllTooltip": "Rejeite todos os rascunhos aqui, em espera ou aprovados, para que nenhum deles seja postado",
     "approvedEditNote": "A versão aprovada pode ser publicada até você salvar as alterações. Depois disso, será preciso aprová-la novamente.",
@@ -207,7 +207,6 @@
     "insert": "Inserir citação"
   },
   "preflight": {
-    "ungraded": "Sem avaliação",
     "title": "Pré-voo",
     "draftPresent": "Rascunho presente",
     "lengthOk": "Comprimento OK",
@@ -215,16 +214,17 @@
     "noCap": "(sem limite de plataforma)",
     "linksOk": "Links bem formatados",
     "none": "(nenhum)",
+    "ungraded": "Sem avaliação",
     "gradeOk": "Nota ≥ 0,7",
     "noDraftSelected": "(nenhum rascunho selecionado)"
   },
   "action": {
-    "saveForReview": "Salvar para revisão",
-    "regrade": "Reavaliar rascunho salvo",
-    "reload": "Recarregar rascunho",
     "title": "Ação",
     "approve": "Aprovar para postagem",
     "fixWarnings": "Corrigir avisos de pré-voo (comprimento / nota / rascunho vazio) antes de aprovar.",
+    "reload": "Recarregar rascunho",
+    "regrade": "Reavaliar rascunho salvo",
+    "saveForReview": "Salvar para revisão",
     "saveEdits": "Salvar edições",
     "reject": "Rejeitar",
     "note": "Um rascunho de Reddit, YouTube ou Facebook aprovado entra na fila de postagem e é postado automaticamente; o bot do Discord envia os rascunhos do Discord. Rejeitar o remove da fila.",

@@ -71,6 +71,7 @@
     "stop": "停止 (Esc)",
     "preparingImage": "画像を準備中...",
     "analyzeImage": "画像を解析",
+    "clearImages": "添付された画像を削除",
     "send": "メッセージを送信",
     "planModeBadge": "プランモード",
     "planModeToggle": "プランモード",

@@ -108,7 +108,7 @@
     "blocked": "{{reason}}. Schaltflächen werden freigeschaltet, sobald die GPU frei ist.",
     "job": "Auftrag: {{detail}}",
     "noGpu": {
-      "images": "Diese Maschine hat keine GPU, und die Bildgenerierung benötigt eine: Die Bildmodelle sind zu groß oder zu langsam, um auf dem Prozessor ausgeführt zu werden.",
+      "images": "Diese Maschine hat keine GPU, daher werden Bilder auf dem Prozessor erstellt. Das ist langsam, dauert Minuten pro Bild, und nur die kleineren Bildmodelle laufen auf diese Weise.",
       "imageEdit": "Diese Maschine hat keine GPU, und die Fotobearbeitung benötigt eine: Die Bearbeitungsmodelle laufen in ComfyUI auf einer Grafikkarte.",
       "video": "Diese Maschine hat keine GPU, und die Videogenerierung benötigt eine: Die Videomodelle laufen nur auf einer Grafikkarte.",
       "musicVideo": "Diese Maschine hat keine GPU, und Musikvideos benötigen eine: Jeder Shot wird von einem Bild- und einem Videomodell gerendert.",

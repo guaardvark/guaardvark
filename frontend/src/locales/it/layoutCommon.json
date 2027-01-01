@@ -108,7 +108,7 @@
     "blocked": "{{reason}}. I pulsanti si sbloccheranno quando la GPU sarà libera.",
     "job": "Lavoro: {{detail}}",
     "noGpu": {
-      "images": "Questa macchina non ha una GPU e la generazione di immagini ne richiede una: i modelli di immagine sono troppo grandi o troppo lenti per essere eseguiti sulla CPU.",
+      "images": "Questa macchina non ha una GPU, quindi le immagini vengono create sul processore. È lento, richiede minuti per ognuna, e solo i modelli di immagine più piccoli possono essere eseguiti in questo modo.",
       "imageEdit": "Questa macchina non ha una GPU e l'editing di foto ne richiede una: i modelli di editing girano in ComfyUI su una scheda grafica.",
       "video": "Questa macchina non ha una GPU e la generazione di video ne richiede una: i modelli video girano solo su una scheda grafica.",
       "musicVideo": "Questa macchina non ha una GPU e i video musicali ne richiedono una: ogni inquadratura è renderizzata da un modello di immagine e uno di video.",

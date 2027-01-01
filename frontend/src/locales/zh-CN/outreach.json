@@ -138,8 +138,6 @@
     "empty": "暂无推广内容。在您添加名称和推介词之前，草稿、自发和片段将保持为空。"
   },
   "queue": {
-    "changed": "此草稿已在别处修改。重新加载将丢弃未保存的更改。",
-    "loadMore": "加载更多草稿",
     "title": "队列 ({{count}})",
     "newTooltip": "从头开始创建一个新草稿",
     "new": "新建",
@@ -159,6 +157,8 @@
     "empty": "暂无待处理草稿。请在任务队列中添加外联任务，或等待定时任务触发，然后点击刷新以查看新条目。",
     "grade": "等级 {{grade}}",
     "emptyDraft": "（空草稿）",
+    "changed": "此草稿已在别处修改。重新加载将丢弃未保存的更改。",
+    "loadMore": "加载更多草稿",
     "rejectAll": "全部拒绝 ({{count}})",
     "rejectAllTooltip": "拒绝此处所有的草稿（无论是等待中还是已审批），使其均不发布",
     "approvedEditNote": "保存前，已批准的版本仍可能发布。保存更改后需要重新批准。",
@@ -201,7 +201,6 @@
     "insert": "插入引用"
   },
   "preflight": {
-    "ungraded": "未评分",
     "title": "预检",
     "draftPresent": "草稿已存在",
     "lengthOk": "长度符合要求",
@@ -209,16 +208,17 @@
     "noCap": "(无平台限制)",
     "linksOk": "链接格式正确",
     "none": "(无)",
+    "ungraded": "未评分",
     "gradeOk": "评分 ≥ 0.7",
     "noDraftSelected": "(未选择草稿)"
   },
   "action": {
-    "saveForReview": "保存以供审核",
-    "regrade": "为已保存的草稿重新评分",
-    "reload": "重新加载草稿",
     "title": "操作",
     "approve": "批准发布",
     "fixWarnings": "在批准前修复预检警告（长度 / 评分 / 空草稿）。",
+    "reload": "重新加载草稿",
+    "regrade": "为已保存的草稿重新评分",
+    "saveForReview": "保存以供审核",
     "saveEdits": "保存修改",
     "reject": "拒绝",
     "note": "已审批的 Reddit、YouTube 或 Facebook 草稿将加入发布队列并自动发布；Discord 机器人负责发送 Discord 草稿。点击“拒绝”可将其从队列中移除。",

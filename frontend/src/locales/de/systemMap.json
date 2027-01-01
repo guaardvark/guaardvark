@@ -56,7 +56,8 @@
   "loading": "System wird abgebildet…",
   "panel": {
     "findings": "Ergebnisse",
-    "activity": "Aktivität"
+    "activity": "Aktivität",
+    "blueprint": "Blueprint"
   },
   "findings": {
     "actionable": "Handlungsfähig",
@@ -87,5 +88,37 @@
     "missing": "Noch kein Code-Suchindex, daher findet search_codebase nur Wörter und Namen. Klicke, um einen mit dem zvec_grep Plugin zu erstellen; es wird nichts heruntergeladen.",
     "notInstalled": "Installiere das zvec_grep Plugin auf der Plugins-Seite, um einen Code-Suchindex zu erstellen.",
     "failed": "Fehler beim Erstellen des Code-Suchindex: {{reason}}"
+  },
+  "blueprint": {
+    "intro": "Welcher Prozess führt was und wie sie sich die GPU teilen. Klicke auf einen Prozess für seine Aufgaben, auf eine Aufgabe für ihren Ablauf.",
+    "kind": {
+      "web": "{{name}} (Web-Prozess)",
+      "celery_worker": "{{name}} Worker",
+      "celery_beat": "{{name}} (Celery Beat)"
+    },
+    "onDemand": "bei Bedarf gestartet, stoppt im Leerlauf",
+    "startedBy": "gestartet durch {{file}}",
+    "noGpu": "kann die GPU nicht sehen",
+    "routes_one": "{{count}} HTTP-Route",
+    "routes_other": "{{count}} HTTP-Routen",
+    "schedules_one": "sendet {{count}} geplante Aufgabe",
+    "schedules_other": "sendet {{count}} geplante Aufgaben",
+    "tasks_one": "{{count}} Aufgabe",
+    "tasks_other": "{{count}} Aufgaben",
+    "claims_one": "{{count}} beansprucht die GPU",
+    "claims_other": "{{count}} beanspruchen die GPU",
+    "waits_one": "{{count}} wartet darauf",
+    "waits_other": "{{count}} warten darauf",
+    "checks_one": "{{count}} prüft es",
+    "checks_other": "{{count}} prüfen es",
+    "unguarded_one": "{{count}} kann ein Modell ohne GPU-Check aufrufen",
+    "unguarded_other": "{{count}} können ein Modell ohne GPU-Check aufrufen",
+    "unconsumed": "An eine Queue geroutet, die kein Worker verarbeitet: {{tasks}}",
+    "taskListIntro": "Aufgaben, die der {{name}}-Prozess ausführt. Klicke auf eine für ihren Ablauf.",
+    "flowIntro": "Folge einer Route oder einer Celery-Aufgabe: ihrem Handler, den Aufgaben, die sie startet, dem Worker-Prozess jeder und ihrer GPU-Arbeit.",
+    "show": "Anzeigen",
+    "staticNote": "Aus dem Code lesen, nicht aus einem laufenden System. Aufrufe auf Objekten unbekannter Typen werden nicht verfolgt, daher ist eine fehlende GPU- oder Modellzeile kein Beweis dafür, dass keine vorhanden ist.",
+    "computing": "Die Karte wird erstellt. Versuche es in ein paar Sekunden erneut.",
+    "unavailable": "Diese Karte hat keinen Laufzeitabschnitt."
   }
 }

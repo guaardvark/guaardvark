@@ -85,7 +85,9 @@
     "dropImages": "ここに画像をドラッグ＆ドロップするか、クリックして選択",
     "dropVideos": "ここにビデオをドラッグ＆ドロップするか、クリックして選択",
     "filesReady_other": "ファイルが {{count}} 件準備完了",
-    "clearAll": "すべてクリア"
+    "clearAll": "すべてクリア",
+    "previewFile": "{{name}} をプレビュー",
+    "removeFile": "{{name}} を削除"
   },
   "result": {
     "original": "オリジナル",

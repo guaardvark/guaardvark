@@ -53,7 +53,11 @@
     "noModel": "Er is nog geen beeldmodel geïnstalleerd. Installeer {{model}} voor gebruik door Auto.",
     "startOff": "Start is uit: {{model}} is niet geïnstalleerd.",
     "startOffCast": "Start is uit: {{model}}, waarop dit personage wordt gerenderd, is niet geïnstalleerd.",
-    "noModelShort": "Er is nog geen beeldmodel geïnställen."
+    "noModelShort": "Er is nog geen beeldmodel geïnställen.",
+    "noneFitsWsl": "Geen enkel beeldmodel kan nog draaien: Ubuntu heeft te weinig RAM. {{model}} heeft het minste nodig. Schrijf memory={{memory}}GB onder [wsl2] in %UserProfile%\\.wslconfig, voer wsl --shutdown uit in PowerShell en start Guaardvark opnieuw op, daarna kun je het installeren. De PC heeft in totaal meer dan {{memory}} GB nodig.",
+    "noneFitsApp": "Geen enkel beeldmodel kan nog draaien: Guaardvark heeft te weinig geheugen. Op een PC met 16 GB of meer, druk op Alt, open het Guaardvark-menu, kies Geheugen voor Guaardvark en laat het herstarten, daarna kun je {{model}} installeren, het model dat het minste nodig heeft.",
+    "noneFits": "Geen enkel beeldmodel kan draaien met het RAM van deze PC. {{model}} heeft het minste nodig: {{ram}} GB vrij naast wat Guaardvark gebruikt.",
+    "noneFitsShort": "Geen enkel beeldmodel kan nog draaien met het RAM hier; Instellingen vertelt je wat je moet aanpassen."
   },
   "dimensions": {
     "square": "Vierkant ({{width}}x{{height}})",

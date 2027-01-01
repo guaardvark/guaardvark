@@ -56,7 +56,8 @@
   "loading": "Mapeando el sistema…",
   "panel": {
     "findings": "Hallazgos",
-    "activity": "Actividad"
+    "activity": "Actividad",
+    "blueprint": "Plan"
   },
   "findings": {
     "actionable": "Accionables",
@@ -87,5 +88,37 @@
     "missing": "Aún no hay un índice de búsqueda de Código, por lo que search_codebase solo coincide con palabras y nombres. Haz clic para construir uno con el plugin zvec_grep; no se descarga nada.",
     "notInstalled": "Instala el plugin zvec_grep desde la página de Plugins para construir un índice de búsqueda de Código.",
     "failed": "Error al construir el índice de búsqueda de Código: {{reason}}"
+  },
+  "blueprint": {
+    "intro": "Qué proceso ejecuta qué y cómo comparte cada uno la GPU. Haz clic en un proceso para ver sus tareas, en una tarea para ver su flujo.",
+    "kind": {
+      "web": "{{name}} (proceso web)",
+      "celery_worker": "worker de {{name}}",
+      "celery_beat": "{{name}} (Celery beat)"
+    },
+    "onDemand": "iniciado bajo demanda, se detiene cuando está inactivo",
+    "startedBy": "iniciado por {{file}}",
+    "noGpu": "no puede ver la GPU",
+    "routes_one": "{{count}} ruta HTTP",
+    "routes_other": "{{count}} rutas HTTP",
+    "schedules_one": "envía {{count}} tarea programada",
+    "schedules_other": "envía {{count}} tareas programadas",
+    "tasks_one": "{{count}} tarea",
+    "tasks_other": "{{count}} tareas",
+    "claims_one": "{{count}} reclama la GPU",
+    "claims_other": "{{count}} reclaman la GPU",
+    "waits_one": "{{count}} espera por ella",
+    "waits_other": "{{count}} esperan por ella",
+    "checks_one": "{{count}} la comprueba",
+    "checks_other": "{{count}} la comprueban",
+    "unguarded_one": "{{count}} puede llamar a un modelo sin comprobación de GPU",
+    "unguarded_other": "{{count}} pueden llamar a un modelo sin comprobación de GPU",
+    "unconsumed": "Enrutado a una cola que ningún worker consume: {{tasks}}",
+    "taskListIntro": "Tareas que ejecuta el proceso {{name}}. Haz clic en una para ver su flujo.",
+    "flowIntro": "Sigue una ruta o una tarea de Celery: su manejador, las tareas que inicia, el proceso de trabajador de cada una y su Trabajo en la GPU.",
+    "show": "Mostrar",
+    "staticNote": "Se lee desde el Código, no desde un Sistema en ejecución. Las llamadas a objetos de tipo desconocido no se siguen, por lo que la falta de una línea de GPU o modelo no es prueba de que no exista.",
+    "computing": "El mapa se está construyendo. Inténtalo de nuevo en unos segundos.",
+    "unavailable": "Este mapa no tiene sección de tiempo de ejecución."
   }
 }

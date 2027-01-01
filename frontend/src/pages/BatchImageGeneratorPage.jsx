@@ -1677,14 +1677,17 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
 
   const openHistoryBatchGallery = useCallback(async (batch, startIndex = 0) => {
     if (!batch?.batch_id) return;
+    loadingBatchRef.current = batch.batch_id;
+    const stale = () => loadingBatchRef.current !== batch.batch_id;
     try {
       const response = await fetch(`${API_BASE}/batch-image/status/${batch.batch_id}?include_results=true`);
+      if (stale()) return;
       if (!response.ok) {
         setError(t('imagesBatch.errors.loadBatchFailedHttp', { status: response.status }));
         return;
       }
       const data = await response.json();
-      if (!data.success) return;
+      if (stale() || !data.success) return;
 
       const batchStatus = data.data;
       const images = mapBatchResultsToImages(batchStatus);
@@ -1696,7 +1699,7 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
         openLightboxAt(images, idx);
       }
     } catch (err) {
-      setError(t('imagesBatch.errors.loadBatchFailed', { error: err.message }));
+      if (!stale()) setError(t('imagesBatch.errors.loadBatchFailed', { error: err.message }));
     }
   }, [openLightboxAt]);
 

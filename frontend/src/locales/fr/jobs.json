@@ -113,7 +113,8 @@
       "tool_call": "Outil",
       "music": "Chanson",
       "film_crew": "Film Crew",
-      "varkvid": "VarkVid"
+      "varkvid": "VarkVid",
+      "long_take": "Plan séquence"
     },
     "when": {
       "night": "Équipe de nuit",

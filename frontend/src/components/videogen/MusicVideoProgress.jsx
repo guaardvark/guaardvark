@@ -16,6 +16,7 @@ import {
   clipCellState,
   clipCellStateText,
   currentClipText,
+  currentStage,
   etaText,
   formatDuration,
   visibleStages,
@@ -47,7 +48,7 @@ export default function MusicVideoProgress({ progress, clips = [], compact = fal
     );
   }
   const stages = visibleStages(progress);
-  const active = stages.find((s) => ["active", "queued", "waiting", "failed", "cancelled"].includes(s.state));
+  const active = currentStage(stages);
   const failed = stages.some((s) => s.state === "failed");
   const pct = Number(progress.overall_pct) || 0;
   const eta = etaText(progress);

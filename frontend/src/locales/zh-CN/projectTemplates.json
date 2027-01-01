@@ -1,0 +1,19 @@
+{
+  "save": "保存为模板",
+  "saveTooltip": "将此项目的文本和设置保存为文件，以便分享或作为新项目的基础。媒体、角色及任何关于此电脑的信息将不被包含。",
+  "saved": "模板已保存为 {{filename}}",
+  "saveFailed": "模板保存失败。",
+  "load": "加载模板",
+  "loadTooltip": "从另一个项目保存的模板文件 (.gvtemplate.json) 开始。",
+  "loadFailed": "无法读取模板。",
+  "notATemplate": "{{filename}} 不是 Guaardvark 项目模板。",
+  "using": "模板：{{name}}",
+  "usingCuts_other": "模板：{{name}} · {{count}} 个剪辑",
+  "usingPictures_other": "模板：{{name}} · {{count}} 张图片",
+  "musicVideoHelp": "模板的提示词覆盖在您歌曲的剪辑上，按章节排列，并在任何内容渲染前等待您的批准。在此更改的样式将替换模板在每个剪辑上的样式。故事将与视频保留：如果您稍后要求新的提示词，导演将使用它。",
+  "longTakeHelp": "该镜头是根据模板的简述、外观、画面行和剪辑笔记制作的。在您要求之前，不会有任何内容被绘制或渲染。",
+  "longTakeCreate": "从模板创建镜头",
+  "filmCrewLoaded": "已加载 {{name}}。检查字段，然后创建制作。",
+  "remove": "停止使用此模板",
+  "dropEdits": "计划中有未保存的编辑。是否在不包含这些编辑的情况下保存模板？"
+}

@@ -477,6 +477,31 @@ def test_a_described_picture_is_drawn_before_its_clips(takes, tmp_path, renders,
     assert states(p) == ["ready", "ready"] and renders[0]["pinned"][-1]["path"] == p["plan"]["keyframes"][1]["path"]
 
 
+def test_stop_ends_the_picture_being_drawn(takes, tmp_path, renders, monkeypatch):
+    import time
+    from backend.services import gpu_resource_policy
+    take = pictures_take(tmp_path, 1)
+    long_shot.edit_keyframes(take["id"], insert={"at": 1, "frame": "a red barn at dusk"})
+    ended = []
+
+    def still(p, prompt, out, seed):
+        long_shot.stop(take["id"])
+        end = time.monotonic() + 10
+        try:
+            while time.monotonic() < end:  # the steps of a picture
+                gpu_resource_policy.raise_if_stopped(None, "at a step")
+                time.sleep(0.05)
+        except gpu_resource_policy.RenderStopped:
+            ended.append(True)
+            raise
+    monkeypatch.setattr(long_shot, "_render_still", still)
+    long_shot.run_clips(take["id"])
+    p = long_shot.load(take["id"])
+    assert ended == [True] and renders == []
+    assert p["status"] == "stopped" and not p.get("error")
+    assert all(k["status"] != "failed" for k in p["plan"]["keyframes"])
+
+
 def test_clips_route_starts_the_clips_task(client, take3, monkeypatch):
     started = []
     monkeypatch.setattr(long_shot, "start_stage", lambda *a: started.append(a) or "task-1")
