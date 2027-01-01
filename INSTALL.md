@@ -73,6 +73,7 @@ echo 'vm.swappiness=10' | sudo tee /etc/sysctl.d/99-guaardvark.conf && sudo sysc
 
 The same `./start.sh` works on macOS. Known differences, and what to expect:
 
+- **macOS 14 (Sonoma) or later.** PyTorch, ONNX Runtime and PyAV no longer ship builds for macOS 13.
 - **Port 5000 is taken by AirPlay Receiver** on Monterey and later, so on macOS the backend
   defaults to **5055** (`start.sh` writes `FLASK_PORT=5055` to `.env` on first start; the web UI,
   Vite proxy and CLI follow it). Set `FLASK_PORT` yourself to use another port; if you force 5000
