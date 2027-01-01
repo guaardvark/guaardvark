@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Describe the video.** On the Video Editor page, say who is in your video, where it is and what happens, and get a row of shots: a picture and a motion for each, the same people and places throughout, joined by cuts. Change any shot before anything is drawn. It is written on your computer by gemma4:12b, or by qwen3.5:4b without a large graphics card; if neither is installed, the button offers it and carries on when the download ends.
+- **Cut between clips.** Right-click a picture in a take and choose Cut to this picture: the clip before it plays out and the video cuts, where every clip used to move into the next picture.
 - **Image Edit is one workspace.** Your picture sits large in the middle, the tools are on the left, the settings of the tool you picked on the right, and every picture you made along the bottom. What a tool makes becomes the picture, ready for the next tool, and undo (Ctrl+Z) goes back to the one before. Rotate and flip are new here. The edit button in the picture viewer opens this page, and Save to library puts the result beside the original file or in its place.
 - **VarkVid and Citizen Cane have their own planner.** VarkVid and Citizen Cane's shot writer plan on gemma4:12b, or qwen3.5:4b on a smaller card, where it is installed, whatever you chat with.
 - **Planning no longer hangs behind a chat model kept ready.** When the card could not hold both, a video plan on another model waited without end. Room is made first; the chat model loads again with your next message.

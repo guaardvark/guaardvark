@@ -2436,3 +2436,19 @@ def test_describing_without_the_planner_offers_to_install_it(client, monkeypatch
     assert client.post("/api/long-shot", json={"brief": "a baker", "shots": True}).get_json()["install"] is None
     assert before is None or len(long_shot.list_projects()) == before
 
+
+def test_a_smoothed_cut_keeps_no_frame_of_both_shots(tmp_path):
+    import numpy as np
+    if not shutil.which("ffmpeg"):
+        pytest.skip("ffmpeg is not installed")
+    # Two shots of 8 frames, smoothed to twice that: dark, then one mixed frame (15), then light.
+    for i in range(32):
+        Image.new("RGB", (64, 64), (20,) * 3 if i < 15 else (120,) * 3 if i == 15 else (220,) * 3).save(tmp_path / f"f{i:02d}.png")
+    video = str(tmp_path / "smooth.mp4")
+    subprocess.run(["ffmpeg", "-v", "error", "-framerate", "32", "-i", str(tmp_path / "f%02d.png"), "-c:v", "libx264", "-crf", "10",
+                    "-pix_fmt", "yuv420p", video], check=True)
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", long_shot._clean_cuts(video, [8]), "-f", "rawvideo", "-pix_fmt", "gray", "-"],
+                         check=True, capture_output=True).stdout
+    light = [round(float(f.mean())) for f in np.frombuffer(raw, np.uint8).reshape(-1, 64, 64)]
+    assert len(light) == 32 and all(x < 40 for x in light[:16]) and all(x > 200 for x in light[16:])
+

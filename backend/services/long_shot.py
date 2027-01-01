@@ -7628,6 +7628,10 @@ def _finish_clips(project_id: str, *, gpu: bool, asked: bool, so_far: bool = Fal
             if post_rife:
                 final, unsmoothed = _smooth_joined(project_id, p, final, gpu=gpu)
                 interpolated = interpolated or not unsmoothed
+                cuts = [round(line[i]["start_s"] * _take_fps(p)) for i in range(1, len(line))
+                        if _cuts(p["plan"]["keyframes"][i:i + 1])]
+                if cuts and not unsmoothed:
+                    final = _clean_cuts(final, cuts)
             if is_song(p):
                 final = _lay_song(p, final)
     except Exception as e:  # noqa: BLE001
@@ -7807,6 +7811,18 @@ def _smooth_joined(project_id: str, p: Dict[str, Any], video: str, *, gpu: bool)
     except Exception as e:  # noqa: BLE001 — the reason goes on the take
         logger.warning("long shot %s: joined video not smoothed: %s", project_id, e)
         return video, str(e)[:300]
+
+
+def _clean_cuts(video: str, cuts: List[int], multiplier: int = 2) -> str:
+    """``video``, smoothed to ``multiplier`` times its rate, without the frames the smoothing made
+    across a cut, which mix the two shots: the last frame before the cut is shown in their place.
+    ``cuts`` are the first frames of the shots after a cut, counted before the smoothing."""
+    mixed = "+".join(f"between(n,{c * multiplier - multiplier + 1},{c * multiplier - 1})" for c in cuts)
+    out = str(Path(video).with_name(Path(video).stem + "_cuts.mp4"))
+    # Dropped frames leave their time empty; fps fills it with the frame before.
+    _ffmpeg(["-i", video, "-vf", f"select='not({mixed})',fps={_probe(video)['fps']:g}", "-an", "-c:v", "libx264",
+             "-crf", "14", "-pix_fmt", "yuv420p", out], "cleaning the cuts")
+    return out
 
 
 def _interpolate_stitched(video: str, base_fps: int, *, multiplier: int = 2, owner: str) -> str:
