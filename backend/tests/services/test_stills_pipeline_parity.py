@@ -27,13 +27,13 @@ def test_sanitize_then_defaults_match_across_surfaces(monkeypatch):
     assert resolve_enhance_mode(director=True) == "none"
 
 
-def test_non_verbatim_default_is_offline_not_director(monkeypatch):
+def test_non_verbatim_default_adds_only_the_picks(monkeypatch):
     monkeypatch.setattr(
         "backend.services.media_director.verbatim_prompts_enabled",
         lambda: False,
     )
-    assert resolve_enhance_mode() == "offline"
-    assert resolve_enhance_mode(director=False, auto_enhance=True) == "offline"
+    assert resolve_enhance_mode() == "picks"
+    assert resolve_enhance_mode(director=False, auto_enhance=True) == "picks"
 
 
 def test_batch_params_include_director_mode():

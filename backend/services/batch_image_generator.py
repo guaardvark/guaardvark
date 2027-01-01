@@ -1175,12 +1175,13 @@ class BatchImageGenerator:
     @staticmethod
     def _comfy_zimage_price(model_key: str) -> Tuple[int, float]:
         """(vram_mb, ram_gb) a Z-Image still rendered in ComfyUI is admitted at:
-        the row's VRAM price as before, and its ``comfyui_ram_gb`` (measured on
+        the row's whole VRAM price, since the smaller ones are for the offline
+        pipeline's ways of loading, and its ``comfyui_ram_gb`` (measured on
         ComfyUI) instead of the offline pipeline's ``ram_gb``."""
-        from backend.services.image_render_limits import limits_for, still_vram_mb
+        from backend.services.image_render_limits import limits_for
         lim = limits_for(model_key)
         ram = lim.get("comfyui_ram_gb") or lim.get("ram_gb") or 16.0
-        return still_vram_mb(model_key, default=11000), float(ram)
+        return int(lim.get("vram_mb") or 11000), float(ram)
 
     def _should_use_comfy_stills(self, prompt: BatchPrompt) -> bool:
         if self._comfy_t2i_family(prompt.model):
