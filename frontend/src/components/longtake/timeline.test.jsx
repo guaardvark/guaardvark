@@ -2,7 +2,7 @@ import React from "react";
 import { describe, it, expect, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import { schedule, issues, pose, comparePixels } from "./timeline";
+import { schedule, issues, pose, comparePixels, stripMarks } from "./timeline";
 import ForkTake from "./ForkTake";
 import CameraPreview from "./CameraPreview";
 import RenderReview from "./RenderReview";
@@ -13,6 +13,25 @@ const take = { layout, id: "test", settings: { width: 640, height: 352 },
   plan: { move: "push_in", segments, keyframes: [0, 1, 2].map((index) => ({ index, source: "nest" })) },
   seams: { frames: 280, flag_ratio: 2, hardest_jumps: [{ frame: 160, ratio: 3 }],
     extended: { rows: [{ frame: 160, flags: ["direction", "speed"] }] } } };
+
+describe("The strip under the player", () => {
+  const seams = { frames: 243, flag_ratio: 1.5, cuts: [81], rows: [{ seam: 1, frame: 162, ratio: 6.2, flagged: true }],
+    hardest_jumps: [{ frame: 90, ratio: 2.1, flagged: true }, { frame: 1, ratio: 1.9, flagged: false }] };
+  const shown = (result) => result.marks.map((mark) => [mark.kind, mark.frame, mark.hot]);
+
+  it("marks the movement inside a Long Take", () => {
+    const strip = stripMarks(seams);
+    expect(shown(strip)).toEqual([["join", 162, true], ["jump", 90, true], ["jump", 1, false], ["cut", 81, false]]);
+    expect(strip.standOut).toBe(1);
+  });
+
+  it("leaves it out on a described video, and keeps a join that broke", () => {
+    const strip = stripMarks(seams, true);
+    expect(shown(strip)).toEqual([["join", 162, true], ["cut", 81, false]]);
+    expect(strip.standOut).toBe(1);
+    expect(stripMarks({ ...seams, rows: [] }, true).standOut).toBe(0);
+  });
+});
 
 describe("Long Take camera", () => {
   it("places quick turns after shortened stretches", () => {

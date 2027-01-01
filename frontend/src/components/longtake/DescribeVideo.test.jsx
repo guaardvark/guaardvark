@@ -16,6 +16,17 @@ describe("DescribeVideo", () => {
     expect(onWrite).toHaveBeenCalledWith({ brief: "a baker before dawn", durationS: 30 });
   });
 
+  it("makes a video of two shots, and starts at four", () => {
+    const onWrite = vi.fn();
+    render(<DescribeVideo shotSeconds={5} maxSeconds={60} busy={false} onWrite={onWrite} />);
+    expect(screen.getByRole("combobox")).toHaveTextContent("4 shots, 20 seconds");
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "a nurse drives home" } });
+    fireEvent.mouseDown(screen.getByRole("combobox"));
+    fireEvent.click(within(screen.getByRole("listbox")).getByText("2 shots, 10 seconds"));
+    fireEvent.click(screen.getByRole("button", { name: "Write the shots" }));
+    expect(onWrite).toHaveBeenCalledWith({ brief: "a nurse drives home", durationS: 10 });
+  });
+
   it("offers only lengths a plan can have, and waits while one is written", () => {
     render(<DescribeVideo shotSeconds={5} maxSeconds={30} busy onWrite={() => {}} />);
     expect(screen.getByRole("button", { name: "Write the shots" })).toBeDisabled();
