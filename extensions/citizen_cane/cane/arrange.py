@@ -532,11 +532,14 @@ def _from_bin(source: Dict[str, Any], style: Dict[str, Any], opts: Dict[str, Any
             ctx.warn("options/pins", "pins need a song", "Pins place a clip at a moment of the song, and no song was "
                      "given, so they were ignored. Add a song or remove the pins.")
         shots, heard_in = [], []
+        # Each cut falls on the frame nearest its moment, so clips of other rates do not add up to a shorter video.
+        asked_s, laid = 0.0, 0
         for i, (t, info) in enumerate(zip(takes, seen)):
-            n = int(math.floor(t.dur * fps + 1e-6))
+            n = max(0, int(round((asked_s + t.dur) * fps)) - laid) if t.dur * fps >= 1 - 1e-6 else 0
             if n < 1:
                 left_out.append({"file": shown[t.name], "why": "is shorter than one frame"})
                 continue
+            asked_s, laid = asked_s + t.dur, laid + n
             whole = frame["from"] == "source" and not _fits(info["w"], info["h"], frame)
             shots.append({"src": t.path, "dur": round(n / fps, 6), **({"from": begins[i]} if begins[i] else {}),
                           **({"fit": "whole"} if whole else {})})
@@ -566,7 +569,8 @@ def _from_bin(source: Dict[str, Any], style: Dict[str, Any], opts: Dict[str, Any
 def _own_sound(shots: Sequence[Dict[str, Any]], heard_in: Sequence[bool], ctx: _Ctx, *, volume: float = 1.0,
                song: Optional[Path] = None, song_volume: float = 1.0) -> Path:
     """The clips' own sound as one file, each clip's sound exactly as long as its shot and
-    silence where a clip has none, so it plays under the cut as a song would. With a `song`,
+    silence where a clip has none, so it plays under the cut as a song would. A sound that starts
+    after its picture, or has gaps, as phones record it, keeps its place. With a `song`,
     the song is mixed in from its start and ends with the last clip."""
     out = ctx.out_dir / "own_sound.wav"
     cmd, parts, n = [ctx.cfg.ffmpeg, "-v", "error", "-y"], [], 0
@@ -575,7 +579,7 @@ def _own_sound(shots: Sequence[Dict[str, Any]], heard_in: Sequence[bool], ctx: _
         if heard:
             start = float(shot.get("from", 0.0))
             cmd += ["-i", shot["src"]]
-            parts.append(f"[{n}:a:0]aresample=48000,aformat=sample_fmts=s16:channel_layouts=stereo,apad,"
+            parts.append(f"[{n}:a:0]aresample=48000:async=1:first_pts=0,aformat=sample_fmts=s16:channel_layouts=stereo,apad,"
                          f"atrim={start:.6f}:{start + shot['dur']:.6f},asetpts=N/SR/TB[a{i}]")
             n += 1
         else:

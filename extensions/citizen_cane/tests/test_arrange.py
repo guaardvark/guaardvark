@@ -738,3 +738,26 @@ def test_a_video_stored_on_its_side_is_read_upright():
     assert shown_size({"width": 1920, "height": 1080, "side_data_list": [{"rotation": -90}]}) == (1080, 1920)
     assert shown_size({"width": 1920, "height": 1080, "side_data_list": [{"rotation": 180}]}) == (1920, 1080)
     assert shown_size({"width": 1920, "height": 1080}) == (1920, 1080)
+
+
+def test_clips_of_other_rates_do_not_add_up_to_a_shorter_video(tmp_path):
+    fast = video(tmp_path / "fast.mp4", 120, fps=60, size="320x180", sound=True)
+    slow = video(tmp_path / "slow.mp4", 48, fps=24)
+    silent = video(tmp_path / "silent.mp4", 32)
+    parts = [(fast, [0.013, 1.27]), (slow, [0.51, 1.99]), (silent, [0.11, None]), (fast, [0.207, 1.811])]
+    source = {"kind": "files", "files": [str(p) for p, _ in parts], "ranges": [r for _, r in parts], "song": str(tone(tmp_path / "song.wav", 9))}
+    plan = build(source, tmp_path, style="straight-cut", options={"song_use": "under"})
+    asked = sum((r[1] or 2.0) - r[0] for _, r in parts)
+    assert plan["frame"]["fps"] == 60 and abs(plan["seconds"] - asked) <= 0.5 / 60 + 1e-6
+
+
+def test_a_sound_that_starts_after_its_picture_keeps_its_place(tmp_path):
+    late = tmp_path / "late.mp4"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=160x90:r=16:d=2", "-itsoffset", "0.5", "-f", "lavfi",
+                    "-i", "sine=frequency=440:sample_rate=48000:d=1.5", "-pix_fmt", "yuv420p", str(late)], check=True)
+    plan = build({"kind": "files", "files": [str(late)]}, tmp_path, style="straight-cut")
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", plan["edit"]["audio"]["bed"]["path"], "-ac", "1", "-ar", "8000", "-f", "s16le", "-"],
+                         capture_output=True, check=True).stdout
+    samples = memoryview(raw).cast("h")
+    first = next(i for i, v in enumerate(samples) if abs(v) > 500) / 8000
+    assert abs(first - 0.5) < 0.05
