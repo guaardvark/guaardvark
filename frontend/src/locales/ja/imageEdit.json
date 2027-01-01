@@ -161,7 +161,11 @@
     "seed": "シード {{seed}}",
     "loras": "LoRAs: {{names}}",
     "masked": "塗りつぶしたエリアのみ",
-    "size": "{{width}} × {{height}} ピクセル"
+    "size": "{{width}} × {{height}} ピクセル",
+    "joinNotes": {
+      "words_left_out": "説明された内容をこの写真に収めることができなかったため、新しいエリアはそれを含めずに続行されます。",
+      "may_not_line_up": "新しいエリアが端の写真と一致しない場合があります。別の結果を得るために再実行してください。"
+    }
   },
   "likeness": {
     "strong": "類似度 {{score}}：高い",

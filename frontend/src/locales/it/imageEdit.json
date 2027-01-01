@@ -161,7 +161,11 @@
     "seed": "Seed {{seed}}",
     "loras": "LoRAs: {{names}}",
     "masked": "solo area dipinta",
-    "size": "{{width}} × {{height}} pixel"
+    "size": "{{width}} × {{height}} pixel",
+    "joinNotes": {
+      "words_left_out": "Quello che hai descritto non è stato inserito in questa foto, quindi la nuova area prosegue la foto senza di esso.",
+      "may_not_line_up": "La nuova area potrebbe non allinearsi con la foto sul bordo. Rilancialo per un altro tentativo."
+    }
   },
   "likeness": {
     "strong": "Somiglianza {{score}}: forte",
