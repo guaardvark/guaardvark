@@ -1425,7 +1425,8 @@ def _cut_observation(session_id, tool_name: str, params, result, formatted: str,
         try:
             from backend.services import research_workspace
             text, kept_id = research_workspace.cut_with_handle(
-                session_id, tool_name, params, out_text, prefix, budget)
+                session_id, tool_name, params, out_text, prefix, budget,
+                passages_from=(result.metadata or {}).get("passages_from"))
             return text + "\n</observation>", kept_id
         except Exception as exc:  # noqa: BLE001 - a full disk must not end the turn
             logger.warning("Could not keep the %s result: %s", tool_name, exc)
@@ -3371,6 +3372,17 @@ def _passage_record(passage: Dict[str, Any]) -> Dict[str, Any]:
     return record
 
 
+def _given_from(result, shown: str) -> Dict[str, Any]:
+    """``{"given_from": [...]}`` for a call that gave the model text from the
+    person's files (``metadata.passages_from``), else {}. ``shown`` is the part
+    of the result the model read. Kept on the saved step, where
+    GET /api/docs/<id>/usage reads it."""
+    from backend.services.indexing_service import files_given
+    origins = (getattr(result, "metadata", None) or {}).get("passages_from")
+    files = files_given(origins, shown) if getattr(result, "success", False) and origins else []
+    return {"given_from": files} if files else {}
+
+
 def passages_shown(provenance: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
     """What the chat shows of a reply's document search: its passages and the
     search legs that ran, or None when it was given no passages."""
@@ -4150,9 +4162,11 @@ class UnifiedChatEngine:
         # Held back for a code question's first prompt; attached after a code
         # search has run (see _KB_SECONDARY_LABEL).
         held_rag_context = rag_context if hold_rag_for_code else ""
-        # The reply lists only passages the model was given, so held ones leave
-        # its record until they are attached.
-        held_passages = (getattr(self, "_prov", None) or {}).pop("rag_passages", None) if hold_rag_for_code else None
+        # The reply's record names only what the model was given, so held
+        # passages and their files leave it until they are attached.
+        _prov = getattr(self, "_prov", None) or {}
+        held_record = {key: _prov.pop(key) for key in ("rag_passages", "rag_sources", "rag_scores", "given_from")
+                       if key in _prov} if hold_rag_for_code else {}
 
         # History messages
         if not getattr(self, "_render_time", None) or about_picture:
@@ -5159,6 +5173,7 @@ class UnifiedChatEngine:
                         kept_this_turn.append(kept_id)
                 elif result.success:
                     _log_whole_read(session_id, tool_name, params, out)
+                step_call.update(_given_from(result, formatted))
                 if result.success:
                     _log_tool_read(session_id, tool_name, params, result.metadata)
                 if not result.success:
@@ -5271,8 +5286,8 @@ class UnifiedChatEngine:
             if held_rag_context and _held_rag_ready(step_info):
                 kb_block = f"{_KB_SECONDARY_LABEL}\n{held_rag_context}\n\n"
                 held_rag_context = ""
-                if held_passages:
-                    self._prov_note("rag_passages", held_passages)
+                for key, value in held_record.items():
+                    self._prov_note(key, value)
 
             searched_web = any(
                 (tc.get("tool_name") if isinstance(tc, dict) else getattr(tc, "tool_name", None)) == "web_search"
@@ -6356,6 +6371,7 @@ class UnifiedChatEngine:
             _direct_call["artifact"] = _direct_artifact
         _direct_call.update(_safety_summary(result))
         _direct_call.update(_card_summary(result))
+        _direct_call.update(_given_from(result, str(result.output)))
         _direct_step = {"iteration": 1, "thoughts": "", "tool_calls": [_direct_call]}
 
         complete_payload = {
@@ -7987,8 +8003,8 @@ class UnifiedChatEngine:
     def _find_passages(self, query: str) -> Dict[str, Any]:
         """The knowledge-base search for ``query``, with no effect on the turn,
         so it can run on another thread: {"passages": [{"label", "source",
-        "text", "score", "page", "section", "similarity"}], "notes": {provenance
-        key: value}, "error": reason the search could not run or None,
+        "text", "score", "page", "section", "similarity", "document_id"}],
+        "notes": {provenance key: value}, "error": reason the search could not run or None,
         "failed": True when it raised}. ``score`` is the reranker's, None when
         it did not run; ``similarity`` is the vector leg's, None for a passage
         only the keyword leg found."""
@@ -8017,12 +8033,15 @@ class UnifiedChatEngine:
             for r in results:
                 meta = r.get("metadata") or {}
                 source = meta.get("source_filename", "Unknown")
-                found["passages"].append({
+                passage = {
                     "label": source, "source": str(source), "score": r.get("rerank_score"),
                     "text": cut_on_whitespace(r.get("text", ""), CHAT_KB_EXCERPT_CHARS),
                     "page": meta.get("page_label"), "section": meta.get("heading_path"),
                     "similarity": r.get("vector_score"),
-                })
+                }
+                if meta.get("document_id"):
+                    passage["document_id"] = meta["document_id"]
+                found["passages"].append(passage)
             if found["passages"] and trace.get("legs"):
                 found["notes"]["rag_legs"] = list(trace["legs"])
             from backend.services import steady_prompt
@@ -8061,6 +8080,12 @@ class UnifiedChatEngine:
         read = [_passage_record(p) for p in found.get("passages") or [] if p.get("text")]
         if read:
             self._prov_note("rag_passages", read[:10])
+        from backend.services.indexing_service import files_given, passage_from
+        origins = [passage_from({"document_id": p.get("document_id"), "source_filename": p["source"]}, p.get("score"))
+                   for p in found.get("passages") or []]
+        files = files_given([o for o in origins if o])
+        if files:
+            self._prov_note("given_from", files)
         return "\n\n".join(chunks)
 
     def _rag_for_turn(self, message: str, history: List[Dict[str, str]], options: Dict[str, Any],

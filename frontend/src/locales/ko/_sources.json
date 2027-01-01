@@ -12350,6 +12350,50 @@
       "en": "fa2984b367b8",
       "out": "7588d66ac20d"
     },
+    "fileProperties.usage.title": {
+      "en": "9306945cdd18",
+      "out": "76d7568d930c"
+    },
+    "fileProperties.usage.none": {
+      "en": "a37d5dfcc9a9",
+      "out": "919f09ee7d0d"
+    },
+    "fileProperties.usage.notIndexed": {
+      "en": "09c07086663f",
+      "out": "b15ae518664d"
+    },
+    "fileProperties.usage.summary_other": {
+      "en": "71205849ee2e",
+      "out": "a4a956ac6906"
+    },
+    "fileProperties.usage.passages_other": {
+      "en": "dd0b7e6a222b",
+      "out": "c6b0c103012d"
+    },
+    "fileProperties.usage.noQuestion": {
+      "en": "293febee8d1d",
+      "out": "501621258f2e"
+    },
+    "fileProperties.usage.open": {
+      "en": "1b32dcbcc482",
+      "out": "f595f9f11338"
+    },
+    "fileProperties.usage.latest": {
+      "en": "e68d4da0a3ae",
+      "out": "d03945bee556"
+    },
+    "fileProperties.usage.byName_other": {
+      "en": "880b91ccb670",
+      "out": "8964bfd6e900"
+    },
+    "fileProperties.usage.unclear_other": {
+      "en": "14feb394b100",
+      "out": "d219790a5831"
+    },
+    "fileProperties.usage.failed": {
+      "en": "5f65b35ba899",
+      "out": "7ce317535f7a"
+    },
     "firstRunProfile.creatorTitle": {
       "en": "817b79b0af2d",
       "out": "be3354c8afbb"

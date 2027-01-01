@@ -550,7 +550,9 @@ class ReadDocumentSectionTool(BaseTool):
             head += f" · page {page_label}"
         if not heading_path and not page_label:
             head += " · whole document"
+        from backend.services.indexing_service import passage_from
         passages, used = [], 0
+        origins = []
         any_ocr = False
         for i, (text, meta) in enumerate(rows, 1):
             m = _meta(meta)
@@ -566,6 +568,7 @@ class ReadDocumentSectionTool(BaseTool):
             if passages and used + len(block) > SECTION_PAGE_CHARS:
                 break
             passages.append(block)
+            origins.append(passage_from({**m, "source_filename": source_filename}, at=f"[{offset + i}] {label}"))
             used += len(block)
         shown_to = offset + len(passages)
         span = f"passages {offset + 1}-{shown_to}" + (f" of {total}" if total is not None else "")
@@ -578,7 +581,8 @@ class ReadDocumentSectionTool(BaseTool):
         lines.extend(passages)
         return ToolResult(success=True, output="\n".join(lines),
                           metadata={"passages": len(passages), "next_offset": shown_to
-                                    if total is not None and shown_to < total else None})
+                                    if total is not None and shown_to < total else None,
+                                    "passages_from": [o for o in origins if o]})
 
 
 class CorpusSummaryTool(BaseTool):

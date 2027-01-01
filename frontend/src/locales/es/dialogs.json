@@ -329,7 +329,24 @@
     "reindexing": "Reindexando...",
     "reindex": "Reindexar",
     "deleting": "Eliminando...",
-    "saveChanges": "Guardar cambios"
+    "saveChanges": "Guardar cambios",
+    "usage": {
+      "title": "Usado en respuestas del chat",
+      "none": "Ninguna respuesta guardada del chat ha recibido texto de este archivo.",
+      "notIndexed": "El chat podrá buscar en este archivo cuando esté indexado.",
+      "summary_one": "{{count}} respuesta guardada recibió texto de este archivo, el {{date}}.",
+      "summary_other": "{{count}} respuestas guardadas recibieron texto de este archivo, la más reciente el {{date}}.",
+      "passages_one": "{{count}} pasaje",
+      "passages_other": "{{count}} pasajes",
+      "noQuestion": "(sin pregunta guardada)",
+      "open": "Abrir esta respuesta en el chat",
+      "latest": "Se muestran las {{shown}} más recientes.",
+      "byName_one": "{{count}} respuesta anterior se ha asociado por el nombre del archivo.",
+      "byName_other": "{{count}} respuestas anteriores se han asociado por el nombre del archivo.",
+      "unclear_one": "{{count}} respuesta anterior menciona un archivo con este nombre, pero varios archivos lo comparten, así que no se cuenta.",
+      "unclear_other": "{{count}} respuestas anteriores mencionan un archivo con este nombre, pero varios archivos lo comparten, así que no se cuentan.",
+      "failed": "No se pudieron cargar las respuestas. Cierra esta ventana y vuelve a abrirla para reintentarlo."
+    }
   },
   "firstRunProfile": {
     "creatorTitle": "Creador",

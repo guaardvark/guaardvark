@@ -29,8 +29,9 @@ def _brain():
 
 def _deliberate(options, **kwargs):
     app = Flask(__name__)
+    from backend.services.agent_executor import AgentResult
     executor = MagicMock()
-    executor.execute.return_value = SimpleNamespace(
+    executor.execute.return_value = AgentResult(
         success=True, final_answer="Done.", error=None, verified=None, iterations=1,
     )
     capture = MagicMock(return_value="mem-1")

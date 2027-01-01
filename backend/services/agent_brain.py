@@ -1652,6 +1652,9 @@ class AgentBrain:
                     extra["verified"] = verified
                 extra["provenance"] = _brain_provenance(
                     request_id, 3, getattr(self.state.llm, "model", None), agent_thinking_steps)
+                files = result.files_given()
+                if files:
+                    extra["provenance"]["given_from"] = files
                 _persist_turn(app, session_id, "assistant", clean or response_text, extra,
                               emit_fn=emit_fn, request_id=request_id, project_id=project_id)
 

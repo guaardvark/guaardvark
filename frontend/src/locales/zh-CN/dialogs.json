@@ -318,7 +318,20 @@
     "reindexing": "正在重新索引...",
     "reindex": "重新索引",
     "deleting": "正在删除...",
-    "saveChanges": "保存更改"
+    "saveChanges": "保存更改",
+    "usage": {
+      "title": "在聊天回复中的使用",
+      "none": "还没有已保存的聊天回复获得过此文件的文本。",
+      "notIndexed": "建立索引后，聊天即可搜索此文件。",
+      "summary_other": "{{count}} 条已保存的回复获得过此文件的文本，最近一次是 {{date}}。",
+      "passages_other": "{{count}} 段内容",
+      "noQuestion": "（未保存问题）",
+      "open": "在聊天中打开此回复",
+      "latest": "显示最近的 {{shown}} 条。",
+      "byName_other": "{{count}} 条较早的回复是按文件名匹配的。",
+      "unclear_other": "{{count}} 条较早的回复提到了同名文件，但有多个文件使用此名称，因此未计入。",
+      "failed": "无法加载这些回复。请关闭此窗口后重新打开再试。"
+    }
   },
   "firstRunProfile": {
     "creatorTitle": "创作者",

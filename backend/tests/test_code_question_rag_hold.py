@@ -198,13 +198,16 @@ class TestThePassagesListedUnderTheReply:
 
         def retrieve(message):
             e._prov["rag_passages"] = [{"source": "a.md", "text": KB}]
+            e._prov["rag_sources"] = ["a.md"]
+            e._prov["given_from"] = [{"document_id": 7, "source": "a.md", "passages": 1}]
             return KB
         e._retrieve_rag_context = retrieve
         kept = []
         e._save_message = lambda session_id, role, content, extra_data=None: (
-            kept.append((e._prov or {}).get("rag_passages")) if role == "assistant" else None)
+            kept.append(dict(e._prov or {})) if role == "assistant" else None)
         _run(e, question)
-        return kept[-1]
+        assert ("rag_passages" in kept[-1]) == ("rag_sources" in kept[-1]) == ("given_from" in kept[-1])
+        return kept[-1].get("rag_passages")
 
     def test_a_direct_answer_lists_none(self, monkeypatch):
         assert self._kept(monkeypatch, ["Final answer without searching."]) is None

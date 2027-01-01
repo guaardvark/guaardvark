@@ -815,6 +815,7 @@ class AgentRouter:
                 "iterations": result.iterations,
                 "success": result.success,
                 "verified": result.verified,
+                "given_from": result.files_given(),
             }
 
         except Exception as e:
@@ -864,6 +865,7 @@ class AgentRouter:
                 "iterations": result.iterations,
                 "success": result.success,
                 "verified": result.verified,
+                "given_from": result.files_given(),
             }
 
         except Exception as e:

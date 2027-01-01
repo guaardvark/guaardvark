@@ -87,6 +87,20 @@ class AgentResult:
     # no tool produced facts to check against.
     verified: Optional[bool] = None
 
+    def files_given(self) -> List[Dict[str, Any]]:
+        """The person's files the run's tools gave the model text from, as a
+        saved reply records them (``provenance.given_from``)."""
+        from backend.services.indexing_service import files_given
+        from backend.utils.agent_output_parser import _MAX_OUTPUT_CHARS
+        files = []
+        for step in self.steps:
+            for seen in step.observations:
+                result = seen.get("result") or {}
+                origins = (result.get("metadata") or {}).get("passages_from")
+                if result.get("success") and origins:
+                    files.extend(files_given(origins, str(result.get("output") or "")[:_MAX_OUTPUT_CHARS]))
+        return files
+
 
 class FactsRegistry:
     """Registry to track and manage extracted facts from tool observations"""

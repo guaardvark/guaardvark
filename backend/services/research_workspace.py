@@ -89,7 +89,8 @@ def _load_index(folder: Path) -> Dict[str, Any]:
         return {"results": {}}
 
 
-def keep(session_id: str, tool_name: str, params: Optional[Dict[str, Any]], text: str) -> Dict[str, Any]:
+def keep(session_id: str, tool_name: str, params: Optional[Dict[str, Any]], text: str,
+         passages_from: Optional[List[Dict[str, Any]]] = None) -> Dict[str, Any]:
     """Keep ``text`` in full for the session and return its handle.
 
     Returns {"id", "chars", "lines", "clipped"}: ``chars``/``lines`` describe
@@ -114,6 +115,7 @@ def keep(session_id: str, tool_name: str, params: Optional[Dict[str, Any]], text
             "chars": len(text),
             "lines": lines,
             "clipped": clipped,
+            **({"passages_from": passages_from} if passages_from else {}),
             "kept_at": time.time(),
         }
         _index_path(folder).write_text(json.dumps(index), encoding="utf-8")
@@ -137,8 +139,26 @@ def describe(session_id: str, rid: str) -> Optional[Dict[str, Any]]:
     return _load_index(_session_dir(session_id))["results"].get(str(rid or "").strip().upper())
 
 
+def passages_read(text: str, origins: Optional[List[Dict[str, Any]]], lines) -> List[Dict[str, Any]]:
+    """The ``passages_from`` entries of a kept result that the given line
+    numbers fall in: a passage runs from its opening line to the next one's."""
+    if not origins:
+        return []
+    if any("at" not in o for o in origins):  # a whole file, not passages of several
+        return list(origins)
+    at_line = {line: n for n, line in reversed(list(enumerate(text.split("\n"), 1)))}
+    starts = sorted((at_line[o["at"]], i) for i, o in enumerate(origins) if o["at"] in at_line)
+    picked = set()
+    for n in lines:
+        before = [i for start, i in starts if start <= n]
+        if before:
+            picked.add(before[-1])
+    return [{k: v for k, v in origins[i].items() if k != "at"} for i in sorted(picked)]
+
+
 def cut_with_handle(session_id: str, tool_name: str, params: Optional[Dict[str, Any]],
-                    full_text: str, shown_prefix: str, budget: int) -> tuple:
+                    full_text: str, shown_prefix: str, budget: int,
+                    passages_from: Optional[List[Dict[str, Any]]] = None) -> tuple:
     """The observation the model reads for a result longer than its budget,
     and the id the whole output is kept under.
 
@@ -149,7 +169,7 @@ def cut_with_handle(session_id: str, tool_name: str, params: Optional[Dict[str, 
     """
     from backend.utils.text_cut import cut_on_whitespace
 
-    kept = keep(session_id, tool_name, params, full_text)
+    kept = keep(session_id, tool_name, params, full_text, passages_from)
     footer_room = 420
     room = max(200, budget - len(shown_prefix) - footer_room)
     head = cut_on_whitespace(full_text, room)
@@ -241,7 +261,7 @@ def find_lines(text: str, pattern: str, max_hits: int = MAX_PATTERN_HITS,
     except re.error:
         rx = re.compile(re.escape(pattern), re.I)
     starts = page_starts(text) if pages else []
-    hits, count = [], 0
+    hits, numbers, count = [], [], 0
     for n, line in enumerate(text.split("\n"), 1):
         if _PAGE_LINE.match(line) and starts:
             continue
@@ -251,7 +271,8 @@ def find_lines(text: str, pattern: str, max_hits: int = MAX_PATTERN_HITS,
                 page = page_of(starts, n) if starts else None
                 where = f"{n} (page {page})" if page else str(n)
                 hits.append(f"{where}: {line[:300]}")
-    return {"text": "\n".join(hits), "count": count, "shown": len(hits), "paged": bool(starts)}
+                numbers.append(n)
+    return {"text": "\n".join(hits), "count": count, "shown": len(hits), "paged": bool(starts), "lines": numbers}
 
 
 # --- Notes and reading log -------------------------------------------------

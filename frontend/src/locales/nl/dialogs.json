@@ -329,7 +329,24 @@
     "reindexing": "Herindexeren...",
     "reindex": "Herindexeer",
     "deleting": "Verwijderen...",
-    "saveChanges": "Wijzigingen opslaan"
+    "saveChanges": "Wijzigingen opslaan",
+    "usage": {
+      "title": "Gebruikt in chatantwoorden",
+      "none": "Nog geen opgeslagen chatantwoord heeft tekst uit dit bestand gekregen.",
+      "notIndexed": "De chat kan dit bestand doorzoeken zodra het is geïndexeerd.",
+      "summary_one": "{{count}} opgeslagen antwoord kreeg tekst uit dit bestand, op {{date}}.",
+      "summary_other": "{{count}} opgeslagen antwoorden kregen tekst uit dit bestand, het laatst op {{date}}.",
+      "passages_one": "{{count}} passage",
+      "passages_other": "{{count}} passages",
+      "noQuestion": "(geen vraag opgeslagen)",
+      "open": "Dit antwoord openen in de chat",
+      "latest": "De nieuwste {{shown}} worden getoond.",
+      "byName_one": "{{count}} ouder antwoord is gekoppeld op bestandsnaam.",
+      "byName_other": "{{count}} oudere antwoorden zijn gekoppeld op bestandsnaam.",
+      "unclear_one": "{{count}} ouder antwoord noemt een bestand met deze naam, maar meerdere bestanden heten zo; het telt daarom niet mee.",
+      "unclear_other": "{{count}} oudere antwoorden noemen een bestand met deze naam, maar meerdere bestanden heten zo; ze tellen daarom niet mee.",
+      "failed": "De antwoorden konden niet worden geladen. Sluit dit venster en open het opnieuw om het nog eens te proberen."
+    }
   },
   "firstRunProfile": {
     "creatorTitle": "Maker",

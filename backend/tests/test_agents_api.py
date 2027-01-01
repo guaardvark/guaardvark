@@ -215,13 +215,14 @@ class TestModelPin:
     def made(self, monkeypatch):
         made = []
 
+        from backend.services.agent_executor import AgentResult
+
         class FakeExecutor:
             def __init__(self, registry, llm, max_iterations=10, agent=None):
                 made.append({"llm": llm, "agent": agent})
 
             def execute(self, message, session_context=""):
-                return SimpleNamespace(final_answer="done", iterations=1, success=True, error=None,
-                                       steps=[], verified=None)
+                return AgentResult(final_answer="done", iterations=1)
 
         built = []
 

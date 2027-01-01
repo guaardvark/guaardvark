@@ -429,6 +429,8 @@ _MAX_METADATA_CHARS = 2000
 _MAX_OUTPUT_CHARS = 12000
 _BULKY_METADATA_KEYS = {"screenshot", "image", "image_base64", "base64", "data", "html", "content",
                         "raw", "result"}
+# Kept with the saved reply for the pages that read it; says nothing the output does not.
+_RECORD_ONLY_KEYS = {"passages_from"}
 
 
 def _compact_metadata(metadata: Any) -> Any:
@@ -443,6 +445,8 @@ def _compact_metadata(metadata: Any) -> Any:
         return metadata
     compact = {}
     for key, value in metadata.items():
+        if key in _RECORD_ONLY_KEYS:
+            continue
         if key in _BULKY_METADATA_KEYS and isinstance(value, (str, bytes, dict, list)):
             compact[key] = f"[{key} omitted]"
         elif isinstance(value, str) and len(value) > _MAX_METADATA_VALUE_CHARS:

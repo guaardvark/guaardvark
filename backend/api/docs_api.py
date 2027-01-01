@@ -5,6 +5,7 @@ import datetime
 import json
 import logging
 import os
+import re
 from typing import Optional
 
 from flask import Blueprint, current_app, jsonify, request
@@ -278,9 +279,111 @@ def get_document_status(doc_id):
         return jsonify({"error": "Unexpected server error", "details": str(e)}), 500
 
 
+# How many replies GET /docs/<id>/usage lists; the count covers all of them.
+USAGE_REPLIES_LISTED = 20
+
+
+def _files_a_reply_was_given(extra_data) -> list:
+    """Every ``given_from`` entry a saved reply carries: the passages put in
+    its prompt, and what its document tools read."""
+    provenance = extra_data.get("provenance") or {}
+    files = list(provenance.get("given_from") or [])
+    for step in extra_data.get("steps") or []:
+        for call in (step or {}).get("tool_calls") or []:
+            files.extend((call or {}).get("given_from") or [])
+    return files
+
+
+def _named_by_an_older_reply(extra_data, filename: str) -> bool:
+    """Whether a reply saved without document ids was given text from a file of
+    this name: its prompt's sources, or what its document tools printed."""
+    if filename in ((extra_data.get("provenance") or {}).get("rag_sources") or []):
+        return True
+    opens_a_passage = re.compile(rf"^\[\d+\] {re.escape(filename)}(?: p\.| · | \(|$)", re.M)
+    for step in extra_data.get("steps") or []:
+        for call in (step or {}).get("tool_calls") or []:
+            if not (call or {}).get("success"):
+                continue
+            shown = str(call.get("output_preview") or "")
+            if call.get("tool_name") == "search_knowledge_base" and opens_a_passage.search(shown):
+                return True
+            if call.get("tool_name") == "read_document_section" and shown.startswith((f"{filename} —", f"{filename} ·")):
+                return True
+    return False
+
+
+def _replies_given(document) -> dict:
+    """The saved chat replies that were given text from ``document``, newest
+    first: ``{"replies": [{"message", "passages", "relevance", "matched_by"}],
+    "unclear": n}``.
+
+    A reply is matched by the document's id. Two kinds are matched by file name
+    instead: replies saved before ids were kept, and replies given a document
+    of this name that has since been deleted, which is how a file is replaced.
+    When another document has the same name, those are counted in ``unclear``
+    and not listed.
+    """
+    from sqlalchemy import Text, cast, or_
+    from backend.models import LLMMessage
+
+    # A text match narrows the rows on every database; the saved record decides.
+    saved = cast(LLMMessage.extra_data, Text)
+    rows = (
+        db.session.query(LLMMessage)
+        .filter(LLMMessage.role == "assistant")
+        .filter(or_(saved.contains(f'"document_id": {document.id}', autoescape=True),
+                    saved.contains(json.dumps(document.filename)[1:-1], autoescape=True)))
+        .order_by(LLMMessage.timestamp.desc(), LLMMessage.id.desc())
+        .all()
+    )
+    name_is_shared = db.session.query(DBDocument.id).filter(
+        DBDocument.filename == document.filename, DBDocument.id != document.id).first() is not None
+    still_here = {}
+
+    def deleted(doc_id) -> bool:
+        if doc_id not in still_here:
+            still_here[doc_id] = db.session.get(DBDocument, doc_id) is not None
+        return not still_here[doc_id]
+
+    replies, unclear = [], 0
+    for row in rows:
+        extra = row.extra_data if isinstance(row.extra_data, dict) else {}
+        files = _files_a_reply_was_given(extra)
+        mine, matched_by = [f for f in files if f.get("document_id") == document.id], "id"
+        if not mine:
+            matched_by = "name"
+            mine = [f for f in files if f.get("source") == document.filename and deleted(f.get("document_id"))]
+            if not mine and (files or not _named_by_an_older_reply(extra, document.filename)):
+                continue
+            if name_is_shared:
+                unclear += 1
+                continue
+            if not mine:
+                mine = [{"passages": 1, "relevance": p.get("score")}
+                        for p in (extra.get("provenance") or {}).get("rag_passages") or []
+                        if p.get("source") == document.filename]
+        scores = [f["relevance"] for f in mine if isinstance(f.get("relevance"), (int, float))]
+        replies.append({"message": row, "passages": sum(int(f.get("passages") or 0) for f in mine) or None,
+                        "relevance": max(scores) if scores else None, "matched_by": matched_by})
+    return {"replies": replies, "unclear": unclear}
+
+
+def _question_before(message) -> str:
+    """The start of the message a reply answered, on one line, "" for none."""
+    from backend.models import LLMMessage
+    asked = (
+        db.session.query(LLMMessage.content)
+        .filter(LLMMessage.session_id == message.session_id, LLMMessage.role == "user",
+                LLMMessage.id < message.id)
+        .order_by(LLMMessage.id.desc()).first()
+    )
+    text = " ".join(str(asked[0] or "").split()) if asked else ""
+    return text if len(text) <= 160 else text[:160].rstrip() + "…"
+
+
 @docs_bp.route("/<int:doc_id>/usage", methods=["GET"])
 def get_document_usage(doc_id):
-    """GET /api/docs/<int:doc_id>/usage: Retrieves usage analytics for a document."""
+    """GET /api/docs/<int:doc_id>/usage: the saved chat replies that were given text from a document."""
     logger.debug(f"API: Received GET /api/docs/{doc_id}/usage request")
     if not imports_ok or not db or not DBDocument:
         return jsonify({"error": "Server configuration error"}), 500
@@ -290,53 +393,33 @@ def get_document_usage(doc_id):
         if not document:
             return jsonify({"error": "Document not found"}), 404
 
-        if document.index_status != "INDEXED":
-            return jsonify({
-                "error": "Document not indexed",
-                "message": "Usage data is only available for indexed documents"
-            }), 400
+        found = _replies_given(document)
+        replies = found["replies"]
+        listed = []
+        for reply in replies[:USAGE_REPLIES_LISTED]:
+            message = reply["message"]
+            listed.append({
+                "message_id": message.id,
+                "session_id": message.session_id,
+                "project_id": message.session.project_id if message.session else message.project_id,
+                "question": _question_before(message),
+                "answered_at": iso_local(message.timestamp),
+                "passages": reply["passages"],
+                "relevance": reply["relevance"],
+                "matched_by": reply["matched_by"],
+            })
 
-        # Get document file size
-        file_size = 0
-        if document.path and current_app.config.get("UPLOAD_FOLDER"):
-            full_path = os.path.join(current_app.config["UPLOAD_FOLDER"], document.path)
-            if os.path.exists(full_path):
-                file_size = os.path.getsize(full_path)
-
-        # Get index manager for retrieval statistics
-        index_manager = current_app.config.get("INDEX_MANAGER")
-        retrieval_stats = {
-            "retrieval_count": 0,
-            "last_retrieved": None,
-            "avg_similarity_score": 0.0,
-            "context_hits": 0,
-        }
-
-        if index_manager and hasattr(index_manager, "get_cache_stats"):
-            cache_stats = index_manager.get_cache_stats()
-            # Estimate retrieval count based on cache hits
-            retrieval_stats["retrieval_count"] = cache_stats.get("cache_hits", 0) // 10  # Rough estimate
-            retrieval_stats["avg_similarity_score"] = 0.75  # Default score for indexed documents
-
-        # Get last indexed time as last retrieved time
-        if document.indexed_at:
-            retrieval_stats["last_retrieved"] = iso_local(document.indexed_at)
-
-        # Estimate context hits based on document size and type
-        if file_size > 0:
-            retrieval_stats["context_hits"] = max(1, file_size // 1024)  # Rough estimate
-
-        usage_data = {
+        return jsonify({
             "document_id": doc_id,
             "filename": document.filename,
             "index_status": document.index_status,
-            "retrieval_stats": retrieval_stats,
-            "storage_size": file_size,
-            "uploaded_at": iso_local(document.uploaded_at),
             "indexed_at": iso_local(document.indexed_at),
-        }
-
-        return jsonify(usage_data), 200
+            "reply_count": len(replies),
+            "last_used": listed[0]["answered_at"] if listed else None,
+            "matched_by_name": sum(1 for r in replies if r["matched_by"] == "name"),
+            "unclear": found["unclear"],
+            "replies": listed,
+        }), 200
 
     except SQLAlchemyError as e:
         db.session.rollback()
@@ -349,12 +432,6 @@ def get_document_usage(doc_id):
             ),
             500,
         )
-    except (OSError, ValueError, AttributeError) as e:
-        logger.error(
-            f"API Error (GET /docs/{doc_id}/usage): Unexpected error: {e}",
-            exc_info=True,
-        )
-        return jsonify({"error": "Unexpected server error", "details": str(e)}), 500
 
 
 @docs_bp.route("/<int:doc_id>/context", methods=["GET"])
