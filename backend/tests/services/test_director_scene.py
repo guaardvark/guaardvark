@@ -51,6 +51,70 @@ def test_every_picture_describes_the_same_person_in_the_same_clothes(replies):
     assert second.prompt.startswith(f"Wide shot. The ranger, {whole}. The path bends past a stump.")
 
 
+DEPOT = {"called": "the bus depot", "looks": "a long brick hall with a wet concrete floor", "holds": ["a green ticket booth by the door", "two parked buses"]}
+
+
+def test_every_picture_describes_the_same_place_and_a_close_one_only_names_it(replies):
+    queue, _ = replies
+    queue.append(_plan(_shot(), _shot(framing="full shot"), _shot(framing="close-up"), place=DEPOT))
+    wide, full, close = (s.prompt for s in director.plan(_brief(3)).shots)
+    whole = ("The place is the bus depot, a long brick hall with a wet concrete floor, with a green ticket booth by the door and "
+             "two parked buses.")
+    assert whole in wide and whole in full
+    assert whole not in close and "In the bus depot." in close
+
+
+def test_a_close_picture_keeps_the_words_of_the_fixed_things_it_shows():
+    room = {"called": "motel room", "looks": "a small room with beige wallpaper", "holds": ["a wooden dresser against the far wall", "a brass lamp in the corner"]}
+    text = director.picture_text(_shot("Light crosses the dresser.", who=(), framing="close-up"), [], room)
+    assert "In the motel room, with a wooden dresser." in text and "lamp" not in text
+
+
+def test_someone_seen_from_behind_has_no_face_in_the_words():
+    ranger = {**RANGER, "face": "a crooked nose"}
+    back = [{"id": "P1", "seen": "back"}]
+    front = director.picture_text(_shot(who=[{"id": "P1", "seen": "face"}]), [ranger])
+    behind = director.picture_text(_shot("P1 walks on.", who=back), [ranger])
+    assert "a crooked nose" in front and "behind" not in front
+    assert behind.startswith("Wide shot from behind, the ranger's back to us. The ranger, seen from behind,") and "nose" not in behind
+    assert "an olive shirt" in behind
+    both = director.picture_text(_shot("P1 and P2 walk on.", who=[*back, {"id": "P2", "seen": "back"}]), [ranger, BOY])
+    assert both.startswith("Wide shot from behind, their backs to us.")
+    # One turned away from us and one facing us: only the first is without a face.
+    boy = {**BOY, "face": "a gap in his teeth"}
+    one = director.picture_text(_shot("P1 listens to P2.", who=[*back, {"id": "P2", "seen": "face"}]), [ranger, boy])
+    assert one.startswith("Wide shot. The ranger, seen from behind,") and "nose" not in one and "a gap in his teeth" in one
+
+
+def test_people_keep_their_side_of_the_picture(replies):
+    queue, asked = replies
+    ranger, boy = {**RANGER, "at": "left"}, {**BOY, "at": "right"}
+    both = [{"id": "P1", "seen": "side"}, {"id": "P2", "seen": "side"}]
+    queue.append(_plan(_shot("P1 talks to P2.", who=both), _shot("P2 answers P1.", who=both), _shot(who=both[:1]), people=(ranger, boy)))
+    first, second, alone = (s.prompt for s in director.plan(_brief(3)).shots)
+    for text in (first, second):
+        assert "The ranger, on the left of the picture, a lean" in text.replace("the ranger, on", "The ranger, on")
+        assert "the boy, on the right of the picture, a freckled" in text.replace("The boy, on", "the boy, on")
+    assert "of the picture" not in alone
+    assert "of the picture" not in director.picture_text(_shot("P1 talks to P2.", who=both), [ranger, boy], keep_sides=False)
+    # Both at one side goes back, and is not written when it stays.
+    same = _plan(_shot("P1 talks to P2.", who=both), people=(ranger, {**boy, "at": "left"}))
+    queue += [same, same]
+    result = director.plan(_brief())
+    assert "own side of the picture" in asked[-1][0][-1]["content"] and "of the picture" not in result.shots[0].prompt
+
+
+def test_a_single_picture_is_asked_for_neither_place_nor_side():
+    staged, single = (director.scene_schema(1, director.SceneForm(staged=x))["properties"] for x in (True, False))
+    assert "place" in staged and "place" not in single
+    who = [x["shots"]["items"]["properties"]["who"]["items"] for x in (staged, single)]
+    assert who[0]["properties"]["seen"]["enum"] == ["face", "side", "back"] and who[1]["type"] == "string"
+    assert "at" in staged["people"]["items"]["properties"] and "at" not in single["people"]["items"]["properties"]
+    assert director._scene_system(director.SceneForm(staged=False)) == director._SCENE_SYSTEM
+    text = director._scene_system(director.SceneForm())
+    assert all(new in text for _, new in director._STAGED_LINES) and "hair and face" not in text
+
+
 @pytest.mark.parametrize("action, says", [
     ("The ranger P1 waits.", "The ranger, a lean woman in her fifties with a gray braid, wearing an olive shirt and dusty boots, waits."),
     ("P1 holds the boy's P2 hand.", "holds the boy's hand."),
@@ -67,7 +131,7 @@ def test_the_form_holds_the_count_and_the_product_adds_its_fields():
     schema = director.scene_schema(4, form)
     shots = schema["properties"]["shots"]
     assert (shots["minItems"], shots["maxItems"]) == (4, 4) and "line" in shots["items"]["required"]
-    assert list(schema["properties"]) == ["title", "people", "look", "move", "shots", "segments"]
+    assert list(schema["properties"]) == ["title", "people", "place", "look", "move", "shots", "segments"]
     assert schema["properties"]["people"]["items"]["properties"]["id"]["enum"] == ["P1", "P2"]
 
 
@@ -134,7 +198,7 @@ def test_room_is_made_only_when_the_card_cannot_hold_both(machine, monkeypatch, 
     calls = []
     monkeypatch.setattr("backend.services.gpu_resource_policy.evict_ollama_models", lambda keep=None: calls.append(keep))
     machine.update(loaded=loaded, gpu_free_mb=free)
-    director._make_room("gemma4:12b", 8192)
+    director.make_room("gemma4:12b", 8192)
     assert calls == ([["gemma4:12b"]] if evicted else [])
 
 

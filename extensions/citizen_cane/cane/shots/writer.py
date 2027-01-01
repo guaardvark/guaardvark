@@ -364,7 +364,7 @@ def fill_slots(r: Dict[str, Any], idea: str, llm: str = DEFAULT_LLM) -> Dict[str
                  f"\"wardrobe\" is \"wears\", \"setting\" is \"around\". Rules: " + " ".join(GLOBAL_LIMITS))
         planned = director.plan(director.DirectorBrief(
             mode=director.DirectorMode.SCENE, concept=idea, num_shots=1, model=llm,
-            scene=director.SceneForm(rules=rules, facts=user.split("\n\n", 1)[1].split("\n")[1:])))
+            scene=director.SceneForm(staged=False, rules=rules, facts=user.split("\n\n", 1)[1].split("\n")[1:])))
         got = _slots_from_plan(planned.raw, director.named_text) if planned.shots else {}
         return {k: str(got.get(k) or defaults[k]).strip() for k in book.SLOTS}
     raw = ollama_chat(llm, system, user, json_mode=True, temperature=0.8)
