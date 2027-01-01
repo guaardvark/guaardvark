@@ -188,7 +188,10 @@
     "join": "Keyframe-verbinding bij {{time}}: {{ratio}}× de beweging eromheen",
     "jumpsNone": "Markeringen tonen keyframe-verbindingen en de zwaarste sprongen gemeten in deze take. Geen is boven {{ratio}}×.",
     "jumpsSome_one": "Markeringen tonen keyframe-verbindingen en de zwaarste sprongen gemeten in deze take. {{count}} is boven {{ratio}}×.",
-    "jumpsSome_other": "Markeringen tonen keyframe-verbindingen en de zwaarste sprongen gemeten in deze take. {{count}} zijn boven {{ratio}}×."
+    "jumpsSome_other": "Markeringen tonen keyframe-verbindingen en de zwaarste sprongen gemeten in deze take. {{count}} zijn boven {{ratio}}×.",
+    "cut": "Knip naar de volgende scène bij {{time}}",
+    "cuts_one": "De stippellijn is een knip tussen twee scènes.",
+    "cuts_other": "De {{count}} stippellijnen zijn knippunten tussen scènes."
   },
   "strip": {
     "empty": "Je foto's verschijnen hier.",
@@ -591,7 +594,9 @@
     "restyleUse": "Gebruik in plaats van de huidige",
     "restyleConfirm": "Vervang afbeelding {{number}} door de herschilderde versie? De huidige afbeelding wordt uit de take verwijderd.",
     "earlierJoined": "Eerder samengevoegde video's",
-    "restoreJoined": "Herstel deze versie (afbeeldingen, Notities en samengevoegde video)"
+    "restoreJoined": "Herstel deze versie (afbeeldingen, Notities en samengevoegde video)",
+    "cutOn": "Knip naar deze afbeelding",
+    "cutOff": "Ga naar deze afbeelding zonder knip"
   },
   "settings": {
     "open": "Take-instellingen",
@@ -748,5 +753,15 @@
     "busy": "De take is bezet. Sleep het opnieuw zodra het klaar is.",
     "busySongVideo": "Er worden clips gemaakt, dus het lied of de video is overgeslagen. Sleep het opnieuw zodra ze klaar zijn.",
     "busyEnd": "Er worden clips gemaakt, dus de afbeeldingen zijn naar het einde van de rij gegaan. Sleep ze naar de juiste plek zodra het klaar is."
+  },
+  "describe": {
+    "title": "Beschrijf de video",
+    "label": "Wat gebeurt er in de video?",
+    "help": "Vertel wie erin zit, waar het is en wat er gebeurt. Je krijgt een reeks scènes om aan te passen voordat er iets wordt getekend.",
+    "length": "Lengte",
+    "shots_one": "{{count}} scène, {{seconds}} seconden",
+    "shots_other": "{{count}} scènes, {{seconds}} seconden",
+    "write": "Schrijf de scènes",
+    "smallPlanner": "Geschreven door {{model}}, de planner voor computers zonder een grote GPU."
   }
 }

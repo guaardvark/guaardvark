@@ -188,7 +188,10 @@
     "join": "Jonction de clé à {{time}} : {{ratio}}× le mouvement environnant",
     "jumpsNone": "Les marques indiquent les jonctions de clés et les sauts les plus brusques mesurés dans cette prise. Aucun n'est supérieur à {{ratio}}×.",
     "jumpsSome_one": "Les marques indiquent les jonctions de clés et les sauts les plus brusques mesurés dans cette prise. {{count}} est supérieur à {{ratio}}×.",
-    "jumpsSome_other": "Les marques indiquent les jonctions de clés et les sauts les plus brusques mesurés dans cette prise. {{count}} sont supérieurs à {{ratio}}×."
+    "jumpsSome_other": "Les marques indiquent les jonctions de clés et les sauts les plus brusques mesurés dans cette prise. {{count}} sont supérieurs à {{ratio}}×.",
+    "cut": "Coupe à la séquence suivante à {{time}}",
+    "cuts_one": "Le trait en pointillés est une coupe entre deux séquences.",
+    "cuts_other": "Les {{count}} traits en pointillés sont des coupes entre les séquences."
   },
   "strip": {
     "empty": "Vos images apparaissent ici.",
@@ -591,7 +594,9 @@
     "restyleUse": "Utiliser à la place",
     "restyleConfirm": "Remplacer l'image {{number}} par celle redessinée ? L'image actuelle quitte la prise.",
     "earlierJoined": "Vidéos jointes précédemment",
-    "restoreJoined": "Restaurer cette version (images, notes et vidéo jointe)"
+    "restoreJoined": "Restaurer cette version (images, notes et vidéo jointe)",
+    "cutOn": "Couper sur cette image",
+    "cutOff": "Passer à cette image sans coupe"
   },
   "settings": {
     "open": "Paramètres de la prise",
@@ -748,5 +753,15 @@
     "busy": "Le plan est occupé. Déposez à nouveau lorsqu'il sera terminé.",
     "busySongVideo": "Des clips sont en cours de création, la chanson ou la vidéo a donc été exclue. Déposez-la à nouveau une fois terminé.",
     "busyEnd": "Des clips sont en cours de création, les images ont donc été placées à la fin de la ligne. Faites-les glisser à leur place une fois terminé."
+  },
+  "describe": {
+    "title": "Décrire la vidéo",
+    "label": "Que se passe-t-il dans la vidéo ?",
+    "help": "Dites qui y figure, où cela se passe et ce qui arrive. Vous obtenez une série de séquences à modifier avant que quoi que ce soit ne soit dessiné.",
+    "length": "Durée",
+    "shots_one": "{{count}} séquence, {{seconds}} secondes",
+    "shots_other": "{{count}} séquences, {{seconds}} secondes",
+    "write": "Écrire les séquences",
+    "smallPlanner": "Écrit par {{model}}, le planificateur pour les ordinateurs sans carte graphique puissante."
   }
 }

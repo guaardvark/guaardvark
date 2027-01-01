@@ -188,7 +188,10 @@
     "join": "Unione keyframe a {{time}}: {{ratio}}× il movimento circostante",
     "jumpsNone": "I segni mostrano le unioni dei keyframe e i salti più difficili misurati in questo take. Nessuno è superiore a {{ratio}}×.",
     "jumpsSome_one": "I segni mostrano le unioni dei keyframe e i salti più difficili misurati in questo take. {{count}} è superiore a {{ratio}}×.",
-    "jumpsSome_other": "I segni mostrano le unioni dei keyframe e i salti più difficili misurati in questo take. {{count}} sono superiori a {{ratio}}×."
+    "jumpsSome_other": "I segni mostrano le unioni dei keyframe e i salti più difficili misurati in questo take. {{count}} sono superiori a {{ratio}}×.",
+    "cut": "Taglio alla scena successiva a {{time}}",
+    "cuts_one": "Il segno tratteggiato è un taglio tra due scene.",
+    "cuts_other": "I {{count}} segni tratteggiati sono tagli tra le scene."
   },
   "strip": {
     "empty": "Le tue immagini appariranno qui.",
@@ -591,7 +594,9 @@
     "restyleUse": "Usa al suo posto",
     "restyleConfirm": "Sostituisci l'immagine {{number}} con quella ridisegnata? L'immagine che hai ora lascia la clip.",
     "earlierJoined": "Video uniti in precedenza",
-    "restoreJoined": "Ripristina questa versione (immagini, Note e video uniti)"
+    "restoreJoined": "Ripristina questa versione (immagini, Note e video uniti)",
+    "cutOn": "Taglia su questa immagine",
+    "cutOff": "Passa a questa immagine senza taglio"
   },
   "settings": {
     "open": "Impostazioni clip",
@@ -748,5 +753,15 @@
     "busy": "La clip è occupata. Riprova quando sarà finita.",
     "busySongVideo": "Le clip sono in fase di creazione, quindi la canzone o il video sono stati esclusi. Riprova quando saranno finite.",
     "busyEnd": "Le clip sono in fase di creazione, quindi le immagini sono finite alla fine della riga. Trascinale nella posizione corretta quando sarà finito."
+  },
+  "describe": {
+    "title": "Descrivi il video",
+    "label": "Cosa succede nel video?",
+    "help": "Di' chi c'è, dove si trova e cosa succede. Otterrai una riga di scene da modificare prima che venga disegnato qualcosa.",
+    "length": "Durata",
+    "shots_one": "{{count}} scena, {{seconds}} secondi",
+    "shots_other": "{{count}} scene, {{seconds}} secondi",
+    "write": "Scrivi le scene",
+    "smallPlanner": "Scritto da {{model}}, il planner per computer senza una grande GPU."
   }
 }

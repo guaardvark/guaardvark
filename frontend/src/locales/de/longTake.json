@@ -188,7 +188,10 @@
     "join": "Keyframe-Verbindung bei {{time}}: {{ratio}}× die Bewegung darum herum",
     "jumpsNone": "Markierungen zeigen Keyframe-Verbindungen und die härtesten Sprünge, die in diesem Take gemessen wurden. Keiner liegt über {{ratio}}×.",
     "jumpsSome_one": "Markierungen zeigen Keyframe-Verbindungen und die härtesten Sprünge, die in diesem Take gemessen wurden. {{count}} liegt über {{ratio}}×.",
-    "jumpsSome_other": "Markierungen zeigen Keyframe-Verbindungen und die härtesten Sprünge, die in diesem Take gemessen wurden. {{count}} liegen über {{ratio}}×."
+    "jumpsSome_other": "Markierungen zeigen Keyframe-Verbindungen und die härtesten Sprünge, die in diesem Take gemessen wurden. {{count}} liegen über {{ratio}}×.",
+    "cut": "Schnitt zum nächsten Shot bei {{time}}",
+    "cuts_one": "Die gestrichelte Markierung ist ein Schnitt zwischen zwei Shots.",
+    "cuts_other": "Die {{count}} gestrichelten Markierungen sind Schnitte zwischen Shots."
   },
   "strip": {
     "empty": "Deine Bilder erscheinen hier.",
@@ -591,7 +594,9 @@
     "restyleUse": "An dieser Stelle verwenden",
     "restyleConfirm": "Bild {{number}} durch das neu gezeichnete ersetzen? Das aktuelle Bild wird aus dem Take entfernt.",
     "earlierJoined": "Zuvor zusammengefügte Videos",
-    "restoreJoined": "Diese Version wiederherstellen (Bilder, Notizen und zusammengefügtes Video)"
+    "restoreJoined": "Diese Version wiederherstellen (Bilder, Notizen und zusammengefügtes Video)",
+    "cutOn": "Schnitt zu diesem Bild",
+    "cutOff": "Zu diesem Bild ohne Schnitt wechseln"
   },
   "settings": {
     "open": "Take-Einstellungen",
@@ -748,5 +753,15 @@
     "busy": "Der Take ist belegt. Ziehe ihn erneut hinein, wenn er fertig ist.",
     "busySongVideo": "Clips werden gerade erstellt, daher wurde der Song oder das Video weggelassen. Ziehe es erneut hinein, wenn sie fertig sind.",
     "busyEnd": "Clips werden gerade erstellt, daher wurden die Bilder ans Ende der Zeile verschoben. Ziehe sie an die richtige Stelle, wenn sie fertig sind."
+  },
+  "describe": {
+    "title": "Video beschreiben",
+    "label": "Was passiert im Video?",
+    "help": "Beschreibe, wer darin ist, wo es spielt und was passiert. Du erhältst eine Reihe von Shots zum Ändern, bevor etwas gezeichnet wird.",
+    "length": "Länge",
+    "shots_one": "{{count}} Shot, {{seconds}} Sekunden",
+    "shots_other": "{{count}} Shots, {{seconds}} Sekunden",
+    "write": "Shots schreiben",
+    "smallPlanner": "Geschrieben von {{model}}, dem Planer für Computer ohne eine große GPU."
   }
 }

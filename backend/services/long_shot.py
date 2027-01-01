@@ -7117,8 +7117,10 @@ def join_pace(before: Dict[str, Any], after: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def join_mark(p: Dict[str, Any], i: int) -> Optional[Dict[str, Any]]:
-    """The measured join between clip ``i - 1`` and clip ``i`` as they are now, or None."""
+    """The measured join between clip ``i - 1`` and clip ``i`` as they are now, or None. A cut is not a join."""
     segs = p["plan"]["segments"]
+    if _cuts(p["plan"]["keyframes"][i:i + 1]):
+        return None
     mark = segs[i].get("join") or {} if 0 < i < len(segs) else {}
     return mark if mark.get("paths") and mark["paths"] == [segs[i - 1].get("path"), segs[i].get("path")] else None
 
@@ -7181,6 +7183,7 @@ def _learn_from_clips(project_id: str, held, only: Optional[str] = None) -> None
         if only and at is None:
             return
         pairs = [i for i in range(1, len(segs)) if ready[i - 1] and ready[i] and join_mark(p, i) is None
+                 and not _cuts(p["plan"]["keyframes"][i:i + 1])
                  and (at is None or i in (at, at + 1))]
         wanted = {i for i in range(len(segs)) if ready[i] and (at is None or i == at)} | {j for i in pairs for j in (i - 1, i)}
         motions: Dict[str, Dict[str, Any]] = {}
@@ -7618,8 +7621,10 @@ def _finish_clips(project_id: str, *, gpu: bool, asked: bool, so_far: bool = Fal
                 # A singer clip can dip in brightness for a frame; the smoothing used on one-pass takes evens it out.
                 _set_phase(project_id, "tone")
                 evened = stabilise_tone(raw, str(Path(raw).with_name(Path(raw).stem + "_tone.mp4")), sigma)
+            # Where a new shot begins, as frames of the joined video: seam n lies before clip n + 1.
+            cuts = [s for n, s in enumerate(joined["seams"]) if _cuts(p["plan"]["keyframes"][n + 1:n + 2])]
             final, report = _finish_joins(project_id, p["settings"], raw, evened, joined["seams"], joins,
-                                          still_floor=True, joins_only=True)
+                                          still_floor=True, joins_only=True, cuts=cuts)
             final, mouth = _mouth_stage(project_id, p, final, joined["seams"], line, gpu=gpu,
                                         run="interactive" if asked else "unattended")
             if mouth and mouth.get("ran"):
@@ -7628,8 +7633,6 @@ def _finish_clips(project_id: str, *, gpu: bool, asked: bool, so_far: bool = Fal
             if post_rife:
                 final, unsmoothed = _smooth_joined(project_id, p, final, gpu=gpu)
                 interpolated = interpolated or not unsmoothed
-                cuts = [round(line[i]["start_s"] * _take_fps(p)) for i in range(1, len(line))
-                        if _cuts(p["plan"]["keyframes"][i:i + 1])]
                 if cuts and not unsmoothed:
                     final = _clean_cuts(final, cuts)
             if is_song(p):
@@ -8657,7 +8660,7 @@ EXTENDED_REPORT_MAX_JOINS = 24
 
 def _finish_joins(project_id: str, s: Dict[str, Any], raw: str, path: str, seams: List[int],
                   joins: Dict[str, Any], still_floor: bool = False,
-                  joins_only: bool = False) -> Tuple[str, Dict[str, Any]]:
+                  joins_only: bool = False, cuts: Sequence[int] = ()) -> Tuple[str, Dict[str, Any]]:
     """Run the after-render join pass a take asks for (detail_sigma) on
     ``path`` and measure the result. A pass that fails
     is logged and recorded under joins["failed"], and the take keeps the
@@ -8687,10 +8690,10 @@ def _finish_joins(project_id: str, s: Dict[str, Any], raw: str, path: str, seams
     report = None
     if not (joins_only and len(seams) > EXTENDED_REPORT_MAX_JOINS):
         report = attempt("extended_report", "measure", lambda: continuity_report(
-            path, seams, extended=True, still_floor=still_floor, joins_only=joins_only))
+            path, seams, extended=True, still_floor=still_floor, joins_only=joins_only, cuts=cuts))
     if report is None:
         _set_phase(project_id, "measure")
-        report = continuity_report(path, seams, still_floor=still_floor, joins_only=joins_only)
+        report = continuity_report(path, seams, still_floor=still_floor, joins_only=joins_only, cuts=cuts)
     return path, report
 
 
@@ -8906,21 +8909,29 @@ def measure_seams(video: str, seams: List[int], *, window: int = SEAM_WINDOW,
 
 
 def continuity_report(video: str, seams: List[int], *, window: int = SEAM_WINDOW, top: int = 5,
-                      extended: bool = False, still_floor: bool = False, joins_only: bool = False) -> Dict[str, Any]:
+                      extended: bool = False, still_floor: bool = False, joins_only: bool = False,
+                      cuts: Sequence[int] = ()) -> Dict[str, Any]:
     """The known seams measured, plus the hardest jumps anywhere in the take:
     a single pass has no clip seams but may still show its window joins.
     With ``extended`` the report gains "extended": the whole of
-    backend/services/long_take_seams.measure for the take."""
+    backend/services/long_take_seams.measure for the take. ``cuts`` are the
+    seams where the video is meant to cut: they are listed under "cuts" and
+    are neither measured as joins nor counted as jumps."""
     import numpy as np
+    cuts = sorted(set(cuts))
+    joins = [(n, s) for n, s in enumerate(seams) if s not in cuts]
+    seams = [s for _, s in joins]
     # joins_only: the motion is measured only around the joins, so the cost follows their number, not the length.
     near = {j for s in seams for j in range(s - window - 2, s + window + 2)} if joins_only else None
     t = _transitions(video, flow_at=near)
     # still_floor: do not flag a join or jump that changes no more than the take's own motion (_still_floor).
     floor = _still_floor(t) if still_floor else None
-    rows = [{"seam": n, **_seam_row(t, s, window, floor)} for n, s in enumerate(seams)]
+    rows = [{"seam": n, **_seam_row(t, s, window, floor)} for n, s in joins]
     change = t["change"]
     spikes = []
     for j in range(len(change)):
+        if j + 1 in cuts:
+            continue
         around = [change[k] for k in range(max(0, j - window), min(len(change), j + window + 1)) if k != j]
         base = float(np.median(around)) if around else 0.0
         if base > 1e-6:
@@ -8933,6 +8944,7 @@ def continuity_report(video: str, seams: List[int], *, window: int = SEAM_WINDOW
         "hardest_jumps": [{"frame": f, "ratio": round(r, 2),
                            "flagged": bool(r > SEAM_FLAG_RATIO and (floor is None or change[f - 1] > floor))}
                           for r, f in spikes[:top]],
+        **({"cuts": cuts} if cuts else {}),
     }
     if extended:
         from backend.services import long_take_seams

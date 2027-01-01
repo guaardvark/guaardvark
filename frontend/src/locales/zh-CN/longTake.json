@@ -186,7 +186,9 @@
     "jump": "在 {{time}} 处跳转：约为周围动作的 {{ratio}}×",
     "join": "在 {{time}} 处关键帧合并：约为周围动作的 {{ratio}}×",
     "jumpsNone": "标记显示此片段中的关键帧合并和最剧烈的跳转。无一超过 {{ratio}}×。",
-    "jumpsSome_other": "标记显示此片段中的关键帧合并和最剧烈的跳转。{{count}} 个超过 {{ratio}}×。"
+    "jumpsSome_other": "标记显示此片段中的关键帧合并和最剧烈的跳转。{{count}} 个超过 {{ratio}}×。",
+    "cut": "{{time}} 处剪切到下一镜头",
+    "cuts_other": "共有 {{count}} 个虚线标记表示镜头剪切。"
   },
   "strip": {
     "empty": "您的图片将显示在这里。",
@@ -583,7 +585,9 @@
     "restyleUse": "替换使用",
     "restyleConfirm": "用重绘后的图片替换图片 {{number}}？当前的图片将从片段中移除。",
     "earlierJoined": "之前合并的视频",
-    "restoreJoined": "还原此版本（图片、笔记和合并后的视频）"
+    "restoreJoined": "还原此版本（图片、笔记和合并后的视频）",
+    "cutOn": "剪切到此画面",
+    "cutOff": "无剪切切换到此画面"
   },
   "settings": {
     "open": "片段设置",
@@ -739,5 +743,14 @@
     "busy": "片段正忙碌中。请在处理完成后再次拖入。",
     "busySongVideo": "片段正在生成中，因此歌曲或视频未被包含。请在生成完成后再次拖入。",
     "busyEnd": "片段正在生成中，因此图片被移动到了行末。请在生成完成后将其拖入正确位置。"
+  },
+  "describe": {
+    "title": "描述视频",
+    "label": "视频中发生了什么？",
+    "help": "说明人物、地点和发生的事件。在开始绘制之前，你会获得一排可修改的镜头。",
+    "length": "长度",
+    "shots_other": "{{count}} 个镜头，{{seconds}} 秒",
+    "write": "编写镜头",
+    "smallPlanner": "由 {{model}} 编写，适用于无大显卡的电脑的规划器。"
   }
 }

@@ -26587,6 +26587,18 @@
       "en": "7c390d16b87e",
       "out": "dfdbe8d80707"
     },
+    "player.cut": {
+      "en": "82521d8f77ba",
+      "out": "22cc0ab4d6ed"
+    },
+    "player.cuts_one": {
+      "en": "e5f077b9f1e8",
+      "out": "1576f6da224a"
+    },
+    "player.cuts_other": {
+      "en": "940e721b47d9",
+      "out": "ffd15be6ccdb"
+    },
     "strip.empty": {
       "en": "4e5a21f824de",
       "out": "8177c819c314"
@@ -27915,6 +27927,14 @@
       "en": "7be753999e56",
       "out": "c63ce130f0ce"
     },
+    "clips.cutOn": {
+      "en": "ed88cada5a18",
+      "out": "c5a3b1e97a19"
+    },
+    "clips.cutOff": {
+      "en": "7de1761f6c78",
+      "out": "14c576108648"
+    },
     "settings.open": {
       "en": "6641cb5e1d98",
       "out": "b38ce1365f4c"
@@ -28437,6 +28457,38 @@
     "drop.busyEnd": {
       "en": "c558b7d857f8",
       "out": "23b39ac381ad"
+    },
+    "describe.title": {
+      "en": "e7af49e54fe1",
+      "out": "37aa36e263f0"
+    },
+    "describe.label": {
+      "en": "aae20ce38f33",
+      "out": "b059753c7c7a"
+    },
+    "describe.help": {
+      "en": "87202ba1224b",
+      "out": "e7a172de181a"
+    },
+    "describe.length": {
+      "en": "3bade34ecbc5",
+      "out": "92fabe45d0c3"
+    },
+    "describe.shots_one": {
+      "en": "8aac2b5fbb63",
+      "out": "e72c942e08be"
+    },
+    "describe.shots_other": {
+      "en": "74d6a4595a67",
+      "out": "5dcfe7da35b1"
+    },
+    "describe.write": {
+      "en": "6491dabe591e",
+      "out": "64d79b14932a"
+    },
+    "describe.smallPlanner": {
+      "en": "7fa11addf373",
+      "out": "5a27fe010d88"
     }
   },
   "mcp": {
