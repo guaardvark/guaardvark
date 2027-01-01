@@ -17864,6 +17864,10 @@
       "en": "c5db3d91c4cb",
       "out": "1f1fa12c67dc"
     },
+    "modes.turn": {
+      "en": "ba63c688dd68",
+      "out": "525d5becad13"
+    },
     "modeHelp.identity": {
       "en": "c0bd83ef6eab"
     },
@@ -18706,6 +18710,82 @@
     "crop.failed": {
       "en": "e7634ab3f692",
       "out": "dda7ee9d477e"
+    },
+    "tools.title": {
+      "en": "4fa8cc860c52",
+      "out": "4fa8cc860c52"
+    },
+    "tools.make": {
+      "en": "a94431ee22f0",
+      "out": "dbc9fb8c7424"
+    },
+    "tools.change": {
+      "en": "64fbd995d3b6",
+      "out": "e2398a51af99"
+    },
+    "tools.turn": {
+      "en": "285bf4a247e0",
+      "out": "12a960e53afd"
+    },
+    "tools.turns.left": {
+      "en": "6f72f3cd1255",
+      "out": "50f2450cc1c0"
+    },
+    "tools.turns.right": {
+      "en": "b6d31ab022d6",
+      "out": "b054090e0ac0"
+    },
+    "tools.turns.mirror": {
+      "en": "170ddd3c8014",
+      "out": "4036f55c60bc"
+    },
+    "tools.turns.flip": {
+      "en": "1752b0cc5d53",
+      "out": "268676ca1390"
+    },
+    "tools.turnFailed": {
+      "en": "2fef13a83e17",
+      "out": "c21313584e3f"
+    },
+    "picture.title": {
+      "en": "61852524b8f8",
+      "out": "d42485349869"
+    },
+    "picture.undo": {
+      "en": "6cf381a56dfc",
+      "out": "97594123d229"
+    },
+    "picture.redo": {
+      "en": "2280ef91f62a",
+      "out": "5502d155ff32"
+    },
+    "picture.compare": {
+      "en": "3a5022613da5",
+      "out": "fb88d3a755bc"
+    },
+    "picture.change": {
+      "en": "8896cbd1ff82",
+      "out": "bdd89144bc3b"
+    },
+    "picture.saveBack": {
+      "en": "396649bf04e1",
+      "out": "8de49c7c2b4a"
+    },
+    "picture.savedBack": {
+      "en": "e880bdbd4d97",
+      "out": "d7d8edeb81ca"
+    },
+    "made.title": {
+      "en": "cba81f984b01",
+      "out": "21d8d28331ba"
+    },
+    "made.empty": {
+      "en": "f323417db566",
+      "out": "17fdf85d3ca2"
+    },
+    "made.ready": {
+      "en": "da0a45f15309",
+      "out": "202690b80761"
     }
   },
   "imageTo3d": {
