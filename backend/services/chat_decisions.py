@@ -349,6 +349,19 @@ def infographic_question(message: str, request: str, *, max_labels: int, images:
             {"type": "object", "properties": properties, "required": list(properties)})
 
 
+def _whole_facts(entries: List[str]) -> List[str]:
+    """The facts in the model's list. A small model splits "Launch:" from its date,
+    or a list at its commas, so an entry that ends open goes on in the next one. A
+    lone word is no fact; the same models have listed the reply's field names."""
+    facts: List[str] = []
+    for entry in entries:
+        if facts and facts[-1].endswith((":", ",")):
+            facts[-1] = f"{facts[-1]} {entry}"
+        else:
+            facts.append(entry)
+    return [f for f in dict.fromkeys(facts) if len(re.findall(r"\w+", f)) > 1]
+
+
 def _on_page(fact: str, texts: List[str]) -> bool:
     """True when the page tells ``fact``: one of its texts holds all of the fact's
     numbers, or half its words when it has none. The wording may differ ("Crew:
@@ -379,19 +392,21 @@ def read_infographic_answer(reply: str, *, max_labels: int, message: str = "") -
     labels = _texts(data.get("labels"))[:max_labels]
     if not scene or not (title or labels):
         return None
-    # A fact is what something is and its value, so a lone word is none; a small
-    # model has listed the reply's own field names here.
-    facts = [f for f in dict.fromkeys(_texts(data.get("facts"))) if len(re.findall(r"\w+", f)) > 1]
+    facts = _whole_facts(_texts(data.get("facts")))
     if not facts and footer and not _on_page(footer, [message]):
         footer = ""
     skipped = _texts(data.get("skip"))
     missing = [f for f in facts if not _on_page(f, [title, *labels, footer, *skipped])]
     if missing:
         # A label that tells no fact ("Launch Date") gives its place to one that is not on the page yet.
-        labels = [label for label in labels if any(_on_page(f, [label]) for f in facts)]
+        open_facts = [f for f in facts if not _on_page(f, [title, footer])]
+        labels = [label for label in labels if any(_on_page(f, [label]) for f in open_facts)]
     room = max(max_labels - len(labels), 0)
+    if missing[:room]:
+        labels = sorted(labels + missing[:room], key=lambda label: next(
+            i for i, f in enumerate(facts) if f == label or f in open_facts and _on_page(f, [label])))
     plan: Dict[str, Any] = {
-        "title": title, "labels": labels + missing[:room], "footer": footer, "scene": scene,
+        "title": title, "labels": labels, "footer": footer, "scene": scene,
         "improve": _texts(data.get("improve")),
         "left_out": missing[room:], "own_words": not facts,
     }

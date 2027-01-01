@@ -257,6 +257,16 @@ def test_a_page_of_facts_goes_to_the_model_that_spelled_them(monkeypatch, instal
     assert generator.default_model() == installed[0]
 
 
+def test_facts_split_by_a_small_model_are_put_together():
+    plan = _plan(
+        facts=["Apollo 11 facts", "Launch:", "July 16, 1969", "Crew:", "Neil Armstrong,", "Buzz Aldrin",
+               "Moon rock brought back:", "47.5 pounds"],
+        labels=["Apollo 11 Launch & Landing Dates", "Crew Members: Armstrong, Aldrin", "Moon Rock Sample Weight:"],
+        title="Apollo 11 Facts")
+    assert plan["labels"] == ["Launch: July 16, 1969", "Crew Members: Armstrong, Aldrin",
+                              "Moon rock brought back: 47.5 pounds"]
+
+
 def test_a_lone_word_is_not_a_fact():
     plan = _plan(facts=["title", "label", *FACTS])
     assert plan["labels"] == FACTS and plan["left_out"] == []
