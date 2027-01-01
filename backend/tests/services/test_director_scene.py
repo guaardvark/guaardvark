@@ -198,7 +198,7 @@ def test_room_is_made_only_when_the_card_cannot_hold_both(machine, monkeypatch, 
     calls = []
     monkeypatch.setattr("backend.services.gpu_resource_policy.evict_ollama_models", lambda keep=None: calls.append(keep))
     machine.update(loaded=loaded, gpu_free_mb=free)
-    director._make_room("gemma4:12b", 8192)
+    director.make_room("gemma4:12b", 8192)
     assert calls == ([["gemma4:12b"]] if evicted else [])
 
 

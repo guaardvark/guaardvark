@@ -44,105 +44,48 @@ def test_auto_edits_a_take_that_has_a_character(editor):
     assert not long_shot.keeps_character({"plan": {"keyframes": [{"source": "render"}]}, "settings": {}})
 
 
-def _directed(monkeypatch, **plan):
-    """The Director answers every plan with this one; what it was asked is kept."""
-    from backend.services import director_service as director
-    asked = []
-    person = {"id": "P1", "called": "the woman", "looks": "a tall woman in her thirties", "wears": "a green coat"}
-    picture = {"who": ["P1"], "framing": "medium shot", "action": "P1 stands.", "around": "a hallway", "detail": "a key"}
-    answer = {"title": "t", "people": [person], "look": "l", "path": "down the hallway", "move": "follow", "camera": "c",
-              "shots": [picture, {**picture, "action": "P1 stops."}], "segments": [{"motion": "P1 walks on.", "turn": False}],
-              **plan}
-
-    def ask(messages, schema, **kw):
-        asked.append(messages[-1]["content"])
-        return json.loads(json.dumps(answer)), {"seconds": 1.0}
-
-    monkeypatch.setattr(director, "ask", ask)
-    monkeypatch.setattr(director, "scene_model", lambda preferred=None: "m")
-    return asked
-
-
-LAYOUT = {"keyframes": 2, "segments": 1, "segment_s": 5.0, "total_s": 5.0}
-
-
 def test_a_push_in_from_a_supplied_picture_is_planned_again(editor, monkeypatch):
-    asked = _directed(monkeypatch, move="push_in")
-    plan = long_shot.choreograph("closer", LAYOUT, start_caption="a woman", chain="auto", character=True)
+    asked = []
+
+    def answer(model, system, user):
+        asked.append(user)
+        return json.dumps({"title": "t", "move": "push_in", "camera": "c", "look": "l",
+                           "keyframes": [{"frame": "a"}, {"frame": "b"}], "segments": [{"motion": "m"}]})
+
+    monkeypatch.setattr(long_shot, "_chat_json", answer)
+    monkeypatch.setattr("backend.services.music_video_director._director_candidates", lambda m: ["m"])
+    layout = {"keyframes": 2, "segments": 1, "segment_s": 5.0, "total_s": 5.0}
+    plan = long_shot.choreograph("closer", layout, start_caption="a woman", chain="auto", character=True)
     assert "move cannot be push_in" in asked[1]
     assert plan["move"] == "other" and [k["source"] for k in plan["keyframes"]] == ["render", "edit"]
     # With a closing picture supplied too, the push-in has its destination.
-    plan = long_shot.choreograph("closer", LAYOUT, start_caption="a", end_caption="b", chain="auto", character=True)
+    plan = long_shot.choreograph("closer", layout, start_caption="a", end_caption="b", chain="auto", character=True)
     assert plan["move"] == "push_in"
 
 
 def test_the_clip_after_the_last_picture_has_a_note(editor, monkeypatch):
-    asked = _directed(monkeypatch, ending="P1 keeps walking on")
-    plan = long_shot.choreograph("a walk", LAYOUT, start_caption="a woman mid-stride", character=True, ending=True)
-    assert plan["ending"] == "The woman keeps walking on" and 'Add "ending"' in asked[0]
-    # The opening keeps what the supplied picture shows.
+    draft = {"title": "t", "move": "follow", "camera": "c", "look": "l", "ending": "she keeps walking on",
+             "keyframes": [{"frame": "invented"}, {"frame": "b"}], "segments": [{"motion": "she walks"}]}
+    # The review leaves the ending out, and rewrites the picture the take opens on.
+    reviewed = {**draft, "ending": "", "keyframes": [{"frame": "small in the distance"}, {"frame": "b"}]}
+    asked = []
+
+    def answer(model, system, user):
+        asked.append((system, user))
+        return json.dumps(reviewed if system == long_shot.CONTINUITY_SYSTEM else draft)
+
+    monkeypatch.setattr(long_shot, "_chat_json", answer)
+    monkeypatch.setattr("backend.services.music_video_director._director_candidates", lambda m: ["m"])
+    layout = {"keyframes": 2, "segments": 1, "segment_s": 5.0, "total_s": 5.0}
+    plan = long_shot.choreograph("a walk", layout, start_caption="a woman mid-stride", character=True, ending=True)
+    assert plan["ending"] == "she keeps walking on" and 'Add "ending"' in asked[0][1]
     assert plan["keyframes"][0]["frame"] == "a woman mid-stride"
-    assert "ending" not in long_shot.choreograph("a walk", LAYOUT)
+    assert asked[1][1].startswith("Keyframe 0 is an existing picture.")
     # A model that writes no ending at all: the last stretch's action carries on.
-    _directed(monkeypatch)
-    plan = long_shot.choreograph("a walk", LAYOUT, ending=True)
-    assert plan["ending"] == "The woman walks on."
-    assert plan["keyframes"][1]["frame"] == ("Medium shot. The woman, a tall woman in her thirties, wearing a green coat, "
-                                             "stops. A hallway. A key.")
-
-
-def test_code_mends_what_a_small_model_gets_wrong_about_a_take(editor, monkeypatch):
-    shot = {"who": ["P1"], "framing": "close-up", "action": "P1 walks toward the camera.", "around": "a hall", "detail": "a key"}
-    _directed(monkeypatch, shots=[shot, {**shot, "framing": "wide shot"}], move="track_left",
-              segments=[{"motion": "The camera slides left.", "turn": False}])
-    plan = long_shot.choreograph("a woman walks home", LAYOUT)
-    assert "walks toward us." in plan["keyframes"][0]["frame"]
-    assert plan["segments"][0]["motion"] == ("The camera slides left. The woman keeps moving forward, one step after the "
-                                             "other, at the same pace.")
-    _directed(monkeypatch, shots=[{**shot, "framing": "medium shot"}, {**shot, "framing": "wide shot"}], move="push_in")
-    assert long_shot.choreograph("push in", LAYOUT)["keyframes"][1]["frame"].startswith("Medium shot.")
-
-
-@pytest.mark.parametrize("camera, motion, behind", [
-    ("The camera follows closely behind P1.", "P1 walks on.", True),
-    ("A slow follow.", "The camera stays two steps behind P1. P1 walks on.", True),
-    ("The camera leads P1 down the hall.", "P1 steps out from behind a pillar.", False),
-])
-def test_a_camera_behind_someone_sees_their_back_in_every_picture(editor, monkeypatch, camera, motion, behind):
-    shot = {"who": [{"id": "P1", "seen": "face"}], "framing": "full shot", "action": "P1 walks toward us.", "around": "a hall",
-            "detail": "a key"}
-    _directed(monkeypatch, shots=[shot, {**shot, "action": "P1 passes a door."}], camera=camera,
-              segments=[{"motion": motion, "turn": False}])
-    plan = long_shot.choreograph("a woman walks home", LAYOUT)
-    assert [k["frame"].startswith("Full shot from behind, the woman's back to us.") for k in plan["keyframes"]] == [behind] * 2
-    assert ("walks away from us" in plan["keyframes"][0]["frame"]) is behind
-    assert "P1" not in str(plan)
-
-
-@pytest.mark.parametrize("move, turn, kept", [("push_in", False, [True, True, True]), ("other", False, [False] * 3),
-                                              ("static", True, [True, False, False])])
-def test_two_people_keep_their_sides_until_the_camera_goes_round_or_turns(editor, monkeypatch, move, turn, kept):
-    people = [{"id": x, "called": c, "looks": "tall", "face": "a scar", "wears": "a coat", "at": at}
-              for x, c, at in (("P1", "the woman", "left"), ("P2", "the man", "right"))]
-    shot = {"who": [{"id": "P1", "seen": "side"}, {"id": "P2", "seen": "side"}], "framing": "medium shot",
-            "action": "P1 talks to P2.", "around": "a hall", "detail": "a key"}
-    _directed(monkeypatch, people=people, shots=[shot] * 3, move=move,
-              segments=[{"motion": "They talk.", "turn": turn}, {"motion": "They talk.", "turn": False}])
-    frames = long_shot._take_draft("two people talk", {**LAYOUT, "keyframes": 3, "segments": 2}, style=None, facts=[],
-                                   ending=False, model=None)["keyframes"]
-    assert ["on the left of the picture" in k["frame"] for k in frames] == kept
-
-
-@pytest.mark.parametrize("brief, plan, says", [
-    ("a ranger walking slowly", {"move": "push_in"}, "the move is follow"),
-    ("push in on a ranger walking", {"move": "push_in"}, None),
-    ("the camera circles a welder", {"move": "track_right"}, 'the move "other"'),
-    ("the camera suddenly turns to the door", {"move": "other"}, 'set "turn" to true'),
-    ("a ranger walking", {"move": "follow", "shots": [{"action": "The camera rises."}]}, "picture 1 speaks of the camera"),
-])
-def test_a_take_goes_back_for_what_code_cannot_mend(brief, plan, says):
-    problems = long_shot._take_problems({"people": [{"id": "P1"}], "segments": [{"motion": "m", "turn": False}], **plan}, brief)
-    assert (says in problems[0]) if says else problems == []
+    del draft["ending"]
+    plan = long_shot.choreograph("a walk", layout, ending=True)
+    assert plan["ending"] == "she walks" and plan["keyframes"][0]["frame"] == "small in the distance"
+    assert "ending" not in long_shot.choreograph("a walk", layout)
 
 
 def test_an_edited_picture_is_told_who_to_keep():
@@ -482,3 +425,17 @@ def test_follow_planner_receives_actual_times_and_subject(monkeypatch, takes, ed
     monkeypatch.setattr("backend.services.music_video_director._director_candidates", lambda m: ["m"])
     long_shot.fill_edit_changes(plan)
     assert plan["subject"] == "the duck" and plan["keyframes"][2]["change"] == "Sit."
+
+
+def test_planning_makes_room_before_it_asks(monkeypatch):
+    import ollama
+    from backend.services import director_service
+    from backend.utils import ollama_resource_manager
+    calls = []
+    monkeypatch.setattr(director_service, "make_room", lambda model, num_ctx: calls.append(("room", model, num_ctx)))
+    monkeypatch.setattr(ollama_resource_manager, "request_options", lambda model, **kw: {"num_ctx": 16384})
+    monkeypatch.setattr(ollama_resource_manager, "think_payload", lambda model: {})
+    monkeypatch.setattr(ollama, "chat", lambda **kw: calls.append(("ask", kw["model"], kw["options"]["num_ctx"]))
+                        or {"message": {"content": "{}"}})
+    assert long_shot._chat_json("planner", "s", "u") == "{}"
+    assert calls == [("room", "planner", 16384), ("ask", "planner", 16384)]

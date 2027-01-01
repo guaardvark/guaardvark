@@ -15,8 +15,9 @@ primitives — it *delegates* to ``music_video_director`` (SONG_CUTPLAN engine +
 ``media_director`` (CONCEPT_EXPANSION / PROMPT_LIST engines), and adds ONE new batched
 planner for the film-crew SCRIPT_SCENES path. SCENE is the fifth shape: one brief to a row of
 shots in a fixed form (who, framing, action, surroundings, detail: the shot book's fields),
-which Long Take, VarkVid and the Citizen Cane pack plan through, each adding the fields only it
-has. On top of that it centralizes the two things that were divergent everywhere:
+which the Citizen Cane pack plans through; VarkVid sends a form of its own through ``ask``.
+Long Take still plans with its own prompts (``long_shot.choreograph``). On top of that it
+centralizes the two things that were divergent everywhere:
 
   1. **Cast identity-lock at PLAN time** — trigger word(s) + bible front-loaded onto every
      shot prompt, uniformly, replacing the three render-time injection sites. Empty cast is a
@@ -496,7 +497,7 @@ def scene_model(preferred: Optional[str] = None) -> str:
     return named or own_model() or _resolve_model(preferred or DIRECTOR_MODEL)
 
 
-def _make_room(model: str, num_ctx: int) -> None:
+def make_room(model: str, num_ctx: int) -> None:
     """Unload the other chat models when the card cannot hold them beside ``model``. Ollama does not
     unload one that is held loaded (Keep ready), and a request for another then waits without end."""
     from backend.utils import ollama_resource_manager as orm
@@ -526,7 +527,7 @@ def ask(messages: Sequence[dict], schema: dict, *, model: str, reply_tokens: int
     )
     num_ctx = num_ctx or (None if resident_entry(model) else SCENE_NUM_CTX)
     if not cpu_only:
-        _make_room(model, num_ctx or SCENE_NUM_CTX)
+        make_room(model, num_ctx or SCENE_NUM_CTX)
     options = request_options(model, temperature=temperature, num_predict=reply_tokens, num_ctx=num_ctx, seed=seed)
     if cpu_only:
         options["num_gpu"] = 0
