@@ -3738,28 +3738,21 @@ class OutpaintImageTool(BaseTool):
             "right": max(0, int(right) or 0),
             "top": max(0, int(top) or 0),
             "bottom": max(0, int(bottom) or 0),
-            "feathering": 40,
         }
         if not any(pad[k] for k in ("left", "right", "top", "bottom")):
             # Default: grow 256 px on every side when the user didn't specify.
             pad.update({"left": 256, "right": 256, "top": 256, "bottom": 256})
-        # The model is shown the original picture, not the padded canvas, so the
-        # instruction describes a wider view of the scene rather than a border to fill.
-        fill = (instruction or "").strip() or (
-            "Show the same scene in a wider shot, continuing it past the edges with matching "
-            "lighting, perspective and style. Keep everything already in the picture unchanged."
-        )
         from backend.api.image_edit_api import _expand_lora_family
         loras, lora_err = _named_edit_loras(kwargs, _expand_lora_family)
         if lora_err:
             return ToolResult(success=False, error=lora_err)
-        return _run_or_queue(self, lambda: self._outpaint(src, pad, fill, steps, seed=seed, loras=loras))
+        return _run_or_queue(self, lambda: self._outpaint(src, pad, (instruction or "").strip(), steps, seed=seed, loras=loras))
 
     @staticmethod
-    def _outpaint(src: str, pad: dict, fill: str, steps, seed=None, loras: list | None = None) -> ToolResult:
+    def _outpaint(src: str, pad: dict, instruction: str, steps, seed=None, loras: list | None = None) -> ToolResult:
         gpu_wait = None
         try:
-            from backend.services.comfyui_image_generator import ComfyUIImageGenerator
+            from backend.services.comfyui_image_generator import OUTPAINT_MISSED_JOIN, ComfyUIImageGenerator
             gen = ComfyUIImageGenerator()
             output_path, filename = _chat_png_path("outpaint")
             gpu_wait = _chat_gpu_wait()
@@ -3769,13 +3762,17 @@ class OutpaintImageTool(BaseTool):
                 extras["loras"] = loras
             if gen.qwen_edit_installed():
                 gen.edit_image_qwen(
-                    image_paths=[src], instruction=fill, output_path=output_path,
+                    image_paths=[src], instruction=instruction, output_path=output_path,
                     steps=steps, pad=pad, gpu_wait=gpu_wait, **extras,
                 )
                 backend = "qwen"
             elif gen._kontext_installed():
                 # Kontext has no pad node in its graph; instruct it instead. A count
                 # that is given is raised to at least 20; none renders the model's default.
+                fill = instruction or (
+                    "Show the same scene in a wider shot, continuing it past the edges with matching "
+                    "lighting, perspective and style. Keep everything already in the picture unchanged."
+                )
                 gen.edit_image(
                     image_path=src,
                     instruction=f"Outpaint: {fill}",
@@ -3792,9 +3789,12 @@ class OutpaintImageTool(BaseTool):
             done = ("Canvas extended (qwen)." if backend == "qwen" else
                     "Kontext widened the view inside the original frame; the canvas size is "
                     "unchanged. Install Qwen-Image-Edit to add canvas.")
+            join = getattr(gen, "last_join", None)
+            missed = (["The new area may not line up with the photo at the edge. Run it again for another take."]
+                      if join is not None and join > OUTPAINT_MISSED_JOIN else [])
             return ToolResult(
                 success=True,
-                output="\n".join([done, f"Image URL: {image_url}", *_steps_lines(gen)]),
+                output="\n".join([done, *missed, f"Image URL: {image_url}", *_steps_lines(gen)]),
                 metadata={"image_url": image_url, "filename": filename, "backend": backend,
                           "pad": pad if backend == "qwen" else None, "seed": extras.get("seed"),
                           "loras": len(loras or []), **_steps_metadata(gen)},

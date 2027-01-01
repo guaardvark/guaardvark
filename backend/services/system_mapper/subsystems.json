@@ -345,6 +345,7 @@
     "backend/api/image_to_3d_api.py",
     "backend/services/figure_moves/*",
     "backend/services/face_reference.py",
+    "backend/services/outpaint_join.py",
     "backend/services/likeness_score.py",
     "backend/services/comfyui_zimage_lora.py",
     "backend/services/krea2_lora.py",

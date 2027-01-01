@@ -293,15 +293,6 @@ def test_a_painted_area_is_the_only_part_sampled_and_the_rest_is_the_photo():
     assert wf["save"]["inputs"]["images"] == ["composite", 0]
 
 
-def test_an_outpaint_ignores_a_painted_area():
-    wf = ComfyUIImageGenerator()._build_qwen_edit_workflow(
-        src_names=["a.png"], instruction="wider", steps=20, cfg=2.5, seed=1,
-        pad={"left": 64, "right": 64}, mask={"noise": "n.png", "blend": "b.png"},
-    )
-    assert "composite" not in wf and "masked" not in wf
-    assert wf["save"]["inputs"]["images"] == ["out_scale", 0]
-
-
 def test_area_masks_match_the_photo_and_grow_past_the_strokes(tmp_path, monkeypatch):
     from PIL import ImageDraw
     from backend.api import image_edit_api as api
