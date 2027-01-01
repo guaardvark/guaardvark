@@ -41,9 +41,12 @@ const UpdateNotice = () => {
   const open = async () => {
     const announced = version;
     dismiss();
+    // The window opens first: right after an update the backend is busy, and
+    // the notes can take a while to arrive.
+    setNotes({ version: announced, loading: true });
+    setDialogOpen(true);
     const result = await getWhatsNew();
     setNotes(result?.data || { version: announced, markdown: "" });
-    setDialogOpen(true);
   };
 
   return (
