@@ -51,8 +51,8 @@
     "restore": "Take wiederherstellen",
     "delete": "Version löschen",
     "confirm": "Videodateien dauerhaft löschen",
-    "editor": "Video zum Schnitt hinzufügen",
-    "editorDone": "{{name}} ist in der Bibliothek und auf der Schnitt-Karte.",
+    "editor": "Video zur Timeline hinzufügen",
+    "editorDone": "{{name}} ist in der Bibliothek und auf der Timeline.",
     "audio": "Soundeffekte entwerfen",
     "useDraft": "Szenenbeschreibung aus {{title}} ({{duration}} s) verwenden",
     "crew": "Film Crew Skript entwerfen",
@@ -65,7 +65,9 @@
     "pictures": "Bilder und Clips",
     "library": "Bibliothek",
     "cut": "Schnitt",
-    "captions": "Untertitel"
+    "captions": "Untertitel",
+    "timeline": "Timeline",
+    "preview": "Vorschau"
   },
   "picker": {
     "label": "Take",
@@ -461,9 +463,9 @@
     "mouthSkipped": "Die Münder in diesem Video wurden nicht zum Singen verändert. {{reason}}",
     "finishedAll": "Alle {{of}} Clips wurden zusammengefügt.",
     "finishFailed": "Zusammenfügen fehlgeschlagen: {{error}}",
-    "openInEditor": "Clips zum Schnitt hinzufügen",
-    "openInEditorHelp": "Legt die fertigen Clips dieses Takes auf die Schnitt-Karte, um sie zu trimmen, einen Song darunter zu legen und das Video zu erstellen.",
-    "openInEditorDone": "Die fertigen Clips sind auf der Schnitt-Karte.",
+    "openInEditor": "Clips zur Timeline hinzufügen",
+    "openInEditorHelp": "Setzt die fertigen Clips dieses Takes auf die Timeline, um sie zu kürzen, einen Song darunterzulegen und das Video zu erstellen.",
+    "openInEditorDone": "Die fertigen Clips sind auf der Timeline.",
     "openInEditorNeedClip": "Erstelle zuerst mindestens einen Clip.",
     "confirmRemakeTitle": "Clips müssen neu erstellt werden",
     "confirmRemake_one": "{{count}} Clip muss neu erstellt werden. Es wird nichts erstellt, bis du auf „Clips erstellen“ drückst, und der Clip, den du hast, bleibt abspielbar, bis der neue bereit ist.",
@@ -703,7 +705,7 @@
     "scrubHelp": "Klicke oder ziehe hier, um durch den Take zu navigieren; der Player zeigt diesen Moment an. Halte Strg gedrückt und drehe das Mausrad, um hineinzuzoomen.",
     "heightHelp": "Ziehe nach oben oder unten, um die Clips kürzer oder höher zu machen",
     "zoomReset": "{{zoom}}x · Den ganzen Take zeigen",
-    "title": "Timeline"
+    "title": "Dieser Take im Zeitverlauf"
   },
   "directions": {
     "palette": "Richtungen",
@@ -741,10 +743,10 @@
     "bridgeConfirm": "Übergangspunkt von Clip {{before}} in Clip {{number}}: {{name}}. Das Videomodell wird dies mit den Notizen der Clips, die es ansteuert, mitgeteilt."
   },
   "drop": {
-    "hintNew": "Ziehe Bilder oder Videos hierher, um eine Szene zu starten, und ein Lied, das die Bilder singen sollen",
+    "hintNew": "Videos ablegen, um sie auf die Timeline zu setzen, oder Bilder, um einen Take daraus zu machen",
     "hintBrief": "Ein Bild ablegen: das erste ist dort, wo die Aufnahme beginnt, das zweite, wo sie endet",
-    "hintEnd": "Bilder, Videos oder ein Lied ablegen. Bilder und Videos werden am Ende der Timeline platziert",
-    "hintSmoothEnd": "Bilder ablegen. Sie werden am Ende der Timeline platziert.",
+    "hintEnd": "Bilder, Videos oder einen Song ablegen. Bilder und Videos kommen ans Ende des Takes",
+    "hintSmoothEnd": "Bilder ablegen. Sie kommen ans Ende des Takes",
     "hintAt": "Ablegen, um es vor Bild {{number}} zu platzieren",
     "uploading": "Deine Dateien werden geladen…",
     "fitting": "Video wird an die Szene angepasst…",
@@ -754,7 +756,8 @@
     "briefPictures": "Ein beschriebener Take hat zwei Bilder, eines für den Anfang und eines für das Ende. Die anderen wurden weggelassen; lösche eines, um es zu ändern.",
     "busy": "Der Take ist belegt. Ziehe ihn erneut hinein, wenn er fertig ist.",
     "busySongVideo": "Clips werden gerade erstellt, daher wurde der Song oder das Video weggelassen. Ziehe es erneut hinein, wenn sie fertig sind.",
-    "busyEnd": "Clips werden gerade erstellt, daher wurden die Bilder ans Ende der Zeile verschoben. Ziehe sie an die richtige Stelle, wenn sie fertig sind."
+    "busyEnd": "Clips werden gerade erstellt, daher wurden die Bilder ans Ende der Zeile verschoben. Ziehe sie an die richtige Stelle, wenn sie fertig sind.",
+    "hintTimeline": "Videos kommen auf die Timeline. Lege Bilder hier ab, um sie zum Take hinzuzufügen"
   },
   "describe": {
     "title": "Video beschreiben",

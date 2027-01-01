@@ -51,8 +51,8 @@
     "restore": "Restaurer la prise",
     "delete": "Supprimer la version",
     "confirm": "Supprimer définitivement les Fichiers vidéo",
-    "editor": "Ajouter la vidéo au montage",
-    "editorDone": "{{name}} est dans la Bibliothèque et sur la carte Montage.",
+    "editor": "Ajouter la vidéo à la timeline",
+    "editorDone": "{{name}} est dans la Bibliothèque et sur la timeline.",
     "audio": "Brouillon des effets sonores",
     "useDraft": "Utiliser la description de scène de {{title}} ({{duration}} s)",
     "crew": "Brouillon du script Film Crew",
@@ -65,7 +65,9 @@
     "pictures": "Images et clips",
     "library": "Bibliothèque",
     "cut": "Coupe",
-    "captions": "Légendes"
+    "captions": "Légendes",
+    "timeline": "Timeline",
+    "preview": "Aperçu"
   },
   "picker": {
     "label": "Prise",
@@ -461,9 +463,9 @@
     "mouthSkipped": "Les bouches dans cette vidéo n'ont pas été modifiées pour chanter. {{reason}}",
     "finishedAll": "Tous les {{of}} clips sont joints.",
     "finishFailed": "Échec de la jonction : {{error}}",
-    "openInEditor": "Ajouter les clips au montage",
-    "openInEditorHelp": "Place les clips prêts de ce plan sur la carte Montage pour les découper, ajouter une chanson et créer la vidéo.",
-    "openInEditorDone": "Les clips prêts sont sur la carte Montage.",
+    "openInEditor": "Ajouter les clips à la timeline",
+    "openInEditorHelp": "Place les clips prêts de cette prise sur la timeline, pour les raccourcir, mettre une chanson dessous et créer la vidéo.",
+    "openInEditorDone": "Les clips prêts sont sur la timeline.",
     "openInEditorNeedClip": "Créez au moins un clip d'abord.",
     "confirmRemakeTitle": "Les clips devront être refaits",
     "confirmRemake_one": "Le clip {{count}} devra être refait. Rien n'est fait tant que vous n'appuyez pas sur Créer les clips, et le clip que vous avez reste jouable jusqu'à ce que le nouveau soit prêt.",
@@ -703,7 +705,7 @@
     "scrubHelp": "Cliquez ou faites glisser ici pour parcourir la prise ; le lecteur affiche ce moment. Maintenez Ctrl et faites tourner la molette de la souris pour zoomer.",
     "heightHelp": "Faites glisser vers le haut ou vers le bas pour raccourcir ou agrandir les clips",
     "zoomReset": "{{zoom}}x · Afficher la prise entière",
-    "title": "Timeline"
+    "title": "Cette prise dans le temps"
   },
   "directions": {
     "palette": "Directions",
@@ -741,10 +743,10 @@
     "bridgeConfirm": "Point de transition depuis le clip {{before}} vers le clip {{number}} : {{name}}. Le modèle vidéo est informé de cela avec les notes des clips qu'il dirige."
   },
   "drop": {
-    "hintNew": "Déposez des images ou des vidéos pour lancer une prise, et une chanson pour que les images chantent",
+    "hintNew": "Déposez des vidéos pour les mettre sur la timeline, ou des images pour créer une prise",
     "hintBrief": "Déposez une image : la première est là où la prise commence, la seconde là où elle finit",
-    "hintEnd": "Déposez des images, des vidéos ou une chanson. Les images et vidéos vont à la fin de la timeline",
-    "hintSmoothEnd": "Déposez des images. Elles s'ajouteront à la fin de la timeline",
+    "hintEnd": "Déposez des images, des vidéos ou une chanson. Les images et vidéos vont à la fin de la prise",
+    "hintSmoothEnd": "Déposez des images. Elles vont à la fin de la prise",
     "hintAt": "Déposez pour placer avant l'image {{number}}",
     "uploading": "Importation de vos Fichiers…",
     "fitting": "Adaptation de votre vidéo à la prise…",
@@ -754,7 +756,8 @@
     "briefPictures": "Un plan décrit possède deux images, une pour l'ouverture et une pour la fin. Les autres ont été exclues ; effacez-en une pour la modifier.",
     "busy": "Le plan est occupé. Déposez à nouveau lorsqu'il sera terminé.",
     "busySongVideo": "Des clips sont en cours de création, la chanson ou la vidéo a donc été exclue. Déposez-la à nouveau une fois terminé.",
-    "busyEnd": "Des clips sont en cours de création, les images ont donc été placées à la fin de la ligne. Faites-les glisser à leur place une fois terminé."
+    "busyEnd": "Des clips sont en cours de création, les images ont donc été placées à la fin de la ligne. Faites-les glisser à leur place une fois terminé.",
+    "hintTimeline": "Les vidéos vont sur la timeline. Déposez des images ici pour les ajouter à la prise"
   },
   "describe": {
     "title": "Décrire la vidéo",

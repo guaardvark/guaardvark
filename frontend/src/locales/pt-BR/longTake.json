@@ -51,8 +51,8 @@
     "restore": "Restaurar take",
     "delete": "Excluir versão",
     "confirm": "Excluir Arquivos de vídeo permanentemente",
-    "editor": "Adicionar o vídeo ao corte",
-    "editorDone": "{{name}} está na Biblioteca e no cartão de Corte.",
+    "editor": "Adicionar o vídeo à linha do tempo",
+    "editorDone": "{{name}} está na Biblioteca e na linha do tempo.",
     "audio": "Rascunho de efeitos sonoros",
     "useDraft": "Usar descrição de cena de {{title}} ({{duration}} s)",
     "crew": "Rascunho de roteiro Film Crew",
@@ -65,7 +65,9 @@
     "pictures": "Imagens e clipes",
     "library": "Biblioteca",
     "cut": "Corte",
-    "captions": "Legendas"
+    "captions": "Legendas",
+    "timeline": "Linha do tempo",
+    "preview": "Prévia"
   },
   "picker": {
     "label": "Tomada",
@@ -461,9 +463,9 @@
     "mouthSkipped": "As bocas neste vídeo não foram alteradas para cantar. {{reason}}",
     "finishedAll": "Todos os {{of}} clipes foram unidos.",
     "finishFailed": "Falha ao unir: {{error}}",
-    "openInEditor": "Adicionar os clipes ao corte",
-    "openInEditorHelp": "Coloca os clipes prontos desta tomada no cartão de Corte para você apará-los, colocar uma música e fazer o vídeo.",
-    "openInEditorDone": "Os clipes prontos estão no cartão de Corte.",
+    "openInEditor": "Adicionar os clipes à linha do tempo",
+    "openInEditorHelp": "Coloca os clipes prontos desta tomada na linha do tempo para cortá-los, colocar uma música e fazer o vídeo.",
+    "openInEditorDone": "Os clipes prontos estão na linha do tempo.",
     "openInEditorNeedClip": "Crie pelo menos um clipe primeiro.",
     "confirmRemakeTitle": "Os clipes precisarão ser feitos novamente",
     "confirmRemake_one": "{{count}} clipe precisará ser feito novamente. Nada será feito até você pressionar Criar clipes, e o clipe que você tem permanece reproduzível até que o novo esteja pronto.",
@@ -703,7 +705,7 @@
     "scrubHelp": "Clique ou arraste aqui para percorrer a tomada; o player mostra aquele momento. Segure Ctrl e gire a roda do mouse para dar zoom.",
     "heightHelp": "Arraste para cima ou para baixo para tornar os clipes mais curtos ou mais altos",
     "zoomReset": "{{zoom}}x · Mostrar a tomada inteira",
-    "title": "Linha do tempo"
+    "title": "Esta tomada no tempo"
   },
   "directions": {
     "palette": "Direções",
@@ -741,10 +743,10 @@
     "bridgeConfirm": "Ponto de transição do clipe {{before}} para o clipe {{number}}: {{name}}. O modelo de vídeo é informado disso com as notas dos clipes que ele direciona."
   },
   "drop": {
-    "hintNew": "Solte imagens ou vídeos para iniciar uma cena, e uma música para as imagens cantarem",
+    "hintNew": "Arraste vídeos para colocá-los na linha do tempo, ou imagens para criar uma tomada",
     "hintBrief": "Arraste uma imagem: a primeira é onde a cena abre, a segunda onde termina",
-    "hintEnd": "Solte fotos, vídeos ou uma música. Fotos e vídeos vão para o final da linha do tempo",
-    "hintSmoothEnd": "Arraste imagens. Elas vão para o final da linha do tempo",
+    "hintEnd": "Arraste imagens, vídeos ou uma música. Imagens e vídeos vão para o final da tomada",
+    "hintSmoothEnd": "Arraste imagens. Elas vão para o final da tomada",
     "hintAt": "Arraste para colocar antes da imagem {{number}}",
     "uploading": "Importando seus Arquivos…",
     "fitting": "Ajustando seu vídeo à cena…",
@@ -754,7 +756,8 @@
     "briefPictures": "Um take descrito tem duas imagens, onde abre e onde termina. Os outros foram deixados de fora; limpe um para alterá-lo.",
     "busy": "O take está ocupado. Solte novamente quando estiver pronto.",
     "busySongVideo": "Clipes estão sendo criados, então a música ou vídeo foi deixado de fora. Solte novamente quando terminarem.",
-    "busyEnd": "Clipes estão sendo criados, então as imagens foram para o fim da linha. Arraste-as para o lugar quando terminar."
+    "busyEnd": "Clipes estão sendo criados, então as imagens foram para o fim da linha. Arraste-as para o lugar quando terminar.",
+    "hintTimeline": "Vídeos vão para a linha do tempo. Arraste imagens aqui para adicioná-las à tomada"
   },
   "describe": {
     "title": "Descreva o vídeo",

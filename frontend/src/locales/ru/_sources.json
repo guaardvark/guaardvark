@@ -4730,6 +4730,18 @@
     "overview.bibleFullBody": {
       "en": "ca9337d7387a"
     },
+    "overview.bibleChars": {
+      "en": "ad3f74ec2ef8"
+    },
+    "overview.bibleWhole": {
+      "en": "f8a148d03734"
+    },
+    "overview.bibleShared": {
+      "en": "432846d7170a"
+    },
+    "overview.bibleCrowded": {
+      "en": "bbbd75906f1a"
+    },
     "generate.replanConfirm_one": {
       "en": "8b2433888d1c",
       "out": "3d3b27e54bfc"
@@ -26575,12 +26587,12 @@
       "out": "d5490f27a4c2"
     },
     "tools.editor": {
-      "en": "3f75c5194911",
-      "out": "573420dadb36"
+      "en": "32ba774e6a77",
+      "out": "dfb40e1d6911"
     },
     "tools.editorDone": {
-      "en": "3c5a31047692",
-      "out": "e535a91d8770"
+      "en": "3bb16a22ed65",
+      "out": "ad65df93b11b"
     },
     "tools.audio": {
       "en": "34050046afe7",
@@ -26625,6 +26637,14 @@
     "cards.captions": {
       "en": "1201f5be65e0",
       "out": "4a49fd543650"
+    },
+    "cards.timeline": {
+      "en": "018514a3d58a",
+      "out": "623c81e79b76"
+    },
+    "cards.preview": {
+      "en": "f1fbb2b43dca",
+      "out": "5d092ca855f6"
     },
     "picker.label": {
       "en": "56806a1ffdde",
@@ -27859,16 +27879,16 @@
       "out": "b9c046b1bcc9"
     },
     "clips.openInEditor": {
-      "en": "76fb95abc58c",
-      "out": "d3a23514da5f"
+      "en": "5466faab692b",
+      "out": "e7489bb9b25d"
     },
     "clips.openInEditorHelp": {
-      "en": "343bcc3f28be",
-      "out": "742325d8d1e2"
+      "en": "2aa8a780682a",
+      "out": "0f1589073495"
     },
     "clips.openInEditorDone": {
-      "en": "1113ea21310d",
-      "out": "d771142d7ac9"
+      "en": "e779ba329735",
+      "out": "ec63514bbcac"
     },
     "clips.openInEditorNeedClip": {
       "en": "f525c16d5eef",
@@ -28775,8 +28795,8 @@
       "out": "d87cc14bdcf1"
     },
     "timeline.title": {
-      "en": "018514a3d58a",
-      "out": "623c81e79b76"
+      "en": "153b3c3246dc",
+      "out": "88e1bca8d99a"
     },
     "directions.palette": {
       "en": "f814a9fb4687",
@@ -28887,20 +28907,20 @@
       "out": "b8b1a5426946"
     },
     "drop.hintNew": {
-      "en": "3bbe6dac6ee4",
-      "out": "f8be2c8e632a"
+      "en": "dc6fe201d16b",
+      "out": "cc2718ac671a"
     },
     "drop.hintBrief": {
       "en": "a20f5766bb1b",
       "out": "f147f1dec1af"
     },
     "drop.hintEnd": {
-      "en": "8a5998955ad4",
-      "out": "51dc603aad2a"
+      "en": "0bcc8d816bec",
+      "out": "4c63f064462d"
     },
     "drop.hintSmoothEnd": {
-      "en": "b5183518ec00",
-      "out": "0b114dd1d19a"
+      "en": "65dab21b0486",
+      "out": "b3a701fbd0a0"
     },
     "drop.hintAt": {
       "en": "93b5d5b896f7",
@@ -28941,6 +28961,10 @@
     "drop.busyEnd": {
       "en": "c558b7d857f8",
       "out": "c78a332d0450"
+    },
+    "drop.hintTimeline": {
+      "en": "4375430e2dbb",
+      "out": "8cc600cc71e8"
     },
     "describe.title": {
       "en": "e7af49e54fe1",
@@ -52538,8 +52562,7 @@
       "out": "a736131fb81e"
     },
     "tools.library.hint": {
-      "en": "6d0d2fa98a57",
-      "out": "1bfb900e2d43"
+      "en": "f58558d10d36"
     },
     "tools.library.more": {
       "en": "25911d48e023",
@@ -52558,20 +52581,29 @@
       "out": "31fe118cae00"
     },
     "tools.library.addedToCut": {
-      "en": "03c81fda47b9",
-      "out": "7b04f6dd150f"
+      "en": "67a8bf64f340",
+      "out": "58abe6c22db0"
     },
     "tools.library.alreadyInCut": {
-      "en": "f353b6d98c3a",
-      "out": "cd3b9f7dda12"
+      "en": "2e26ef6e02a0",
+      "out": "e7c9af5825e8"
     },
     "tools.library.songForCut": {
-      "en": "61e22199783c",
-      "out": "de0d00c298d3"
+      "en": "ef0fbc2a568f",
+      "out": "011c706827f7"
     },
     "tools.library.pictureToTake": {
       "en": "a78c492ec924",
       "out": "c2094b0dfaa2"
+    },
+    "tools.library.chosen_one": {
+      "en": "878c04b70b13"
+    },
+    "tools.library.chosen_few": {
+      "en": "4e8d7478f28b"
+    },
+    "tools.library.chosen_many": {
+      "en": "4e8d7478f28b"
     },
     "tools.cut.fromClips": {
       "en": "07934df059e0",
@@ -52590,8 +52622,8 @@
       "out": "f5c881a1c707"
     },
     "tools.cut.empty": {
-      "en": "7ef495a21bdb",
-      "out": "db752fb9e6af"
+      "en": "24c82cd30e21",
+      "out": "71e562b3a4d1"
     },
     "tools.cut.addTakeClips_one": {
       "en": "a807e3bd60ef",
@@ -52975,6 +53007,161 @@
     "tools.cut.dragToTake": {
       "en": "42e7829d52b0",
       "out": "c8e3b46e5874"
+    },
+    "tools.cut.barsNone": {
+      "en": "885f048494a6"
+    },
+    "timeline.empty": {
+      "en": "1389ca20bad0"
+    },
+    "timeline.clips": {
+      "en": "a6902157badc",
+      "out": "8c8313265347"
+    },
+    "timeline.clip": {
+      "en": "c57b117ee92d",
+      "out": "f4b8f94c6a49"
+    },
+    "timeline.play": {
+      "en": "79bf3f64627b"
+    },
+    "timeline.pause": {
+      "en": "dbb9efeefa76"
+    },
+    "timeline.split": {
+      "en": "32f07be63fd2",
+      "out": "0634ec49410a"
+    },
+    "timeline.undo": {
+      "en": "26039c72ad26",
+      "out": "0f07e01f1935"
+    },
+    "timeline.zoomIn": {
+      "en": "4fc05f2763ba",
+      "out": "0c937db5aac6"
+    },
+    "timeline.zoomOut": {
+      "en": "a4ae4b24a1f5",
+      "out": "fea897eb050a"
+    },
+    "timeline.fit": {
+      "en": "50a279de829f",
+      "out": "9d04f022e03d"
+    },
+    "timeline.remove": {
+      "en": "e2ffa895394c",
+      "out": "0a5b42550721"
+    },
+    "timeline.removeNamed": {
+      "en": "b99a913cfd50",
+      "out": "57e55a70357a"
+    },
+    "timeline.removeSong": {
+      "en": "a8f44975558d",
+      "out": "b7a84f84501a"
+    },
+    "timeline.trimStart": {
+      "en": "2f865efd6c2e",
+      "out": "50e6cb54ac74"
+    },
+    "timeline.trimEnd": {
+      "en": "5f52b8bee1e7",
+      "out": "f684d5d0bc69"
+    },
+    "timeline.muteClips": {
+      "en": "adf34766008b",
+      "out": "451c165686d3"
+    },
+    "timeline.unmuteClips": {
+      "en": "4b39259769d6",
+      "out": "7ae3b99f2458"
+    },
+    "timeline.clipVolume": {
+      "en": "5c20872bea82",
+      "out": "ae0ffb5e8db3"
+    },
+    "timeline.songVolume": {
+      "en": "37c38a4c7083",
+      "out": "c8b46751d9f2"
+    },
+    "timeline.songHere": {
+      "en": "d6d8aa66016c",
+      "out": "f769b4a57794"
+    },
+    "timeline.missing": {
+      "en": "fe241a70fa46",
+      "out": "35e915cef1e8"
+    },
+    "timeline.bringingIn": {
+      "en": "64c2452df0c7"
+    },
+    "timeline.noPictures": {
+      "en": "849ded7525d4",
+      "out": "60b30036c10a"
+    },
+    "timeline.notMedia": {
+      "en": "007aabb3d55d",
+      "out": "744d531f518e"
+    },
+    "timeline.oneSong": {
+      "en": "fd9af2e9b523",
+      "out": "f4ffbb038ec9"
+    },
+    "timeline.size": {
+      "en": "233869eb2eb6",
+      "out": "233869eb2eb6"
+    },
+    "timeline.sizeOnly": {
+      "en": "73993cc46c60",
+      "out": "73993cc46c60"
+    },
+    "timeline.asArranged": {
+      "en": "61e32a7cd550",
+      "out": "b534ba6ea117"
+    },
+    "timeline.mode.take": {
+      "en": "69b3da51a334"
+    },
+    "timeline.mode.directed": {
+      "en": "d16191a55e6e",
+      "out": "57c61c88feb6"
+    },
+    "timeline.mode.bars": {
+      "en": "d6998df186d4"
+    },
+    "timeline.cannotPreview": {
+      "en": "4d62cce25b9c",
+      "out": "88e676755988"
+    },
+    "timeline.previewEmpty": {
+      "en": "85c7d3ade1d1",
+      "out": "23af36c3926f"
+    },
+    "timeline.previewAsArranged": {
+      "en": "bb5d909f1602"
+    },
+    "timeline.previewMade": {
+      "en": "d11c6850b03c",
+      "out": "3ed24b9cf6cf"
+    },
+    "timeline.done": {
+      "en": "a857c1b4f5a0",
+      "out": "dec9c781e62f"
+    },
+    "timeline.watch": {
+      "en": "7daec77fc649",
+      "out": "da55d52dedfb"
+    },
+    "timeline.showInLibrary": {
+      "en": "fdaff70b11fe",
+      "out": "ce787a508b09"
+    },
+    "timeline.finished": {
+      "en": "81bc03fb7e1d",
+      "out": "ea09424a4cb3"
+    },
+    "timeline.backToTimeline": {
+      "en": "29b481abc658"
     }
   },
   "videoGenerator": {

@@ -51,8 +51,8 @@
     "restore": "恢复素材",
     "delete": "删除版本",
     "confirm": "永久删除视频文件",
-    "editor": "将视频添加到剪辑中",
-    "editorDone": "{{name}} 已在库中并位于剪辑卡上。",
+    "editor": "将视频添加到时间轴",
+    "editorDone": "{{name}} 已在库中并已添加到时间轴。",
     "audio": "草拟音效",
     "useDraft": "使用来自 {{title}} 的场景描述 ({{duration}} s)",
     "crew": "草拟 Film Crew 脚本",
@@ -65,7 +65,9 @@
     "pictures": "图片和片段",
     "library": "库",
     "cut": "剪辑",
-    "captions": "字幕"
+    "captions": "字幕",
+    "timeline": "时间轴",
+    "preview": "预览"
   },
   "picker": {
     "label": "镜头",
@@ -456,9 +458,9 @@
     "mouthSkipped": "此视频中的嘴型未更改为唱歌状态。{{reason}}",
     "finishedAll": "所有 {{of}} 个片段均已合并。",
     "finishFailed": "合并失败：{{error}}",
-    "openInEditor": "将片段添加到剪辑中",
-    "openInEditorHelp": "将此镜头中准备好的片段放入剪辑卡，以便对其进行修剪、配乐并制作视频。",
-    "openInEditorDone": "准备好的片段已在剪辑卡上。",
+    "openInEditor": "将片段添加到时间轴",
+    "openInEditorHelp": "将此镜头已就绪的片段放到时间轴上，以便裁剪、在下方添加歌曲并制作视频。",
+    "openInEditorDone": "就绪片段已在时间轴上。",
     "openInEditorNeedClip": "请先制作至少一个片段。",
     "confirmRemakeTitle": "片段需要重新制作",
     "confirmRemake_other": "{{count}} 个片段需要重新制作。在您点击“制作片段”之前，不会有任何内容被制作，且您现有的片段在新片段准备就绪之前仍可播放。",
@@ -693,7 +695,7 @@
     "scrubHelp": "点击或拖动此处以移动片段；播放器将显示对应时刻。按住 Ctrl 并滚动鼠标滚轮可放大。",
     "heightHelp": "向上或向下拖动以调整片段的高度",
     "zoomReset": "{{zoom}}x · 显示完整片段",
-    "title": "时间轴"
+    "title": "此镜头的时间进程"
   },
   "directions": {
     "palette": "方向",
@@ -731,10 +733,10 @@
     "bridgeConfirm": "从片段 {{before}} 到片段 {{number}}: {{name}} 的过渡点。视频模型将通过相关片段的笔记获知此信息。"
   },
   "drop": {
-    "hintNew": "拖入图片或视频以开始拍摄，并拖入一首歌曲供图片演唱",
+    "hintNew": "拖入视频以将其放入时间轴，或拖入图片以制作镜头",
     "hintBrief": "拖入图片：第一张是拍摄开始处，第二张是结束处",
-    "hintEnd": "拖入图片、视频或歌曲。图片和视频将添加到时间轴末尾",
-    "hintSmoothEnd": "拖入图片。它们将添加到时间轴末尾",
+    "hintEnd": "拖入图片、视频或歌曲。图片和视频将添加到镜头末尾",
+    "hintSmoothEnd": "拖入图片。它们将添加到镜头末尾",
     "hintAt": "拖入以将其置于图片 {{number}} 之前",
     "uploading": "正在导入您的文件……",
     "fitting": "正在将您的视频适配到片段中…",
@@ -744,7 +746,8 @@
     "briefPictures": "描述片段包含两张图片（起始和结束）。其余图片已被排除；请清除其中一张以进行更改。",
     "busy": "片段正忙碌中。请在处理完成后再次拖入。",
     "busySongVideo": "片段正在生成中，因此歌曲或视频未被包含。请在生成完成后再次拖入。",
-    "busyEnd": "片段正在生成中，因此图片被移动到了行末。请在生成完成后将其拖入正确位置。"
+    "busyEnd": "片段正在生成中，因此图片被移动到了行末。请在生成完成后将其拖入正确位置。",
+    "hintTimeline": "视频会放到时间轴上。在此拖入图片以将其添加到镜头"
   },
   "describe": {
     "title": "描述视频",
