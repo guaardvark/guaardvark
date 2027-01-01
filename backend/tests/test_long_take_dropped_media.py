@@ -122,3 +122,17 @@ def test_videos_of_other_sizes_and_rates_are_joined_at_the_takes(takes, tmp_path
     assert seen["frames"] >= 2 * fps
     # A brought-in video comes in without its sound; the joined take carries only the take's own song.
     assert streams(p["plan"]["segments"][0]["path"]) == ["video"]
+
+
+def test_a_video_goes_back_to_the_editor_as_it_was_given(takes, tmp_path):
+    given = mp4(tmp_path, 1, "large", size="1920x1080", rate=30)
+    p = long_shot.create(media=[{"video": given}])
+    asked = []
+
+    def register(path, name, folder):
+        asked.append(str(path))
+        return {"id": len(asked), "filename": name}
+
+    long_shot.library_clips(p["id"], register=register)
+    # The take holds a copy at its own size; the cut is made from the original.
+    assert asked == [given]
