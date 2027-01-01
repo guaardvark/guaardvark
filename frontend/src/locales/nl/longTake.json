@@ -498,7 +498,7 @@
     "playerEmpty": "Maak de clips en druk dan op Join video om de take hier af te spelen.",
     "playerStale": "De take is veranderd sinds het werd samengevoegd. Druk op Join video om het opnieuw samen te voegen.",
     "newTitle": "Begin met je afbeeldingen",
-    "newHelp": "Zet de afbeeldingen in de juiste volgorde. Elke afbeelding opent een {{seconds}}-seconden clip die eindigt bij de volgende afbeelding; de laatste loopt door. Een video die hier wordt geplaatst, komt aan als een eigen clip.",
+    "newHelp": "Zet de afbeeldingen in de juiste volgorde. Elke afbeelding opent een {{seconds}}-seconden clip die eindigt op de volgende afbeelding; de laatste blijft aanstaan.",
     "newHelpSong": "Zet de afbeeldingen in de juiste volgorde. Met een liedje zingt elke clip zijn deel van het lied (lip sync).",
     "newPick": "Kies of upload afbeeldingen",
     "newCreate": "Start de take",

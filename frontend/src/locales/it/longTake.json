@@ -498,7 +498,7 @@
     "playerEmpty": "Crea i clip, poi premi Unisci video per riprodurre la ripresa qui.",
     "playerStale": "La ripresa è cambiata da quando è stata unita. Premi Unisci video per unirla di nuovo.",
     "newTitle": "Inizia con le tue immagini",
-    "newHelp": "Metti le immagini in ordine. Ognuna apre un clip di {{seconds}} secondi che termina sulla successiva immagine; l'ultima continua a scorrere. Un video trascinato qui apparirà come un clip a sé stante.",
+    "newHelp": "Metti le immagini in ordine. Ognuna apre un clip di {{seconds}} secondi che termina sulla successiva immagine; l'ultima continua a scorrere.",
     "newHelpSong": "Metti le immagini in ordine. Con una canzone, ogni clip canta la sua parte (lip sync).",
     "newPick": "Scegli o carica le immagini",
     "newCreate": "Inizia la ripresa",

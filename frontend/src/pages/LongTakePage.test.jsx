@@ -155,35 +155,40 @@ describe("Files dropped on the page", () => {
     expect(uploadDroppedMedia).not.toHaveBeenCalled();
   });
 
-  it("starts a take from what was dropped when none is open, named after the first file", async () => {
+  const openEmpty = async () => {
     listLongTakes.mockResolvedValue({ takes: [], limits: { segment_s: 5, min_s: 5, max_s: 60, lengths: [] },
       edit: { moves: ["follow", "static", "other"], installed: true, editors: [] } });
-    createLongTakeFromPictures.mockResolvedValue(take);
-    getLongTake.mockResolvedValue(take);
     uploadDroppedMedia.mockImplementation(stored);
     render(<MemoryRouter initialEntries={["/video-editor"]}><LongTakePage /></MemoryRouter>);
-    const form = await screen.findByText("Start with your pictures");
+    return screen.findByText("Start with your pictures");
+  };
+
+  it("puts dropped videos on the timeline with no take open, and starts no take", async () => {
+    const form = await openEmpty();
     fireEvent.dragEnter(form, fileDrag([]));
-    expect(await screen.findByText("Drop pictures or videos to start a take, and a song for the pictures to sing")).toBeInTheDocument();
-    fireEvent.drop(form, fileDrag(["Harbor walk.mp4", "gull.png"]));
-    await waitFor(() => expect(createLongTakeFromPictures).toHaveBeenCalledTimes(1));
-    const asked = createLongTakeFromPictures.mock.calls[0][0];
-    expect(asked).toMatchObject({ title: "Harbor walk", media: [{ video: "30" }, { image: "31" }], song: null });
-    // The take has its first video's shape, so none is asked for.
-    expect(asked.aspectRatio).toBeUndefined();
-    expect(screen.queryByText(/already has pictures/)).toBeNull();
+    expect(await screen.findByText("Drop videos to put them on the timeline, or pictures to make a take from")).toBeInTheDocument();
+    fireEvent.drop(form, fileDrag(["Harbor walk.mp4", "pier.mov"]));
+    await waitFor(() => expect(screen.getAllByTestId("cut-timeline-clip")).toHaveLength(2));
+    expect(screen.getAllByTestId("cut-timeline-clip").map((clip) => clip.getAttribute("aria-label"))).toEqual([
+      expect.stringContaining("Harbor walk.mp4"), expect.stringContaining("pier.mov")]);
+    expect(createLongTakeFromPictures).not.toHaveBeenCalled();
   });
 
-  it("starts a take from dropped pictures alone as a take from pictures", async () => {
-    listLongTakes.mockResolvedValue({ takes: [], limits: { segment_s: 5, min_s: 5, max_s: 60, lengths: [] },
-      edit: { moves: ["follow", "static", "other"], installed: true, editors: [] } });
-    createLongTakeFromPictures.mockResolvedValue(take);
-    getLongTake.mockResolvedValue(take);
+  it("picks dropped pictures for the new take and waits for Start the take", async () => {
+    fireEvent.drop(await openEmpty(), fileDrag(["pier at dusk.jpg", "gull.png"]));
+    await waitFor(() => expect(uploadDroppedMedia).toHaveBeenCalledTimes(1));
+    const start = screen.getByRole("button", { name: "Start the take" });
+    await waitFor(() => expect(start).toBeEnabled());
+    expect(createLongTakeFromPictures).not.toHaveBeenCalled();
+    expect(screen.queryAllByTestId("cut-timeline-clip")).toHaveLength(0);
+  });
+
+  it("sends a video dropped beside the open take's row to the timeline, not into the take", async () => {
+    await open();
     uploadDroppedMedia.mockImplementation(stored);
-    render(<MemoryRouter initialEntries={["/video-editor"]}><LongTakePage /></MemoryRouter>);
-    fireEvent.drop(await screen.findByText("Start with your pictures"), fileDrag(["pier at dusk.jpg", "gull.png"]));
-    await waitFor(() => expect(createLongTakeFromPictures).toHaveBeenCalledTimes(1));
-    expect(createLongTakeFromPictures.mock.calls[0][0]).toMatchObject({ title: "pier at dusk", pictures: ["30", "31"] });
-    expect(createLongTakeFromPictures.mock.calls[0][0].media).toBeUndefined();
+    fireEvent.drop(screen.getByTestId("cut-card"), fileDrag([]));
+    fireEvent.drop(document.querySelector("[data-library-card]"), fileDrag(["pier.mp4"]));
+    await waitFor(() => expect(screen.getAllByTestId("cut-timeline-clip")).toHaveLength(1));
+    expect(insertLongTakeKeyframe).not.toHaveBeenCalled();
   });
 });

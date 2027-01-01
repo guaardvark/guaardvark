@@ -498,7 +498,7 @@
     "playerEmpty": "Crie os clipes e depois pressione Juntar vídeo para reproduzir a tomada aqui.",
     "playerStale": "A tomada mudou desde que foi juntada. Pressione Juntar vídeo para juntá-la novamente.",
     "newTitle": "Comece com suas imagens",
-    "newHelp": "Coloque as imagens em ordem. Cada uma abre um clipe de {{seconds}} segundos que termina na próxima imagem; a última continua rodando. Um vídeo solto aqui entra como um clipe próprio.",
+    "newHelp": "Coloque as imagens em ordem. Cada uma abre um clipe de {{seconds}} segundos que termina na próxima imagem; a última continua rodando.",
     "newHelpSong": "Coloque as imagens em ordem. Com uma música, cada clipe canta seu trecho da canção (lip sync).",
     "newPick": "Escolha ou envie imagens",
     "newCreate": "Iniciar a tomada",

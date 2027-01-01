@@ -498,7 +498,7 @@
     "playerEmpty": "Erstelle die Clips und drücke dann auf „Video zusammenfügen“, um den Take hier abzuspielen.",
     "playerStale": "Der Take hat sich seit dem Zusammenfügen geändert. Drücke auf „Video zusammenfügen“, um ihn erneut zu verbinden.",
     "newTitle": "Starte mit deinen Bildern",
-    "newHelp": "Ordne die Bilder an. Jedes Bild öffnet einen {{seconds}}-sekündigen Clip, der beim nächsten Bild ankommt; das letzte läuft weiter. Ein hier hineingezogenes Video erscheint als eigener Clip.",
+    "newHelp": "Ordne die Bilder an. Jedes öffnet einen {{seconds}}-sekündigen Clip, der beim nächsten Bild landet; das letzte läuft weiter.",
     "newHelpSong": "Ordne die Bilder an. Mit einem Song singt jeder Clip seinen Teil des Liedes (Lippensynchronisation).",
     "newPick": "Bilder auswählen oder hochladen",
     "newCreate": "Take starten",

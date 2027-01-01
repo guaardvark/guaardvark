@@ -97,7 +97,8 @@ Right-click an **empty part of the dashboard** for:
 | Image Gen | a batch in the history | Browse, Download, Load batch, Adjust & Retry, Clear from list (as fits the batch) |
 | Video Gen | a clip | Play, Open in new tab, Approve clip, Re-render clip, Rename…, Delete video… (as fits the clip) |
 | Video Gen | a batch in Video Library | Open, Download All Videos, Adjust & Retry, Retry, Cancel batch…, Delete batch… (as fits the batch) |
-| Video Editor | a picture, its bar on the timeline, or a clip in the player | Play clip, Change picture, Make this clip, Make another version, Change length, Move earlier or later, Delete picture (as fits the clip) |
+| Video Editor | a picture of the take, its bar under Pictures and clips, or a clip in the player | Play clip, Change picture, Make this clip, Make another version, Change length, Move earlier or later, Delete picture (as fits the clip) |
+| Video Editor | a clip on the timeline | Split the clip at the playhead, Move earlier or later, Take this clip out of the cut, and what the Cut card offers for a clip of the open take |
 | Video Editor | a clip on the Cut card | Trim, Move earlier or later, Take this clip out of the cut; for a clip of the open take also Make this clip, Make another version, Change length and Use the newer version (as fits the clip) |
 | Jobs | a job | See or edit its settings, Run now, Add to night shift, At a time, Put on hold, Pause, Stop, Remove or Delete; which ones show depends on where the job stands |
 | Jobs | the background | New Job |
@@ -182,8 +183,14 @@ wider.
 | Media | images inside the page | Moves them between folders. Files from your computer are not taken here; put them in Files. |
 | Video Gen | images, with **Input** set to **Image** | Added as the starting images for image-to-video. |
 | Upscaling | images or videos | Added to the upscaling queue. |
-| Video Editor | Text, from above the Cut card's preview, onto the picture | A text is added where you drop it. Drag it to its place; it is drawn there in the video |
-| Video Editor | a video, song or picture from the Library card, a made cut, or files from your computer, onto the Cut card or onto the take's clips and timeline | On the Cut card a video joins the cut's clips and a song goes under them. On the take it is added where you drop it (files from your computer are uploaded to Files first). |
+| Video Editor | Text, from under the preview, onto the picture | A text is added where you drop it. Drag it to its place; it is drawn there in the video |
+| Video Editor | videos from the Library card or your computer, one or several, onto the timeline | They land where the line shows: before, between or after the clips. Ctrl-click or Shift-click picks several in the Library. Files from your computer are uploaded to Files first. |
+| Video Editor | a song from the Library card or your computer, onto the timeline | It lies under the clips and ends with the last one |
+| Video Editor | a clip on the timeline | The clip moves to where the line shows. Escape puts it back |
+| Video Editor | the left or right edge of a clip on the timeline | The clip is trimmed; what follows closes up |
+| Video Editor | the ruler or the song on the timeline | The playhead and the preview move there |
+| Video Editor | a video, picture or song onto the open take's Pictures and clips | It is added to the take where you drop it. A video dropped anywhere else on the page goes on the timeline |
+| Video Editor | a video or a song onto the Cut card | The video goes at the end of the timeline, the song under it |
 | Cast & LoRA | reference images | Added to the subject's reference photos. |
 
 Dropping several files at once uploads all of them. A file dropped anywhere else is
@@ -260,8 +267,11 @@ Press **?** anywhere outside a text box to see the main shortcuts in the app.
 | Code Editor | Ctrl+Shift+E | Explain the selected code in the editor's chat |
 | System Map | / or Ctrl+K | Search |
 | System Map | R / Esc | Reset the view / clear the search and selection |
-| Video Editor | Space | Play or pause the video you last played or clicked |
-| Video Editor | Ctrl+Z | Undo the last change to the cut (after a click in the Cut card) |
+| Video Editor | Space | Play or pause the timeline from the playhead, or the video you last played or clicked |
+| Video Editor | S | Split the clip at the playhead (after a click in the timeline) |
+| Video Editor | Delete | Remove the selected clip or song from the timeline |
+| Video Editor | Ctrl + wheel | Zoom the timeline around the pointer |
+| Video Editor | Ctrl+Z | Undo the last change (after a click in the timeline, its preview or the Cut card) |
 | Video Editor | Ctrl+S | Save the cut as a project; the first time it asks for a name |
 | Video Editor | Delete, or the arrow keys | Remove the selected text from the preview, or move it (Shift moves it further) |
 

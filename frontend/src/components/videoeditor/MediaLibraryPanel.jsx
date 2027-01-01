@@ -67,6 +67,7 @@ const MediaLibraryPanel = ({
   loading = false,
   onItemClick,
   onItemDragStart,
+  selectedIds,
   totals,
   toolbar,
   footer,
@@ -229,6 +230,7 @@ const MediaLibraryPanel = ({
             kind={activeKind}
             onItemClick={onItemClick}
             onItemDragStart={onItemDragStart}
+            selectedIds={selectedIds}
             onFolderOpen={handleFolderOpen}
           />
         )}
@@ -238,6 +240,7 @@ const MediaLibraryPanel = ({
             kind={activeKind}
             onItemClick={onItemClick}
             onItemDragStart={onItemDragStart}
+            selectedIds={selectedIds}
             onFolderOpen={handleFolderOpen}
           />
         )}

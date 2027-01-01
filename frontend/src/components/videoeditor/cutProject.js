@@ -4,8 +4,10 @@
 //   timeline.bin           clips, songs and pictures, {clipId, documentId, filename, kind, ...}
 //   timeline.textElements  texts on the picture, in TEXT_SPACE
 //   scanMode, styleRecipeName, clipOverrides (notes by clipId), plan ({result})
-//   ui                     what only this page has: { trims, style, frame, barsPerCut, source, takeId }
+//   ui                     what only this page has: { trims, style, frame, barsPerCut, clipVolume, source, takeId }
+// A file that is on the cut more than once is in the bin once for each place: doc5, doc5~c1abc.
 import { directedFor, directedKey } from "./CutDirector";
+import { clipKeys } from "./cutClips";
 
 // The frame a text's numbers are written in, whatever the video's size: x is a part of 1920 across,
 // y and fontSize a part of 1080 down (backend/services/video_text_overlay.py TEXT_SPACE).
@@ -38,15 +40,18 @@ export const cutFromProject = (project) => {
   // Files saved before a song was a clip of its own keep it beside the bin.
   const old = timeline.song?.documentId != null ? [{ ...timeline.song, clipId: clipIdOf(timeline.song.documentId), kind: "audio", isMasterSong: true }] : [];
   const bin = [...old, ...(timeline.bin || []).filter((item) => item?.documentId != null && item.documentId !== old[0]?.documentId)];
-  const idOf = Object.fromEntries(bin.map((item) => [item.clipId, String(item.documentId)]));
   const songs = bin.filter((item) => item.kind === "audio");
   const song = songs.find((item) => item.isMasterSong) || songs[0] || null;
   const videos = bin.filter((item) => (item.kind || "video") === "video");
+  const clips = videos.map((item) => {
+    const place = String(item.clipId).split("~")[1];
+    return { ...(place ? { uid: place } : {}), id: item.documentId, filename: item.filename, ...(ui.trims?.[item.clipId] ? { trim: ui.trims[item.clipId] } : {}) };
+  });
+  const keys = clipKeys(clips);
+  const idOf = { ...Object.fromEntries(bin.map((item) => [item.clipId, String(item.documentId)])), ...Object.fromEntries(videos.map((item, i) => [item.clipId, keys[i]])) };
   const cut = {
     source: ui.source === "take" ? "take" : "clips",
-    clips: videos.map((item) => ({
-      id: item.documentId, filename: item.filename, ...(ui.trims?.[item.clipId] ? { trim: ui.trims[item.clipId] } : {}),
-    })),
+    clips,
     song: song ? { id: song.documentId, filename: song.filename, ...(Number.isFinite(song.volume) && song.volume !== 1 ? { volume: song.volume } : {}) } : null,
     texts: (Array.isArray(timeline.textElements) ? timeline.textElements : []).map((el, n) => ({ ...el, id: String(el.id ?? n + 1) })),
     recipe: project?.styleRecipeName || undefined,
@@ -57,6 +62,7 @@ export const cutFromProject = (project) => {
     ...(ui.style ? { style: ui.style } : {}),
     ...(ui.frame ? { frame: ui.frame } : {}),
     ...(ui.barsPerCut ? { barsPerCut: ui.barsPerCut } : {}),
+    ...(Number.isFinite(ui.clipVolume) ? { clipVolume: ui.clipVolume } : {}),
   };
   // Pictures and other sounds have no place on a cut; they are carried along so saving keeps them.
   const aside = bin.filter((item) => item !== song && !videos.includes(item));
@@ -74,11 +80,12 @@ export const cutFromProject = (project) => {
 /** What a cut is saved as. */
 export const projectFromCut = (cut, takeId = null) => {
   const directed = directedFor(cut);
-  const item = (doc, kind) => ({ clipId: clipIdOf(doc.id), documentId: doc.id, filename: doc.filename, kind, keptRanges: null, durationSeconds: null });
+  const keys = clipKeys(cut.clips);
+  const item = (doc, kind, key = doc.id) => ({ clipId: clipIdOf(key), documentId: doc.id, filename: doc.filename, kind, keptRanges: null, durationSeconds: null });
   return {
     timeline: {
       bin: [
-        ...cut.clips.map((clip) => item(clip, "video")),
+        ...cut.clips.map((clip, i) => item(clip, "video", keys[i])),
         ...(cut.song ? [{ ...item(cut.song, "audio"), isMasterSong: true, volume: cut.song.volume ?? 1 }] : []),
         ...(cut.aside || []),
       ],
@@ -89,8 +96,8 @@ export const projectFromCut = (cut, takeId = null) => {
     clipOverrides: Object.fromEntries(Object.entries(cut.notes || {}).map(([id, patch]) => [clipIdOf(id), patch])),
     plan: directed ? { result: renamed(directed.result, clipIdOf) } : null,
     ui: {
-      source: cut.source, style: cut.style, frame: cut.frame, barsPerCut: cut.barsPerCut, takeId,
-      trims: Object.fromEntries(cut.clips.filter((clip) => clip.trim).map((clip) => [clipIdOf(clip.id), clip.trim])),
+      source: cut.source, style: cut.style, frame: cut.frame, barsPerCut: cut.barsPerCut, clipVolume: cut.clipVolume, takeId,
+      trims: Object.fromEntries(cut.clips.map((clip, i) => [clipIdOf(keys[i]), clip.trim]).filter(([, trim]) => trim)),
     },
   };
 };

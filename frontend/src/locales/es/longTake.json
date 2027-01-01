@@ -498,7 +498,7 @@
     "playerEmpty": "Crea los clips y luego pulsa Unir video para reproducir la toma aquí.",
     "playerStale": "La toma cambió desde que se unió. Pulsa Unir video para volver a unirla.",
     "newTitle": "Empieza con tus imágenes",
-    "newHelp": "Pon las imágenes en orden. Cada una abre un clip de {{seconds}} segundos que termina en la siguiente imagen; la última se mantiene. Un video soltado aquí entra como su propio clip.",
+    "newHelp": "Ordena las imágenes. Cada una abre un clip de {{seconds}} segundos que termina en la siguiente imagen; la última se mantiene.",
     "newHelpSong": "Ordena las imágenes. Con una canción, cada clip canta su parte de la misma (sincronización labial).",
     "newPick": "Elige o sube imágenes",
     "newCreate": "Iniciar la toma",

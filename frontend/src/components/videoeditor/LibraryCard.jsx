@@ -1,8 +1,9 @@
 // The Library card of the Video Editor: the videos, songs and pictures on this
 // machine, fetched a page at a time with a search box, so nothing is cut off
 // at a fixed count. What a click does is the page's: `onPick(item, kind)`.
-// A tile can also be dragged: onto the Cut card, or onto the take's row and
-// timeline, where the page decides what the drop does.
+// A tile can also be dragged onto the timeline, the Cut card or the take's row.
+// Ctrl-click and Shift-click pick several, and a drag of one of them carries
+// them all, in the order they were picked.
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Alert, Box, Button, IconButton, InputAdornment, TextField, Typography } from "@mui/material";
 import SearchIcon from "@mui/icons-material/Search";
@@ -15,11 +16,17 @@ import { useUiTranslation } from "../../i18n";
 const KINDS = ["video", "audio", "image"];
 
 const DRAG_TYPE = "application/x-guaardvark-library";
+const DRAG_ALL = "application/x-guaardvark-library-all";
+// While something is dragged only its types can be read, so its kind is one of them.
+const dragKind = (kind) => `application/x-guaardvark-library-${kind}`;
 
-/** Put a library item on a drag: { id, kind, filename }. */
-export const startLibraryDrag = (event, item, kind) => {
-  const data = JSON.stringify({ id: item.id, kind, filename: item.filename });
+/** Put a library item on a drag: { id, kind, filename }; `all`, the items dragged with it, itself included. */
+export const startLibraryDrag = (event, item, kind, all = null) => {
+  const plain = (one) => ({ id: one.id, kind, filename: one.filename });
+  const data = JSON.stringify(plain(item));
   event.dataTransfer.setData(DRAG_TYPE, data);
+  event.dataTransfer.setData(DRAG_ALL, JSON.stringify((all?.length ? all : [item]).map(plain)));
+  event.dataTransfer.setData(dragKind(kind), "1");
   // The same item for drop targets that read the plain JSON form.
   event.dataTransfer.setData("application/json", data);
   event.dataTransfer.effectAllowed = "copy";
@@ -27,6 +34,26 @@ export const startLibraryDrag = (event, item, kind) => {
 
 /** True while a library item is being dragged over (its content is readable only on the drop). */
 export const carriesLibraryItem = (event) => Array.from(event?.dataTransfer?.types || []).includes(DRAG_TYPE);
+
+/** Whether what is being dragged is a sound alone, from the library or the computer. */
+export const carriesOnlySound = (event) => {
+  const types = Array.from(event?.dataTransfer?.types || []);
+  if (types.includes(DRAG_TYPE)) return types.includes(dragKind("audio"));
+  const files = Array.from(event?.dataTransfer?.items || []).filter((entry) => entry.kind === "file");
+  return files.length > 0 && files.every((entry) => (entry.type || "").startsWith("audio/"));
+};
+
+/** Every library item a drop carries, in order. */
+export const droppedLibraryItems = (event) => {
+  try {
+    const all = JSON.parse(event.dataTransfer.getData(DRAG_ALL) || "null");
+    if (Array.isArray(all) && all.length) return all.filter((item) => item && item.id != null && KINDS.includes(item.kind));
+  } catch {
+    // The single item below is what is left.
+  }
+  const one = droppedLibraryItem(event);
+  return one ? [one] : [];
+};
 
 /** The library item a drop carries, or null. */
 export const droppedLibraryItem = (event) => {
@@ -104,6 +131,31 @@ const LibraryCard = ({ library, onPick, note, hint }) => {
   const [kind, setKind] = useState("video");
   const { lists, query, setQuery, loading, loadingMore, error, more } = library;
   const shown = lists[kind];
+  const [chosen, setChosen] = useState([]); // ids of the tiles picked with Ctrl or Shift
+  const anchor = useRef(null);
+  useEffect(() => { setChosen([]); anchor.current = null; }, [kind]);
+
+  // `order`: the ids as the panel shows them, for the stretch between two Shift-clicks.
+  const click = (item, itemKind, event, order = []) => {
+    if (event?.shiftKey && anchor.current != null && order.includes(anchor.current)) {
+      const [a, b] = [order.indexOf(anchor.current), order.indexOf(item.id)].sort((x, y) => x - y);
+      setChosen(order.slice(a, b + 1));
+      return;
+    }
+    if (event?.ctrlKey || event?.metaKey || event?.shiftKey) {
+      anchor.current = item.id;
+      setChosen((ids) => (ids.includes(item.id) ? ids.filter((id) => id !== item.id) : [...ids, item.id]));
+      return;
+    }
+    setChosen([]);
+    anchor.current = item.id;
+    onPick(item, itemKind);
+  };
+  const drag = (event, item, itemKind) => {
+    const together = chosen.includes(item.id)
+      ? chosen.map((id) => lists[itemKind].items.find((one) => one.id === id)).filter(Boolean) : [item];
+    startLibraryDrag(event, item, itemKind, together);
+  };
 
   const toolbar = (
     <Box sx={{ px: 1, pt: 0.75 }}>
@@ -128,7 +180,7 @@ const LibraryCard = ({ library, onPick, note, hint }) => {
         }}
       />
       <Typography variant="caption" sx={{ display: "block", mt: 0.5, opacity: 0.7 }}>
-        {note || hint}
+        {chosen.length > 1 ? t("videoEditor.tools.library.chosen", { count: chosen.length }) : note || hint}
       </Typography>
       {error && <Alert severity="error" sx={{ mt: 0.5 }}>{error}</Alert>}
     </Box>
@@ -157,13 +209,14 @@ const LibraryCard = ({ library, onPick, note, hint }) => {
   return (
     <Box data-library-card sx={{ height: "100%" }}>
     <MediaLibraryPanel
-      onItemDragStart={startLibraryDrag}
+      onItemDragStart={drag}
+      selectedIds={chosen}
       videos={lists.video.items}
       audios={lists.audio.items}
       images={lists.image.items}
       totals={{ video: lists.video.total, audio: lists.audio.total, image: lists.image.total }}
       loading={loading}
-      onItemClick={onPick}
+      onItemClick={click}
       onKindChange={setKind}
       toolbar={toolbar}
       footer={footer}

@@ -55,7 +55,7 @@ export const zoomAfterWheel = (zoom, pixels, most = ZOOM_MAX) => {
 export const tickStep = (pxPerS) => TICK_STEPS.find((step) => step * pxPerS >= TICK_GAP_PX) || 300;
 
 // A mark on the ruler: m:ss, with the part of a second when the marks are closer than one.
-const tickLabel = (seconds) => {
+export const tickLabel = (seconds) => {
   const whole = Math.floor(seconds);
   const part = Math.round((seconds - whole) * 100) / 100;
   return `${songTime(whole)}${part ? String(part).slice(1) : ""}`;
@@ -112,7 +112,7 @@ export const clipTimes = (take, lengths = null) => {
 };
 
 // The peaks of an audio file, loudest sample per bucket, 0..1. Empty where the browser cannot decode.
-const usePeaks = (url) => {
+export const usePeaks = (url) => {
   const [peaks, setPeaks] = useState(null);
   useEffect(() => {
     setPeaks(null);
@@ -151,7 +151,7 @@ const usePeaks = (url) => {
   return peaks;
 };
 
-const Wave = ({ peaks, offset, total, color, drawn }) => {
+export const Wave = ({ peaks, offset, total, color, drawn }) => {
   const ref = useRef(null);
   useEffect(() => {
     const canvas = ref.current;

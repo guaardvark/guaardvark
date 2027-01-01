@@ -505,7 +505,7 @@
     "playerEmpty": "Wygeneruj klipy, a następnie naciśnij „Połącz wideo”, aby odtworzyć ujęcie tutaj.",
     "playerStale": "Ujęcie zmieniło się od czasu połączenia. Naciśnij „Połącz wideo”, aby połączyć je ponownie.",
     "newTitle": "Zacznij od swoich zdjęć",
-    "newHelp": "Ułóż obrazy w kolejności. Każdy otwiera {{seconds}}-sekundowy klip, który kończy się na następnym obrazie; ostatni trwa dalej. Wideo wrzucone tutaj pojawi się jako osobny klip.",
+    "newHelp": "Ułóż zdjęcia w kolejności. Każde otwiera {{seconds}}-sekundowy klip, który kończy się na następnym zdjęciu; ostatni trwa dalej.",
     "newHelpSong": "Ułóż zdjęcia w kolejności. Z piosenką każdy klip śpiewa swój fragment utworu (lip sync).",
     "newPick": "Wybierz lub prześlij zdjęcia",
     "newCreate": "Rozpocznij ujęcie",

@@ -1,6 +1,7 @@
-// The Cut card of the Video Editor: clips in the order they are listed, an
+// The Cut card of the Video Editor: what is on the timeline (CutTimeline), an
 // optional song and a style become one video. Nothing here needs a song or a
-// plan: with no song the clips play whole, one after the other. "Check the
+// plan: the clips play one after the other, with the song under them unless
+// "Cut every" asks for cuts on its bars. "Check the
 // cut" asks the arranger for the plan in sentences; "Make the video" renders
 // it to an MP4 with a Shotcut project beside it, and adds the video to the
 // library. The cut remembers the video made from it (`cut.made`), so it is
@@ -11,7 +12,7 @@
 // A right-click on a listed clip opens its menu. One that is a clip of the
 // open take (`links`) can be made again from there, by itself, and the new
 // clip takes its place in the cut.
-// The texts on the preview (CutPreview) are drawn into the video after it is
+// The texts on the preview (CutPreview, a card of its own) are drawn into the video after it is
 // cut: `made.clean` is the video without them, so moving a text draws the
 // texts again and cuts nothing. The project line saves the cut under a name.
 import React, { useEffect, useRef, useState } from "react";
@@ -45,23 +46,23 @@ import CutDirector, { directedFor, useCutDirector } from "./CutDirector";
 import { ensureVideoEditorService, getEditorTools, installEditorTool, missingToolOf, openInShotcut } from "../../api/videoEditorService";
 import { offerNetworkAccess } from "../../api/networkAccess";
 import ClipTrim, { trimSeconds } from "./ClipTrim";
-import CutPreview from "./CutPreview";
 import MediaThumb from "./MediaThumb";
 import OpenProjectDialog from "./OpenProjectDialog";
 import ProjectBar from "./ProjectBar";
 import { textsKey } from "./cutProject";
+import { clipKeys, insertAt } from "./cutClips";
 import { drawCutTexts } from "../../api/videoOverlayService";
-import { longTakeFileUrl } from "../../api/longTakeService";
 import ShareExportButton from "../share/ShareExportButton";
 import { uploadDroppedMedia } from "./useExternalDrop";
-import { carriesLibraryItem, droppedLibraryItem, startLibraryDrag } from "./LibraryCard";
+import { carriesLibraryItem, droppedLibraryItems, startLibraryDrag } from "./LibraryCard";
 import { cancelCutJob, CutNotInstalled, cutError, cutFileUrl, cutToLibrary, followCutJob, installCutEngine, isCutServiceDown, libraryFileUrl, openCutInShotcut, submitCutJob } from "../../api/cutService";
 import EntityContextMenu from "../common/EntityContextMenu";
 import useContextMenu from "../../hooks/useContextMenu";
 import { clipLabelKey, nextText } from "../longtake/clips";
 import { useUiTranslation } from "../../i18n";
 
-const BARS = [1, 2, 4];
+// Bars of the song between cuts; 0 keeps the timeline as arranged, with the song under it.
+const BARS = [0, 1, 2, 4];
 
 /** What the arranger is asked for: the take's joined video, or the listed clips with their song. */
 export function cutSource(cut, take) {
@@ -72,14 +73,35 @@ export function cutSource(cut, take) {
   return source;
 }
 
+/** How loud the clips and the song are, where that is not as they were recorded; null where it is. */
+const levelsOf = (cut) => {
+  if (cut.source === "take") return null;
+  const under = Boolean(cut.song) && !cut.barsPerCut;
+  const clips = cut.clipVolume ?? 1;
+  const song = under ? cut.song.volume ?? 1 : 1;
+  return under || clips !== 1 ? { under, clips, song } : null;
+};
+
 const directedKeyOf = (cut) => {
   const directed = directedFor(cut);
   return directed ? `director:${directed.job}${cut.song?.volume != null ? `:${cut.song.volume}` : ""}` : null;
 };
 
 /** The part of the cut that decides the plan; a plan made from another one is stale. */
-export const cutKey = (cut, take) =>
-  JSON.stringify([cutSource(cut, take), cut.style, cut.frame, cut.song ? cut.barsPerCut : null]);
+export const cutKey = (cut, take) => {
+  const levels = levelsOf(cut);
+  return JSON.stringify([cutSource(cut, take), cut.style, cut.frame, cut.song ? cut.barsPerCut : null, ...(levels ? [levels] : [])]);
+};
+
+/** The video made from the cut as it stands, or null: see `made` in the card. */
+export const madeFor = (cut, take) =>
+  (cut.made && cut.made.key === (directedKeyOf(cut) || cutKey(cut, take)) ? cut.made : null);
+
+/** The cut's song set to `doc`. A first song goes under the clips as they are; one that replaces another keeps how that was used. */
+export const withSong = (cut, doc) => ({
+  song: { id: doc.id, filename: doc.filename, ...(cut.song?.volume != null ? { volume: cut.song.volume } : {}) },
+  ...(cut.song ? {} : { barsPerCut: 0 }),
+});
 
 const toolName = (tool) => (tool === "melt" ? "melt" : "Shotcut");
 
@@ -98,7 +120,7 @@ const KeptStrip = ({ ranges }) => {
   );
 };
 
-const CutCard = ({ cut, setCut, styles, stylesError, take, onAddTakeClips, takeClipsBusy, takeClips = null, links = {}, onMakeClip, onTakeNewest, onLibraryChanged, project = null, onUndo, canUndo }) => {
+const CutCard = ({ cut, setCut, styles, stylesError, take, onAddTakeClips, takeClipsBusy, takeClips = null, links = {}, onMakeClip, onTakeNewest, onLibraryChanged, project = null, onUndo, canUndo, asked = null, onWork, actionsOf = null }) => {
   const { t } = useUiTranslation();
   const navigate = useNavigate();
   // { key, arrange, render, stage, error }: the jobs made for the cut with that key.
@@ -115,7 +137,7 @@ const CutCard = ({ cut, setCut, styles, stylesError, take, onAddTakeClips, takeC
   const [toolBusy, setToolBusy] = useState(null); // "melt" | "shotcut" while it installs
   const [dropping, setDropping] = useState(false);
   const [note, setNote] = useState(null);
-  const [trimming, setTrimming] = useState(null); // the id of the clip whose trim is open
+  const [trimming, setTrimming] = useState(null); // the uid of the clip whose trim is open
   const alive = useRef(true);
   useEffect(() => {
     alive.current = true; // React mounts a component twice in development
@@ -173,13 +195,13 @@ const CutCard = ({ cut, setCut, styles, stylesError, take, onAddTakeClips, takeC
     }
   };
 
-  // Ctrl+Z steps the cut back while the card is the last thing that was pressed on.
+  // Ctrl+Z steps the cut back while the card, the timeline or its preview is the last thing that was pressed on.
   const root = useRef(null);
   const undoNow = useRef(onUndo);
   undoNow.current = onUndo;
   useEffect(() => {
     let mine = false;
-    const pressed = (e) => { mine = Boolean(root.current?.contains(e.target)); };
+    const pressed = (e) => { mine = Boolean(root.current?.contains(e.target) || e.target?.closest?.("[data-cut-area]")); };
     const keyed = (e) => {
       if (!mine || !(e.ctrlKey || e.metaKey) || e.shiftKey || e.key.toLowerCase() !== "z" || isTyping(e.target)) return;
       e.preventDefault();
@@ -200,7 +222,7 @@ const CutCard = ({ cut, setCut, styles, stylesError, take, onAddTakeClips, takeC
   const rendered = current.render?.status === "done" ? current.render : null;
   // { key, job, doc: { id, filename }, project, clean, texts }: the video made from the cut with that key;
   // with texts, `clean` is the library's copy without them and `texts` what was drawn.
-  const made = cut.made?.key === key ? cut.made : null;
+  const made = madeFor(cut, take);
   const texts = cut.texts || [];
   const textStale = Boolean(made) && (made.texts || "") !== textsKey(texts);
   const clean = made ? made.clean || made.doc : null;
@@ -240,8 +262,8 @@ const CutCard = ({ cut, setCut, styles, stylesError, take, onAddTakeClips, takeC
     return of.current ? null : t("videoEditor.tools.cut.clipOlder", { number });
   };
   const menu = useContextMenu();
-  const clipActions = (id) => {
-    const index = cut.clips.findIndex((clip) => clip.id === id);
+  const clipActions = (uid) => {
+    const index = cut.clips.findIndex((clip) => clip.uid === uid);
     const clip = cut.clips[index];
     if (!clip) return [];
     const of = takeClipOf(clip);
@@ -254,7 +276,7 @@ const CutCard = ({ cut, setCut, styles, stylesError, take, onAddTakeClips, takeC
       of && takeClips.canMake(of.position) && { label: t("longTake.clips.makeOne"), disabled: held, onClick: make(() => takeClips.make(of.position)) },
       of && takeClips.canRemake(of.position) && { label: t("longTake.clips.redoClip"), disabled: held, onClick: make(() => takeClips.remake(of.position)) },
       of && takeClips.canSetLength(of.position) && { label: t("longTake.clips.changeLength"), disabled: held, onClick: () => takeClips.setLength(of.position) },
-      { label: t("videoEditor.tools.cut.trim"), dividerBefore: Boolean(of), onClick: () => setTrimming(clip.id) },
+      { label: t("videoEditor.tools.cut.trim"), inList: true, dividerBefore: Boolean(of), onClick: () => setTrimming(clip.uid) },
       { label: t("videoEditor.tools.cut.moveUp"), disabled: index === 0, onClick: () => move(index, -1) },
       { label: t("videoEditor.tools.cut.moveDown"), disabled: index === cut.clips.length - 1, onClick: () => move(index, 1) },
       {
@@ -263,10 +285,15 @@ const CutCard = ({ cut, setCut, styles, stylesError, take, onAddTakeClips, takeC
       },
     ];
   };
+  // The timeline offers the same menu on its clips.
+  if (actionsOf) actionsOf.current = clipActions;
 
   const arrange = async () => {
     const options = { frame: cut.frame || "source" };
-    if (cut.song && !fromTake) options.bars_per_cut = cut.barsPerCut;
+    const levels = levelsOf(cut);
+    if (cut.song && !fromTake && cut.barsPerCut) options.bars_per_cut = cut.barsPerCut;
+    if (levels?.under) Object.assign(options, { song_use: "under", song_volume: levels.song });
+    if (levels) options.clip_volume = levels.clips;
     const queued = await submitCutJob(
       { kind: "arrange", source: cutSource(cut, take), style: cut.style, options },
       () => alive.current && setBusy("starting"),
@@ -371,6 +398,34 @@ const CutCard = ({ cut, setCut, styles, stylesError, take, onAddTakeClips, takeC
       if (alive.current) setBusy(null);
     }
   };
+
+  // "Make the video" on the timeline is this card's own button. One pressed before the card was on the page waits for it.
+  const ready = canCut && !busy && !toolBusy && !director.starting && !director.planning;
+  useEffect(() => {
+    if (!asked || asked.taken.current === asked.at || !ready) return;
+    asked.taken.current = asked.at;
+    runNow.current("render");
+  }, [asked?.at, ready]);
+  const stage = current.render?.progress;
+  const part = busy === "render" && !drawing && stage?.total ? stage.done / stage.total : null;
+  // Told after every drawing that changed it; filled in below, where the outcome is known.
+  const workNow = useRef(null);
+  const workTold = useRef("");
+  useEffect(() => {
+    const now = JSON.stringify(workNow.current);
+    if (!onWork || now === workTold.current) return;
+    workTold.current = now;
+    onWork(workNow.current);
+  });
+  useEffect(() => () => { workTold.current = ""; onWork?.(null); }, [onWork]);
+  // What came of a press on the timeline is brought into view here.
+  const outcome = useRef(null);
+  const awaited = useRef(false);
+  useEffect(() => {
+    if (busy) { awaited.current = awaited.current || Boolean(asked && asked.taken.current === asked.at); return; }
+    if (awaited.current) outcome.current?.scrollIntoView?.({ block: "nearest" });
+    awaited.current = false;
+  }, [busy]);
 
   // Quick render: arrange, then make the video from the arrangement that comes back.
   const [quickFrom, setQuickFrom] = useState(null);
@@ -510,14 +565,18 @@ const CutCard = ({ cut, setCut, styles, stylesError, take, onAddTakeClips, takeC
   // Files from the desktop go into the library first, then onto the cut.
   const onDrop = async (e) => {
     // Something dragged from the Library card goes on the cut as a click on it does.
-    const item = droppedLibraryItem(e);
-    if (item) {
+    const items = droppedLibraryItems(e);
+    if (items.length) {
       e.preventDefault();
       e.stopPropagation();
-      if (item.kind === "video" && !cut.clips.some((clip) => clip.id === item.id)) {
-        setCut({ ...cut, source: "clips", clips: [...cut.clips, { id: item.id, filename: item.filename }] });
-      } else if (item.kind === "audio") {
-        setCut({ ...cut, song: { id: item.id, filename: item.filename } });
+      const videos = items.filter((item) => item.kind === "video");
+      const song = items.find((item) => item.kind === "audio");
+      if (videos.length || song) {
+        setCut({
+          ...cut,
+          ...(videos.length ? { source: "clips", clips: insertAt(cut.clips, videos) } : {}),
+          ...(song ? withSong(cut, song) : {}),
+        });
       }
       return;
     }
@@ -529,13 +588,13 @@ const CutCard = ({ cut, setCut, styles, stylesError, take, onAddTakeClips, takeC
     setNote(null);
     try {
       const docs = await uploadDroppedMedia(files, { http: axios, autoIndex: false });
-      const videos = docs.filter((doc) => doc.kind === "video").map((doc) => ({ id: doc.id, filename: doc.filename }));
       const song = docs.find((doc) => doc.kind === "audio");
+      const now = cutNow.current;
       setCut({
-        ...cut,
+        ...now,
         source: "clips",
-        clips: [...cut.clips, ...videos.filter((doc) => !cut.clips.some((clip) => clip.id === doc.id))],
-        song: song ? { id: song.id, filename: song.filename } : cut.song,
+        clips: insertAt(now.clips, docs.filter((doc) => doc.kind === "video")),
+        ...(song ? withSong(now, song) : {}),
       });
       onLibraryChanged?.();
     } catch (err) {
@@ -569,13 +628,11 @@ const CutCard = ({ cut, setCut, styles, stylesError, take, onAddTakeClips, takeC
   const videoUrl = made ? libraryFileUrl(made.doc.id) : rendered && cutFileUrl(rendered, rendered.result?.out);
   const videoName = made ? made.doc.filename : `${rendered?.result?.name || "cut"}.mp4`;
 
-  // The preview shows the video made from the cut without its texts, which lie over it; before there is
-  // one, the first clip from where it is used.
-  const first = cut.clips[0];
-  const previewSrc = clean ? libraryFileUrl(clean.id)
-    : fromTake ? (take?.final_url ? longTakeFileUrl(take.final_url) : null)
-    : first ? libraryFileUrl(first.id) : null;
-  const size = style?.exports?.[cut.frame];
+  workNow.current = {
+    ready, busy: Boolean(busy), part, failed: busy ? null : failed || null,
+    done: made && !busy && !textStale ? { url: videoUrl, name: videoName } : null,
+  };
+  const keys = clipKeys(cut.clips);
   const keptOf = directed?.result?.kept_ranges_by_clip || {};
 
   return (
@@ -620,8 +677,8 @@ const CutCard = ({ cut, setCut, styles, stylesError, take, onAddTakeClips, takeC
               const of = takeClipOf(clip);
               const says = of && clipSays(of);
               return (
-              <React.Fragment key={clip.id}>
-              <Box data-testid="cut-clip" onContextMenu={(e) => menu.open(e, clip.id)} sx={{ display: "flex", alignItems: "center", gap: 0.5, py: 0.25 }}>
+              <React.Fragment key={clip.uid}>
+              <Box data-testid="cut-clip" onContextMenu={(e) => menu.open(e, clip.uid)} sx={{ display: "flex", alignItems: "center", gap: 0.5, py: 0.25 }}>
                 <Typography variant="caption" sx={{ width: 20, opacity: 0.6 }}>{index + 1}</Typography>
                 <MediaThumb documentId={clip.id} kind="video" size={28} />
                 <Typography variant="body2" noWrap title={clip.filename} sx={{ flex: 1, minWidth: 0 }}>{clip.filename}</Typography>
@@ -633,9 +690,9 @@ const CutCard = ({ cut, setCut, styles, stylesError, take, onAddTakeClips, takeC
                   </Typography>
                 )}
                 <Tooltip title={t("videoEditor.tools.cut.trim")}>
-                  <IconButton size="small" aria-label={t("videoEditor.tools.cut.trim")} aria-expanded={trimming === clip.id}
-                    color={trimming === clip.id ? "primary" : "default"}
-                    onClick={() => setTrimming(trimming === clip.id ? null : clip.id)}>
+                  <IconButton size="small" aria-label={t("videoEditor.tools.cut.trim")} aria-expanded={trimming === clip.uid}
+                    color={trimming === clip.uid ? "primary" : "default"}
+                    onClick={() => setTrimming(trimming === clip.uid ? null : clip.uid)}>
                     <ContentCutIcon fontSize="inherit" />
                   </IconButton>
                 </Tooltip>
@@ -660,15 +717,15 @@ const CutCard = ({ cut, setCut, styles, stylesError, take, onAddTakeClips, takeC
                   </IconButton>
                 </Tooltip>
               </Box>
-              {keptOf[String(clip.id)] && <KeptStrip ranges={keptOf[String(clip.id)]} />}
+              {keptOf[keys[index]] && <KeptStrip ranges={keptOf[keys[index]]} />}
               {says && (
                 <Typography variant="caption" data-testid="cut-clip-state" color={of.waiting ? "text.secondary" : "warning.main"} sx={{ display: "block", pl: 3 }}>
                   {says}
                 </Typography>
               )}
-              {trimming === clip.id && (
+              {trimming === clip.uid && (
                 <ClipTrim src={libraryFileUrl(clip.id)} trim={clip.trim || null}
-                  onChange={(trim) => change({ clips: cut.clips.map((c) => (c.id === clip.id ? { ...c, trim: trim || undefined } : c)) })} />
+                  onChange={(trim) => change({ clips: cut.clips.map((c) => (c.uid === clip.uid ? { ...c, trim: trim || undefined } : c)) })} />
               )}
               </React.Fragment>
               );
@@ -703,10 +760,6 @@ const CutCard = ({ cut, setCut, styles, stylesError, take, onAddTakeClips, takeC
               onChange={(_e, volume) => change({ song: { ...cut.song, volume } })} />
           </Box>
         )}
-        {(previewSrc || texts.length > 0) && (
-          <CutPreview src={previewSrc} from={clean || fromTake ? 0 : first?.trim?.[0] || 0} timed={Boolean(clean) || fromTake}
-            aspect={!clean && size ? size.w / size.h : undefined} texts={texts} onChange={(next) => setCut({ ...cutNow.current, texts: next })} />
-        )}
 
         {!fromTake && <CutDirector cut={cut} change={change} director={director} disabled={Boolean(busy) || Boolean(toolBusy)} onQuickRender={quickRender} />}
 
@@ -731,9 +784,9 @@ const CutCard = ({ cut, setCut, styles, stylesError, take, onAddTakeClips, takeC
           {cut.song && !fromTake && (
             <FormControl size="small" sx={{ minWidth: 130 }}>
               <InputLabel id="cut-bars-label">{t("videoEditor.tools.cut.bars")}</InputLabel>
-              <Select labelId="cut-bars-label" label={t("videoEditor.tools.cut.bars")} value={cut.barsPerCut}
+              <Select labelId="cut-bars-label" label={t("videoEditor.tools.cut.bars")} value={cut.barsPerCut || 0}
                 onChange={(e) => change({ barsPerCut: e.target.value })}>
-                {BARS.map((n) => <MenuItem key={n} value={n}>{t("videoEditor.tools.cut.barsEach", { count: n })}</MenuItem>)}
+                {BARS.map((n) => <MenuItem key={n} value={n}>{n ? t("videoEditor.tools.cut.barsEach", { count: n }) : t("videoEditor.tools.cut.barsNone")}</MenuItem>)}
               </Select>
             </FormControl>
           )}
@@ -794,6 +847,7 @@ const CutCard = ({ cut, setCut, styles, stylesError, take, onAddTakeClips, takeC
             {toolBusy ? ` ${t("videoEditor.tools.cut.installingTool", { name: toolName(toolBusy) })}` : ""}
           </Alert>
         )}
+        <Box ref={outcome} sx={{ display: "flex", flexDirection: "column", gap: 1.25, "&:empty": { display: "none" } }}>
         {stylesError && <Alert severity="error">{stylesError}</Alert>}
         {!busy && current.render?.status === "cancelled" && <Alert severity="info">{t("videoEditor.tools.cut.stopped")}</Alert>}
         {failed && <Alert severity="error">{failed}</Alert>}
@@ -844,6 +898,7 @@ const CutCard = ({ cut, setCut, styles, stylesError, take, onAddTakeClips, takeC
             </Stack>
           </Box>
         )}
+        </Box>
       </Stack>
     </Box>
   );

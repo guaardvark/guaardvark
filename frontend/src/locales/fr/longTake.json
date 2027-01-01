@@ -498,7 +498,7 @@
     "playerEmpty": "Créez les clips, puis appuyez sur Joindre la vidéo pour lire la prise ici.",
     "playerStale": "La prise a changé depuis qu'elle a été jointe. Appuyez sur Joindre la vidéo pour la joindre à nouveau.",
     "newTitle": "Commencez avec vos images",
-    "newHelp": "Rangez les images dans l'ordre. Chacune ouvre un clip de {{seconds}} secondes qui s'arrête sur l'image suivante ; la dernière continue en boucle. Une vidéo déposée ici devient son propre clip.",
+    "newHelp": "Mettez les images dans l'ordre. Chacune ouvre un clip de {{seconds}} secondes qui aboutit à l'image suivante ; la dernière continue en boucle.",
     "newHelpSong": "Mettez les images dans l'ordre. Avec une chanson, chaque clip chante sa partie de la chanson (synchronisation labiale).",
     "newPick": "Choisir ou télécharger des images",
     "newCreate": "Démarrer la prise",

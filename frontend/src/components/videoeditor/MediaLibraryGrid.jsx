@@ -10,9 +10,10 @@ import MediaTile from "./MediaTile";
 import { useUiTranslation } from "../../i18n";
 import { mergeTiles } from "./groupByFolder";
 
-const MediaLibraryGrid = ({ grouping, kind, onItemClick, onItemDragStart, onFolderOpen }) => {
+const MediaLibraryGrid = ({ grouping, kind, onItemClick, onItemDragStart, onFolderOpen, selectedIds = [] }) => {
   const { t } = useUiTranslation();
   const tiles = mergeTiles(grouping);
+  const order = tiles.filter((tile) => tile.kind !== "folder").map((tile) => tile.item.id);
 
   if (tiles.length === 0) {
     return (
@@ -35,7 +36,8 @@ const MediaLibraryGrid = ({ grouping, kind, onItemClick, onItemDragStart, onFold
               item={tile.item}
               kind={kind}
               variant="grid"
-              onClick={onItemClick}
+              selected={selectedIds.includes(tile.item.id)}
+              onClick={(item, itemKind, e) => onItemClick?.(item, itemKind, e, order)}
               onDragStart={onItemDragStart}
             />
           </Grid>

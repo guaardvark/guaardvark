@@ -134,6 +134,18 @@ describe("CardWorkspace", () => {
     expect(document.querySelectorAll("[data-card-id]").length).toBe(1);
   });
 
+  it("brings a card forward when the page asks, also before its tabs were read", async () => {
+    const board = (bring) => (
+      <MemoryRouter>
+        <CardWorkspace boardKey="video-gen" version={3} cards={cards} defaultTabGroups={{ prompt: ["queue"] }} bring={bring} />
+      </MemoryRouter>
+    );
+    const { rerender } = render(board({ ids: ["queue"], at: 1 }));
+    await waitFor(() => expect(screen.getByRole("tab", { name: "Queue" })).toHaveAttribute("aria-selected", "true"));
+    rerender(board({ ids: ["prompt"], at: 2 }));
+    expect(screen.getByRole("tab", { name: "Prompt" })).toHaveAttribute("aria-selected", "true");
+  });
+
   it("puts a Layout button in the page header that brings a hidden card back", async () => {
     render(
       <MemoryRouter>

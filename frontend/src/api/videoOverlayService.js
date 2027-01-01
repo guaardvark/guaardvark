@@ -5,6 +5,10 @@ import axios from "axios";
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || "/api";
 
+/** What the timeline needs to know of library files: { [id]: { seconds, width, height, fps, audio } | { error } }. */
+export const mediaFacts = async (ids) =>
+  (await axios.get(`${API_BASE}/video-overlay/facts`, { params: { ids: ids.join(",") } })).data?.data?.files || {};
+
 /** The font the texts of a video are drawn with. */
 export const overlayFontUrl = `${API_BASE}/video-overlay/font`;
 

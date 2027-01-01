@@ -95,7 +95,7 @@ describe("Long Take camera", () => {
     globalThis.fetch = vi.fn().mockResolvedValue({ ok: false, status: 404, statusText: "Not Found" });
     try {
       render(<MemoryRouter><RenderReview take={{ ...take, final_url: "/api/new.mp4" }} history={vi.fn()} /></MemoryRouter>);
-      fireEvent.click(screen.getByText("Add the video to the cut"));
+      fireEvent.click(screen.getByText("Add the video to the timeline"));
       expect(await screen.findByText(/Could not copy the render into the local media library\. Not Found/)).toBeTruthy();
     } finally {
       globalThis.fetch = real;
