@@ -70,4 +70,14 @@ describe("MediaLibraryPanel", () => {
     // Folder tile should be back
     expect(screen.getByText("DoomBatch")).toBeInTheDocument();
   });
+
+  it("shows what a search found instead of its folder, in the list that was asked for", () => {
+    const videos = [itemInFolder(1, 7)];
+    const panel = (props) => <MediaLibraryPanel videos={videos} audios={[]} images={[]} {...props} />;
+    const { rerender } = render(panel({ showKind: { kind: "audio", at: 1 } }));
+    expect(screen.queryByText("DoomBatch")).toBeNull();
+    rerender(panel({ flat: true, showKind: { kind: "video", at: 2 } }));
+    expect(screen.getByText("clip_1.mp4")).toBeInTheDocument();
+    expect(screen.queryByText("DoomBatch")).toBeNull();
+  });
 });

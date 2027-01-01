@@ -29,6 +29,7 @@ import MovieIcon from "@mui/icons-material/Movie";
 import MusicNoteIcon from "@mui/icons-material/MusicNote";
 import RadioButtonUncheckedIcon from "@mui/icons-material/RadioButtonUnchecked";
 import UpdateIcon from "@mui/icons-material/Update";
+import { startTakeClipDrag } from "./takeClipDrag";
 import { useUiTranslation } from "../../i18n";
 import { DirectionFields } from "./directions";
 import { longTakeFileUrl } from "../../api/longTakeService";
@@ -269,6 +270,8 @@ const ClipRow = ({
                 aria-label={t("longTake.clips.openPicture", { number: position + 1 })}
                 onClick={() => setDetail(position)}
                 onContextMenu={(e) => { if (onMenu) onMenu(e, k.index); }}
+                draggable={Boolean(seg.url) && seg.state === "ready"}
+                onDragStart={(e) => { e.dataTransfer.effectAllowed = "copy"; if (!startTakeClipDrag(e, take?.id, seg)) e.preventDefault(); }}
                 sx={{ display: "block", width: "100%", textAlign: "left", borderRadius: 1.5, position: "relative",
                   outline: selected === position ? "2px solid" : "none", outlineColor: "primary.main" }}
               >

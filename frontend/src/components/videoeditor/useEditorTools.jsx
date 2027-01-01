@@ -10,6 +10,7 @@ import LibraryCard, { useLibraryPages } from "./LibraryCard";
 import CutCard, { madeFor, withSong } from "./CutCard";
 import CutPreview from "./CutPreview";
 import CutTimeline from "./CutTimeline";
+import FinishedVideo from "./FinishedVideo";
 import useCutPlayer, { useVideoLength } from "./useCutPlayer";
 import { uploadDroppedMedia } from "./useExternalDrop";
 import { directedFor } from "./CutDirector";
@@ -21,7 +22,7 @@ import { listLibraryPage, mediaFacts } from "../../api/videoOverlayService";
 import { getLongTake, longTakeClipsAmong, longTakeFileUrl, longTakeLibraryClips } from "../../api/longTakeService";
 import { loadBoardState, saveBoardState } from "../board/boardState";
 import { createProject, openProject, renameProject, saveProject } from "../../api/videoEditorService";
-import { cutFromProject, cutHasWork, projectFromCut, projectMark } from "./cutProject";
+import { cutFromProject, cutHasWork, projectFromCut, projectMark, textsKey } from "./cutProject";
 import { formatUiError } from "../../utils/uiError";
 import { useUiTranslation } from "../../i18n";
 
@@ -423,6 +424,23 @@ export default function useEditorTools({ take, onPickImage, takeClips = null, on
     putOn(of("video"), of("audio")[0], at);
   }, [putOn, leftOut]);
 
+  // A ready clip of a take: its library file is asked for, then put where it was dropped.
+  const dropTakeClip = useCallback(async ({ take: from, clip }, at = null) => {
+    await loading.current;
+    const key = loadedKey.current;
+    const before = at ? cutRef.current.clips[at - 1]?.uid : null;
+    setDropNote(null);
+    try {
+      const docs = await longTakeLibraryClips(from, clip);
+      if (loadedKey.current !== key) return;
+      const now = cutRef.current.clips.findIndex((one) => one.uid === before);
+      putOn(docs, null, at && now >= 0 ? now + 1 : at);
+      refreshLibrary();
+    } catch (e) {
+      setDropNote(formatUiError(e));
+    }
+  }, [putOn, refreshLibrary]);
+
   // Files from the computer go into the library first, then where they were dropped.
   const dropFiles = useCallback(async (dropped, at = null) => {
     const { image, audio, video, other } = sortDropped(dropped);
@@ -458,7 +476,8 @@ export default function useEditorTools({ take, onPickImage, takeClips = null, on
   const backToTimeline = () => setCut({ ...cutRef.current, source: "clips", directed: undefined, barsPerCut: 0 });
 
   // The player shows the timeline; in the other modes, the video made from the cut once there is one.
-  const made = mode ? madeFor(cut, take) : null;
+  const madeNow = madeFor(cut, take);
+  const made = mode ? madeNow : null;
   const clean = made?.clean || made?.doc;
   const wholeUrl = clean ? libraryFileUrl(clean.id) : mode === "take" && take?.final_url ? longTakeFileUrl(take.final_url) : null;
   const wholeLength = useVideoLength(wholeUrl);
@@ -487,13 +506,48 @@ export default function useEditorTools({ take, onPickImage, takeClips = null, on
   const actionsOf = useRef(null);
   const make = () => setAsked((was) => ({ at: (was?.at || 0) + 1, taken }));
 
+  // The preview shows the finished video as soon as there is one, until the cut is played or changed again.
+  const finishedDoc = madeNow && (madeNow.texts || "") === textsKey(cut.texts) ? madeNow.doc : null;
+  const [watching, setWatching] = useState(null); // the library id of the finished video the preview shows
+  const [finished, setFinished] = useState(0);
+  const finishedVideo = useRef(null);
+  const wasBusy = useRef(false);
+  const pausePlayer = player.pause;
+  const watch = useCallback(() => {
+    if (!finishedDoc) return;
+    pausePlayer();
+    setWatching(finishedDoc.id);
+    setFinished((n) => n + 1);
+  }, [finishedDoc?.id, pausePlayer]);
+  useEffect(() => {
+    if (wasBusy.current && work && !work.busy && work.done) watch();
+    wasBusy.current = Boolean(work?.busy);
+  }, [work, watch]);
+  const nothingFinished = !finishedDoc;
+  useEffect(() => { if (nothingFinished) setWatching(null); }, [nothingFinished]);
+  const watched = finishedDoc && watching === finishedDoc.id ? finishedDoc : null;
+  const showInLibrary = () => {
+    library.setQuery(finishedDoc.filename);
+    setLibraryKind((was) => ({ kind: "video", at: (was?.at || 0) + 1 }));
+  };
+  const [libraryKind, setLibraryKind] = useState(null);
+  // Playing or scrubbing the timeline brings its own picture back.
+  const fromTimeline = (act) => (...args) => { setWatching(null); act(...args); };
+  const timelinePlayer = { ...player, toggle: fromTimeline(player.toggle), seek: fromTimeline(player.seek) };
+  const togglePlay = () => {
+    const el = watched && finishedVideo.current;
+    if (!el) player.toggle();
+    else if (el.paused) el.play().catch(() => {});
+    else el.pause();
+  };
+
   const timelineCard = (
     <CutTimeline
-      clips={clips} facts={facts} places={places} song={cut.song} clipVolume={cut.clipVolume ?? 1} player={player}
+      clips={clips} facts={facts} places={places} song={cut.song} clipVolume={cut.clipVolume ?? 1} player={timelinePlayer}
       plays={!wholeUrl} sizeText={sizeText} mode={mode} onBackToTimeline={backToTimeline}
       engine={styles === null ? "missing" : "there"} work={work} onMake={make}
       uploading={uploading} note={dropNote} onCloseNote={() => setDropNote(null)}
-      onDropFiles={dropFiles} onDropItems={dropItems}
+      onDropFiles={dropFiles} onDropItems={dropItems} onDropTakeClip={dropTakeClip} onWatch={watch} onShowInLibrary={showInLibrary}
       onMove={(uid, slot) => editClips(moveTo(cutRef.current.clips, uid, slot))}
       onTrim={(uid, trim) => editClips(cutRef.current.clips.map((clip) => (clip.uid === uid ? { ...clip, trim } : clip)))}
       onSplit={(at) => editClips(splitAt(cutRef.current.clips, facts, at))}
@@ -509,16 +563,22 @@ export default function useEditorTools({ take, onPickImage, takeClips = null, on
   else if (mode && !wholeUrl) previewNote = t("videoEditor.timeline.previewAsArranged");
   else if (made) previewNote = t("videoEditor.timeline.previewMade");
   const previewCard = (
+    <>
+    {watched && (
+      <FinishedVideo key={watched.id} doc={watched} videoRef={finishedVideo} onBack={() => setWatching(null)} onShowInLibrary={showInLibrary} />
+    )}
     <CutPreview
+      hidden={Boolean(watched)} onWatch={finishedDoc ? watch : undefined}
       player={player} songUrl={songUrl} fits={wholeUrl ? {} : fits} pictureOf={Object.fromEntries(clips.map((clip) => [clip.uid, clip.id]))}
       aspect={aspect || wholeAspect} onShape={wholeUrl ? setWholeAspect : undefined} caption={wholeUrl ? "" : sizeText} note={previewNote}
       empty={items.length ? null : t("videoEditor.timeline.previewEmpty")}
       texts={cut.texts || []} onChange={(texts) => setCut({ ...cutRef.current, texts })}
     />
+    </>
   );
 
   const libraryCard = (
-    <LibraryCard library={library} onPick={pick} note={note} hint={t("videoEditor.tools.library.hint")} />
+    <LibraryCard library={library} onPick={pick} note={note} hint={t("videoEditor.tools.library.hint")} showKind={libraryKind} />
   );
   const cutCard = (
     <CutCard
@@ -538,6 +598,7 @@ export default function useEditorTools({ take, onPickImage, takeClips = null, on
         id: project?.id || null, name: project?.name || null, dirty, saving, error: projectError, clearError: () => setProjectError(null),
         onNew: startNew, onOpen: open, onSave: save, onSaveAs: saveAs, onRename: rename, onDeleted: forgetProject,
       }}
+      onDropTakeClip={dropTakeClip}
       onUndo={undo}
       canUndo={canUndo}
       asked={asked}
@@ -551,6 +612,6 @@ export default function useEditorTools({ take, onPickImage, takeClips = null, on
 
   return {
     libraryCard, cutCard, captionsCard, timelineCard, previewCard, addTakeClips, takeClipsBusy, addClip,
-    dropFiles, dropItems, togglePlay: player.toggle, making: asked?.at || 0, landed,
+    dropFiles, dropItems, togglePlay, making: asked?.at || 0, landed, finished, inLibrary: libraryKind?.at || 0,
   };
 }

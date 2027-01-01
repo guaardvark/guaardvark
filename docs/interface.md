@@ -186,6 +186,7 @@ wider.
 | Video Editor | Text, from under the preview, onto the picture | A text is added where you drop it. Drag it to its place; it is drawn there in the video |
 | Video Editor | videos from the Library card or your computer, one or several, onto the timeline | They land where the line shows: before, between or after the clips. Ctrl-click or Shift-click picks several in the Library. Files from your computer are uploaded to Files first. |
 | Video Editor | a song from the Library card or your computer, onto the timeline | It lies under the clips and ends with the last one |
+| Video Editor | a ready clip, from the open take's pictures or the bar under them, onto the timeline | The clip lands where the line shows. Hold it over the Timeline tab to bring the timeline forward |
 | Video Editor | a clip on the timeline | The clip moves to where the line shows. Escape puts it back |
 | Video Editor | the left or right edge of a clip on the timeline | The clip is trimmed; what follows closes up |
 | Video Editor | the ruler or the song on the timeline | The playhead and the preview move there |

@@ -2954,6 +2954,12 @@ const LongTakePage = () => {
   useEffect(() => {
     if (editorTools.landed) setBring((was) => ({ ids: ["preview", "timeline"], at: (was?.at || 0) + 1 }));
   }, [editorTools.landed]);
+  useEffect(() => {
+    if (editorTools.finished) setBring((was) => ({ ids: ["preview"], at: (was?.at || 0) + 1, unhide: true }));
+  }, [editorTools.finished]);
+  useEffect(() => {
+    if (editorTools.inLibrary) setBring((was) => ({ ids: ["library"], at: (was?.at || 0) + 1, unhide: true }));
+  }, [editorTools.inLibrary]);
 
   let pickerTitle;
   if (pickerFor === "add" || pickerFor === "new") pickerTitle = t("longTake.clips.newPick");

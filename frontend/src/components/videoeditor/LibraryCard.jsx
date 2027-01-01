@@ -126,7 +126,8 @@ export function useLibraryPages() {
   return { lists, query, setQuery, loading, loadingMore, error, more, refresh };
 }
 
-const LibraryCard = ({ library, onPick, note, hint }) => {
+// showKind: { kind, at } opens that kind's list each time `at` changes.
+const LibraryCard = ({ library, onPick, note, hint, showKind }) => {
   const { t } = useUiTranslation();
   const [kind, setKind] = useState("video");
   const { lists, query, setQuery, loading, loadingMore, error, more } = library;
@@ -211,6 +212,8 @@ const LibraryCard = ({ library, onPick, note, hint }) => {
     <MediaLibraryPanel
       onItemDragStart={drag}
       selectedIds={chosen}
+      showKind={showKind}
+      flat={Boolean(query.trim())}
       videos={lists.video.items}
       audios={lists.audio.items}
       images={lists.image.items}

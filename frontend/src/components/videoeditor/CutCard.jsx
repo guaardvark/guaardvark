@@ -59,6 +59,7 @@ import { cancelCutJob, CutNotInstalled, cutError, cutFileUrl, cutToLibrary, foll
 import EntityContextMenu from "../common/EntityContextMenu";
 import useContextMenu from "../../hooks/useContextMenu";
 import { clipLabelKey, nextText } from "../longtake/clips";
+import { carriesTakeClip, droppedTakeClip } from "../longtake/takeClipDrag";
 import { useUiTranslation } from "../../i18n";
 
 // Bars of the song between cuts; 0 keeps the timeline as arranged, with the song under it.
@@ -120,7 +121,7 @@ const KeptStrip = ({ ranges }) => {
   );
 };
 
-const CutCard = ({ cut, setCut, styles, stylesError, take, onAddTakeClips, takeClipsBusy, takeClips = null, links = {}, onMakeClip, onTakeNewest, onLibraryChanged, project = null, onUndo, canUndo, asked = null, onWork, actionsOf = null }) => {
+const CutCard = ({ cut, setCut, styles, stylesError, take, onAddTakeClips, takeClipsBusy, takeClips = null, links = {}, onMakeClip, onTakeNewest, onLibraryChanged, project = null, onUndo, canUndo, onDropTakeClip, asked = null, onWork, actionsOf = null }) => {
   const { t } = useUiTranslation();
   const navigate = useNavigate();
   // { key, arrange, render, stage, error }: the jobs made for the cut with that key.
@@ -565,6 +566,13 @@ const CutCard = ({ cut, setCut, styles, stylesError, take, onAddTakeClips, takeC
   // Files from the desktop go into the library first, then onto the cut.
   const onDrop = async (e) => {
     // Something dragged from the Library card goes on the cut as a click on it does.
+    const takeClip = droppedTakeClip(e);
+    if (takeClip) {
+      e.preventDefault();
+      e.stopPropagation();
+      onDropTakeClip?.(takeClip);
+      return;
+    }
     const items = droppedLibraryItems(e);
     if (items.length) {
       e.preventDefault();
@@ -603,7 +611,7 @@ const CutCard = ({ cut, setCut, styles, stylesError, take, onAddTakeClips, takeC
       setDropping(false);
     }
   };
-  const hasFiles = (e) => Array.from(e.dataTransfer?.types || []).includes("Files") || carriesLibraryItem(e);
+  const hasFiles = (e) => Array.from(e.dataTransfer?.types || []).includes("Files") || carriesLibraryItem(e) || carriesTakeClip(e);
   const dropProps = {
     onDrop,
     onDragOver: (e) => { if (hasFiles(e)) { e.preventDefault(); e.stopPropagation(); } },

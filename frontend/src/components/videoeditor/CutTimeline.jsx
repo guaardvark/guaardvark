@@ -1,6 +1,6 @@
 // The timeline of the Video Editor: the clips of the cut one after the other,
 // with its song under them. Videos are dragged in from the Library card or the
-// computer and land at the line that is shown; a song goes under the clips. A
+// computer, a take's ready clips from its own row, and land at the line that is shown; a song goes under the clips. A
 // clip is dragged to another place, its edges are dragged to trim it, and
 // Split, Delete, Undo and the clip's menu do the rest. There are no gaps: what
 // follows a clip moves up. Every change goes to the cut (useEditorTools), so
@@ -24,6 +24,7 @@ import useContextMenu from "../../hooks/useContextMenu";
 import { Wave, tickLabel, tickStep, usePeaks, zoomAfterWheel } from "../longtake/TakeTimeline";
 import { libraryFileUrl } from "../../api/cutService";
 import { momentText } from "./CutPreview";
+import { carriesTakeClip, droppedTakeClip } from "../longtake/takeClipDrag";
 import { carriesLibraryItem, carriesOnlySound, droppedLibraryItems } from "./LibraryCard";
 import { partOf, splitAt, totalOf, trimEdge } from "./cutClips";
 import { useUiTranslation } from "../../i18n";
@@ -37,6 +38,8 @@ const CLIP_MAX_H = 190;
 const PART_PX = 24;
 // Empty row kept after the last clip, so there is always somewhere to drop.
 const TAIL_PX = 120;
+// Room before the first clip, so the line that shows a landing there is as clear as between two clips.
+const LEAD_PX = 14;
 // A second is drawn at most this wide until the person zooms in.
 const ROOMY_PX_PER_S = 90;
 const PX_PER_S = [4, 800];
@@ -64,7 +67,7 @@ const Level = ({ label, value, onChange, testid }) => {
 
 const CutTimeline = ({
   clips, facts, places, song, clipVolume, player, plays, sizeText, mode, onBackToTimeline, engine, work, onMake, uploading, note, onCloseNote,
-  onDropFiles, onDropItems, onMove, onTrim, onSplit, onRemove, onRemoveSong, onSongVolume, onClipVolume, onUndo, canUndo, actionsOf,
+  onDropFiles, onDropItems, onDropTakeClip, onWatch, onShowInLibrary, onMove, onTrim, onSplit, onRemove, onRemoveSong, onSongVolume, onClipVolume, onUndo, canUndo, actionsOf,
 }) => {
   const { t } = useUiTranslation();
   const theme = useTheme();
@@ -93,26 +96,26 @@ const CutTimeline = ({
 
   const total = totalOf(places);
   const most = Math.max(PX_PER_S[0], Math.min(PX_PER_S[1], total ? MAX_ROW_PX / total : PX_PER_S[1]));
-  const fitted = total ? Math.max(PX_PER_S[0], Math.min(ROOMY_PX_PER_S, (room.w - TAIL_PX) / total)) : ROOMY_PX_PER_S;
+  const fitted = total ? Math.max(PX_PER_S[0], Math.min(ROOMY_PX_PER_S, (room.w - LEAD_PX - TAIL_PX) / total)) : ROOMY_PX_PER_S;
   // While a clip or an edge is held, the scale stays what it was when it was picked up.
   const frozen = useRef(null);
   const px = frozen.current ?? Math.min(most, scale ?? fitted);
   const pxNow = useRef(px);
   pxNow.current = px;
-  const width = Math.max(room.w, total * px + TAIL_PX);
+  const width = Math.max(room.w - LEAD_PX, total * px + TAIL_PX);
   const clipH = Math.max(CLIP_MIN_H, Math.min(CLIP_MAX_H, room.h - RULER_H - (song ? SONG_H + 4 : 0) - 14));
 
   // Zooming keeps the moment under the pointer (or the playhead) where it is.
   const anchor = useRef(null);
   const zoomTo = (next, clientX = null) => {
     const box = outer?.getBoundingClientRect();
-    const x = clientX == null || !box ? Math.min(room.w, Math.max(0, player.time.current * px - (outer?.scrollLeft || 0))) : clientX - box.left;
-    anchor.current = { t: ((outer?.scrollLeft || 0) + x) / px, x };
+    const x = clientX == null || !box ? Math.min(room.w, Math.max(0, player.time.current * px + LEAD_PX - (outer?.scrollLeft || 0))) : clientX - box.left;
+    anchor.current = { t: ((outer?.scrollLeft || 0) + x - LEAD_PX) / px, x };
     setScale(Math.max(PX_PER_S[0], Math.min(most, next)));
   };
   useLayoutEffect(() => {
     if (!anchor.current || !outer) return;
-    outer.scrollLeft = anchor.current.t * px - anchor.current.x;
+    outer.scrollLeft = anchor.current.t * px + LEAD_PX - anchor.current.x;
     anchor.current = null;
   }, [px, outer]);
   const zoomNow = useRef(zoomTo);
@@ -136,7 +139,7 @@ const CutTimeline = ({
   useEffect(() => subscribe((at) => {
     if (!head.current) return;
     const x = at * pxNow.current;
-    head.current.style.transform = `translateX(${x}px)`;
+    head.current.style.transform = `translateX(${x}px)`; // the row itself starts LEAD_PX in
     if (outer && playingNow.current && (x < outer.scrollLeft || x > outer.scrollLeft + outer.clientWidth - 24)) outer.scrollLeft = Math.max(0, x - 40);
   }), [subscribe, outer, px, clips.length]);
 
@@ -253,7 +256,7 @@ const CutTimeline = ({
   }, []);
 
   // ---- Dragged in from the Library card or the computer ----
-  const taken = (e) => carriesLibraryItem(e) || Array.from(e.dataTransfer?.types || []).includes("Files");
+  const taken = (e) => carriesLibraryItem(e) || carriesTakeClip(e) || Array.from(e.dataTransfer?.types || []).includes("Files");
   const landing = (e) => {
     if (carriesOnlySound(e)) return { song: true };
     return { gap: inner.current ? gapAt(places, timeAt(e.clientX)) : clips.length };
@@ -274,7 +277,9 @@ const CutTimeline = ({
     const { gap } = landing(e);
     setDropping(null);
     const items = droppedLibraryItems(e);
-    if (items.length) onDropItems(items, gap);
+    const made = droppedTakeClip(e);
+    if (made) onDropTakeClip(made, gap);
+    else if (items.length) onDropItems(items, gap);
     else onDropFiles(Array.from(e.dataTransfer.files || []), gap);
   };
   const left = (e) => {
@@ -358,7 +363,11 @@ const CutTimeline = ({
       {work?.failed && <Alert severity="error" sx={{ mx: 1, mb: 0.5, py: 0, flexShrink: 0 }}>{work.failed}</Alert>}
       {work?.done && (
         <Alert severity="success" data-testid="cut-timeline-done" sx={{ mx: 1, mb: 0.5, py: 0, flexShrink: 0 }} action={(
-          <Button color="inherit" size="small" component="a" href={work.done.url} download={work.done.name} sx={{ textTransform: "none" }}>{t("videoEditor.tools.cut.download")}</Button>
+          <Box sx={{ display: "flex", flexWrap: "wrap", "& .MuiButton-root": { textTransform: "none", whiteSpace: "nowrap" } }}>
+            <Button color="inherit" size="small" onClick={onWatch}>{t("videoEditor.timeline.watch")}</Button>
+            <Button color="inherit" size="small" component="a" href={work.done.url} download={work.done.name}>{t("videoEditor.tools.cut.download")}</Button>
+            <Button color="inherit" size="small" onClick={onShowInLibrary}>{t("videoEditor.timeline.showInLibrary")}</Button>
+          </Box>
         )}>
           {t("videoEditor.timeline.done", { name: work.done.name })}
         </Alert>
@@ -380,7 +389,7 @@ const CutTimeline = ({
       )}
 
       <Box ref={setOuter} sx={{ flex: "1 1 0", minHeight: RULER_H + CLIP_MIN_H + (song ? SONG_H : 0) + 8, overflowX: "auto", overflowY: "hidden", position: "relative" }}>
-        <Box ref={inner} sx={{ position: "relative", width, minHeight: "100%" }} onPointerDown={(e) => { if (e.target === e.currentTarget) setSelected(null); }}>
+        <Box ref={inner} sx={{ position: "relative", width, ml: `${LEAD_PX}px`, minHeight: "100%" }} onPointerDown={(e) => { if (e.target === e.currentTarget) setSelected(null); }}>
           <Box data-testid="cut-timeline-ruler" onPointerDown={scrub} sx={{ position: "relative", height: RULER_H, borderBottom: 1, borderColor: "divider", cursor: empty ? "default" : "pointer" }}>
             {ticks.map((at) => (
               <Typography key={at} variant="caption" sx={{ position: "absolute", left: at * px, top: 0, pl: 0.5, height: RULER_H, borderLeft: 1, borderColor: "divider", fontSize: "0.65rem", lineHeight: `${RULER_H}px`, color: "text.secondary", pointerEvents: "none" }}>
@@ -391,7 +400,7 @@ const CutTimeline = ({
 
           <Box role="list" aria-label={t("videoEditor.timeline.clips")} sx={{ position: "relative", height: clipH, mt: 0.5 }} onPointerDown={(e) => { if (e.target === e.currentTarget) setSelected(null); }}>
             {empty && (
-              <Box data-testid="cut-timeline-empty" sx={{ position: "absolute", left: 8, top: 0, bottom: 0, width: Math.max(0, room.w - 16), display: "flex", alignItems: "center", justifyContent: "center",
+              <Box data-testid="cut-timeline-empty" sx={{ position: "absolute", left: 0, top: 0, bottom: 0, width: Math.max(0, room.w - 2 * LEAD_PX), display: "flex", alignItems: "center", justifyContent: "center",
                 border: "2px dashed", borderColor: dropping ? "primary.main" : "divider", bgcolor: dropping ? "action.hover" : undefined, borderRadius: 1, px: 2, boxSizing: "border-box", textAlign: "center" }}>
                 <Typography variant="body2" color={dropping ? "primary" : "text.secondary"}>{t("videoEditor.timeline.empty")}</Typography>
               </Box>
@@ -444,7 +453,7 @@ const CutTimeline = ({
             <Box data-testid="cut-timeline-song" data-selected={selected === "song" || undefined}
               onPointerDown={(e) => { setSelected("song"); scrub(e); }}
               sx={{ position: "relative", height: SONG_H, mt: 0.5, overflow: "hidden", borderRadius: 1, boxSizing: "border-box", border: 1, borderColor: selected === "song" || dropping?.song ? "primary.main" : "divider",
-                width: empty ? Math.max(0, room.w - 16) : Math.max(140, total * px), ml: empty ? 1 : 0, bgcolor: dropping?.song ? "action.hover" : undefined }}>
+                width: empty ? Math.max(0, room.w - 2 * LEAD_PX) : Math.max(140, total * px), bgcolor: dropping?.song ? "action.hover" : undefined }}>
               {song && !empty && <Wave peaks={peaks} offset={0} total={Math.max(total, 140 / px)} color={theme.palette.primary.main} drawn={`${px}|${total}`} />}
               <Box sx={{ position: "absolute", left: 4, top: 2, maxWidth: "calc(100% - 8px)", display: "flex", alignItems: "center", gap: 0.25, px: 0.5, borderRadius: 0.5, bgcolor: "background.paper", opacity: 0.9 }}>
                 <MusicNoteIcon sx={{ fontSize: 14, color: ink }} />

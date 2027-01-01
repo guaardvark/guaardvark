@@ -297,7 +297,7 @@
     }
   },
   "timeline": {
-    "empty": "Drag videos here from the Library or your computer. A song goes under them.",
+    "empty": "Drag videos here from the Library, your computer or a take's clips. A song goes under them.",
     "clips": "Clips on the timeline",
     "clip": "Clip {{number}}: {{name}}, {{seconds}} s",
     "play": "Play from the playhead (Space)",
@@ -334,6 +334,10 @@
     "previewEmpty": "Your video plays here. Drag videos onto the timeline to start.",
     "previewAsArranged": "This plays the timeline. The finished video follows the setting on the Cut card.",
     "previewMade": "This is the video made from the cut, with your texts over it.",
-    "done": "Your video is ready and in the library: {{name}}"
+    "done": "Your video is ready: {{name}}",
+    "watch": "Watch the finished video",
+    "showInLibrary": "Show in the Library",
+    "finished": "Your finished video",
+    "backToTimeline": "Back to the timeline"
   }
 }

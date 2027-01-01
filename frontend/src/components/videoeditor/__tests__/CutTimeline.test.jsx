@@ -9,7 +9,7 @@ const clips = [{ uid: "a", id: 1, filename: "harbor.mp4" }, { uid: "b", id: 2, f
 const player = (now = 0) => ({ toggle: vi.fn(), seek: vi.fn(), subscribe: () => () => {}, time: { current: now }, now, playing: false, total: 9 });
 
 const show = (props = {}) => {
-  const calls = Object.fromEntries(["onBackToTimeline", "onMake", "onCloseNote", "onDropFiles", "onDropItems", "onMove", "onTrim", "onSplit", "onRemove",
+  const calls = Object.fromEntries(["onBackToTimeline", "onMake", "onCloseNote", "onDropFiles", "onDropItems", "onDropTakeClip", "onWatch", "onShowInLibrary", "onMove", "onTrim", "onSplit", "onRemove",
     "onRemoveSong", "onSongVolume", "onClipVolume", "onUndo"].map((name) => [name, vi.fn()]));
   const shown = props.clips || clips;
   render(<CutTimeline clips={shown} facts={facts} places={placesOf(shown, facts)} song={null} clipVolume={1} player={player()} plays sizeText="" mode={null}
@@ -53,6 +53,14 @@ describe("the timeline", () => {
     at(root, "drop", 20, libraryDrag(items));
     expect(calls.onDropItems).toHaveBeenCalledWith(items, 1);
     expect(screen.queryByTestId("cut-timeline-line")).toBeNull();
+  });
+
+  it("takes a ready clip dragged from a take's row", () => {
+    const calls = show();
+    const type = "application/x-guaardvark-take-clip";
+    const clip = { take: "ls_000000000001", clip: "s0" };
+    at(screen.getByTestId("cut-timeline"), "drop", 0, { dataTransfer: { types: [type], files: [], getData: (asked) => (asked === type ? JSON.stringify(clip) : "") } });
+    expect(calls.onDropTakeClip).toHaveBeenCalledWith(clip, 0);
   });
 
   it("shows a song's place under the clips instead of a line", () => {
@@ -111,5 +119,9 @@ describe("the timeline", () => {
     fireEvent.click(screen.getByTestId("cut-timeline-make"));
     expect(calls.onMake).toHaveBeenCalled();
     expect(screen.getByRole("link", { name: "Download" })).toHaveAttribute("href", "/x.mp4");
+    fireEvent.click(screen.getByRole("button", { name: "Watch the finished video" }));
+    expect(calls.onWatch).toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Show in the Library" }));
+    expect(calls.onShowInLibrary).toHaveBeenCalled();
   });
 });

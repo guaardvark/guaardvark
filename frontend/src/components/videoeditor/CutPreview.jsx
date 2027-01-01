@@ -46,9 +46,11 @@ export const momentText = (s) => {
  * @param {number} aspect        the finished video's shape, width over height
  * @param {function} [onShape]   told the shape of the video shown, where `aspect` is not known from elsewhere
  * @param {string} [caption]     the finished video's size in words
+ * @param {boolean} [hidden]     kept in the page, out of sight, while the finished video is shown
+ * @param {function} [onWatch]   shows the finished video instead, where there is one
  * @param {string} [note]        what differs between this and the finished video
  */
-const CutPreview = ({ player, songUrl, fits, pictureOf, aspect, onShape, texts, onChange, caption, note, empty }) => {
+const CutPreview = ({ player, songUrl, fits, pictureOf, aspect, onShape, texts, onChange, caption, note, empty, hidden = false, onWatch }) => {
   const { t } = useUiTranslation();
   const [selected, setSelected] = useState(null);
   const [frame, setFrame] = useState(null);
@@ -113,7 +115,7 @@ const CutPreview = ({ player, songUrl, fits, pictureOf, aspect, onShape, texts, 
 
   const filled = !empty;
   return (
-    <Box data-testid="cut-preview" data-cut-area sx={{ height: "100%", display: "flex", flexDirection: "column", p: 1, boxSizing: "border-box", gap: 0.75, overflow: "auto" }}>
+    <Box data-testid="cut-preview" data-cut-area sx={{ height: "100%", display: hidden ? "none" : "flex", flexDirection: "column", p: 1, boxSizing: "border-box", gap: 0.75, overflow: "auto" }}>
       <Box ref={roomRef} sx={{ flex: "1 1 0", minHeight: 140, display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden" }}>
         <Box ref={setBox} data-testid="cut-preview-frame" data-cut-player onDrop={drop} onPointerDown={() => setSelected(null)}
           onDragOver={(e) => { if (carriesText(e)) { e.preventDefault(); e.stopPropagation(); } }}
@@ -157,6 +159,7 @@ const CutPreview = ({ player, songUrl, fits, pictureOf, aspect, onShape, texts, 
         </Tooltip>
         <Typography variant="caption" data-testid="cut-preview-time" sx={{ fontVariantNumeric: "tabular-nums" }}>{`${momentText(now)} / ${momentText(player.total)}`}</Typography>
         <Typography variant="caption" noWrap data-testid="cut-preview-size" sx={{ flex: 1, minWidth: 0, opacity: 0.7 }}>{caption}</Typography>
+        {onWatch && <Button size="small" onClick={onWatch} sx={{ textTransform: "none", whiteSpace: "nowrap" }}>{t("videoEditor.timeline.watch")}</Button>}
         <Tooltip title={t("videoEditor.tools.cut.addTextHelp")}>
           <span>
             <Button size="small" variant="outlined" startIcon={<TitleIcon fontSize="small" />} draggable={filled} disabled={!filled} data-testid="cut-add-text"

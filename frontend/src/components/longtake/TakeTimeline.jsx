@@ -27,6 +27,7 @@ import UpdateIcon from "@mui/icons-material/Update";
 import { useUiTranslation } from "../../i18n";
 import { longTakeFileUrl } from "../../api/longTakeService";
 import { orderAfterDrop } from "./keyframeOrder";
+import { startTakeClipDrag } from "./takeClipDrag";
 import { clipLabelKey, nextText, songTime } from "./clips";
 import { BridgeSymbol, HeadingSymbol, bridgeVerdict, headingVerdict } from "./directions";
 
@@ -465,7 +466,12 @@ const TakeTimeline = ({ take, locked, onMove, onSpan, onSelect, onMenu, onHeadin
                 open={dragged ? true : undefined} placement="top">
                 <Box role="listitem" aria-label={label} data-testid="timeline-clip" data-kind={kind} data-state={seg.state} data-drop-at={i}
                   draggable={!locked && !edge}
-                  onDragStart={(e) => { setMoving(i); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", String(i)); }}
+                  onDragStart={(e) => {
+                    setMoving(i);
+                    e.dataTransfer.setData("text/plain", String(i));
+                    // A ready clip can also be taken to the editor's timeline, which gets a copy of it.
+                    e.dataTransfer.effectAllowed = startTakeClipDrag(e, take?.id, seg) ? "copyMove" : "move";
+                  }}
                   onDragEnd={() => { setMoving(null); setSlot(null); }}
                   onDragOver={(e) => {
                     if (placing) {
