@@ -161,7 +161,11 @@
     "seed": "种子 {{seed}}",
     "loras": "LoRAs: {{names}}",
     "masked": "仅限涂抹区域",
-    "size": "{{width}} × {{height}} 像素"
+    "size": "{{width}} × {{height}} 像素",
+    "joinNotes": {
+      "words_left_out": "您描述的内容无法放入此照片，因此新区域将跳过该内容并继续照片。",
+      "may_not_line_up": "新区域可能与照片边缘对齐不齐。请重新运行以获取另一版本。"
+    }
   },
   "likeness": {
     "strong": "相似度 {{score}}：高",

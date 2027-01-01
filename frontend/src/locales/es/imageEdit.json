@@ -161,7 +161,11 @@
     "seed": "Semilla {{seed}}",
     "loras": "LoRAs: {{names}}",
     "masked": "solo el área pintada",
-    "size": "{{width}} × {{height}} píxeles"
+    "size": "{{width}} × {{height}} píxeles",
+    "joinNotes": {
+      "words_left_out": "Lo que describiste no pudo ajustarse a esta foto, así que el área nueva continúa la foto sin ello.",
+      "may_not_line_up": "El área nueva podría no alinearse con la foto en el borde. Ejecútalo de nuevo para otro intento."
+    }
   },
   "likeness": {
     "strong": "Parecido {{score}}: fuerte",
