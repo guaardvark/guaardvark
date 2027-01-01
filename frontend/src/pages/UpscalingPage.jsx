@@ -57,6 +57,7 @@ import { translate, uiLocale, useUiTranslation } from "../i18n";
 import { CardWorkspace } from "../components/board";
 import ScheduleButton from "../components/jobs/ScheduleButton";
 import { createScheduledBatch, WHEN } from "../api/nightShiftService";
+import { UPSCALE_DEFAULTS, UPSCALE_SCALES } from "../utils/upscaleSettings";
 import { useModelDownloadsStore, useModelsChanged } from "../stores/useModelDownloadsStore";
 import GpuGateBanner from "../components/common/GpuGateBanner";
 import { offerNetworkAccess } from "../api/networkAccess";
@@ -84,9 +85,7 @@ const IMAGE_EXTENSIONS = ["png", "jpg", "jpeg", "webp", "bmp", "tif", "tiff"];
 // null means "whatever the model's native factor is" — the plugin decides.
 const imageScales = () => [
   { value: "", label: translate("upscaling.settings.modelDefaultScale") },
-  { value: "2", label: "2x" },
-  { value: "3", label: "3x" },
-  { value: "4", label: "4x" },
+  ...UPSCALE_SCALES.map((value) => ({ value, label: `${value}x` })),
 ];
 
 const extensionOf = (name) => (name.split(".").pop() || "").toLowerCase();
@@ -98,14 +97,14 @@ const isImageFile = (name) => IMAGE_EXTENSIONS.includes(extensionOf(name));
 const SAVED_SETTINGS_PAGE = "upscaling";
 const SETTING_DEFAULTS = {
   mediaKind: "video",
-  selectedModel: "",
-  imageScale: "",
+  selectedModel: UPSCALE_DEFAULTS.model,
+  imageScale: UPSCALE_DEFAULTS.scale,
   targetResolution: "4k",
-  twoPass: false,
-  faceEnhance: false,
+  twoPass: UPSCALE_DEFAULTS.twoPass,
+  faceEnhance: UPSCALE_DEFAULTS.faceEnhance,
   doubleFps: false,
-  sharpen: 0.3,
-  denoiseStrength: 0.0,
+  sharpen: UPSCALE_DEFAULTS.sharpen,
+  denoiseStrength: UPSCALE_DEFAULTS.denoise,
 };
 
 const UpscalingPage = ({ embedded = false }) => {

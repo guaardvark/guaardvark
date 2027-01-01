@@ -61,13 +61,14 @@ const FaceStatus = ({ photo, t }) => {
   return null;
 };
 
-/** A dashed tile that takes a picture: dropped on it, or chosen with a click, Enter or Space. */
-export const AddPhotoTile = ({ label, uploading, onFile, minHeight = 110, sx, t }) => {
+/** A dashed tile that takes a picture: dropped on it, or chosen with a click, Enter or Space.
+ *  `onFile` gets the first one and, where the tile takes several, all of them. */
+export const AddPhotoTile = ({ label, uploading, onFile, multiple = false, minHeight = 110, sx, t }) => {
   const inputRef = useRef(null);
   const [dragging, setDragging] = useState(false);
   const takeFiles = (files) => {
-    const file = files && files[0];
-    if (file) onFile(file);
+    const all = Array.from(files || []);
+    if (all.length) onFile(all[0], all);
   };
   return (
     <Paper
@@ -119,6 +120,7 @@ export const AddPhotoTile = ({ label, uploading, onFile, minHeight = 110, sx, t 
         ref={inputRef}
         type="file"
         accept="image/*"
+        multiple={multiple}
         hidden
         onClick={(e) => e.stopPropagation()}
         onChange={(e) => {

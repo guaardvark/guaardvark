@@ -339,6 +339,7 @@
     "frontend/src/components/images/*",
     "frontend/src/utils/batchImage*.js",
     "frontend/src/utils/imageEditOps.js",
+    "frontend/src/utils/upscaleSettings.js",
     "frontend/src/api/infographicService.js",
     "scripts/migrate_batch_images.py",
     "backend/api/image_edit_api.py",

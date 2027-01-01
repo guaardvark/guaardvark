@@ -606,4 +606,144 @@ def test_crops_and_kept_originals_are_cleared_with_the_other_results():
     names = {folder: pattern for _key, folder, pattern in OUTPUT_HISTORY}
     assert names["generated_images"].match("crop_20261231_120000_0a1b2c3d.png")
     assert names["generated_images"].match("turn_20261231_120000_0a1b2c3d.png")
+    assert names["generated_images"].match("upscale_20261231_120000_0a1b2c3d.png")
     assert names["edit_inputs"].match("page_orig_0a1b2c3d4e5f.jpeg")
+
+
+@pytest.fixture()
+def upscaler(crop_client, tmp_path, monkeypatch):
+    """The page's routes with an upscaling service that makes every pixel four by four, and no queue thread:
+    ``upscaler.run(body)`` sends a request and, when it is taken, does the work of its job."""
+    from types import SimpleNamespace
+    from backend.api import upscaling_api
+    from backend.services import image_edit_runs as runs, tool_jobs
+    listing = {"downloaded": [{"name": "four", "scale": 4}], "available": [{"name": "later", "scale": 2, "size_mb": 9}],
+               "default_model": "four", "request_default": "four",
+               "face_enhance": {"name": "faces", "supported": True, "installed": False, "size_mb": 5}}
+    state = SimpleNamespace(client=crop_client, listing=listing, sent=[], stop=False, stages=[])
+    monkeypatch.setattr(upscaling_api, "models_listing", lambda: (listing, True))
+    monkeypatch.setattr(upscaling_api, "start_policy", lambda: {"starts_on_job": True, "why_not": None})
+    monkeypatch.setattr(upscaling_api, "_why_not_started", lambda: None)
+    monkeypatch.setattr(upscaling_api, "_upscaling_up", lambda: True)
+    monkeypatch.setattr(upscaling_api, "_gpu_turn", lambda model, **wait: __import__("contextlib").nullcontext())
+    monkeypatch.setattr(tool_jobs, "stop_requested", lambda: state.stop)
+    monkeypatch.setattr(tool_jobs, "note_stage", lambda stage, *a: state.stages.append(stage))
+
+    def service(path, payload, timeout=None):
+        state.sent.append(payload)
+        # As the service reads a picture: three colors, the orientation tag ignored.
+        picture = Image.open(payload["input_path"]).convert("RGB")
+        times = int(payload.get("scale") or 4)
+        picture.resize((picture.width * times, picture.height * times), Image.NEAREST).save(payload["output_path"])
+        return {"status": "completed"}, 200
+
+    monkeypatch.setattr(upscaling_api, "_proxy_post", service)
+    monkeypatch.setattr(runs, "_start_worker", lambda app: None)
+    runs._work.clear()
+    runs._waiting.clear()
+
+    def run(body):
+        res = crop_client.post("/api/image-edit/run", json={"mode": "upscale", **body})
+        if res.status_code != 202:
+            return res, None
+        record = res.get_json()["data"]["runs"][0]
+        result = runs._work[record["id"]][1]()
+        runs._runs[record["id"]].update(status="done", result=result.metadata)
+        return record, result
+
+    state.run = run
+    yield state
+    runs._work.clear()
+    runs._waiting.clear()
+
+
+def test_an_upscale_reads_the_photo_as_it_was_sent_and_comes_back_upright(upscaler, tmp_path):
+    exif = Image.Exif()
+    exif[0x0112] = 6
+    _quadrants(600, 400).save(tmp_path / "phone.jpg", quality=95, exif=exif)
+    sent = (tmp_path / "phone.jpg").read_bytes()
+    with open(tmp_path / "phone.jpg", "rb") as f:
+        photo = upscaler.client.post("/api/image-edit/uploads", data={"file": (f, "phone.jpg")}).get_json()["data"]
+    assert (photo["full_width"], photo["full_height"]) == (400, 600)
+    record, result = upscaler.run({"image": photo["url"], "name": "phone.jpg",
+                                   "settings": {"model": "four", "scale": "", "sharpen": 0.3, "two_pass": False}})
+    payload = upscaler.sent[0]
+    with open(payload["input_path"], "rb") as f:
+        assert f.read() == sent
+    assert {k: payload.get(k) for k in ("model", "scale", "sharpen", "two_pass")} == {
+        "model": "four", "scale": None, "sharpen": 0.3, "two_pass": None}
+    assert (result.metadata["width"], result.metadata["height"]) == (1600, 2400)
+    with Image.open(tmp_path / "generated_images" / result.metadata["filename"]) as made:
+        # Turned right: what was bottom left is now top left.
+        assert made.size == (1600, 2400) and made.getpixel((200, 200))[2] > 200 and made.getpixel((200, 200))[0] < 60
+    assert record["request"]["name"] == "phone.jpg"
+
+
+def test_a_plain_photo_keeps_the_file_the_upscaler_wrote(upscaler, tmp_path, monkeypatch):
+    from backend.api import image_edit_api as api
+    saved = []
+    monkeypatch.setattr(api.os, "replace", lambda a, b: saved.append(b) or os.rename(a, b))
+    photo = _upload(upscaler.client, _quadrants(300, 200))
+    _record, result = upscaler.run({"image": photo["url"], "settings": {"scale": "3"}})
+    assert result.metadata["width"] == 900 and not any("generated_images" in str(p) for p in saved)
+
+
+def test_an_upscaled_cut_out_stays_transparent(upscaler, tmp_path):
+    cut = _quadrants(60, 40).convert("RGBA")
+    cut.putalpha(Image.linear_gradient("L").resize((60, 40)))
+    photo = _upload(upscaler.client, cut)
+    _record, result = upscaler.run({"image": photo["url"], "settings": {}})
+    with Image.open(tmp_path / "generated_images" / result.metadata["filename"]) as made:
+        assert made.mode == "RGBA" and made.size == (240, 160)
+        assert made.getpixel((120, 2))[3] < 20 and made.getpixel((120, 157))[3] > 235
+
+
+def test_a_large_upscale_is_edited_as_a_copy_and_both_go_with_it(upscaler, tmp_path):
+    photo = _upload(upscaler.client, _quadrants(800, 500))
+    record, result = upscaler.run({"image": photo["url"], "settings": {}})
+    url = result.metadata["image_url"]
+    shown = upscaler.client.post("/api/image-edit/faces", json={"image": url, "check_faces": False}).get_json()["data"]
+    assert (shown["width"], shown["full_width"], shown["full_height"]) == (2048, 3200, 2000)
+    small = upscaler.client.get("/api/image-edit/thumbnail", query_string={"image": url})
+    assert small.status_code == 200 and small.mimetype == "image/webp"
+    with Image.open(__import__("io").BytesIO(small.data)) as strip:
+        assert max(strip.size) == 320
+    inputs = set(os.listdir(tmp_path / "edit_inputs"))
+    assert upscaler.client.delete(f"/api/image-edit/runs/{record['id']}").status_code == 200
+    gone = inputs - set(os.listdir(tmp_path / "edit_inputs"))
+    assert len(gone) == 2 and os.path.basename(shown["url"]) in gone
+    assert not os.listdir(tmp_path / "generated_images")
+
+
+def test_what_an_upscale_lacks_is_checked_at_the_press(upscaler, monkeypatch):
+    from backend.utils import network_access as na
+    upscaler.client.application.register_error_handler(na.NetworkAccessBlocked, na.error_response)
+    photo = _upload(upscaler.client, _quadrants(300, 200))
+    monkeypatch.setattr(na, "get_mode", lambda: "off")
+    for settings in ({"model": "later"}, {"face_enhance": True}):
+        res, _ = upscaler.run({"image": photo["url"], "settings": settings})
+        assert res.status_code == 409 and res.get_json()["code"] == "network_access_off"
+    assert upscaler.run({"image": photo["url"], "settings": {"model": "four"}})[1].success
+    for settings, says in (({"model": "gone"}, "not on this install"), ({"scale": "5"}, "2x, 3x, 4x"),
+                           ({"sharpen": 3}, "0 to 1"), ({"scale": "big"}, "not a number")):
+        res, _ = upscaler.run({"image": photo["url"], "settings": settings})
+        assert res.status_code == 400 and says in res.get_json()["error"]["message"]
+    monkeypatch.setattr("backend.api.image_edit_api.UPSCALE_MAX_PIXELS", 300 * 200 * 16)
+    res, _ = upscaler.run({"image": photo["url"], "settings": {"two_pass": True}})
+    assert res.status_code == 400 and "4800 × 3200" in res.get_json()["error"]["message"]
+
+
+def test_a_picture_stopped_while_the_upscaler_works_is_not_kept(upscaler, tmp_path, monkeypatch):
+    from backend.api import upscaling_api
+    from backend.services.gpu_resource_policy import RenderStopped
+    photo = _upload(upscaler.client, _quadrants(900, 600))
+    work = upscaling_api._proxy_post
+
+    def stopped_meanwhile(*args, **kwargs):
+        upscaler.stop = True
+        return work(*args, **kwargs)
+
+    monkeypatch.setattr(upscaling_api, "_proxy_post", stopped_meanwhile)
+    with pytest.raises(RenderStopped):
+        upscaler.run({"image": photo["url"], "settings": {}})
+    assert upscaler.sent and not os.listdir(tmp_path / "generated_images")

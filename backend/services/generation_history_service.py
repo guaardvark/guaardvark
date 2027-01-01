@@ -122,7 +122,7 @@ _STAMP = r"\d{8}_\d{6}"
 OUTPUT_HISTORY = (
     # stills_pipeline and image_tools: chat, Image Edit and MCP results.
     ("tool_outputs", "generated_images",
-     re.compile(r"^(gen|edit|nobg|outpaint|identity|scene|crop|turn)_" + _STAMP + r"_[0-9a-f]{8}\.(png|jpe?g|webp)$")),
+     re.compile(r"^(gen|edit|nobg|outpaint|identity|scene|crop|turn|upscale)_" + _STAMP + r"_[0-9a-f]{8}\.(png|jpe?g|webp)$")),
     ("tool_outputs", "generated_animations",
      re.compile(r"^anim_" + _STAMP + r"_[0-9a-f]{8}\.(gif|mp4)$")),
     # The source, likeness and mask images those edits were given, with the

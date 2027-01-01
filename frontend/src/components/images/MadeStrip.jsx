@@ -6,6 +6,7 @@ import React, { useState } from "react";
 import { Box, ButtonBase, IconButton, Tooltip, Typography } from "@mui/material";
 import { Close as CloseIcon, Tune as TuneIcon } from "@mui/icons-material";
 import ConfirmPopover from "../common/ConfirmPopover";
+import { thumbnailUrl } from "../../api/imageEditService";
 import { guardedMediaSrc } from "../../utils/assetGuard";
 import { runLabel } from "./EditRunsPanel";
 
@@ -21,7 +22,7 @@ const Made = ({ run, selected, fresh, onSelect, onAdjust, onDelete, t }) => {
           sx={{ display: "block", width: "100%", height: 76, borderRadius: 1, overflow: "hidden", border: "2px solid",
             borderColor: selected ? "primary.main" : fresh ? "success.main" : "transparent", bgcolor: "grey.900",
             "&.Mui-focusVisible": { borderColor: "primary.light" } }}>
-          <Box component="img" src={guardedMediaSrc(run.result.image_url)} alt="" loading="lazy"
+          <Box component="img" src={guardedMediaSrc(thumbnailUrl(run.result.image_url))} alt="" loading="lazy"
             sx={{ width: "100%", height: "100%", objectFit: "cover", objectPosition: "50% 15%", display: "block" }} />
         </ButtonBase>
       </Tooltip>

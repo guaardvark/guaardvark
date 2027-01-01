@@ -7,6 +7,8 @@
 //   Edit the photo       -> edit_image (Qwen-Image-Edit, FLUX Kontext, MOSS)
 //   Expand               -> outpaint_image
 //   Remove background    -> remove_background
+//   Upscale              -> the function behind /api/upscaling/upscale/image, from the full-size picture;
+//                           several pictures opened at once wait in the queue, one run each
 //   Crop, rotate, flip   -> /image-edit/crop and /turn, on the processor, from the photo as it was sent
 // LoRAs added in Manage Image Models stack on the first three, for the family
 // the editing model in use takes (capabilities name it per engine).
@@ -70,8 +72,10 @@ import ImageTools from "../components/images/ImageTools";
 import MadeStrip from "../components/images/MadeStrip";
 import PhotoSlot from "../components/images/PhotoSlot";
 import SaveToLibraryDialog from "../components/images/SaveToLibraryDialog";
+import UpscaleSettings from "../components/images/UpscaleSettings";
 import ExpandSettings from "../components/images/ExpandSettings";
 import { CROP_SHAPES, expandPlan, startingCrop } from "../utils/imageEditOps";
+import { UPSCALE_DEFAULTS, UPSCALE_SCALES, upscaledSize } from "../utils/upscaleSettings";
 import { withTriggerWords } from "../utils/loraTriggerWords";
 import lazyWithReload from "../utils/lazyWithReload";
 import { guardedMediaSrc, isLocalAssetUrl } from "../utils/assetGuard";
@@ -93,7 +97,8 @@ import {
   uploadMask,
   uploadPhoto,
 } from "../api/imageEditService";
-import { offerComfyInstall } from "../api/pluginsService";
+import { offerNetworkAccess } from "../api/networkAccess";
+import { enablePlugin, offerComfyInstall, startPlugin } from "../api/pluginsService";
 import { useUiTranslation } from "../i18n";
 import ResetSettingsButton from "../components/layout/ResetSettingsButton";
 import { useOpeningSettings, useSaveSettings } from "../hooks/useSavedSettings";
@@ -105,9 +110,9 @@ import GpuGateBanner from "../components/common/GpuGateBanner";
 
 const ImageModelsModal = lazyWithReload(() => import("../components/modals/ImageModelsModal"));
 
-const MODES = ["identity", "edit", "expand", "background", "crop"];
+const MODES = ["identity", "edit", "expand", "background", "crop", "upscale"];
 // The modes that run no prompted model: no words, seed, takes or LoRAs.
-const PLAIN_MODES = ["background", "crop"];
+const PLAIN_MODES = ["background", "crop", "upscale"];
 const FRAMING = ["faceToCamera", "mediumCloseUp", "threeQuarter", "lookingAtCamera"];
 const SIZES = ["portrait", "square", "landscape", "video", "fullhd", "vertical"];
 const MAX_SEED = 2 ** 32 - 1;
@@ -121,7 +126,9 @@ const HEX_COLOR = /^#[0-9a-f]{6}$/i;
 // How many pictures undo goes back through.
 const UNDO_STEPS = 30;
 // Modes whose result is still the person's own photo, so it can be a face photo or a source.
-const STILL_A_PHOTO = ["crop", "turn", "background"];
+const STILL_A_PHOTO = ["crop", "turn", "background", "upscale"];
+// How long the upscaling service gets to answer after it was switched on here.
+const UPSCALER_START_MS = 60000;
 
 const randomSeed = () => Math.floor(Math.random() * MAX_SEED);
 
@@ -130,6 +137,7 @@ const resultOf = (run) => (run && run.status === "done" && run.result?.image_url
   id: run.id,
   url: run.result.image_url,
   mode: run.mode,
+  name: run.request?.name || "",
   prompt: run.request?.prompt || "",
   seed: run.result.seed ?? run.request?.settings?.seed ?? null,
   engine: run.request?.settings?.engine || null,
@@ -242,7 +250,12 @@ const SETTING_DEFAULTS = {
   // Every LoRA switched on, for any editing model, so a change of model keeps the picks.
   selectedLoras: [],
   loraStrengths: {},
+  upscale: UPSCALE_DEFAULTS,
 };
+
+/** What an upscaled picture is saved as: the photo's own name and what was done to it. */
+const downloadName = (result) => (result.mode === "upscale" && result.name
+  ? `${result.name.replace(/\.[^.]+$/, "")}_upscaled.png` : result.url.split("/").pop());
 
 const ImageEditPage = () => {
   const { t } = useUiTranslation();
@@ -310,6 +323,8 @@ const ImageEditPage = () => {
     Array.isArray(opening.selectedLoras) ? opening.selectedLoras : [],
   );
   const [loraStrengths, setLoraStrengths] = useState(opening.loraStrengths || {});
+  const [upscale, setUpscale] = useState({ ...UPSCALE_DEFAULTS, ...opening.upscale });
+  const [startingUpscaler, setStartingUpscaler] = useState(false);
   const addPhotoRef = useRef(null);
   // The area painted over the photo to edit: { photo, url, strokes }, for that photo only.
   const [area, setArea] = useState(null);
@@ -350,7 +365,7 @@ const ImageEditPage = () => {
   useSaveSettings(
     SAVED_SETTINGS_PAGE,
     { mode, size, strength, engine, editSteps, padUnit, pad, padPercent, cropShape, identityEngine,
-      expandSteps, takes, backdrop, selectedLoras, loraStrengths },
+      expandSteps, takes, backdrop, selectedLoras, loraStrengths, upscale },
     Boolean(caps || capsError),
   );
   // Reset settings: back to a first visit's values; photos and prompts stay.
@@ -371,6 +386,7 @@ const ImageEditPage = () => {
     setBackdrop(SETTING_DEFAULTS.backdrop);
     setSelectedLoras([]);
     setLoraStrengths({});
+    setUpscale(UPSCALE_DEFAULTS);
     setIdentityEngine(engines && !engines.pulid && engines.kontext ? "kontext" : SETTING_DEFAULTS.identityEngine);
   };
 
@@ -404,6 +420,7 @@ const ImageEditPage = () => {
   }, []);
   // A model download can finish after its install dialog closed.
   useModelsChanged("image", loadCaps);
+  useModelsChanged("upscale", loadCaps);
 
   useEffect(() => {
     loadCaps();
@@ -444,6 +461,30 @@ const ImageEditPage = () => {
     setCropShape(shape);
     setCropArea(null);
   };
+
+  // The upscale that would run: the model chosen while it can be used, else the one this install upscales with.
+  const upscaleCaps = caps?.modes?.upscale || null;
+  const upscalers = (upscaleCaps?.models || []).filter((m) => !m.commercial_blocked);
+  const upscaler = upscalers.find((m) => m.name === upscale.model) || upscalers.find((m) => m.name === upscaleCaps.model)
+    || upscalers.find((m) => m.installed) || upscalers[0] || null;
+  const upscaling = {
+    ...upscale,
+    model: upscaler?.name || "",
+    scale: UPSCALE_SCALES.includes(upscale.scale) ? upscale.scale : "",
+    faceEnhance: upscale.faceEnhance && !upscaleCaps?.face_enhance?.commercial_blocked,
+  };
+  const upscaled = primary?.full_width
+    ? upscaledSize({ width: primary.full_width, height: primary.full_height }, upscaling, upscaler?.scale, upscaleCaps?.max_pixels) : null;
+  const upscaleProblem = mode === "upscale" && upscaled?.tooLarge
+    ? t(upscaling.twoPass ? "imageEdit.upscale.tooLargeTwoPass" : "imageEdit.upscale.tooLarge") : null;
+  const upscalerOff = Boolean(upscaleCaps) && !upscaleCaps.service.running && !upscaleCaps.service.starts_on_job;
+  const upscaleRequest = (photo) => ({
+    mode: "upscale",
+    image: photo.url,
+    ...(photo.title ? { name: photo.title } : {}),
+    settings: { model: upscaling.model, scale: upscaling.scale, two_pass: upscaling.twoPass, face_enhance: upscaling.faceEnhance,
+      sharpen: upscaling.sharpen, denoise_strength: upscaling.denoise },
+  });
 
   // The LoRA family the model of this run stacks, and the picks that reach it.
   const engineRow = (model) => (editCaps.engines || []).find((e) => e.model === model);
@@ -512,7 +553,7 @@ const ImageEditPage = () => {
     setUploadingSlot(slot);
     try {
       const res = await uploadPhoto(file, { checkFaces: faceMode });
-      const photo = res.data;
+      const photo = { ...res.data, title: file.name };
       if (slot === "person2") setPerson2((cur) => [...cur, photo]);
       else if (slot === "reference") setReferences((cur) => [...cur, photo]);
       else {
@@ -531,6 +572,66 @@ const ImageEditPage = () => {
   };
 
   addPhotoRef.current = addPhoto;
+
+  // Several pictures at once with Upscale in use: each goes in line with the
+  // settings as they are, and its result waits in the strip.
+  const upscaleMany = async (files) => {
+    setSubmitting(true);
+    setError(null);
+    const failed = [];
+    let added = 0;
+    for (let i = 0; i < files.length; i += 1) {
+      const file = files[i];
+      setNotice(t("imageEdit.upscale.adding", { current: i + 1, total: files.length }));
+      try {
+        if (!file.type.startsWith("image/")) throw new Error(t("imageEdit.photos.notAnImage"));
+        const photo = { ...(await uploadPhoto(file)).data, title: file.name };
+        const res = await startRun(upscaleRequest(photo));
+        (res.data?.runs || []).forEach((r) => watchedRef.current.add(r.id));
+        if (!currentRef.current?.photo && !added) showPicture(photo);
+        added += 1;
+        await refreshRuns();
+      } catch (err) {
+        // Something has to be downloaded and the network is off: the rest would be refused too.
+        const rest = files.slice(i);
+        if (offerNetworkAccess(err, () => upscaleMany(rest))) {
+          failed.push(err.message);
+          break;
+        }
+        failed.push(`${file.name}: ${err.message}`);
+      }
+    }
+    setNotice(added ? t("imageEdit.upscale.added", { count: added }) : null);
+    if (failed.length) setError(t("imageEdit.upscale.notAdded", { details: failed.join(" ") }));
+    setSubmitting(false);
+  };
+  const several = mode === "upscale" && Boolean(upscaleCaps) && !upscalerOff;
+  const takePictures = (file, all = [file]) => {
+    if (several && all.length > 1) upscaleMany(all);
+    else addPhoto("picture", file);
+  };
+
+  // Switched off on the Plugins page: on again from here, and started.
+  const startUpscaler = async () => {
+    setStartingUpscaler(true);
+    setError(null);
+    try {
+      if (upscaleCaps.service.why_not === "switched_off") await enablePlugin("upscaling");
+      await startPlugin("upscaling");
+      const end = Date.now() + UPSCALER_START_MS;
+      for (let up = false; !up;) {
+        const res = await getCapabilities();
+        setCaps(res.data);
+        up = Boolean(res.data?.modes?.upscale?.service?.running);
+        if (!up && Date.now() > end) throw new Error(t("upscaling.service.startTimeout"));
+        if (!up) await new Promise((resolve) => setTimeout(resolve, 2000));
+      }
+    } catch (err) {
+      setError(t("upscaling.service.startFailed", { error: err.message }));
+    } finally {
+      setStartingUpscaler(false);
+    }
+  };
 
   // A picture on the clipboard is added like a dropped one: a face photo for a
   // new scene, a reference where an edit takes one, else the picture.
@@ -620,8 +721,15 @@ const ImageEditPage = () => {
         { width: plan.width, height: plan.height });
     }
     if (mode === "crop" && (!cropRect || cropsNothing)) return t("imageEdit.crop.wholePhoto");
+    if (mode === "upscale") {
+      if (upscalerOff) {
+        return t(upscaleCaps.service.why_not === "switched_off" ? "upscaling.service.switchedOff" : "upscaling.service.stopped");
+      }
+      return upscaleProblem;
+    }
     return null;
-  }, [caps, modeCaps, editCaps, engine, source, mode, restage, facePhotos, prompts, plan, padUnit, cropRect, cropsNothing, t]);
+  }, [caps, modeCaps, editCaps, engine, source, mode, restage, facePhotos, prompts, plan, padUnit, cropRect, cropsNothing,
+    upscalerOff, upscaleCaps, upscaleProblem, t]);
 
   const refreshRuns = useCallback(async () => {
     const res = await listRuns();
@@ -658,8 +766,9 @@ const ImageEditPage = () => {
   // A run's picture in the middle. What is made of a library file keeps its document.
   const showRun = useCallback(async (r) => {
     const res = await photoInfo(r.result.image_url);
+    const photo = { ...res.data, ...(r.request?.name ? { title: r.request.name } : {}) };
     const from = pictures.list.find((entry) => entry.runId !== r.id && entry.photo?.url === r.request?.image);
-    showPicture(res.data, { runId: r.id, documentId: from?.documentId || null });
+    showPicture(photo, { runId: r.id, documentId: from?.documentId || null });
     setFresh((cur) => (cur.has(r.id) ? new Set([...cur].filter((id) => id !== r.id)) : cur));
   }, [pictures.list, showPicture]);
 
@@ -714,7 +823,7 @@ const ImageEditPage = () => {
       await refreshRuns();
     } catch (err) {
       // ComfyUI is not on this machine: install it here, then send the same request.
-      if (!offerComfyInstall(err, () => enqueue(request))) {
+      if (!offerComfyInstall(err, () => enqueue(request)) && !offerNetworkAccess(err, () => enqueue(request))) {
         setError(t("imageEdit.run.startFailed", { message: err.message }));
       }
     } finally {
@@ -741,7 +850,7 @@ const ImageEditPage = () => {
       if (r.status !== "done") await deleteRun(r.id).catch(() => {});
       await refreshRuns();
     } catch (err) {
-      if (!offerComfyInstall(err, () => retry(r))) {
+      if (!offerComfyInstall(err, () => retry(r)) && !offerNetworkAccess(err, () => retry(r))) {
         setError(t("imageEdit.run.startFailed", { message: err.message }));
       }
     }
@@ -787,7 +896,7 @@ const ImageEditPage = () => {
     setError(null);
     try {
       const row = async (url, check) => (await photoInfo(url, check)).data;
-      const first = await row(asked.image, ofFaces);
+      const first = { ...(await row(asked.image, ofFaces)), ...(asked.name ? { title: asked.name } : {}) };
       const refs = await Promise.all((asked.references || []).map((url) => row(url, ofFaces)));
       const second = await Promise.all((asked.person2 || []).map((url) => row(url, true)));
       const strokes = r.mode === "edit" && asked.mask ? await maskToStrokes(asked.mask).catch(() => null) : null;
@@ -818,6 +927,10 @@ const ImageEditPage = () => {
       } else if (r.mode === "crop") {
         setCropShape(settings.shape in CROP_SHAPES ? settings.shape : "free");
         setCropArea({ photo: first.url, rect: { x: settings.x, y: settings.y, width: settings.width, height: settings.height } });
+      } else if (r.mode === "upscale") {
+        setUpscale({ model: settings.model || "", scale: settings.scale || "", twoPass: Boolean(settings.two_pass),
+          faceEnhance: Boolean(settings.face_enhance), sharpen: Number(settings.sharpen ?? UPSCALE_DEFAULTS.sharpen),
+          denoise: Number(settings.denoise_strength ?? UPSCALE_DEFAULTS.denoise) });
       } else if (HEX_COLOR.test(settings.background || "")) {
         setBackdrop(settings.background.toLowerCase());
       } else {
@@ -888,6 +1001,10 @@ const ImageEditPage = () => {
     if (blocker || submitting) return;
     if (mode === "crop") {
       await crop();
+      return;
+    }
+    if (mode === "upscale") {
+      await enqueue(upscaleRequest(primary));
       return;
     }
     const runSeed = overrideSeed ?? (newSeedEachRun ? randomSeed() : seed);
@@ -990,7 +1107,11 @@ const ImageEditPage = () => {
     return () => window.removeEventListener("keydown", onKey);
   }, [step]);
 
-  const resultSize = ["crop", "turn"].includes(result?.mode) && result.width
+  // An upscaled cut-out is as transparent as the one it was made from.
+  const cutOutRun = result?.mode === "upscale"
+    ? runs.find((r) => r.mode === "background" && r.result?.image_url === currentRun.request?.image) : currentRun;
+  const cutOut = cutOutRun?.mode === "background" && !cutOutRun.result?.background;
+  const resultSize = ["crop", "turn", "upscale"].includes(result?.mode) && result.width
     ? t("imageEdit.result.size", { width: result.width, height: result.height }) : null;
   const notes = result ? [
     resultSize,
@@ -1026,7 +1147,7 @@ const ImageEditPage = () => {
         {iconAction("compare", t("imageEdit.picture.compare"), CompareIcon, () => setComparing((on) => !on),
           { disabled: !result?.sources?.length || Boolean(scene), pressed: comparing })}
         {iconAction("open", t("imageEdit.result.open"), OpenIcon,
-          () => setLightbox(scene || result || { url: primary.url, prompt: "" }), { disabled: !primary && !scene })}
+          () => setLightbox(scene || { ...result, url: primary.url, prompt: result?.prompt || "" }), { disabled: !primary && !scene })}
         <Box sx={{ flex: 1 }} />
         {primary && !scene && (
           <Typography variant="caption" sx={{ color: "text.secondary", mx: 1 }}>
@@ -1035,9 +1156,10 @@ const ImageEditPage = () => {
         )}
         {iconAction("change", t("imageEdit.picture.change"), AddPhotoIcon, () => pictureInput.current?.click())}
         {iconAction("close", t("imageEdit.photos.remove"), CloseIcon, () => { setScene(null); showPicture(null); }, { disabled: !primary && !scene })}
-        <input ref={pictureInput} type="file" accept="image/*" hidden
+        <input ref={pictureInput} type="file" accept="image/*" multiple={several} hidden
           onChange={(e) => {
-            if (e.target.files?.[0]) addPhoto("picture", e.target.files[0]);
+            const files = Array.from(e.target.files || []);
+            if (files.length) takePictures(files[0], files);
             e.target.value = "";
           }} />
       </Stack>
@@ -1051,11 +1173,12 @@ const ImageEditPage = () => {
         overlay={mode === "edit" && sentArea ? sentArea.strokes : null}
         before={comparing && result ? result.sources : null}
         beforeLabel={result?.ofScene ? t("imageEdit.history.scene") : null}
-        transparent={result?.mode === "background" && !result.background}
+        transparent={cutOut}
         uploading={uploadingSlot === "picture"}
-        addLabel={faceMode ? t("imageEdit.photos.add") : t("imageEdit.photos.editSource")}
-        onFile={(file) => addPhoto("picture", file)}
-        onOpen={() => setLightbox(result || { url: primary.url, prompt: "" })}
+        addLabel={t(faceMode ? "imageEdit.photos.add" : several ? "imageEdit.photos.several" : "imageEdit.photos.editSource")}
+        several={several}
+        onFile={takePictures}
+        onOpen={() => setLightbox({ ...result, url: primary.url, prompt: result?.prompt || "" })}
         t={t}
       />
       {scene && (
@@ -1112,9 +1235,14 @@ const ImageEditPage = () => {
               <Button size="small" startIcon={<ReplayIcon />} disabled={submitting} onClick={again}>{t("imageEdit.result.again")}</Button>
             )}
             <Button size="small" startIcon={<TuneIcon />} onClick={() => loadRun(currentRun)}>{t("imageEdit.history.adjust")}</Button>
-            <Button size="small" startIcon={<DownloadIcon />} component="a" href={result.url} download={result.url.split("/").pop()}>
+            <Button size="small" startIcon={<DownloadIcon />} component="a" href={result.url} download={downloadName(result)}>
               {t("imageEdit.result.download")}
             </Button>
+            {result.mode === "upscale" && (
+              <Button size="small" startIcon={<OpenIcon />} component="a" href={result.url} target="_blank" rel="noreferrer">
+                {t("upscaling.result.openFullSize")}
+              </Button>
+            )}
             {current.documentId && (
               <Button size="small" startIcon={<SaveAsIcon />} onClick={() => setSavingBack(true)}>{t("imageEdit.picture.saveBack")}</Button>
             )}
@@ -1415,6 +1543,13 @@ const ImageEditPage = () => {
         </Paper>
       )}
 
+      {mode === "upscale" && (
+        <Paper variant="outlined" sx={{ p: 2, display: "flex", flexDirection: "column", gap: 2 }}>
+          <UpscaleSettings photo={primary} caps={upscaleCaps} settings={upscaling} size={upscaled?.size || null} problem={upscaleProblem}
+            onChange={(patch) => setUpscale((cur) => ({ ...cur, ...patch }))} starting={startingUpscaler} onStart={startUpscaler} t={t} />
+        </Paper>
+      )}
+
       {mode === "background" && (
         <Paper variant="outlined" sx={{ p: 2, display: "flex", flexDirection: "column", gap: 1.5 }}>
           <Typography variant="subtitle2">{t("imageEdit.backdrop.title")}</Typography>
@@ -1450,7 +1585,7 @@ const ImageEditPage = () => {
       )}
       {error && <Alert severity="error" onClose={() => setError(null)}>{error}</Alert>}
       {notice && !error && <Alert severity="info" onClose={() => setNotice(null)}>{notice}</Alert>}
-      {blocker && caps && modeCaps.available && !(mode === "expand" && plan?.problem) && (
+      {blocker && caps && modeCaps.available && !(mode === "expand" && plan?.problem) && !(mode === "upscale" && source) && (
         <Typography variant="caption" sx={{ color: "text.secondary" }}>{blocker}</Typography>
       )}
     </Stack>
@@ -1502,7 +1637,7 @@ const ImageEditPage = () => {
           </span>
         </Tooltip>
       </PagePrimaryAction>
-      {mode !== "crop" && <GpuGateBanner needsGpu="imageEdit" />}
+      {mode !== "crop" && <GpuGateBanner needsGpu={mode === "upscale" ? "upscaling" : "imageEdit"} />}
       {capsError && <Alert severity="error">{t("imageEdit.capabilitiesFailed", { message: capsError })}</Alert>}
       {!caps && !capsError && <LinearProgress aria-label={t("imageEdit.loading")} />}
       <PageStatus>
