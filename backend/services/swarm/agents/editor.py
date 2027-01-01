@@ -13,7 +13,7 @@ from __future__ import annotations
 import logging
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Protocol
+from typing import Callable, Protocol
 
 logger = logging.getLogger(__name__)
 
@@ -120,6 +120,10 @@ class RenderResult:
     sound_notes: list[str] = field(default_factory=list)
 
 
+class RenderCancelled(RuntimeError):
+    """The person cancelled the film between two steps of its render."""
+
+
 class Editor:
     """The final stage — turns approved storyboard frames into a finished MP4."""
 
@@ -137,6 +141,7 @@ class Editor:
         max_scene_seconds: float = 15.0,
         talking: TalkingGenerator | None = None,
         reuse: dict[tuple, dict] | None = None,
+        stopped: Callable[[], bool] | None = None,
     ):
         self.i2v = i2v
         self.audio_foundry = audio_foundry
@@ -154,10 +159,24 @@ class Editor:
         # (scene, shot) -> {"clip": path, "voiceover": path | None} for shots
         # whose earlier render still stands; they are not rendered again.
         self.reuse = dict(reuse or {})
+        # Asked before each clip, line and mix: True ends the render there.
+        self.stopped = stopped
+        # The clip and the line finished for each shot so far, by position.
+        self._clips_done: dict[int, str] = {}
+        self._lines_done: dict[int, str] = {}
         # (scene, shot) -> which voice spoke the line; filled by _render_voiceover.
         self._voice_records: dict[tuple, dict] = {}
         # Sentences about sound the film went without; filled by _render_music.
         self._sound_notes: list[str] = []
+
+    def _go_on(self) -> None:
+        if self.stopped is not None and self.stopped():
+            raise RenderCancelled("the render was cancelled")
+
+    def finished(self) -> tuple[list[str | None], list[str | None]]:
+        """(clips, voiceovers) by shot position, None where a shot has none yet."""
+        size = max([*self._clips_done, *self._lines_done], default=-1) + 1
+        return ([self._clips_done.get(i) for i in range(size)], [self._lines_done.get(i) for i in range(size)])
 
     def render(
         self,
@@ -203,6 +222,7 @@ class Editor:
             for window_index, window in enumerate(plan):
                 # The next window's first storyboard still ends this one, so
                 # consecutive windows join on a frame the keyframe stage drew.
+                self._go_on()
                 next_first = plan[window_index + 1][0].storyboard_image_path if window_index + 1 < len(plan) else None
                 clip = self._render_window(window, window_index, clips_dir, last_frame=next_first)
                 windows.append((clip, window))
@@ -217,6 +237,7 @@ class Editor:
             logger.info(f"Starting parallel render for production {production_id}")
             with ThreadPoolExecutor(max_workers=3) as executor:
                 def render_one_shot(shot: ShotInput) -> tuple[str, str | None]:
+                    self._go_on()
                     shot_voice = shot.voice_id or default_voice
                     kept = self._kept(shot)
                     if kept:
@@ -250,6 +271,7 @@ class Editor:
             # and renders last, once the voice model is off the card.
             waiting: list[int] = []
             for i, shot in enumerate(shots):
+                self._go_on()
                 kept = self._kept(shot)
                 if kept:
                     clip_paths.append(kept["clip"])
@@ -259,10 +281,12 @@ class Editor:
                     continue
                 else:
                     clip_paths.append(self._render_clip(shot, clips_dir))
+                self._clips_done[i] = clip_paths[-1]
                 self._emit_progress(production_id, shot.shot_number, clip_paths[-1])
 
             from backend.config import FILM_CREW_LIPSYNC_ENABLED
             for i, shot in enumerate(shots):
+                self._go_on()
                 shot_voice = shot.voice_id or default_voice
                 kept = self._kept(shot)
                 vo_path = (kept or {}).get("voiceover") or self._render_voiceover(shot, audio_dir, shot_voice)
@@ -270,22 +294,27 @@ class Editor:
                     synced_path = str(clips_dir / f"shot_{shot.shot_number}_synced.mp4")
                     clip_paths[i] = self.lipsync.lipsync(video_path=clip_paths[i], audio_path=vo_path, output_path=synced_path)
                 voiceover_paths.append(vo_path)
+                if vo_path:
+                    self._lines_done[i] = vo_path
 
             if waiting:
                 self._free_voice_model()
                 like = next((p for i, p in enumerate(clip_paths) if p and i not in waiting), None)
                 for i in waiting:
+                    self._go_on()
                     shot = shots[i]
                     clip_paths[i] = (
                         self._render_talking_clip(shot, voiceover_paths[i], clips_dir, like_clip=like)
                         if voiceover_paths[i] else self._render_clip(shot, clips_dir)
                     )
+                    self._clips_done[i] = clip_paths[i]
                     self._emit_progress(production_id, shot.shot_number, clip_paths[i])
 
         # One score runs under the whole film, sized to the clips as rendered:
         # the video model can clamp a shot shorter than planned, and a score
         # cut to the first scene left the rest of the film silent.
         music_path: str | None = None
+        self._go_on()
         if self.audio_foundry is not None:
             moods: list[str] = []
             for s in sorted(shots, key=lambda s: (s.scene_number or 0, s.shot_number)):
@@ -302,6 +331,7 @@ class Editor:
                 ", then ".join(moods) or music_mood, total_duration, audio_dir,
             )
 
+        self._go_on()
         final_mp4 = str(output_path / "final.mp4")
         self.ffmpeg.concat_with_audio(
             video_clips=clip_paths,

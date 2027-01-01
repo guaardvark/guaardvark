@@ -13,13 +13,15 @@
     "castLibraryTab": "Cast Library",
     "newProduction": "New Production",
     "productionCard": "Production",
-    "reviseFailed": "Could not reopen the production."
+    "reviseFailed": "Could not reopen the production.",
+    "cancelFailed": "Could not cancel the production."
   },
   "list": {
     "failedAt": "failed: {{stage}}",
     "title": "Productions",
     "empty": "No productions yet. Create one to get started!",
-    "waitingForGpu": "Waiting for the GPU"
+    "waitingForGpu": "Waiting for the GPU",
+    "cancelledAt": "cancelled: {{stage}}"
   },
   "detail": {
     "selectProduction": "Select a production to view details.",
@@ -41,7 +43,11 @@
     "waitingForGpu": "Waiting for the GPU: {{reason}}. This stage starts by itself when the GPU is free.",
     "revise": "Revise",
     "revising": "Reopening…",
-    "reviseTooltip": "Reopen at the storyboard. Approving again renders only the shots that changed; the other clips are kept."
+    "reviseTooltip": "Reopen at the storyboard. Approving again renders only the shots that changed; the other clips are kept.",
+    "cancel": "Cancel",
+    "cancelling": "Cancelling…",
+    "cancelTooltip": "Stop what this production is doing. Finished pictures and clips are kept, and Retry stage goes on from there.",
+    "cancelled": "Cancelled. Finished pictures and clips are kept; Retry stage goes on from here."
   },
   "create": {
     "required": "Name and Script Text are required.",
@@ -76,7 +82,8 @@
     "unknownError": "Unknown error",
     "failed": "Failed",
     "actionNeeded": "Action needed",
-    "waitingForGpu": "Waiting for the GPU"
+    "waitingForGpu": "Waiting for the GPU",
+    "cancelled": "Cancelled"
   },
   "voiceFallback": {
     "title_one": "{{count}} line was not spoken in the voice asked for",

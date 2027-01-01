@@ -44,6 +44,12 @@ export const retryProduction = async (id) => {
   return response.data;
 };
 
+// Stops what the production is doing at its stage; Retry goes on from there.
+export const cancelProduction = async (id) => {
+  const response = await axios.post(`${API_BASE}/production/${id}/cancel`);
+  return response.data;
+};
+
 export const castSubject = async (productionId, subjectId, data) => {
   const response = await axios.post(`${API_BASE}/production/${productionId}/cast/${subjectId}`, data);
   return response.data;

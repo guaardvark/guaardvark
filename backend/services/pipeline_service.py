@@ -30,6 +30,7 @@ import logging
 import os
 from datetime import datetime
 
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 log = logging.getLogger(__name__)
@@ -111,6 +112,8 @@ class PipelineService:
             .filter(
                 self.model_cls.id == row_id,
                 self.model_cls.current_stage == expected_predecessor,
+                # A row cancelled while its stage ran stays where it was stopped.
+                func.coalesce(self.model_cls.status, "").notlike("cancelled%"),
             )
             .update(
                 {"current_stage": next_stage, "status": next_stage},

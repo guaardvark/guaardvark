@@ -1015,6 +1015,7 @@ _PRODUCTION_WAITS = ("casting", "awaiting_approval")
 
 def adapt_production(row) -> Job:
     """A Film Crew production → Job."""
+    from backend.services.production_service import ProductionService
     stage = str(row.current_stage or "")
     word = str(row.status or "").lower()
     if word.startswith("failed") or stage == "failed":
@@ -1033,8 +1034,7 @@ def adapt_production(row) -> Job:
     return Job(
         id=f"production:{row.id}", kind=JobKind.PRODUCTION, native_id=row.id, status=status, label=row.name,
         started_at=started, finished_at=finished, duration_s=_compute_duration(started, finished),
-        # Stopped from its own page, which knows which of its stages can be.
-        cancellable=False, error_message=blob.get("message") or blob.get("error"),
+        cancellable=ProductionService.can_cancel(row), error_message=blob.get("message") or blob.get("error"),
         metadata={"current_stage": stage, "project_id": row.project_id},
     )
 

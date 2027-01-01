@@ -1736,8 +1736,8 @@ class CancelGenerationTool(BaseTool):
         "while a music-video clip already rendering finishes first; files already made are kept. Returns 'Cancelled <kind> <id>.'; a job that already "
         "ended, or an id nothing knows, is an error that says so. A tool job "
         "(tooljob_...) from edit_image, outpaint_image or generate_animation is asked to stop and ends "
-        "at its next step. Film Crew productions (production:<id>) have no cancel and are refused with "
-        "the reason. "
+        "at its next step. A Film Crew production (production:<id>) from start_film_crew stops at the stage "
+        "it is in, and Retry goes on from there. "
         "Needs the Guaardvark backend running."
     )
     parameters = {
@@ -1776,7 +1776,14 @@ class CancelGenerationTool(BaseTool):
         if pipeline:
             kind, row_id = pipeline
             if kind != "music_video":
-                return False, f"{batch_id} is a Film Crew production; Guaardvark has no cancel for one."
+                status, body = self._post(f"/api/production/{row_id}/cancel")
+                if status == 200:
+                    stage = str(body.get("cancelled") or "").replace("_", " ")
+                    return True, (f"Cancelled Film Crew production {batch_id} at {stage}. Finished pictures and clips "
+                                  "are kept; Retry goes on from there.")
+                if status == 404:
+                    return False, f"No Film Crew production {batch_id}."
+                return False, f"Film Crew production {batch_id} was not cancelled: {self._said(body) or f'HTTP {status}'}."
             status, body = self._post(f"/api/music-video/{row_id}/cancel")
             if status == 200:
                 if body.get("cancelled") == "storyboards":
