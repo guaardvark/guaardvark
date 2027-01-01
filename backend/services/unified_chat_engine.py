@@ -2361,10 +2361,11 @@ _SESSION_IMAGE_FOCUS: set = set()
 
 
 # Chats whose last turns are about a picture someone shared: {"path": the picture in
-# view, "made": it was made here from the shared one, "description": what a vision
-# model said of it, for a chat model that cannot see}. The next message is decided
-# with that picture in view; one about something else ends it. Lost on restart, like
-# the two above; the chat history still shows the model the shared picture.
+# view, "shared": the one the person sent, "made": the picture in view was made here
+# from it, "description": what a vision model said of it, for a chat model that cannot
+# see}. The next message is decided with that picture in view; one about something
+# else ends it. Lost on restart, like the two above; the chat history still shows the
+# model the shared picture.
 _SESSION_PICTURE_TALK: Dict[str, Dict[str, Any]] = {}
 
 
@@ -2372,7 +2373,8 @@ def _remember_session_image(session_id: str, path: str) -> None:
     _SESSION_LAST_EDIT[session_id] = path
     _SESSION_IMAGE_FOCUS.add(session_id)
     if session_id in _SESSION_PICTURE_TALK:
-        _SESSION_PICTURE_TALK[session_id] = {"path": path, "made": True, "description": None}
+        shared = _SESSION_PICTURE_TALK[session_id].get("shared")
+        _SESSION_PICTURE_TALK[session_id] = {"path": path, "made": True, "description": None, "shared": shared}
 
 
 def _result_image_file(metadata: Optional[Dict[str, Any]]) -> Optional[str]:
@@ -5670,7 +5672,7 @@ class UnifiedChatEngine:
         talk = _SESSION_PICTURE_TALK.get(session_id)
         if attached:
             path = _chat_picture_file(getattr(self, "_image_url", None)) or self._materialize_attached_image()
-            talk = {"path": path, "made": False, "description": None}
+            talk = {"path": path, "made": False, "description": None, "shared": path}
             if path:
                 _SESSION_PICTURE_TALK[session_id] = talk
         if not talk or not talk.get("path") or not os.path.exists(talk["path"]):
@@ -5815,6 +5817,11 @@ class UnifiedChatEngine:
             return self._pipeline_usage_notice(session_id, emit_fn, request_id, message, str(e))
         most = generator.label_limit(model_id)
         talk = _SESSION_PICTURE_TALK[session_id]
+        shared = talk.get("shared")
+        if talk.get("made") and shared and os.path.exists(shared):
+            # A page made here may have drawn a word wrong, so the facts of the
+            # next one come from the person's own picture.
+            talk = {"path": shared, "description": None}
         images, description = self._picture_for_model(talk, message, session_id, options or {}, emit_fn)
         emit_fn("chat:thinking", {"iteration": 0, "status": "Planning the new page from the picture..."})
         messages, schema = chat_decisions.infographic_question(

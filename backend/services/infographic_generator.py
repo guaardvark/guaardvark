@@ -61,6 +61,8 @@ FACT_PAGE_MODEL = "moss-image"
 # What a vision model is asked to check a drawn page (misdrawn). Measured
 # 2026-12-31 on ten pages sorted by eye, three clean: gemma4:12b judged 10 right,
 # qwen3.5:4b 9 (it read "Apallo" as Apollo). Neither called a clean page wrong.
+# A known word with one letter off can still pass: gemma4:12b let a page headed
+# "Apillo 11" through in chat the same day.
 READ_PAGE_PROMPT = (
     "Copy every piece of text on this page, one block per entry, letter by letter as it is drawn. Keep every "
     'misspelling, doubled word and broken word; correct nothing. Reply with JSON: {"texts": ["..."]}'

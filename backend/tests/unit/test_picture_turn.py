@@ -129,6 +129,16 @@ def test_a_better_infographic_carries_the_facts(chat):
     assert all(m[-1]["images"] == [PNG] for m in chat.asked)
 
 
+def test_another_version_takes_its_facts_from_the_shared_picture(chat, tmp_path):
+    chat.say("make a better infographic than this", _decided("infographic", "x"), PLAN)
+    made = tmp_path / "made.png"
+    made.write_bytes(b"made")
+    uce._remember_session_image("s1", str(made))
+    chat.say("try again", _decided("infographic", "Another version."), PLAN, picture=False)
+    decided, planned = (m[-1]["images"] for m in chat.asked)
+    assert decided == [uce._picture_base64(str(made))] and planned == [uce._picture_base64(chat.picture)]
+
+
 def test_no_plan_leaves_the_turn_to_the_chat_model(chat):
     assert chat.say("make a better infographic than this", _decided("infographic", "x"), "not json") is None
     assert chat.ran == []
