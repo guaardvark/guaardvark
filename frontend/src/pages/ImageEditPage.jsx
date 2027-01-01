@@ -941,11 +941,13 @@ const ImageEditPage = () => {
 
   // Second step of "With other people": the chosen faces get their identities.
   const placeFaces = async () => {
-    if (!scene || assign.person1 === null || !sentFaces.length) return;
+    // A scene opened from the strip brings the photo it was asked for with.
+    const face = sentFaces[0]?.url || scene?.sources[0];
+    if (!scene || assign.person1 === null || !face) return;
     const settings = { face: assign.person1 + 1, weight: strength };
     if (person2.length && assign.person2 !== null) settings.person2_face = assign.person2 + 1;
     // The scene was rendered with these LoRAs, so the faces go on with the same ones.
-    await enqueue({ mode: "identity", image: sentFaces[0].url, scene: scene.url, prompt: scene.prompt, settings,
+    await enqueue({ mode: "identity", image: face, scene: scene.url, prompt: scene.prompt, settings,
       ...(scene.adapters?.length ? { adapters: scene.adapters, loraNames: scene.loraNames } : {}) });
   };
 
