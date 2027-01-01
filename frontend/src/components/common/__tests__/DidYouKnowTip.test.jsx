@@ -62,8 +62,6 @@ beforeEach(() => {
     profileFirstRun: false,
     updateNoticeVisible: false,
     profile: DEFAULT_PROFILE,
-    navChrome: "sidebar",
-    sidebarExpanded: false,
   });
 });
 
@@ -207,11 +205,21 @@ describe("DidYouKnowTip", () => {
     expect(screen.queryByRole("region", { name: "Did you know" })).toBeNull();
   });
 
-  it("sits to the right of the sidebar", () => {
-    useAppStore.setState({ sidebarExpanded: true });
+  it("takes its own row instead of floating over the page", () => {
     renderTip();
     wait();
-    expect(screen.getByRole("region", { name: "Did you know" })).toHaveStyle({ left: "256px" });
+    const { position } = window.getComputedStyle(screen.getByRole("region", { name: "Did you know" }));
+    expect(["", "static"]).toContain(position);
+  });
+
+  it("tells the chat button its height while it is up, and clears it after", () => {
+    const height = () => document.documentElement.style.getPropertyValue("--tip-row-height");
+    renderTip();
+    expect(height()).toBe("");
+    wait();
+    expect(height()).toMatch(/^\d+px$/);
+    fireEvent.click(screen.getByRole("button", { name: "Close tip" }));
+    expect(height()).toBe("");
   });
 });
 

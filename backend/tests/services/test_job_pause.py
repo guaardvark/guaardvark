@@ -8,6 +8,13 @@ from backend.services import video_model_registry as vmr
 from backend.services.job_types import JobKind
 
 
+@pytest.fixture(autouse=True)
+def _a_machine_with_a_card(monkeypatch):
+    """These models are asked for on a machine that has a graphics card, whatever runs the tests."""
+    from backend.services import video_model_registry
+    monkeypatch.setattr(video_model_registry, "_no_gpu_hardware", lambda: False)
+
+
 def _paused_batch(monkeypatch, params):
     status = types.SimpleNamespace(retry_data={"mode": "text", "params": params})
     generator = types.SimpleNamespace(get_batch_status=lambda batch_id: status)

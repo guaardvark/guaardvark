@@ -134,6 +134,9 @@ function ImageLibraryCard({
         }
       >
         {activeBatch.status === 'error' ? t('imagesBatch.progress.endedFailed') : t('imagesBatch.progress.endedCancelled')}
+        {activeBatch.status === 'error' && activeBatch.error && (
+          <Typography variant="body2" sx={{ mt: 0.5, overflowWrap: 'anywhere' }}>{String(activeBatch.error)}</Typography>
+        )}
       </Alert>
     )}
     {/* The open batch's images, with its download and retry on the heading. At

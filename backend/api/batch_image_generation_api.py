@@ -118,12 +118,14 @@ def _persist_image_download_status() -> None:
 
 
 def _dir_bytes(d: Path) -> int:
-    """Bytes currently under dest, including hf_hub_download .incomplete staging."""
+    """Bytes currently under dest, including hf_hub_download .incomplete staging.
+
+    Links are skipped: the hub cache lists every blob a second time as one."""
     total = 0
     if d.exists():
         for f in d.rglob("*"):
             try:
-                if f.is_file():
+                if f.is_file() and not f.is_symlink():
                     total += f.stat().st_size
             except OSError:
                 pass
@@ -304,11 +306,11 @@ def _availability_reason(availability: str) -> str:
 
 def _suggested_model_id(rows: list, fits) -> Optional[str]:
     """The model to suggest installing first on this machine: the catalog's
-    recommended one when its RAM need fits, else the first offline model by
-    catalog order that fits. None when nothing fits (the recommended flag then
-    stays where the catalog put it).
+    recommended one when it can run, else the first offline model by catalog
+    order that can. When nothing can, the offline model that needs the least RAM:
+    the one the smallest change makes run, and its row says which change.
 
-    ``fits(row)`` is the shared system_load_gate.ram_fits_machine answer."""
+    ``fits(row)`` says whether it can run here (RAM and graphics card)."""
     recommended = next((r for r in rows if r.get("recommended")), None)
     if recommended is None or fits(recommended):
         return recommended["id"] if recommended else None
@@ -320,7 +322,10 @@ def _suggested_model_id(rows: list, fits) -> Optional[str]:
             continue
         if fits(r):
             return r["id"]
-    return None
+    lightest = [r for r in rows if not r.get("user") and r.get("family") is not None
+                and r.get("engine") != "comfy" and r.get("ram_gb") is not None
+                and not r.get("needs_missing_card")]
+    return min(lightest, key=lambda r: r["ram_gb"])["id"] if lightest else None
 
 def _resolve_catalog_model(model_ref: str):
     """Map a catalog key (krea2-turbo, krea2-raw) or HF repo id to (key, hf_id)."""
@@ -653,6 +658,10 @@ def _parse_generation_params(data: Dict[str, Any]) -> Tuple[Dict[str, Any], Dict
     _raw_g = data.get('guidance', None)
     _resolved = resolve_stills_defaults(
         params['model'],
+        prompt="",  # Auto starts from the model that renders here
+        # A page that names the model it set the controls for: _fit_auto_sampling
+        # squares them with the model that renders, and says what it changed.
+        basis="" if data.get('sampling_model') else None,
         width=int(_raw_w) if _raw_w is not None else None,
         height=int(_raw_h) if _raw_h is not None else None,
         steps=int(_raw_steps) if _raw_steps is not None else None,
@@ -965,9 +974,15 @@ def _fit_auto_sampling(sampling_model, params: dict, gen) -> None:
     if resampled_at_intake:
         return
 
-    own_steps = int(resolve_stills_defaults(target)["steps"])
+    own = resolve_stills_defaults(target)
+    own_steps = int(own["steps"])
+    was_size = resolve_stills_defaults(sampling)
+    if (params.get("width"), params.get("height")) == (was_size["width"], was_size["height"]):
+        params["width"], params["height"] = own["width"], own["height"]
     guidance = params.get("guidance")
     own_guidance = envelope_cfg(target, guidance)
+    if guidance is None or abs(own_guidance - float(guidance)) > 1e-6:
+        own_guidance = float(own["guidance"])
     changes = []
     if steps != own_steps:
         changes.append(f"steps {steps} → {own_steps}")
@@ -1124,18 +1139,21 @@ def image_models_payload(generator, check: bool = False) -> Dict[str, Any]:
     meta = generator.image_generator.get_available_models(probe_remote=check)
     from backend.services.stills_defaults import prompt_style, prompt_style_for_family
     from backend.services.system_load_gate import (
-        effective_ram_hard_min_gb, ram_fits_machine, running_under_wsl, total_ram_gb,
+        APP_RAM_GB, app_memory_gb, effective_ram_hard_min_gb, running_under_wsl, total_ram_gb, wsl_memory_for_gb,
     )
     image_gen = generator.image_generator
-    total_ram = total_ram_gb()
+    total_ram, wsl = total_ram_gb(), running_under_wsl()
     models = []
     unavailable = []
     for model_id, info in sorted(meta.items(), key=lambda kv: kv[1].get("order", 99)):
         family = info.get("family")
         ram_need = vram_need = None
+        needs_missing_card, fits_ram = False, True
         try:
             ram_need = image_gen.model_ram_need_gb(model_id)
             vram_need = image_gen.model_vram_need_mb(model_id)
+            fits_ram = image_gen.model_fits_ram(model_id, total_ram)
+            needs_missing_card = image_gen.model_needs_missing_card(model_id)
         except Exception as e:  # noqa: BLE001 — a figure missing must not empty the list
             logger.debug("RAM/VRAM need for %s unavailable: %s", model_id, e)
         row = {
@@ -1168,9 +1186,15 @@ def image_models_payload(generator, check: bool = False) -> Dict[str, Any]:
             # from the registry; None where the row has no figure.
             "ram_gb": round(ram_need, 1) if ram_need is not None else None,
             "vram_mb": vram_need,
-            # False when the RAM need plus the floor is more than this
-            # system has in all: Install warns, and the suggestion skips it.
-            "fits_ram": ram_fits_machine(ram_need, total_ram) is not False,
+            # False when the RAM need, the floor and Guaardvark itself are more
+            # than this system has: Install warns, and the suggestion skips it.
+            "fits_ram": fits_ram,
+            # Under WSL, the memory= (GB) in .wslconfig it would start under.
+            "wsl_memory_gb": wsl_memory_for_gb(ram_need) if wsl and not fits_ram else None,
+            # What the Windows app's memory menu can give, when there is that menu.
+            "app_memory_gb": app_memory_gb() if wsl and not fits_ram else None,
+            # True when it renders on a graphics card only and there is none here.
+            "needs_missing_card": needs_missing_card,
             "engine": info.get("engine"),
             "license_info": info.get("license_info"),
             "commercial_blocked": bool(info.get("commercial_blocked")),
@@ -1187,10 +1211,10 @@ def image_models_payload(generator, check: bool = False) -> Dict[str, Any]:
                              or _availability_reason(row["availability"]))
             unavailable.append(row)
 
-    # The suggestion follows this machine's RAM: where the catalog's
-    # recommended model can never be admitted, the best one that can is
-    # flagged instead (Auto makes the same choice among installed models).
-    suggested = _suggested_model_id(models, lambda r: r["fits_ram"])
+    # The suggestion follows this machine: where the catalog's recommended
+    # model cannot run, the best one that can is flagged instead (Auto makes
+    # the same choice among installed models).
+    suggested = _suggested_model_id(models, lambda r: r["fits_ram"] and not r["needs_missing_card"])
     if suggested is not None:
         for r in models:
             r["recommended"] = r["id"] == suggested
@@ -1225,7 +1249,10 @@ def image_models_payload(generator, check: bool = False) -> Dict[str, Any]:
         "machine": {
             "total_ram_gb": round(total_ram, 1) if total_ram is not None else None,
             "ram_floor_gb": round(effective_ram_hard_min_gb(total_ram), 1),
-            "wsl": running_under_wsl(),
+            # What Guaardvark itself holds of it.
+            "app_ram_gb": APP_RAM_GB,
+            "wsl": wsl,
+            "app_memory_gb": app_memory_gb(),
         },
         # User LoRAs never enter the picker; the page shows them as chips and
         # the modal lists them with Install / Remove.
@@ -1393,6 +1420,8 @@ def _start_image_model_download(model_path: str):
             dest_baseline = sum(_dir_bytes(d) for d in dests)
             cache_baseline = _dir_bytes(hf_cache) if hf_cache is not None else 0
             stalled = threading.Event()
+            # Every byte is here; loading and saving the model can take minutes more.
+            fetched = threading.Event()
 
             try:
                 remaining = _snapshot_bytes_to_fetch(generator.image_generator, hf_model_id, dests)
@@ -1424,7 +1453,7 @@ def _start_image_model_download(model_path: str):
                             if on_disk != last_bytes:
                                 last_bytes = on_disk
                                 last_change = now_m
-                            elif (now_m - last_change) > _DOWNLOAD_STALL_SECONDS:
+                            elif not fetched.is_set() and (now_m - last_change) > _DOWNLOAD_STALL_SECONDS:
                                 stalled.set()
                                 with model_download_lock:
                                     if model_download_status.get("epoch") != epoch:
@@ -1464,7 +1493,7 @@ def _start_image_model_download(model_path: str):
 
                 try:
                     success, dl_error = generator.image_generator._download_model(
-                        hf_model_id, stop=stalled
+                        hf_model_id, stop=stalled, fetched=fetched
                     )
                 finally:
                     stop_monitor.set()
@@ -1473,12 +1502,13 @@ def _start_image_model_download(model_path: str):
                 with model_download_lock:
                     if model_download_status.get("epoch") != epoch:
                         return
-                    if stalled.is_set():
+                    if stalled.is_set() and not success:
                         return
                     if success:
                         total_gb = model_download_status.get("total_gb") or total_gb
                         model_download_status.update({
                             "status": "completed",
+                            "error": None,
                             "progress": 100,
                             "downloaded_gb": total_gb,
                             "total_gb": total_gb,
@@ -1586,6 +1616,7 @@ def validate_settings():
         model = data.get('model', 'auto')
         _r = resolve_stills_defaults(
             model,
+            prompt=str(data.get('prompt') or ''),
             width=int(data['width']) if data.get('width') is not None else None,
             height=int(data['height']) if data.get('height') is not None else None,
             steps=int(data['steps']) if data.get('steps') is not None else None,
