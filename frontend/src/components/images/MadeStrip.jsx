@@ -22,7 +22,7 @@ const Made = ({ run, selected, fresh, onSelect, onAdjust, onDelete, t }) => {
             borderColor: selected ? "primary.main" : fresh ? "success.main" : "transparent", bgcolor: "grey.900",
             "&.Mui-focusVisible": { borderColor: "primary.light" } }}>
           <Box component="img" src={guardedMediaSrc(run.result.image_url)} alt="" loading="lazy"
-            sx={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
+            sx={{ width: "100%", height: "100%", objectFit: "cover", objectPosition: "50% 15%", display: "block" }} />
         </ButtonBase>
       </Tooltip>
       <Box sx={{ display: "flex", alignItems: "center" }}>

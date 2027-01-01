@@ -2119,7 +2119,7 @@ class ComfyUIImageGenerator:
         steps: int, seed: int, weight: float | None = None, start_at: float | None = None,
         end_at: float | None = None, unet_dtype: str | None = None,
         node_variant: str | None = "pulid_flux", src_image_names: list[str] | None = None,
-        people: list[dict] | None = None, lora_stack: list | None = None,
+        people: list[dict] | None = None, lora_stack: list | None = None, inside: dict | None = None,
     ) -> dict:
         """The PuLID-FLUX graph. Defaults are the product's; the keyword
         overrides are the likeness experiment's switches (see
@@ -2136,7 +2136,10 @@ class ComfyUIImageGenerator:
         keeps the single-person node names.
 
         ``lora_stack`` (FLUX.1 LoRAs, ``_edit_lora_stack``) chains model-only on
-        the UNET, before the identity is applied."""
+        the UNET, before the identity is applied.
+
+        ``inside`` (``{"scene", "mask"}``, two uploaded pictures) samples only the
+        white part of the mask, with the scene around it, instead of a new picture."""
         if people is None:
             names = list(src_image_names or ([src_image_name] if src_image_name else []))
             people = [{"names": names, "weight": weight, "mask": None}]
@@ -2184,6 +2187,13 @@ class ComfyUIImageGenerator:
                 inputs["attn_mask"] = [f"{tag}mask", 0]
             nodes[apply_id] = {"class_type": variant["apply_class"], "inputs": inputs}
             model_ref = [apply_id, 0]
+        latent = ["latent", 0]
+        if inside:
+            nodes["scene"] = {"class_type": "LoadImage", "inputs": {"image": inside["scene"]}}
+            nodes["scene_latent"] = {"class_type": "VAEEncode", "inputs": {"pixels": ["scene", 0], "vae": ["vae_loader", 0]}}
+            nodes["heads"] = {"class_type": "LoadImageMask", "inputs": {"image": inside["mask"], "channel": "red"}}
+            nodes["masked"] = {"class_type": "SetLatentNoiseMask", "inputs": {"samples": ["scene_latent", 0], "mask": ["heads", 0]}}
+            latent = ["masked", 0]
 
         return {
             "unet": {
@@ -2202,17 +2212,17 @@ class ComfyUIImageGenerator:
             "pos": {"class_type": "CLIPTextEncode", "inputs": {"text": prompt, "clip": ["clip", 0]}},
             "guid": {"class_type": "FluxGuidance", "inputs": {"conditioning": ["pos", 0], "guidance": FLUX_DEV_GUIDANCE}},
             "neg": {"class_type": "CLIPTextEncode", "inputs": {"text": "", "clip": ["clip", 0]}},
-            "latent": {
+            **({} if inside else {"latent": {
                 "class_type": "EmptySD3LatentImage",
                 "inputs": {"width": int(width), "height": int(height), "batch_size": 1},
-            },
+            }}),
             "sampler": {
                 "class_type": "KSampler",
                 "inputs": {
                     "seed": seed, "steps": n, "cfg": 1.0,
                     "sampler_name": "euler", "scheduler": "simple", "denoise": 1.0,
                     "model": model_ref, "positive": ["guid", 0],
-                    "negative": ["neg", 0], "latent_image": ["latent", 0],
+                    "negative": ["neg", 0], "latent_image": latent,
                 },
             },
             "vae": {"class_type": "VAEDecode", "inputs": {"samples": ["sampler", 0], "vae": ["vae_loader", 0]}},
@@ -2713,7 +2723,7 @@ class ComfyUIImageGenerator:
         unet_dtype: str | None = None, node_variant: str | None = "pulid_flux",
         gpu_wait: dict | None = None, extra_image_paths: list[str] | None = None,
         face_box: list | None = None, second_person: dict | None = None, scene_only: bool = False,
-        loras: list | None = None,
+        loras: list | None = None, scene: dict | None = None,
     ) -> str:
         """A new picture keeping the face of ``image_path`` (and of
         ``extra_image_paths``, averaged with it). A reference the node's face
@@ -2728,6 +2738,12 @@ class ComfyUIImageGenerator:
         ``second_person`` ``{"paths": [...], "face_box": [...]}``; each identity
         is then masked to its face. PuLID starts at start_at (0.2), after the
         composition is set, so the second render keeps the first one's layout.
+
+        The second render still changes more than those faces, so ``scene``
+        (``{"path", "heads", "others", "new_take"}``, face boxes of the first
+        render) lays that picture's own pixels back around the chosen heads
+        (outpaint_join.lay_around_heads). With ``new_take`` the seed is not the
+        scene's, which would draw another layout, so only the heads are sampled.
 
         ``loras`` (``{"path", "strength"}`` each, FLUX.1 LoRAs) stack on the
         UNET; both renders of a scene must be given the same ones."""
@@ -2799,17 +2815,37 @@ class ComfyUIImageGenerator:
                     raise RuntimeError("Failed to upload the face mask to ComfyUI")
             people.append({"names": names, "mask": mask_name,
                            "weight": 0.0 if scene_only else person["weight"]})
+        inside = self._heads_only(scene, inputs_dir) if scene and scene.get("new_take") else None
         workflow = self._build_pulid_workflow(
             people=people, prompt=prompt, width=width, height=height, steps=steps, seed=seed,
             start_at=start_at, end_at=end_at, unet_dtype=unet_dtype, node_variant=node_variant,
-            lora_stack=lora_stack,
+            lora_stack=lora_stack, inside=inside,
         )
         result = self._run_edit_graph(
             workflow, output_path, job="chat_pulid",
             vram_mb=_registry_vram("pulid-flux"), timeout=600, gpu_wait=gpu_wait,
         )
+        if scene:
+            from PIL import Image
+            from backend.services import outpaint_join
+            with Image.open(result) as rendered, Image.open(scene["path"]) as kept:
+                laid = outpaint_join.lay_around_heads(rendered, kept, scene["heads"], scene.get("others") or [])
+            laid.save(result)
         logger.info("PuLID-FLUX identity %s complete: %s", "scene" if scene_only else "generate", result)
         return result
+
+    def _heads_only(self, scene: dict, folder: str) -> dict:
+        """``inside`` for the PuLID graph: the scene and a mask of its chosen heads, uploaded."""
+        from PIL import Image
+        from backend.services import outpaint_join
+        with Image.open(scene["path"]) as kept:
+            share = outpaint_join.head_share(kept.size, scene["heads"], scene.get("others") or [])
+        path = os.path.join(folder, f"identity_mask_{_uuid_hex()[:12]}.png")
+        Image.fromarray((share * 255).round().astype("uint8")).convert("RGB").save(path)
+        names = {"scene": self._upload_image_to_comfyui(scene["path"]), "mask": self._upload_image_to_comfyui(path)}
+        if not all(names.values()):
+            raise RuntimeError("Failed to upload the scene to ComfyUI")
+        return names
 
     def _build_kontext_workflow(self, *, src_image_name: str, instruction: str,
                                 steps: int, guidance: float, seed: int,

@@ -706,6 +706,10 @@ def _params_for(mode: str, body: Dict[str, Any], source: str, refs: List[str]):
                 params["person2_face"] = _int(settings.get("person2_face"))
             if settings.get("weight") not in (None, ""):
                 params["weight"] = float(settings["weight"])
+            # A seed asks for another take of the chosen heads.
+            seed = _int(settings.get("seed"), low=0, high=2**32 - 1)
+            if seed is not None:
+                params["seed"] = seed
             return params, None
         if not text:
             return None, ("Describe the new scene.", 400)

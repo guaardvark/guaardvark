@@ -3878,7 +3878,8 @@ class GenerateIdentityTool(BaseTool):
         ),
         "seed": ToolParameter(
             name="seed", type="int", required=False, default=None,
-            description="Render seed; the same seed and settings give the same picture (default 42).",
+            description=("Render seed; the same seed and settings give the same picture (default 42). With scene, "
+                         "omit it, or give another seed for another take of the chosen face in the same scene."),
         ),
         "loras": _edit_loras_parameter("The new picture renders on FLUX.1 dev, so these are FLUX.1 LoRAs."),
         "others": ToolParameter(
@@ -4002,7 +4003,9 @@ class GenerateIdentityTool(BaseTool):
                     "prompt, seed and photos are not known. Render the scene again with others=true."))
             src, extra, second = record["references"][0], record["references"][1:], record.get("person2") or []
             prompt, width, height, steps = record["prompt"], record["width"], record["height"], record["steps"]
-            seed = record["seed"]
+            # The scene's own seed repeats its render; another one is another take of the chosen heads.
+            new_take = seed not in (None, "") and int(seed) != int(record["seed"])
+            seed = int(seed) if new_take else record["seed"]
         else:
             if not str(prompt or "").strip():
                 return ToolResult(success=False, error="Describe the new scene.")
@@ -4032,7 +4035,7 @@ class GenerateIdentityTool(BaseTool):
                     ),
                     metadata={"needs_consent": True, "reference_image": reference},
                 )
-        face_box = second_person = None
+        face_box = second_person = scene_kept = None
         if record is not None:
             faces = record.get("faces") or []
             picked = identity_scenes.pick(faces, face, "face")
@@ -4046,6 +4049,9 @@ class GenerateIdentityTool(BaseTool):
                 if picked2 == face_box:
                     return ToolResult(success=False, error="The two people need two different faces.")
                 second_person = {"paths": second, "face_box": picked2}
+            heads = [face_box] + ([second_person["face_box"]] if second_person else [])
+            scene_kept = {"path": record["scene"], "heads": heads,
+                          "others": [f["box"] for f in faces if f["box"] not in heads], "new_take": new_take}
         scene_only = others and record is None
 
         gpu_wait = None
@@ -4071,7 +4077,7 @@ class GenerateIdentityTool(BaseTool):
                 image_path=src, prompt=prompt, output_path=output_path,
                 width=int(width) or 768, height=int(height) or 1024, steps=int(steps) or 20,
                 seed=seed, gpu_wait=gpu_wait, extra_image_paths=extra, face_box=face_box,
-                second_person=second_person, scene_only=scene_only, **overrides,
+                second_person=second_person, scene_only=scene_only, scene=scene_kept, **overrides,
             )
             image_url = f"/api/outputs/generated_images/{filename}"
             if scene_only:
