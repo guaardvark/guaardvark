@@ -404,7 +404,7 @@ Audio Foundry 插件运行三个音频后端，并共享 GPU 仲裁，因此它�
 
 | 依赖 | 版本 | 备注 |
 |-----------|---------|-------|
-| Python | 仅限 3.12 | 后端。暂不支持 3.13/3.14：机器学习依赖栈（numpy<2.0、mediapipe、basicsr/gfpgan）还没有对应的 wheel。`./start.sh` 会为你安装 3.12。 |
+| Python | 仅限 3.12 | 后端。暂不支持 3.13/3.14：pandas 2.2.2 和人脸修复依赖（basicsr/gfpgan）还没有对应的 wheel。`./start.sh` 会为你安装 3.12。 |
 | Node.js | 20.19+ 或 22.12+ | 前端构建（Vite 8）。在 Linux 上，如果系统自带的版本较旧，`start.sh` 会把 Node 26 LTS 安装到 `~/.local/node`。 |
 | PostgreSQL | 14+ | 自动安装 |
 | Redis | 5.0+ | 自动安装 |

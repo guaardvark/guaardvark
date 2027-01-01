@@ -37,6 +37,10 @@ FALLBACK_MAP = {
 # breaker threshold so a single OOM doesn't block all subsequent attempts.
 SLOW_TOOLS = {"generate_image", "generate_video", "generate_animation", "codegen"}
 
+# Tools whose refusal says what to change in the next call (the text occurs in
+# four places: start at this line), so a second refusal is progress, not a loop.
+CORRECTABLE_TOOLS = {"edit_code"}
+
 
 @dataclass
 class ToolCallRecord:
@@ -93,7 +97,7 @@ class ToolExecutionGuard:
         self._lock = threading.Lock()
 
     def _threshold(self, tool_name: str) -> int:
-        return self._max_failures_slow if tool_name in SLOW_TOOLS else self._max_failures
+        return self._max_failures_slow if tool_name in SLOW_TOOLS | CORRECTABLE_TOOLS else self._max_failures
 
     def _breaker_remaining(self, tool_name: str) -> Optional[float]:
         """Seconds until a tripped tool may be tried again; None when it never may."""

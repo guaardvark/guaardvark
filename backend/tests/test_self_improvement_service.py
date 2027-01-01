@@ -4,6 +4,9 @@ import pytest
 from unittest.mock import patch, MagicMock
 from datetime import datetime
 
+from backend.services.agent_config import DEFAULT_AGENTS
+from backend.services.agent_tools import ToolRegistry
+
 
 class TestSelfImprovementService:
     """Test the Self-Improvement Service."""
@@ -196,7 +199,7 @@ class TestScheduledAndReactiveRunHonesty:
         assert result["fixes_staged"] == 1 and result["fixes_verified"] == 1
         assert pytest_run.call_count == 2  # the check, then a re-run of its failing tests
         fix = PendingFix.query.one()
-        verify.assert_called_once_with(["backend/tests/test_a.py"], [fix])
+        verify.assert_called_once_with(["backend/tests/test_a.py"], [fix], None)
         assert fix.status == "proposed"
         assert "passed with this fix applied" in fix.fix_description
         run = SelfImprovementRun.query.order_by(SelfImprovementRun.id.desc()).first()
@@ -253,7 +256,7 @@ class TestScheduledAndReactiveRunHonesty:
         with patch.object(svc, "_attempt_fix", side_effect=attempt):
             svc.heal("backend/a.py", 12, "KeyError", "Traceback ...")
 
-        assert seen == ["reactive"]
+        assert seen == ["reactive"] * 2  # the attempt, and the one question after it
         assert svc._current_trigger is None
 
     def test_heal_hands_its_run_id_to_the_edit_tool_context(self, app):
@@ -272,10 +275,10 @@ class TestScheduledAndReactiveRunHonesty:
             def execute(self, message, session_context=""):
                 return MagicMock(final_answer="nothing found", iterations=1)
 
-        agent = MagicMock(max_iterations=3, system_prompt="")
+        agent = DEFAULT_AGENTS["code_assistant"]
         with patch("backend.services.agent_executor.AgentExecutor", FakeExecutor), \
              patch("backend.services.agent_config.AgentConfigManager") as manager, \
-             patch("backend.services.agent_tools.get_tool_registry", return_value=MagicMock()):
+             patch("backend.services.agent_tools.get_tool_registry", return_value=ToolRegistry()):
             manager.return_value.get_agent.return_value = agent
             svc.heal("backend/a.py", 12, "KeyError", "Traceback ...")
 

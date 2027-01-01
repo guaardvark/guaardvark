@@ -53,7 +53,9 @@
     "reviewFixes": "Review fixes",
     "unlockedChip": "Codebase unlocked",
     "lock": "Lock",
-    "unlock": "Unlock"
+    "unlock": "Unlock",
+    "mapFindingsChip": "Work on System Map findings",
+    "mapFindingsTooltip": "After a clean scheduled self-check, look into one System Map finding and propose a fix if it needs one. Uses your chat model and the graphics card for a few minutes. Serious findings are looked into either way."
   },
   "runStatus": {
     "running": "running",

@@ -68,7 +68,13 @@
     "dispatch": "Envoyer à l'agent d'auto-amélioration pour proposer une correction",
     "dismiss": "Ignorer — accuser réception et masquer ce résultat",
     "planFix": "Planifier une correction : ouvre le chat en mode planification avec cette découverte ; rien ne change tant que vous n'approuvez pas le plan",
-    "planFixPrompt": "Planifier une correction pour cette découverte de Carte système : {{summary}} ({{kind}} ; Fichiers : {{files}}). Vérifiez d'abord dans le code que la découverte est réelle ; si elle ne l'est pas, indiquez-le au lieu de planifier."
+    "planFixPrompt": "Planifier une correction pour cette découverte de Carte système : {{summary}} ({{kind}} ; Fichiers : {{files}}). Vérifiez d'abord dans le code que la découverte est réelle ; si elle ne l'est pas, indiquez-le au lieu de planifier.",
+    "lastRun": {
+      "staged": "L'exécution n°{{id}} a proposé une correction.",
+      "no_change": "L'exécution n°{{id}} l'a examiné et n'a proposé aucun changement.",
+      "not_solved": "L'exécution n°{{id}} n'a trouvé aucune correction passant ses tests.",
+      "changed": "Le code a changé depuis."
+    }
   },
   "activity": {
     "title": "Activité en direct",

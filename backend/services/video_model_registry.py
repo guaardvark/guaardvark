@@ -2049,6 +2049,16 @@ VIDEO_MODEL_REGISTRY = {
         # the area the model's own reference encoder works at.
         "work_megapixels": 1.0,
         "work_grid": 16,
+        # Outpainting, measured 2026-12-31 on four photos (a person cut at the
+        # knees, a table, the inside of a PC, a truck outdoors). The join is
+        # outpaint_join.mismatch: 0.8 to 1.7 on the pictures whose lines and
+        # limbs met the photo, 3 to 13 on the ones that stepped. One 20-step
+        # render at a megapixel stepped on the person; a half-megapixel draft
+        # of 12 steps settles the same layout in a quarter of the time, so a
+        # miss is thrown away early. Finished at 1.6 megapixels the grass came
+        # out dotted and the road shifted; at 1.0 it did not. A finish at 0.6
+        # keeps the draft's layout and gives it detail.
+        "outpaint": {"draft_megapixels": 0.5, "drafts": 4, "good_join": 1.5, "finish_denoise": 0.6},
         "type": "qwen-edit",
     },
     # ── Qwen-Image 2.1 — text-to-image through ComfyUI ───────────────────────

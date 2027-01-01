@@ -213,15 +213,20 @@ def list_outputs():
 
 @output_bp.route('/<filename>', methods=['GET'])
 def get_output_details(filename):
-    """Get detailed content of a specific tracking file."""
+    """A tracking file's content, or the file of that name in the output folder.
+
+    This rule matches every one-segment address before download_route's
+    /api/outputs/<path:filename> does, so a file directly in the output folder
+    (a chat file card's link) is handed on to it, under its access rule.
+    """
     try:
-        # Security check
-        if not filename.endswith('.json') or '..' in filename or '/' in filename:
+        if '..' in filename or '/' in filename:
             abort(400, "Invalid filename")
-        
+
         filepath = contained_path(TRACKING_DIR, filename)
-        if not os.path.exists(filepath):
-            abort(404, "Tracking file not found")
+        if not filename.endswith('.json') or not os.path.exists(filepath):
+            from backend.routes.download_route import download_chat_file
+            return download_chat_file(filename)
         
         with open(filepath, 'r', encoding='utf-8') as f:
             data = json.load(f)

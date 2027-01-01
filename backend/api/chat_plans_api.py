@@ -85,6 +85,12 @@ def approve_plan(plan_id):
     mode = body.get("mode") or "ask"
     if mode not in APPROVAL_MODES:
         return jsonify({"success": False, "error": f"mode must be one of {APPROVAL_MODES}"}), 400
+    from backend.services.unified_chat_engine import note_turn_caller
+    from backend.utils.auth_guard import approval_refusal, caller_may_approve_tools
+    may_approve = caller_may_approve_tools()
+    if mode == "allow_plan_tools" and not may_approve:
+        # Stands in for the cards of every tool the plan names.
+        return jsonify({"success": False, **approval_refusal()}), 403
     if body.get("revision") is not None and int(body["revision"]) != plan.revision:
         return jsonify({"success": False, "error": "This plan has a newer revision."}), 409
     session_id = plan.session_id
@@ -97,6 +103,7 @@ def approve_plan(plan_id):
     if session is not None:
         session.plan_mode = False
         db.session.commit()
+    note_turn_caller(session_id, may_approve)
     request_id, problem = _start_run(plan_id, session_id)
     if problem:
         _move(plan_id, ("executing",), {"status": "awaiting_approval", "approved_at": None})
@@ -128,6 +135,13 @@ def continue_plan(plan_id):
     db.session.commit()
     if not _move(plan_id, ("paused",), {"status": "executing", "paused_reason": None}):
         return jsonify({"success": False, "error": "This plan is not paused."}), 409
+    from backend.services.unified_chat_engine import note_turn_caller
+    from backend.utils.auth_guard import approval_refusal, caller_may_approve_tools
+    may_approve = caller_may_approve_tools()
+    if plan.approval_mode == "allow_plan_tools" and not may_approve:
+        _move(plan_id, ("executing",), {"status": "paused", "paused_reason": "stopped"})
+        return jsonify({"success": False, **approval_refusal()}), 403
+    note_turn_caller(plan.session_id, may_approve)
     request_id, problem = _start_run(plan_id, plan.session_id)
     if problem:
         _move(plan_id, ("executing",), {"status": "paused", "paused_reason": "stopped"})

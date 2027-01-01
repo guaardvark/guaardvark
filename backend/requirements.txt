@@ -1,9 +1,9 @@
 # backend/requirements.txt
 # Consolidated requirements for Guaardvark
 #
-# REQUIRES PYTHON 3.12. Do not install on 3.13/3.14 — numpy<2.0, mediapipe,
-# basicsr/gfpgan and realesrgan have no wheels for those yet and the build
-# fails (issue #35). Create the venv with python3.12 before installing.
+# REQUIRES PYTHON 3.12. Do not install on 3.13/3.14 — pandas 2.2.2 has no
+# wheels for those and basicsr/gfpgan/realesrgan do not build there
+# (issue #35). Create the venv with python3.12 before installing.
 
 # pkg_resources guard — setuptools >=81 dropped pkg_resources, which several
 # ML libs in this stack still import (resemble-perth via chatterbox-tts hit
@@ -32,7 +32,7 @@ redis==8.1.0
 croniter==8.0.1
 
 # Data Processing & Analysis
-numpy<2.0,>=1.26.4  # Pin to <2.0 for PyTorch compatibility
+numpy>=2.1,<2.6  # same line as backend/constraints.txt and scripts/lib/venv_pins.sh
 pandas==2.2.2
 pydantic==2.14.4
 psutil==7.2.2
@@ -115,8 +115,8 @@ sentence-transformers>=6.3.0
 # Layout-aware parsing for .pdf/.docx/.pptx (backend/utils/docling_loader.py).
 # Without it those formats have no reader at all and fall through to a legacy
 # path that raises. Pulls rapidocr, which requires opencv-python>=4.5 with no
-# upper bound, so install under backend/constraints.txt (PIP_CONSTRAINT) to keep
-# numpy<2.0. Verified at 2.150.1: numpy 1.26.4 and opencv-python 4.11.0.86 held.
+# upper bound, so install under backend/constraints.txt (PIP_CONSTRAINT), which
+# fixes the opencv version.
 docling>=2.142.0  # first release whose parser and layout models accept Pillow 13
 # OCR for scanned PDF pages (backend/utils/page_ocr.py). Docling already brings
 # it; named here because the page reader needs the model files packaged in the

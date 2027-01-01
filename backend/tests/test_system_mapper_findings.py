@@ -345,3 +345,23 @@ def test_a_segment_chosen_between_two_literals_is_judged_as_both_urls():
     assert keys == ["/api/batch-video/batch/<param>/pause", "/api/batch-video/batch/<param>/resume"]
     plain = {"raw": "/api/a/${b}"}
     assert reachability._literal_choices(plain) == [plain]
+
+
+@pytest.mark.parametrize("ready", [True, False])
+def test_a_queued_finding_goes_to_the_worker_with_the_finding_or_not_at_all(monkeypatch, tmp_path, ready):
+    from backend.celery_app import celery
+    from backend.services import self_improvement_service
+    from backend.services.system_mapper import actions
+    monkeypatch.setenv("GUAARDVARK_STORAGE_DIR", str(tmp_path / "storage"))
+    sent = []
+    monkeypatch.setattr(celery, "send_task", lambda name, kwargs=None: sent.append((name, kwargs)))
+    monkeypatch.setattr(self_improvement_service.get_self_improvement_service(), "dispatch_precheck",
+                        lambda: {"ok": ready, "reason": "Codebase is locked"}, raising=False)
+    finding = {"id": "f1", "kind": "ghost-api-caller", "severity": "medium", "summary": "s", "paths": ["a.js"]}
+    result = actions.queue_finding(finding, root=tmp_path)
+    assert result["success"] is ready and len(sent) == int(ready)
+    if ready:
+        assert sent[0][0] == "self_improvement.run_directed_async" and sent[0][1]["finding"] == finding
+        assert actions.queue_finding(finding, root=tmp_path)["skipped"] is True  # one run per finding
+    else:
+        assert "locked" in result["reason"]

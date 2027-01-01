@@ -52,7 +52,9 @@
     "reviewFixes": "修正を確認",
     "unlockedChip": "コードベースのロック解除",
     "lock": "ロック",
-    "unlock": "ロック解除"
+    "unlock": "ロック解除",
+    "mapFindingsChip": "システムマップの調査を実行",
+    "mapFindingsTooltip": "定期的なセルフチェックの完了後、システムマップの調査結果を1つ確認し、必要に応じて修正案を提示します。チャットモデルとGPUを数分間使用します。重大な調査結果については、常に確認が行われます。"
   },
   "runStatus": {
     "running": "実行中",

@@ -13,6 +13,7 @@ from typing import Optional
 
 from backend.services import tool_jobs as _tool_jobs
 from backend.services.agent_tools import BaseTool, ToolParameter, ToolResult
+from backend.services.infographic_generator import ASPECT_DIMS, FACT_PAGE_MODEL, STYLE_PRESETS
 from backend.utils.backend_http import BackendError
 from backend.utils.backend_http import backend_base_url as _backend_base_url
 from backend.utils.backend_http import http_json as _http_json
@@ -874,6 +875,7 @@ _TOOL_JOB_KINDS = {
     "remove_background": "background removal",
     "generate_animation": "animation",
     "generate_3d_model": "3D model",
+    "generate_infographic": "infographic",
     "generate_varkvid": "VarkVid",
     "varkvid_make": "VarkVid",
     "varkvid_plan": "VarkVid plan",
@@ -3516,6 +3518,104 @@ def run_add_moves(stem: str, install: str | None = None) -> ToolResult:
         return _failed("Adding moves failed", e)
 
 
+class GenerateInfographicTool(BaseTool):
+    """A page of set words and artwork, through the Infographic page's own service."""
+
+    name = "generate_infographic"
+    read_only = False
+    destructive = False
+    description = (
+        "Design an infographic, poster, flyer or card: a headline, short labels and a footer line set as text over "
+        "artwork, on an image model that spells. Use it when the words on the page matter, including for a better or "
+        "different version of one the user shared: read its facts from the picture and pass them as title, labels "
+        "and footer, copied exactly. For a picture without text use generate_image; to change part of an existing "
+        "picture use edit_image."
+    )
+    parameters = {
+        "scene": ToolParameter(
+            name="scene", type="string", required=True,
+            description="The artwork and layout of the page: subject, colors, mood. No words to be written here.",
+        ),
+        "title": ToolParameter(name="title", type="string", required=False, default="",
+                               description="The headline, at most eight words."),
+        "labels": ToolParameter(name="labels", type="list", items="string", required=False, default=None,
+                                description="The short texts on the page, each spelled as it should appear."),
+        "footer": ToolParameter(name="footer", type="string", required=False, default="",
+                                description="One line along the bottom, such as contact details."),
+        "style": ToolParameter(name="style", type="string", required=False, default="editorial",
+                               enum=list(STYLE_PRESETS),
+                               description="The look of the artwork."),
+        "aspect": ToolParameter(name="aspect", type="string", required=False, default="16:9",
+                                enum=list(ASPECT_DIMS), description="The shape of the page."),
+        "improve": ToolParameter(
+            name="improve", type="list", items="string", required=False, default=None,
+            description="What this page does better than the one it replaces; told to the user, not drawn."),
+        "left_out": ToolParameter(
+            name="left_out", type="list", items="string", required=False, default=None,
+            description="Facts from the picture that are not on the page; told to the user, not drawn."),
+        "own_words": ToolParameter(
+            name="own_words", type="bool", required=False, default=False,
+            description="True when the words on the page are yours, not from the user or their picture."),
+        "seed": ToolParameter(name="seed", type="int", required=False, default=None,
+                              description="Seed for a repeatable result; omit for a new take."),
+    }
+
+    def execute(self, scene: str = "", title: str = "", labels=None, footer: str = "", style: str = "editorial",
+                aspect: str = "16:9", improve=None, left_out=None, own_words=False, seed=None, **kwargs) -> ToolResult:
+        from backend.services.infographic_generator import (
+            InfographicModelMissing, InfographicSpec, get_infographic_generator,
+        )
+        lists = [[str(v).strip() for v in ([value] if isinstance(value, str) else value or []) if str(v).strip()]
+                 for value in (labels, improve, left_out)]
+        labels, improve, left_out = lists
+        if not (scene or "").strip():
+            return ToolResult(success=False, error="Describe the artwork of the page in scene.")
+        if is_mcp_transport(self):
+            return _forward_tool_job(self, {"scene": scene, "title": title, "labels": labels, "footer": footer,
+                                            "style": style, "aspect": aspect, "seed": seed}, False)
+        spec = InfographicSpec(title=title or "", scene=scene, footer=footer or "", callouts=labels,
+                               style=style or "editorial", aspect=aspect or "16:9")
+
+        def run() -> ToolResult:
+            gpu_wait = None
+            try:
+                gpu_wait = _chat_gpu_wait()
+                generator = get_infographic_generator()
+                made = generator.generate(spec, seed=seed, model=generator.fact_page_model(), gpu_wait=gpu_wait,
+                                          attempts=1 if seed is not None else 2)
+            except InfographicModelMissing as e:
+                return ToolResult(success=False, error=str(e), metadata={"error_kind": "model_not_installed"})
+            except Exception as e:  # noqa: BLE001 - reported to the person
+                refusal = _gpu_refusal(e, gpu_wait)
+                if refusal:
+                    return ToolResult(success=False, error=refusal,
+                                      metadata={"gpu_busy": True, "error_kind": "vram_busy"})
+                stopped = _stopped_result(e)
+                if stopped:
+                    return stopped
+                logger.error("generate_infographic failed: %s", e, exc_info=True)
+                return _failed("Infographic failed", e)
+            lines = [f"Here's the infographic, made with {made['model_name']}."]
+            if improve:
+                lines.append("What this page sets out to do better:\n" + "\n".join(f"- {point}" for point in improve))
+            if made["misdrawn"]:
+                lines.append("Some of the text came out wrong. It should read:\n"
+                             + "\n".join(f"- {text}" for text in made["misdrawn"])
+                             + "\nAsk me to try again for another version.")
+                if made["model"] != FACT_PAGE_MODEL:
+                    lines.append("MOSS-Image spells pages like this best. Install it from Settings > Generation > "
+                                 "Infographic and I'll use it.")
+            if own_words:
+                lines.append("There was no writing to take from your picture, so the words on this page are mine. "
+                             "Check them before you use it.")
+            if left_out:
+                lines.append("In your picture but not on this page:\n" + "\n".join(f"- {fact}" for fact in left_out))
+            return ToolResult(success=True, output="\n\n".join(lines), metadata={
+                k: made.get(k) for k in ("image_url", "filename", "prompt", "model", "seed", "document_id")})
+
+        return _run_or_queue(self, run)
+
+
 class InpaintImageTool(BaseTool):
     """Describe what to change or remove in an attached photo."""
 
@@ -3638,28 +3738,21 @@ class OutpaintImageTool(BaseTool):
             "right": max(0, int(right) or 0),
             "top": max(0, int(top) or 0),
             "bottom": max(0, int(bottom) or 0),
-            "feathering": 40,
         }
         if not any(pad[k] for k in ("left", "right", "top", "bottom")):
             # Default: grow 256 px on every side when the user didn't specify.
             pad.update({"left": 256, "right": 256, "top": 256, "bottom": 256})
-        # The model is shown the original picture, not the padded canvas, so the
-        # instruction describes a wider view of the scene rather than a border to fill.
-        fill = (instruction or "").strip() or (
-            "Show the same scene in a wider shot, continuing it past the edges with matching "
-            "lighting, perspective and style. Keep everything already in the picture unchanged."
-        )
         from backend.api.image_edit_api import _expand_lora_family
         loras, lora_err = _named_edit_loras(kwargs, _expand_lora_family)
         if lora_err:
             return ToolResult(success=False, error=lora_err)
-        return _run_or_queue(self, lambda: self._outpaint(src, pad, fill, steps, seed=seed, loras=loras))
+        return _run_or_queue(self, lambda: self._outpaint(src, pad, (instruction or "").strip(), steps, seed=seed, loras=loras))
 
     @staticmethod
-    def _outpaint(src: str, pad: dict, fill: str, steps, seed=None, loras: list | None = None) -> ToolResult:
+    def _outpaint(src: str, pad: dict, instruction: str, steps, seed=None, loras: list | None = None) -> ToolResult:
         gpu_wait = None
         try:
-            from backend.services.comfyui_image_generator import ComfyUIImageGenerator
+            from backend.services.comfyui_image_generator import OUTPAINT_MISSED_JOIN, ComfyUIImageGenerator
             gen = ComfyUIImageGenerator()
             output_path, filename = _chat_png_path("outpaint")
             gpu_wait = _chat_gpu_wait()
@@ -3669,13 +3762,17 @@ class OutpaintImageTool(BaseTool):
                 extras["loras"] = loras
             if gen.qwen_edit_installed():
                 gen.edit_image_qwen(
-                    image_paths=[src], instruction=fill, output_path=output_path,
+                    image_paths=[src], instruction=instruction, output_path=output_path,
                     steps=steps, pad=pad, gpu_wait=gpu_wait, **extras,
                 )
                 backend = "qwen"
             elif gen._kontext_installed():
                 # Kontext has no pad node in its graph; instruct it instead. A count
                 # that is given is raised to at least 20; none renders the model's default.
+                fill = instruction or (
+                    "Show the same scene in a wider shot, continuing it past the edges with matching "
+                    "lighting, perspective and style. Keep everything already in the picture unchanged."
+                )
                 gen.edit_image(
                     image_path=src,
                     instruction=f"Outpaint: {fill}",
@@ -3692,9 +3789,12 @@ class OutpaintImageTool(BaseTool):
             done = ("Canvas extended (qwen)." if backend == "qwen" else
                     "Kontext widened the view inside the original frame; the canvas size is "
                     "unchanged. Install Qwen-Image-Edit to add canvas.")
+            join = getattr(gen, "last_join", None)
+            missed = (["The new area may not line up with the photo at the edge. Run it again for another take."]
+                      if join is not None and join > OUTPAINT_MISSED_JOIN else [])
             return ToolResult(
                 success=True,
-                output="\n".join([done, f"Image URL: {image_url}", *_steps_lines(gen)]),
+                output="\n".join([done, *missed, f"Image URL: {image_url}", *_steps_lines(gen)]),
                 metadata={"image_url": image_url, "filename": filename, "backend": backend,
                           "pad": pad if backend == "qwen" else None, "seed": extras.get("seed"),
                           "loras": len(loras or []), **_steps_metadata(gen)},

@@ -569,12 +569,14 @@ def live_repo_analysis_summary(repo_root: str | Path | None = None) -> dict:
 
 
 def build_unified_diff(relative_path: str, old_text: str, new_text: str) -> str:
-    return "".join(difflib.unified_diff(
+    lines = difflib.unified_diff(
         old_text.splitlines(keepends=True),
         new_text.splitlines(keepends=True),
         fromfile=relative_path,
         tofile=relative_path,
-    ))
+    )
+    # A last line without a newline would run into the line after it.
+    return "".join(line if line.endswith("\n") else line + "\n" for line in lines)
 
 
 def _restore_from_backup(file_path: Path, original: bytes, context: str) -> None:
@@ -952,6 +954,46 @@ def _stage_held_edit(file_path: Path, relative_path: str, old_text: str, new_tex
     return pending.id
 
 
+def _occurrences(content: str, text: str) -> str:
+    """Where a repeated text stands, and how to say which one is meant."""
+    import re
+
+    lines = content.splitlines()
+    places, at = [], content.find(text)
+    while at >= 0 and len(places) < 6:
+        number = content.count("\n", 0, at) + 1
+        inside = next((line.strip() for line in reversed(lines[:number])
+                       if re.match(r"\s*(?:async )?(?:def|class|function|export|const)\b", line)), "")
+        places.append((number, inside))
+        at = content.find(text, at + 1)
+    where = "; ".join(f"line {n}" + (f" under `{inside}`" if inside else "") for n, inside in places)
+    return (f"It is at {where}. To mean one of them, begin both old_text and new_text at the line named there for it "
+            "and copy every line from it down to the one you change.")
+
+
+def _widen_to_meant(content: str, old_text: str, new_text: str, near: list[int]) -> Optional[tuple[str, str]]:
+    """``old_text`` and ``new_text`` extended up to the first line of the
+    top-level function at one of the ``near`` lines, when exactly one
+    occurrence lies in such a function and the longer text is unique."""
+    import re
+
+    lines = content.splitlines(keepends=True)
+    heads = [n for n, line in enumerate(lines, 1)
+             if re.match(r"(?:async )?(?:def|class|function)\b|export\b|const\b", line)]
+    spans = {(max(h for h in heads if h <= n), min([h for h in heads if h > n], default=len(lines) + 1))
+             for n in near if any(h <= n for h in heads)}
+    starts, at = [], content.find(old_text)
+    while at >= 0:
+        number = content.count("\n", 0, at) + 1
+        starts += [(head, at) for head, after in spans if head <= number < after]
+        at = content.find(old_text, at + 1)
+    if len(starts) != 1:
+        return None
+    head, at = starts[0]
+    above = content[len("".join(lines[:head - 1])):at]
+    return (above + old_text, above + new_text) if content.count(above + old_text) == 1 else None
+
+
 def stage_pending_fix(
     path: str,
     old_text: str,
@@ -963,11 +1005,16 @@ def stage_pending_fix(
     repo_root: str | Path | None = None,
     reviewed_by: str | None = None,
     review_notes: str | None = None,
+    meant: list[tuple[str, int]] | None = None,
 ) -> int:
     """Create a PendingFix after validating path/lock/protection, without writing.
 
     reviewed_by/review_notes record a review that happened before staging
     (e.g. Uncle Claude's), or why there was none; a person still applies it.
+
+    ``meant`` names the places (file, line) the work is about: a text that
+    occurs several times is taken to be the one inside the function at such a
+    place, when only one of them is.
 
     Note: Lock is not enforced on staging since it is purely a proposal and does
     not write to the repo. The lock check is strictly enforced during apply.
@@ -989,9 +1036,30 @@ def stage_pending_fix(
     current_content = file_path.read_text(encoding="utf-8")
     occurrence_count = current_content.count(old_text)
     if occurrence_count == 0:
-        raise GuardedCodeError("Exact text was not found; fix was not staged.", "TEXT_NOT_FOUND", 409)
+        # As an edit is placed: a quote that differs from the file only in
+        # indentation or trailing spaces is staged with the file's own text.
+        placed = _find_reindented_match(current_content, old_text, new_text) if old_text.strip() else None
+        if placed is None:
+            raise GuardedCodeError("Exact text was not found; fix was not staged. Read those lines again and copy them.",
+                                   "TEXT_NOT_FOUND", 409)
+        _before, old_text, new_text = placed
+        occurrence_count = current_content.count(old_text)
     if occurrence_count > 1:
-        raise GuardedCodeError("Exact text is not unique; fix was not staged.", "TEXT_NOT_UNIQUE", 409)
+        picked = _widen_to_meant(current_content, old_text, new_text,
+                                 [line for rel, line in meant or [] if rel == relative_path])
+        if picked is not None:
+            old_text, new_text = picked
+            occurrence_count = 1
+    if occurrence_count > 1:
+        raise GuardedCodeError(f"Exact text is not unique; fix was not staged. {_occurrences(current_content, old_text)}",
+                               "TEXT_NOT_UNIQUE", 409)
+    updated_content = current_content.replace(old_text, new_text, 1)
+    broken = syntax_check(file_path, updated_content)[1]
+    # A file that is already broken may need more than one fix to parse again.
+    if broken and verify_syntax(file_path, current_content):
+        raise GuardedCodeError(
+            f"The file would no longer parse with this change ({broken}), so it was not staged. "
+            "Correct new_text and send the edit again.", "SYNTAX_CHECK_FAILED", 400)
 
     from backend.models import PendingFix, db
 
@@ -1036,7 +1104,7 @@ def stage_pending_fix(
         file_path=str(file_path),
         original_content=old_text,
         proposed_new_content=new_text,
-        proposed_diff=build_unified_diff(relative_path, old_text, new_text),
+        proposed_diff=build_unified_diff(relative_path, current_content, updated_content),
         fix_description=description,
         severity=severity,
         status="proposed",

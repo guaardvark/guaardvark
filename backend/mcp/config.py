@@ -56,8 +56,10 @@ DEFAULT_ALLOW_TOOLS: List[str] = ["update_memory", "delete_memory"]
 # is off by default; they are chat's until offering them to clients is decided.
 # note and recall_conversation work on the chat they are called in, and an MCP
 # call has none, so either would only ever answer with a refusal.
+# generate_infographic was added for pictures shared in chat; offering it to
+# clients is a separate decision.
 DEFAULT_DENY_TOOLS: List[str] = ["inpaint_image", "search_context", "read_context",
-                                 "note", "recall_conversation"]
+                                 "note", "recall_conversation", "generate_infographic"]
 
 # What a person can switch on for outside agents in Settings (Outside agents),
 # each off until they do: the switch, then the tools it offers MCP clients.

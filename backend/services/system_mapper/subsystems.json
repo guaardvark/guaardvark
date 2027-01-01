@@ -345,6 +345,7 @@
     "backend/api/image_to_3d_api.py",
     "backend/services/figure_moves/*",
     "backend/services/face_reference.py",
+    "backend/services/outpaint_join.py",
     "backend/services/likeness_score.py",
     "backend/services/comfyui_zimage_lora.py",
     "backend/services/krea2_lora.py",
@@ -1125,7 +1126,7 @@
   },
   {
    "name": "install and maintenance scripts",
-   "description": "Installers, start and stop scripts, preflight and dependency reconciliation, release checks and one-off maintenance scripts.",
+   "description": "Installers, start and stop scripts, preflight and dependency reconciliation, release checks and one-off maintenance scripts. The NumPy and OpenCV version lines every pip pass obeys live in backend/constraints.txt and scripts/lib/venv_pins.sh (pin probe and OpenCV realignment), used by start.sh and scripts/heal_backend_venv.sh.",
    "globs": [
     "scripts/*",
     "*.sh",

@@ -25,7 +25,9 @@ import uuid
 from pathlib import Path
 from typing import Any
 
-from backends.base import AudioBackend, GenerationCancelled, GenerationResult, chosen_seed, raise_if_cancelled
+from backends.base import (
+    AudioBackend, GenerationCancelled, GenerationResult, chosen_seed, load_cancel_event, raise_if_cancelled,
+)
 from backends.hub_weights import require_hub_files
 
 logger = logging.getLogger(__name__)
@@ -276,7 +278,7 @@ class ACEStepBackend(AudioBackend):
         if self._proc is None or self._proc.stdin is None or self._proc.stdout is None:
             raise RuntimeError(f"{self.daemon_label} daemon not running")
 
-        cancel_event = None if command.get("op") == "shutdown" else self._cancel_event
+        cancel_event = None if command.get("op") == "shutdown" else self._cancel_event or load_cancel_event()
         raise_if_cancelled(cancel_event, f"before {command.get('op')}")
         line = json.dumps(command) + "\n"
         try:

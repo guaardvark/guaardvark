@@ -175,6 +175,13 @@ def _merge_session_mode_options(session_id: str, options: dict | None) -> dict:
     return merged
 
 
+def _note_caller(session_id: str) -> None:
+    """Tell the engine whether the device behind this request may approve tools."""
+    from backend.services.unified_chat_engine import note_turn_caller
+    from backend.utils.auth_guard import caller_may_approve_tools
+    note_turn_caller(session_id, caller_may_approve_tools())
+
+
 def _save_chat_image(image_data) -> str | None:
     """Write one base64 chat picture under the uploads folder and return its
     history URL, or ``None`` when it could not be saved (the turn still runs)."""
@@ -315,6 +322,7 @@ def unified_chat():
     if project_root:
         options["project_root"] = project_root
     options = _merge_session_mode_options(session_id, options)
+    _note_caller(session_id)
     # The same id must reach the brain and the engine, so the ack, the socket
     # events and the saved row all name one turn.
     options["request_id"] = request_id

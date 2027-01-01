@@ -248,7 +248,9 @@
     "rejectOutOfDateTitle_one": "拒绝 {{count}} 个已过时的修复",
     "applySkips_one": "{{count}} 个已批准的修复被跳过，因为代码在编写后发生了变化。打开它以单独应用，或将其拒绝。",
     "bulkNotShown": "其中 {{count}} 个比此列表显示的最新 100 个修复更旧，但也已包含在内。",
-    "bulkNotShown_one": "其中 {{count}} 个比此列表显示的最新 100 个修复更旧，但也已包含在内。"
+    "bulkNotShown_one": "其中 {{count}} 个比此列表显示的最新 100 个修复更旧，但也已包含在内。",
+    "checksFailedChip": "检查失败",
+    "checksFailed": "此修复方案在临时副本中测试失败：{{reason}}。无法批准；请拒绝。"
   },
   "inboundGuard": {
     "modes": {

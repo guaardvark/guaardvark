@@ -54,14 +54,14 @@ source "$PROJECT_ROOT/backend/venv/bin/activate"
 # Install plugin deps into the shared backend venv under the project's pip
 # constraints. Filter torch*/xformers/flash/pynvml/numpy: core owns those
 # (install_pytorch.sh + backend/constraints.txt). An unconstrained pass here
-# pulled opencv-python-headless 5.x and with it numpy 2.x over the ML stack's
-# pin, corrupting C extensions mid-restart. Other plugin deps (fastapi,
+# moved opencv and with it numpy off the ML stack's
+# line, corrupting C extensions mid-restart. Other plugin deps (fastapi,
 # PyYAML...) are still installed.
 if [ -z "${PIP_CONSTRAINT:-}" ] && [ -f "$PROJECT_ROOT/backend/constraints.txt" ]; then
     export PIP_CONSTRAINT="$PROJECT_ROOT/backend/constraints.txt"
 fi
 FILTERED_REQS="$(mktemp)"
-# Match bare pins too (numpy<2.0, torch>=2.0.0) — `=`-only patterns miss `<`/`>`.
+# Match bare pins too (numpy<2.6, torch>=2.0.0) — `=`-only patterns miss `<`/`>`.
 grep -v -iE '^(torch|torchvision|torchaudio|xformers|flash|pynvml|nvidia-ml-py|numpy)([<>=!~]|[[:space:]]|$)' \
     "$PLUGIN_ROOT/requirements.txt" > "$FILTERED_REQS" 2>/dev/null \
     || cp "$PLUGIN_ROOT/requirements.txt" "$FILTERED_REQS"

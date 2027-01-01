@@ -260,7 +260,8 @@ def handle_chat_abort(data):
 
 @socketio.on("chat:tool_approval_response")
 def handle_tool_approval_response(data):
-    """User approves or rejects a tool execution."""
+    """User approves or rejects a tool execution. Anyone in the chat may say no;
+    a yes runs the tool, so it needs this machine or the key."""
     session_id = data.get("session_id")
     approved = data.get("approved", False)
     scope = data.get("approval_scope") or data.get("scope")
@@ -268,6 +269,13 @@ def handle_tool_approval_response(data):
     if not session_id:
         emit("error", {"message": "session_id required"})
         return
+    if approved:
+        from backend.utils.auth_guard import approval_refusal, caller_may_approve_tools
+        if not caller_may_approve_tools():
+            logger.warning("Refused a tool approval for session %s from a device without the key", session_id)
+            emit("chat:tool_approval_ignored", {
+                "session_id": session_id, "approval_id": data.get("approval_id"), **approval_refusal()})
+            return
     try:
         from backend.services.unified_chat_engine import set_approval_response
         applied = set_approval_response(
@@ -515,9 +523,23 @@ def emit_attempt_complete(demonstration_id: int, success: bool,
     })
 
 
+def _may_not_drive_agent() -> bool:
+    """True, and the sender told why, for a device without the key."""
+    from backend.utils.auth_guard import approval_refusal, caller_may_approve_tools
+    if caller_may_approve_tools():
+        return False
+    refusal = approval_refusal()
+    logger.warning("Refused an agent step from a device without the key")
+    emit("error", {"message": refusal["error"], **refusal})
+    return True
+
+
 @socketio.on("agent:learning_answer")
 def handle_learning_answer(data):
-    """Receive answer to a learning question from the user."""
+    """Receive answer to a learning question from the user. It steers what the
+    agent does on its desktop next, so it needs what /api/agent-control needs."""
+    if _may_not_drive_agent():
+        return
     from backend.services.agent_control_service import get_agent_control_service
     service = get_agent_control_service()
     if hasattr(service, '_learning_answer_queue'):
@@ -527,7 +549,9 @@ def handle_learning_answer(data):
 
 @socketio.on("agent:step_confirm")
 def handle_step_confirm(data):
-    """User confirms a previewed step in GUIDED mode."""
+    """User confirms a previewed step in GUIDED mode, which then runs."""
+    if _may_not_drive_agent():
+        return
     from backend.services.agent_control_service import get_agent_control_service
     delivered = get_agent_control_service().confirm_apprentice_step(data)
     logger.info(f"Step confirmed: step_index={data.get('step_index')} delivered={delivered}")
@@ -603,8 +627,9 @@ def _handle_chat_send_local(payload):
         if any(image_urls):
             options["attached_image_urls"] = image_urls
     # The session's saved mode applies here exactly as on POST /api/chat/unified.
-    from backend.api.unified_chat_api import _merge_session_mode_options
+    from backend.api.unified_chat_api import _merge_session_mode_options, _note_caller
     options = _merge_session_mode_options(session_id, options)
+    _note_caller(session_id)
     # Named here so the brain's turn decision and its telemetry row say where
     # the turn came from; AgentBrain reuses an id it is given.
     options["surface"] = "cluster"

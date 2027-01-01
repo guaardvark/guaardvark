@@ -33,7 +33,10 @@ def socket_client():
 
     app = Flask("mcp-approval-e2e")
     socketio.init_app(app)
-    client = socketio.test_client(app)
+    # The browser on the Guaardvark machine: another device's yes would need the key.
+    browser = app.test_client()
+    browser.environ_base["REMOTE_ADDR"] = "127.0.0.1"
+    client = socketio.test_client(app, flask_test_client=browser)
     assert client.is_connected()
     yield client
     client.disconnect()

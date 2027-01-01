@@ -585,8 +585,8 @@ class DispatchMapFindingTool(BaseTool):
             from backend.services.system_mapper.actions import (
                 DISPATCHABLE_KINDS,
                 advisory_reason,
-                dispatch_finding,
                 find_finding,
+                queue_finding,
             )
             from backend.services.self_improvement_service import get_self_improvement_service
 
@@ -613,7 +613,7 @@ class DispatchMapFindingTool(BaseTool):
             pre = get_self_improvement_service().dispatch_precheck()
             if not pre.get("ok"):
                 return ToolResult(success=False, error=pre.get("reason") or "self-improvement cannot run", metadata=pre)
-            result = dispatch_finding(finding, priority=str(kwargs.get("priority") or "medium"), root=root)
+            result = queue_finding(finding, priority=str(kwargs.get("priority") or "medium"), root=root)
             return ToolResult(success=bool(result.get("success")), output=result, error=result.get("reason"))
         except Exception as e:
             logger.exception("dispatch_map_finding failed")

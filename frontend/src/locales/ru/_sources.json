@@ -38751,6 +38751,14 @@
       "en": "1526a17ee757",
       "out": "d4ab263ae425"
     },
+    "controls.mapFindingsChip": {
+      "en": "e162bcb1facd",
+      "out": "c4f1eb7c4354"
+    },
+    "controls.mapFindingsTooltip": {
+      "en": "f8557534e364",
+      "out": "6d4ccf4a13d6"
+    },
     "runStatus.running": {
       "en": "3c49d9cc3c0c",
       "out": "169836f80d7f"
@@ -41831,6 +41839,14 @@
     "fixes.bulkNotShown_one": {
       "en": "edc0de28efa6",
       "out": "af4978658c42"
+    },
+    "fixes.checksFailedChip": {
+      "en": "07400ffd31cd",
+      "out": "fec79dd99d6f"
+    },
+    "fixes.checksFailed": {
+      "en": "6729d496d608",
+      "out": "70ce9b9ee559"
     },
     "inboundGuard.modes.off": {
       "en": "e3de5ab0ca4c",
@@ -47577,6 +47593,22 @@
     "findings.planFixPrompt": {
       "en": "1371efa99f79",
       "out": "d9448f777ca0"
+    },
+    "findings.lastRun.staged": {
+      "en": "03d09e0b2576",
+      "out": "3825fcc132d6"
+    },
+    "findings.lastRun.no_change": {
+      "en": "d1de37d5ec77",
+      "out": "114f0ec16053"
+    },
+    "findings.lastRun.not_solved": {
+      "en": "9e3bf44c0699",
+      "out": "df5d22ec3a05"
+    },
+    "findings.lastRun.changed": {
+      "en": "b3288bf83493",
+      "out": "363f9f2c4a83"
     },
     "activity.title": {
       "en": "97935e2e0f08",

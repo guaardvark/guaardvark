@@ -53,7 +53,9 @@
     "reviewFixes": "Revisar correções",
     "unlockedChip": "Base de código desbloqueada",
     "lock": "Bloquear",
-    "unlock": "Desbloquear"
+    "unlock": "Desbloquear",
+    "mapFindingsChip": "Trabalhar em descobertas do Mapa do Sistema",
+    "mapFindingsTooltip": "Após uma autoanálise agendada e limpa, analise uma descoberta do Mapa do Sistema e proponha uma correção se necessário. Usa seu modelo de chat e a GPU por alguns minutos. Descobertas graves são analisadas de qualquer forma."
   },
   "runStatus": {
     "running": "executando",

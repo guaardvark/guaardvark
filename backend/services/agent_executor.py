@@ -268,20 +268,31 @@ class FactsRegistry:
         
         return phrases
     
+    FACTS_PROMPT_CHARS = 3000
+
     def format_facts_for_prompt(self) -> str:
-        """Format all facts for inclusion in LLM prompt"""
+        """The facts for the prompt, oldest first. Every step's prompt carries
+        them, so they stay within FACTS_PROMPT_CHARS: the newest are kept and
+        the number left out is said. Four file reads alone made 37 facts, half
+        of an 8192-token window."""
         with self._lock:
             if not self.facts:
                 return "No facts extracted yet."
 
-            lines = []
-            for fact in self.facts:
-                lines.append(f"[Fact {fact.fact_id}] {fact.content}")
-                lines.append(f"  Source: {fact.source_tool} (iteration {fact.iteration}, confidence: {fact.confidence:.1f})")
-                lines.append(f"  Evidence: {fact.raw_evidence[:150]}...")
-                lines.append("")
-
-            return "\n".join(lines)
+            kept: List[str] = []
+            used = 0
+            for fact in reversed(self.facts):
+                entry = (f"[Fact {fact.fact_id}] {fact.content}\n"
+                         f"  Source: {fact.source_tool} (iteration {fact.iteration}, confidence: {fact.confidence:.1f})\n"
+                         f"  Evidence: {fact.raw_evidence[:150]}...\n")
+                if kept and used + len(entry) > self.FACTS_PROMPT_CHARS:
+                    break
+                kept.append(entry)
+                used += len(entry)
+            left_out = len(self.facts) - len(kept)
+            if left_out:
+                kept.append(f"({left_out} earlier facts left out)\n")
+            return "\n".join(reversed(kept))
 
     def get_facts_by_confidence(self, min_confidence: float = 0.5) -> List[ExtractedFact]:
         """Get facts above a confidence threshold"""
@@ -1050,6 +1061,9 @@ Otherwise, call the next tool needed. Do NOT repeat a tool you already called wi
         """Local system prompt for models that take tools through the API's tools parameter."""
         return self._build_system_prompt("", native=True)
 
+    # Times one native step is asked when the model garbles its tool call.
+    GARBLED_CALL_TRIES = 3
+
     def _execute_iteration_native(self, prompt: str, system_prompt: str, iteration: int, process_id: Optional[str]) -> Dict[str, Any]:
         """Execute a single iteration using native function calling (Gemma 4, etc.).
 
@@ -1067,12 +1081,22 @@ Otherwise, call the next tool needed. Do NOT repeat a tool you already called wi
         messages.append(ChatMessage(role=MessageRole.USER, content=prompt))
 
         try:
-            llm_response = self.llm.chat_with_tools(
-                self._li_tools,
-                chat_history=[messages[0]],
-                user_msg=messages[1],
-                allow_parallel_tool_calls=True,
-            )
+            for left in reversed(range(self.GARBLED_CALL_TRIES)):
+                try:
+                    llm_response = self.llm.chat_with_tools(
+                        self._li_tools,
+                        chat_history=[messages[0]],
+                        user_msg=messages[1],
+                        allow_parallel_tool_calls=True,
+                    )
+                    break
+                except Exception as e:
+                    # The model wrote a call Ollama could not read. Asked again
+                    # it nearly always writes a good one; falling back would
+                    # leave native calls for the rest of the run.
+                    if not left or "invalid arguments in call to tool" not in str(e):
+                        raise
+                    logger.info(f"The model garbled a tool call; asking again: {str(e)[:160]}")
         except Exception as e:
             # Fall back to prompt-injection path on any failure
             logger.warning(f"Native tool calling failed, falling back to prompt injection: {e}")

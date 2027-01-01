@@ -248,7 +248,9 @@
     "rejectOutOfDateTitle_one": "최신 버전이 아닌 수정 사항 {{count}}개 거부",
     "applySkips_one": "{{count}}개의 승인된 수정 사항은 코드가 작성된 후 변경되었기 때문에 제외되었습니다. 단독으로 적용하려면 열기 또는 거부하십시오.",
     "bulkNotShown": "이 중 {{count}}개는 이 목록에 표시된 최신 100개보다 오래된 항목이며, 함께 포함되었습니다.",
-    "bulkNotShown_one": "이 중 {{count}}개는 이 목록에 표시된 최신 100개보다 오래된 항목이며, 함께 포함되었습니다."
+    "bulkNotShown_one": "이 중 {{count}}개는 이 목록에 표시된 최신 100개보다 오래된 항목이며, 함께 포함되었습니다.",
+    "checksFailedChip": "검사 실패",
+    "checksFailed": "이 수정 사항은 스크래치 복사본에서 테스트되었으나 {{reason}}으로 인해 실패했습니다. 승인할 수 없으므로 거부하십시오."
   },
   "inboundGuard": {
     "modes": {

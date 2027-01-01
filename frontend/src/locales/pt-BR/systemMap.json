@@ -68,7 +68,13 @@
     "dispatch": "Enviar para o agente de Autoaperfeiçoamento para propor uma correção",
     "dismiss": "Descartar — reconhecer e parar de mostrar esta descoberta",
     "planFix": "Planejar correção: abre o chat no modo de planejamento com este achado; nada muda até você aprovar o plano",
-    "planFixPrompt": "Planejar uma correção para este achado do Mapa do Sistema: {{summary}} ({{kind}}; arquivos: {{files}}). Primeiro, verifique no Código se o achado é real; se não for, diga isso em vez de planejar."
+    "planFixPrompt": "Planejar uma correção para este achado do Mapa do Sistema: {{summary}} ({{kind}}; arquivos: {{files}}). Primeiro, verifique no Código se o achado é real; se não for, diga isso em vez de planejar.",
+    "lastRun": {
+      "staged": "A execução #{{id}} propôs uma correção.",
+      "no_change": "A execução #{{id}} analisou e não propôs nenhuma alteração.",
+      "not_solved": "A execução #{{id}} não encontrou nenhuma correção que passe em seus testes.",
+      "changed": "O Código mudou desde então."
+    }
   },
   "activity": {
     "title": "Atividade em tempo real",

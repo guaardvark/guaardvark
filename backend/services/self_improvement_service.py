@@ -15,6 +15,8 @@ TO RE-ENABLE SELF-IMPROVEMENT:
   4. Servo optimization runs every 3 hours (or POST /api/self-improvement/servo/optimize)
   5. General self-check runs every N hours (GUAARDVARK_SELF_IMPROVEMENT_INTERVAL, default 6)
 """
+import ast
+import dataclasses
 import hashlib
 import json
 import logging
@@ -50,6 +52,31 @@ _HEALTH_RUN_TESTS = (
     "backend/tests/test_code_tools.py",
     "-m", "not integration",
 )
+
+# What the code agent needs to propose a fix; edit_code only stages one here.
+FIX_TOOLS = ("read_code", "search_code", "system_map_query", "edit_code")
+
+FIX_PROMPT = """You work on Guaardvark's own source code: you are given one problem and propose the smallest change that solves it, or say why none is needed.
+
+- read_code reads a file, or part of it with start_line and end_line. search_code finds exact text. system_map_query says what calls, imports or tests something.
+- edit_code proposes the change: old_text is copied exactly from the file and occurs once in it, new_text takes its place and must leave the file valid. Nothing is written; a person reviews it.
+
+Only the latest tool result stays in view, so read the few lines you need, then decide. Rely on what the task and the tools show, never on what a file probably contains. Once edit_code has accepted the change, or when no change is needed, stop calling tools and say in two or three plain sentences what you changed or concluded, and why."""
+
+# Chat models tried on two real findings of this repository (2026-12-31): an
+# address one handler refused for another, and a function nothing uses.
+# gemma4:12b explained both and proposed a fix that held for the second;
+# qwen3.5:4b proposed nothing in three rounds, re-reading one file until its
+# steps ran out, and gemma4:e2b nothing in one. (qwen3.5:2b was not tried: it
+# is the smaller of its family.) When the chat model is one that cannot do this
+# work, an installed one that can does it instead.
+FIX_MODELS = ("gemma4:12b",)
+# Tokens such a model is loaded with. Left to itself it keeps the window it was
+# last loaded with (4,096 was seen), which one page of a file overflows.
+FIX_WINDOW = 16384
+TOO_SMALL_TO_FIX = frozenset({"qwen3.5:4b", "qwen3.5:2b", "gemma4:e2b"})
+
+MAP_FINDINGS_SETTING = "self_improvement_map_findings"
 
 # A run still "running" this long after it started has lost its worker: Celery
 # kills every task at 40 minutes (task_time_limit in backend/celery_app.py), and
@@ -134,6 +161,18 @@ def _is_self_improvement_apply_enabled() -> bool:
         return setting.value.lower() == "true"
     except Exception:
         return False  # DB unreachable → fail closed, no apply
+
+
+def map_findings_enabled() -> bool:
+    """Self-improvement page: after a clean self-check, work on one System Map
+    finding, medium ones included. Off until a person switches it on; new high
+    findings are worked on either way (runtime_audit.reconcile_and_emit)."""
+    try:
+        from backend.models import db, SystemSetting
+        setting = db.session.query(SystemSetting).filter_by(key=MAP_FINDINGS_SETTING).first()
+        return bool(setting and (setting.value or "").strip().lower() == "true")
+    except Exception:
+        return False
 
 
 class SelfImprovementService:
@@ -513,6 +552,7 @@ class SelfImprovementService:
             # its closing answer alone ("I could not find the problem") is not one.
             changes = []
             verifications = []
+            turned_down = 0
             from backend.services import job_arbiter
             for i, failure in enumerate(failures):
                 # Job order on: each fix is a step; hold before it while a chat
@@ -527,15 +567,12 @@ class SelfImprovementService:
                 progress = 0.3 + (0.6 * (i / max(len(failures), 1)))
                 self._emit_progress("fixing", f"Fixing {failure['test_name']} ({i+1}/{len(failures)})",
                                     progress, current_fix=i+1, total_fixes=len(failures))
-                before = {f.id for f in self._staged_fixes(run_id)}
-                answer = self._attempt_fix(failure)
-                new = [f for f in self._staged_fixes(run_id) if f.id not in before]
-                staged = self._staged_changes(new, failure, answer)
-                if new and not self._cancel_requested(run_id):
-                    verifications.append(self._verify_staged(
-                        new, staged, failure["test_name"], [failure["file"]], progress,
-                        current_fix=i+1, total_fixes=len(failures)))
-                changes.extend(staged)
+                worked = self._work_until_it_holds(
+                    failure, label=failure["test_name"], test_files=[failure["file"]], progress=progress,
+                    current_fix=i+1, total_fixes=len(failures))
+                verifications.extend(worked["verifications"])
+                turned_down += len(worked["turned_down"])
+                changes.extend(worked["changes"])
 
             if self._cancel_requested(run_id):
                 return self._finish_cancelled(run_record, start_time, changes)
@@ -550,6 +587,8 @@ class SelfImprovementService:
             else:
                 run_record.status = "failed"
                 message = f"No fix staged for {len(failures)} failure(s)"
+                if turned_down:
+                    message += f"; {turned_down} proposed and turned down by their checks"
                 run_record.error_message = message
             run_record.duration_seconds = time.time() - start_time
             db.session.commit()
@@ -596,36 +635,40 @@ class SelfImprovementService:
                 logger.error("code_assistant agent not found")
                 return None
 
-            registry = get_tool_registry()
+            # Every offered tool's schema is in every call: the whole registry
+            # is several times a small model's context window.
+            agent_config = dataclasses.replace(agent_config, tools=list(FIX_TOOLS), system_prompt=FIX_PROMPT)
+            registry, missing = get_tool_registry().subset(agent_config.tools)
+            if missing:
+                logger.warning(f"Self-improvement agent runs without: {', '.join(missing)}")
             executor = AgentExecutor(
                 tool_registry=registry,
-                llm=None,  # uses default from Settings
+                llm=self._fix_llm(agent_config.model),
                 max_iterations=agent_config.max_iterations,
                 agent=agent_config,
             )
 
-            message = message or (
-                f"Fix this failing test. "
-                f"Test file: {failure['file']}, test: {failure['test_name']}. "
-                f"Error: {failure['error']}. "
-                f"Read the test first to understand what is expected, "
-                f"then read the source code, then fix the bug."
-            )
+            message = message or self._failure_message(failure)
 
             executor.set_tool_context(
                 _self_improvement_context=True,
-                _reasoning=message,
+                _reasoning=(failure.get("about") or message)[:1500],
                 _run_id=self._current_run_id,
                 _trigger=getattr(self, "_current_trigger", None),
+                _places=failure.get("places"),
             )
 
             result = executor.execute(message)
 
-            if result and result.final_answer:
+            # Out of steps: the text is pieced together from what was read, not
+            # a conclusion the agent came to.
+            ran_out = bool(result) and result.iterations >= agent_config.max_iterations
+            if result and not ran_out and self._is_an_answer(result.final_answer):
+                self._send_written_edit(result.final_answer, executor)
                 return {
                     "file": failure["file"],
                     "test": failure["test_name"],
-                    "fix_description": result.final_answer[:500],
+                    "fix_description": result.final_answer[:2000],
                     "iterations": result.iterations,
                 }
             return None
@@ -634,16 +677,187 @@ class SelfImprovementService:
             logger.error(f"Agent fix attempt failed for {failure['test_name']}: {e}", exc_info=True)
             return None
 
+    @staticmethod
+    def _fix_llm(pinned: Optional[str] = None):
+        """The model that works on a fix: the one pinned on the agent, else the
+        chat model, else, when that is known to be too small for it, an
+        installed model that is not. None is the chat model."""
+        from backend.utils.llm_service import get_llm_instance, get_saved_active_model_name
+        from backend.utils.ollama_resource_manager import model_installed
+        name = pinned
+        try:
+            if not name and get_saved_active_model_name() in TOO_SMALL_TO_FIX:
+                name = next((m for m in FIX_MODELS if model_installed(m)), None)
+        except Exception as e:  # noqa: BLE001 - the chat model is still there
+            logger.warning(f"Could not choose a model for the fix, using the chat model: {e}")
+        if not name:
+            return None
+        logger.info(f"Self-improvement works with {name}")
+        return get_llm_instance(model=name, request_timeout=600, num_ctx=FIX_WINDOW)
+
+    def _send_written_edit(self, answer: str, executor) -> None:
+        """Make the edit_code call an answer spells out as text. Some local
+        models write the call in full instead of making it. It goes through the
+        tool as any call does, when the run has staged nothing yet."""
+        edit = self._written_edit(answer)
+        if edit is None or any(f.status == "proposed" for f in self._staged_fixes(self._current_run_id)):
+            return
+        sent = executor.tool_registry.execute_tool("edit_code", agent_context=executor._tool_context, **edit)
+        logger.info(f"Sent the edit the answer wrote out: {'staged' if sent.success else sent.error}")
+
+    @staticmethod
+    def _written_edit(text: str) -> Optional[Dict[str, str]]:
+        """{filepath, old_text, new_text} of the first complete ``edit_code(...)``
+        in ``text`` whose arguments are all plain strings, or None."""
+        start = text.find("edit_code(")
+        while start >= 0:
+            end = text.find(")", start)
+            while end >= 0:
+                try:
+                    call = ast.parse(text[start:end + 1], mode="eval").body
+                    given = {k.arg: ast.literal_eval(k.value) for k in call.keywords}
+                except (SyntaxError, ValueError, AttributeError):
+                    end = text.find(")", end + 1)
+                    continue
+                if set(given) >= {"filepath", "old_text", "new_text"} and all(isinstance(v, str) for v in given.values()):
+                    return {k: given[k] for k in ("filepath", "old_text", "new_text")}
+                break
+            start = text.find("edit_code(", start + 1)
+        return None
+
+    @staticmethod
+    def _is_an_answer(text: Optional[str]) -> bool:
+        """False for an empty reply and for one written as a tool's output: a
+        small model that runs out of room makes up the result of a call
+        instead of concluding anything."""
+        text = (text or "").strip()
+        if not text:
+            return False
+        head = text.removeprefix("```json").removeprefix("```").lstrip()[:200]
+        return not (re.match(r'\{\s*"(?:tool|tool_name|tool_calls|name|function)"\s*:', head)
+                    or "FILE CONTENT START" in text[:1500])
+
+    # A fix that fails its checks goes back to the agent with the reason.
+    MAX_FIX_ATTEMPTS = 3
+    # No new attempt after this long: Celery ends a task at 40 minutes.
+    FIX_ATTEMPTS_SECONDS = 20 * 60
+    _SEND_IT = (
+        "You already looked into this and concluded:\n\n{}\n\nNothing has been proposed yet. If your conclusion means the "
+        "code should change, call edit_code now with that change: old_text copied exactly from the file, new_text in its "
+        "place. If no change is needed, call nothing and say so in two sentences.")
+    # reviewed_by on a fix the checks turned down, which nobody has to review.
+    CHECKS_REVIEWER = "self-check"
+
+    def _work_until_it_holds(self, failure: Dict[str, str], message: Optional[str] = None, *, label: str,
+                             test_files: List[str] = (), progress: float = 0.9,
+                             finding: Optional[Dict[str, Any]] = None, severity: Optional[str] = None,
+                             **emit) -> Dict[str, Any]:
+        """Have the agent fix ``failure`` and check what it stages, up to
+        MAX_FIX_ATTEMPTS times. Only a fix that passes its checks, or that
+        nothing here can check, is left for a person; one that fails is turned
+        down with the reason, which the next attempt is told.
+
+        Returns {"fixes", "changes", "answer", "verifications", "turned_down"}.
+        """
+        run_id = self._current_run_id
+        out: Dict[str, Any] = {"fixes": [], "changes": [], "answer": None, "verifications": [], "turned_down": []}
+        give_up_at = time.monotonic() + self.FIX_ATTEMPTS_SECONDS
+        task = message or self._failure_message(failure)
+        asked = False
+        for attempt in range(1, self.MAX_FIX_ATTEMPTS + 1):
+            before = {f.id for f in self._staged_fixes(run_id)}
+            told = task
+            if out["turned_down"]:
+                told += ("\n\nAlready tried in this run and turned down, so propose something different, or say "
+                         "why no change is needed:\n" + "\n".join(f"- {t}" for t in out["turned_down"]))
+            out["answer"] = self._attempt_fix(failure, message=told)
+            fixes = [f for f in self._staged_fixes(run_id) if f.id not in before]
+            if not fixes and not asked and not self._cancel_requested(run_id) and self._gates_open():
+                # Small models often explain the right change and stop there,
+                # or lose the thread and conclude nothing.
+                asked = True
+                again = self._attempt_fix(failure, message=told + (
+                    f"\n\n{self._SEND_IT.format(out['answer']['fix_description'])}" if out["answer"] else ""))
+                out["answer"] = again or out["answer"]
+                fixes = [f for f in self._staged_fixes(run_id) if f.id not in before]
+            if not fixes:
+                return out
+            changes = self._staged_changes(fixes, failure, out["answer"])
+            self._describe_fixes(fixes, failure, out["answer"], severity)
+            if self._cancel_requested(run_id):
+                return {**out, "fixes": fixes, "changes": changes}
+            entry = self._verify_staged(fixes, changes, label, test_files, progress, finding=finding, **emit)
+            out["verifications"].append(entry)
+            refusal = self.why_it_fails(entry)
+            if refusal is None:
+                return {**out, "fixes": fixes, "changes": changes}
+            out["turned_down"].append(self._turn_down(fixes, refusal))
+            if time.monotonic() > give_up_at or not self._gates_open():
+                break
+        return out
+
+    @staticmethod
+    def _failure_message(failure: Dict[str, str]) -> str:
+        return (
+            f"Fix this failing test. "
+            f"Test file: {failure['file']}, test: {failure['test_name']}. "
+            f"Error: {failure['error']}. "
+            f"Read the test first to understand what is expected, "
+            f"then read the source code, then fix the bug."
+        )
+
+    @staticmethod
+    def _describe_fixes(fixes: list, failure: Dict[str, str], answer: Optional[Dict[str, Any]],
+                        severity: Optional[str]) -> None:
+        """Say on each staged fix what it is for and what the agent did, in
+        place of the instructions it was given."""
+        from backend.models import db
+        said = ((answer or {}).get("fix_description") or "").strip()
+        # The diff shows the change; code the answer wrote out is not repeated.
+        said = re.sub(r"\n{3,}", "\n\n", re.sub(r"```.*?(?:```|\Z)", "", said, flags=re.S)).strip()
+        what = (failure.get("about") or f"{failure['test_name']} ({failure['file']}): {failure['error']}").strip()
+        for fix in fixes:
+            fix.fix_description = what[:1500] + (f"\n\nWhat this changes: {said}" if said else "")
+            if severity in ("critical", "high", "medium", "low"):
+                fix.severity = severity
+        db.session.commit()
+
+    @staticmethod
+    def why_it_fails(verification: Optional[Dict[str, Any]]) -> Optional[str]:
+        """Why a checked fix must not be applied, or None when it passed or
+        could not be checked."""
+        v = verification or {}
+        if v.get("import_error"):
+            return f"it breaks the code it is in ({v['import_error']})"
+        if v.get("failed_tests"):
+            shown = "; ".join(f"{f.get('test_name')}: {f.get('error')}" for f in (v.get("failures") or [])[:3])
+            return f"{', '.join(v['failed_tests'])} fails with it" + (f" ({shown[:600]})" if shown else "")
+        return (v.get("map") or {}).get("problem")
+
+    def _turn_down(self, fixes: list, reason: str) -> str:
+        """Close fixes their checks failed. Returns what the next attempt is told."""
+        from backend.models import db
+        from backend.utils.display_paths import display_text
+        for fix in fixes:
+            fix.status = "rejected"
+            fix.reviewed_by = self.CHECKS_REVIEWER
+            fix.review_notes = display_text(f"Turned down before review: {reason}.")
+            fix.reviewed_at = datetime.now()
+        db.session.commit()
+        diff = "\n".join(f.proposed_diff or "" for f in fixes)[:1200]
+        return f"{reason}. The change was:\n{diff}"
+
     def _verify_staged(self, fixes: list, changes: List[Dict[str, Any]], label: str,
-                       test_files: List[str] = (), progress: float = 0.9, **emit) -> Dict[str, Any]:
+                       test_files: List[str] = (), progress: float = 0.9,
+                       finding: Optional[Dict[str, Any]] = None, **emit) -> Dict[str, Any]:
         """Test staged fixes in a scratch copy, and write the result on each
         pending fix and change record. Every mode's fixes go through here.
         Returns the entry for the run's ``test_results_after``."""
         self._emit_progress("verifying", f"Testing the fix for {label} in a scratch copy", progress, **emit)
-        verification = self._verify_fix(list(test_files), fixes)
+        verification = self._verify_fix(list(test_files), fixes, finding)
         self._attach_verification(fixes, verification)
         summary = {k: verification.get(k) for k in
-                   ("tests", "all_passed", "total_failures", "return_code", "error", "still_failing", "not_run")}
+                   ("tests", "all_passed", "total_failures", "return_code", "error", "still_failing", "not_run", "map")}
         ids = [f.id for f in fixes]
         for change in changes:
             if change.get("pending_fix_id") in ids:
@@ -657,7 +871,8 @@ class SelfImprovementService:
     COVERING_TIMEOUT_SECONDS = 180
     MAX_COVERING_TEST_FILES = 8
 
-    def _verify_fix(self, test_files: List[str], fixes: list) -> Dict[str, Any]:
+    def _verify_fix(self, test_files: List[str], fixes: list,
+                    finding: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
         """Check staged fixes in a scratch copy: the changed modules import, the
         failing test file(s) pass, and so do the tests that cover the changed files.
 
@@ -680,6 +895,7 @@ class SelfImprovementService:
         result: Dict[str, Any] = {
             "tests": [], "failed_tests": [], "still_failing": [], "not_run": [], "all_passed": False,
             "total_failures": 0, "failures": [], "return_code": None, "import_error": None, "error": None,
+            "map": None,
         }
         for fix in fixes:
             if fix.original_content is None or fix.proposed_new_content is None:
@@ -759,8 +975,11 @@ class SelfImprovementService:
                 result["error"] = (f"no test that can run here covers {', '.join(changed)}"
                                    if not result["not_run"] else
                                    "the tests that cover it did not finish in time")
+            if finding and not result["failed_tests"]:
+                result["map"] = self._map_check(root, tree, finding, changed)
             result["all_passed"] = (bool(result["tests"]) and not result["failed_tests"]
-                                    and not result["still_failing"])
+                                    and not result["still_failing"]
+                                    and not (result["map"] or {}).get("problem"))
         except subprocess.TimeoutExpired as e:
             result["error"] = f"timed out after {e.timeout:g} s"
         except Exception as e:
@@ -769,6 +988,40 @@ class SelfImprovementService:
         finally:
             self._remove_scratch_copy(root, tree, scratch, made)
         return result
+
+    @staticmethod
+    def _map_check(root: Path, tree: Path, finding: Dict[str, Any], changed: List[str]) -> Dict[str, Any]:
+        """Map the scratch copy and ask of a System Map finding's fix: is the
+        finding gone, did an address something calls go with it, and did it
+        bring a new finding? {"problem": str or None, "resolved": bool or None}."""
+        try:
+            from backend.services.system_mapper import core, store
+            from backend.services.system_mapper.reachability import rule_key
+
+            before, _age = store.read_snapshot(root)
+            after = core.codebase_map(tree).to_dict()
+            found = {f["id"]: f for f in after.get("findings") or []}
+
+            def rules(payload, only=None):
+                return {(rule_key(r["path"]), m): r for r in (payload.get("reachability") or {}).get("routes") or []
+                        if only is None or r["file"] in only for m in r["methods"]}
+            served = rules(after)
+            for (_rule, method), route in rules(before or {}, set(changed)).items():
+                if route.get("clients") and (_rule, method) not in served:
+                    users = "; ".join(f"{k}: {v[0]}" for k, v in route["clients"].items() if v)
+                    return {"resolved": None, "problem": (
+                        f"it removes {method} {route['path']} ({route['function']}), which is in use ({users[:300]})")}
+            if finding.get("id") in found:
+                return {"resolved": False, "problem": "the System Map still reports the finding with the change made"}
+            known = {f.get("id") for f in (before or {}).get("findings") or []}
+            new = [f for f in found.values() if before and f["id"] not in known
+                   and f.get("severity") in ("high", "medium") and set(f.get("paths") or []) & set(changed)]
+            if new:
+                return {"resolved": True, "problem": f"it causes a new System Map finding: {new[0]['summary'][:300]}"}
+            return {"resolved": True, "problem": None}
+        except Exception as e:  # noqa: BLE001 - the tests' verdict still stands without the map's
+            logger.warning(f"System map check of a fix did not finish: {e}")
+            return {"resolved": None, "problem": None, "error": f"{type(e).__name__}: {e}"}
 
     @staticmethod
     def _run_test_file(tree: Path, test: str, timeout: float, *options: str) -> subprocess.CompletedProcess:
@@ -795,8 +1048,12 @@ class SelfImprovementService:
 
     @staticmethod
     def _write_files(files: Dict[Path, str]) -> None:
+        # Python reuses compiled code whose source has the same size and the
+        # same modification second, so each version gets a second of its own.
         for path, text in files.items():
+            stamp = max(time.time(), path.stat().st_mtime + 2) if path.exists() else time.time()
             path.write_text(text, encoding="utf-8")
+            os.utime(path, (stamp, stamp))
 
     def _import_error(self, tree: Path, changed: List[str], unfixed: Dict[Path, str],
                       fixed: Dict[Path, str]) -> Optional[str]:
@@ -888,9 +1145,17 @@ class SelfImprovementService:
             logger.warning(f"Could not remove the scratch copy {tree}: {e}")
         shutil.rmtree(scratch, ignore_errors=True)
 
+    @classmethod
+    def _verification_note(cls, verification: Dict[str, Any]) -> str:
+        """What testing the fix showed, for the pending fix."""
+        checked = verification.get("map") or {}
+        if checked.get("problem"):
+            return f"Scratch-copy check: {checked['problem']}."
+        note = cls._test_note(verification)
+        return f"{note} The System Map no longer reports the finding with it." if checked.get("resolved") else note
+
     @staticmethod
-    def _verification_note(verification: Dict[str, Any]) -> str:
-        """One line on the pending fix saying what testing it showed."""
+    def _test_note(verification: Dict[str, Any]) -> str:
         from backend.utils.display_paths import display_text
         if verification.get("import_error"):
             return ("Scratch-copy test run: the change breaks the code it is in "
@@ -1021,24 +1286,20 @@ class SelfImprovementService:
                 "test_name": f"runtime_error_line_{line}",
                 "error": f"{error_type} at {file}:{line}\n{traceback_str[:500]}",
             }
-            answer = self._attempt_fix(failure)
-
-            # Same rule as a directed run: success means a fix was staged.
-            staged = self._staged_fixes(run_record.id)
-            changes = self._staged_changes(staged, failure, answer)
-            if staged and not self._cancel_requested(run_record.id):
-                # The error came from a live request, not a test: the tests that
-                # cover the changed files are what there is to run.
-                run_record.test_results_after = json.dumps([self._verify_staged(
-                    staged, changes, f"{error_type} in {Path(file).name}")])
+            # Same rule as a directed run: success means a fix was staged. The
+            # error came from a live request, not a test: the tests that cover
+            # the changed files are what there is to run.
+            worked = self._work_until_it_holds(failure, label=f"{error_type} in {Path(file).name}")
+            answer, changes = worked["answer"], worked["changes"]
+            if worked["verifications"]:
+                run_record.test_results_after = json.dumps(worked["verifications"])
             if self._cancel_requested(run_record.id):
                 run_record.status = self.CANCELLED
             elif changes:
                 run_record.status = "success"
             else:
                 run_record.status = "failed"
-                run_record.error_message = (
-                    (answer or {}).get("fix_description") or "agent produced no answer")
+                run_record.error_message = self._why_nothing_staged(worked)
             run_record.changes_made = json.dumps(changes)
             db.session.commit()
 
@@ -1150,9 +1411,13 @@ class SelfImprovementService:
 
     def submit_directed_task(
         self, description: str, target_files: List[str] = None, priority: str = "medium",
-        proposal: Optional[Dict[str, Any]] = None,
+        proposal: Optional[Dict[str, Any]] = None, finding: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, Any]:
         """Mode 3: User/Claude-submitted improvement task.
+
+        ``finding`` is the System Map finding the task came from: the agent
+        gets the map's brief on it, the fix must make the map stop reporting
+        it, and how the run ended is kept beside the finding.
 
         ``proposal`` is an exact old/new text change already derived from the
         task's evidence (see system_mapper.actions.mechanical_proposal). It is
@@ -1177,30 +1442,45 @@ class SelfImprovementService:
             run_id = run_record.id
 
             self._current_run_id = run_id
-            change = None
+            severity = (finding or {}).get("severity") or priority
+            turned_down: List[str] = []
+            verification = None
             if proposal:
                 change = self._stage_proposal(proposal, run_record.id)
             else:
+                brief = self._finding_brief(finding)
                 failure = {
                     "file": ", ".join(target_files) if target_files else "unknown",
                     "test_name": "directed_improvement",
                     "error": description,
+                    "about": (f"System Map finding {finding['id']} ({finding.get('kind')}): {finding.get('summary')}"
+                              if finding else description),
+                    "places": self._finding_places(finding),
                 }
-                change = self._attempt_fix(failure, message=self._directed_message(
-                    description, target_files))
+                worked = self._work_until_it_holds(
+                    failure, self._directed_message(description, target_files, brief),
+                    label="the directed task", finding=finding, severity=severity)
+                change, turned_down = worked["answer"], worked["turned_down"]
+                if worked["verifications"]:
+                    verification = worked["verifications"][-1]
+                    run_record.test_results_after = json.dumps(worked["verifications"])
 
             # A directed run succeeded only if something was actually staged.
             # The agent's closing prose is not a change: on 2026-08-29 two runs
             # burned 15 iterations on execute_python, answered with a directory
             # listing, and were recorded as "success" with nothing in the queue.
             from backend.models import PendingFix
-            staged = PendingFix.query.filter_by(run_id=run_record.id).all()
+            staged = [f for f in PendingFix.query.filter_by(run_id=run_record.id).order_by(PendingFix.id)
+                      if f.reviewed_by != self.CHECKS_REVIEWER]
             changes = [{"file": f.file_path, "pending_fix_id": f.id,
                         "fix_description": (f.fix_description or "")[:500]} for f in staged]
-            verification = None
-            if staged and not self._cancel_requested(run_record.id):
-                verification = self._verify_staged(staged, changes, "the directed task")
+            if proposal and staged and not self._cancel_requested(run_record.id):
+                verification = self._verify_staged(staged, changes, "the directed task", finding=finding)
                 run_record.test_results_after = json.dumps([verification])
+            elif verification:
+                checked = {c["pending_fix_id"]: c.get("verification") for c in worked["changes"]}
+                for c in changes:
+                    c["verification"] = checked.get(c["pending_fix_id"])
             if self._cancel_requested(run_record.id):
                 run_record.status = self.CANCELLED
                 run_record.changes_made = "[]"
@@ -1211,22 +1491,22 @@ class SelfImprovementService:
                 run_record.status = "success"
                 run_record.changes_made = json.dumps(changes)
             else:
-                run_record.status = "no_change"
+                run_record.status = "failed" if turned_down else "no_change"
                 run_record.changes_made = "[]"
-                run_record.error_message = (
-                    (change or {}).get("fix_description") or "agent produced no answer")
+                run_record.error_message = self._why_nothing_staged({"answer": change, "turned_down": turned_down})
             db.session.commit()
+            self._keep_outcome(finding, run_record, staged, change, turned_down)
 
             result = {"success": bool(staged), "change": change, "run_id": run_record.id,
                       "pending_fix_ids": [f.id for f in staged]}
-            if verification:
+            if verification and staged:
                 result["verified"] = verification["all_passed"]
                 result["verification"] = self._verification_note(verification)
             if not staged:
                 # The caller is a person or a model deciding what to do next:
                 # a bare failure reads as a broken tool and gets retried.
                 said = ((change or {}).get("fix_description") or "").strip()
-                result["reason"] = (
+                result["reason"] = run_record.error_message if turned_down else (
                     f"Run #{run_record.id} finished without proposing a change, so nothing was "
                     "added to the pending fixes. "
                     + (f"What it concluded: {said}" if said else
@@ -1243,6 +1523,68 @@ class SelfImprovementService:
                 self._fail_if_still_running(run_id, error)
             self._running = False
             self._current_run_id = None
+
+    @staticmethod
+    def _why_nothing_staged(worked: Dict[str, Any]) -> str:
+        """Why a run ended with no fix for a person to review."""
+        said = ((worked.get("answer") or {}).get("fix_description") or "").strip()
+        tried = worked.get("turned_down") or []
+        if not tried:
+            return said or "agent produced no answer"
+        reasons = "; ".join(t.split(". The change was:", 1)[0] for t in tried)
+        return f"{len(tried)} fix(es) proposed, each turned down by its checks: {reasons}"
+
+    @staticmethod
+    def _root() -> Path:
+        return Path(os.environ.get("GUAARDVARK_ROOT", ".")).resolve()
+
+    @staticmethod
+    def _finding_places(finding: Optional[Dict[str, Any]]) -> list:
+        from backend.services.system_mapper.actions import places
+        return places(finding) if finding else []
+
+    def _finding_brief(self, finding: Optional[Dict[str, Any]]) -> str:
+        if not finding:
+            return ""
+        try:
+            from backend.services.system_mapper.actions import brief
+            return brief(finding, self._root())
+        except Exception as e:  # noqa: BLE001 - the agent can still read the files itself
+            logger.warning(f"No System Map brief for finding {finding.get('id')}: {e}")
+            return ""
+
+    def _keep_outcome(self, finding, run_record, staged, answer, turned_down) -> None:
+        """Tell the System Map how the run on its finding ended. A run the
+        agent never answered decided nothing, so it is left to be tried again."""
+        if not finding or not (staged or answer or turned_down):
+            return
+        try:
+            from backend.services.system_mapper import actions
+            outcome = actions.STAGED if staged else actions.NOT_SOLVED if turned_down else actions.NO_CHANGE
+            reason = (answer or {}).get("fix_description") if staged or not turned_down else run_record.error_message
+            actions.record_outcome(self._root(), finding, outcome, reason or "", run_record.id)
+        except Exception as e:  # noqa: BLE001 - the run itself is already recorded
+            logger.warning(f"Could not keep the outcome of finding {finding.get('id')}: {e}")
+
+    def work_on_finding(self, finding: Dict[str, Any], priority: str = "medium") -> Dict[str, Any]:
+        """Run on one System Map finding now, in this process."""
+        from backend.services.system_mapper.actions import dispatch_finding
+        return dispatch_finding(finding, priority=priority, root=self._root())
+
+    def work_on_next_finding(self) -> Dict[str, Any]:
+        """After a clean self-check, take the worst System Map finding nobody
+        has looked into yet, when the person switched that on."""
+        if not map_findings_enabled():
+            return {"skipped": True, "reason": "working through System Map findings is off"}
+        from backend.services.system_mapper import actions, store
+        root = self._root()
+        snapshot, _age = store.read_snapshot(root)
+        if not store.is_current(snapshot, store.current_key(root)):
+            snapshot = store.build(root)
+        waiting = actions.waiting_findings(snapshot, root, severities=("high", "medium"))
+        if not waiting:
+            return {"skipped": True, "reason": "no System Map finding is waiting"}
+        return {"finding_id": waiting[0]["id"], **self.work_on_finding(waiting[0])}
 
     def _stage_proposal(self, proposal: Dict[str, Any], run_id: int) -> Optional[Dict[str, Any]]:
         """Stage a mechanical proposal through the guarded path (path, lock,
@@ -1262,13 +1604,14 @@ class SelfImprovementService:
                 "fix_description": (proposal.get("description") or "")[:500]}
 
     @staticmethod
-    def _directed_message(description: str, target_files: List[str] = None) -> str:
+    def _directed_message(description: str, target_files: List[str] = None, brief: str = "") -> str:
         """Prompt for a dispatched finding — a change proposal, not a test repair."""
         files = ", ".join(target_files) if target_files else "(find them with search_code)"
         return (
             f"Directed improvement task. This is not a failing test.\n\n{description}\n\n"
-            f"Target file(s): {files}.\n"
-            "Steps: read the target file with read_code; decide the smallest correct "
+            + (f"What the System Map and the history know about it:\n\n{brief}\n\n" if brief else "")
+            + f"Target file(s): {files}.\n"
+            "Steps: read what you still need with read_code; decide the smallest correct "
             "change; propose it with edit_code (in this context edit_code stages a "
             "proposal for human review — it does not write to disk). "
             "Do not use execute_python. If no change is warranted, say why and stop."

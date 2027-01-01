@@ -162,7 +162,7 @@ export default function SelfImprovementRuns({ onTotal }) {
                       <TableCell colSpan={6} sx={{ bgcolor: "action.hover" }}>
                         <Box sx={{ p: 1 }}>
                           {run.error_message && (
-                            <Alert severity="error" sx={{ mb: 1 }}>{run.error_message}</Alert>
+                            <Alert severity={run.status === "no_change" ? "info" : "error"} sx={{ mb: 1, whiteSpace: "pre-wrap" }}>{run.error_message}</Alert>
                           )}
                           {run.uncle_feedback && (
                             <Box sx={{ mb: 1 }}>
