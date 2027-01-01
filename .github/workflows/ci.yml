@@ -433,6 +433,7 @@ jobs:
             backend/tests/services/test_angle_check_model.py \
             backend/tests/services/test_cast_lora_strength_setting.py \
             backend/tests/services/test_cast_lora_strength_per_render.py \
+            backend/tests/services/test_image_render_time_details.py \
             backend/tests/services/test_cast_planner_installed_model.py \
             backend/tests/test_search_code_budget_and_globs.py \
             backend/tests/test_search_codebase_scope.py \

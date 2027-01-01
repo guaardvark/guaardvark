@@ -36,6 +36,7 @@ import ImageLightbox from '../components/images/ImageLightbox';
 import useImageBatchQueue, { POLLABLE_STATUSES, TERMINAL_BATCH_STATUSES } from '../hooks/useImageBatchQueue';
 import useJobsGate from '../hooks/useJobsGate';
 import { formatUiError } from '../utils/uiError';
+import { renderDetailsParts } from '../utils/renderDetails';
 import { CommercialAckAction, licenseAckFrom, useCommercialAckRefresh } from '../components/models/CommercialBlock';
 import { handleResponse } from '../api/apiClient';
 import { deleteImageBatch } from '../api/imageBatchService';
@@ -105,6 +106,8 @@ const mapBatchResultsToImages = (batchStatus) => {
       prompt: r.metadata?.original_prompt || '',
       rewrittenPrompt: r.metadata?.rewritten_prompt || '',
       metadata: r.metadata,
+      // Seconds the render took, for the lightbox's details line.
+      generationTime: r.generation_time,
       batchId: batchStatus.batch_id,
     }));
 };
@@ -322,6 +325,9 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
     const row = fetchedModelRows.find((m) => m.id === id);
     return row ? (row.name || row.label || id) : id;
   };
+  // For callbacks that should not be rebuilt each time the list loads.
+  const nameOfModelRef = useRef(nameOfModel);
+  nameOfModelRef.current = nameOfModel;
   // Model options — fetched from the backend (/batch-image/models) so the list
   // never drifts from the canonical catalog. "Auto" renders with the Stills model
   // chosen in Settings > Generation; with none chosen it routes per prompt. Its
@@ -1656,11 +1662,13 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
       prompt: img.prompt || '',
       rewrittenPrompt: img.rewrittenPrompt || '',
       seed: img.metadata?.seed_used ?? null,
+      // Model, size, steps, guidance, seed and render time (#691).
+      details: renderDetailsParts(img.metadata, img.generationTime, { modelName: nameOfModelRef.current, t }).join(' · '),
       // Steps a floor or Auto's model changed from what was asked for.
       stepsChange: stepsChangeOf(img.metadata),
       fileIndex: index,
     });
-  }, [activeBatch?.batch_id, buildBatchImageUrl]);
+  }, [activeBatch?.batch_id, buildBatchImageUrl, t]);
 
   const openImageViewer = useCallback((image) => {
     const idx = generatedImages.findIndex(img => img.id === image.id);
@@ -2030,6 +2038,7 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
           prompt={lightboxImage.prompt}
           sentPrompt={lightboxImage.rewrittenPrompt}
           seed={lightboxImage.seed}
+          details={lightboxImage.details}
           onUseSeed={(s) => {
             setSeedText(String(s));
             setSuccess(t('imagesBatch.lightbox.seedUsed', { seed: s }));

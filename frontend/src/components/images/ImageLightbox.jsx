@@ -32,7 +32,7 @@ const Tooltip = (props) => (
   <MuiTooltip {...props} slotProps={{ popper: { sx: { zIndex: LIGHTBOX_Z + 1 } } }} />
 );
 
-/** Copies a prompt so it can be pasted into a new job; a tick says it worked. */
+/** Copies a prompt or a seed so it can be pasted into a new job; a tick says it worked. */
 const CopyPromptButton = ({ text, label, copiedLabel }) => {
   const [copied, setCopied] = useState(false);
   useEffect(() => {
@@ -96,6 +96,9 @@ const ImageLightbox = ({
   onImageEdited,
   // The seed this image rendered with; with onUseSeed the toolbar offers to reuse it.
   seed = null,
+  // One line of what drew it: model, size, steps, guidance, seed, render time.
+  // With a seed, it has a Copy button for it.
+  details = '',
   onUseSeed,
   hasPrev = false,
   hasNext = false,
@@ -181,6 +184,16 @@ const ImageLightbox = ({
               <CopyPromptButton text={prompt} label={t('images.details.copyPrompt')} copiedLabel={t('images.lightbox.copied')} />
             )}
           </Box>
+          {details && (
+            <Box sx={{ display: 'flex', alignItems: 'center', minWidth: 0 }} data-testid="lightbox-render-details">
+              <Typography variant="caption" title={details} sx={{ color: 'white', ml: 1, opacity: 0.75, minWidth: 0 }} noWrap>
+                {details}
+              </Typography>
+              {seed != null && (
+                <CopyPromptButton text={String(seed)} label={t('images.details.copySeed')} copiedLabel={t('images.lightbox.copied')} />
+              )}
+            </Box>
+          )}
           {caption && (
             <Box sx={{ display: 'flex', alignItems: 'center', minWidth: 0 }}>
               <Typography

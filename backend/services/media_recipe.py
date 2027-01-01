@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import json
 import logging
+from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from backend.utils.clock import iso_local
@@ -64,6 +65,31 @@ def _image_batch(batch_id: Optional[str]):
     except Exception as e:  # noqa: BLE001 — a recipe without its batch still shows the file's own record
         logger.debug("Image batch %s not readable: %s", batch_id, e)
         return None
+
+
+def _render_seconds(doc, meta: Dict[str, Any], batch_id: Optional[str]) -> Optional[float]:
+    """How long the picture took to render, in seconds, or None.
+
+    Pictures registered since the file records it carry ``generation_time``;
+    for older ones it is read from the batch's own result for the same file.
+    """
+    value = meta.get("generation_time")
+    if value is None and batch_id:
+        try:
+            from backend.services.batch_image_generator import get_batch_image_generator
+            status = get_batch_image_generator().find_batch_status(batch_id, include_results=True)
+            name = Path(doc.filename or "").name
+            for r in (getattr(status, "results", None) or []):
+                if getattr(r, "success", False) and r.image_path and Path(r.image_path).name == name:
+                    value = r.generation_time
+                    break
+        except Exception as e:  # noqa: BLE001 — no render time is shown then
+            logger.debug("Render time of %s not readable: %s", batch_id, e)
+    try:
+        seconds = float(value)
+    except (TypeError, ValueError):
+        return None
+    return round(seconds, 1) if seconds > 0 else None
 
 
 def _base(doc, kind: str, media: str) -> Dict[str, Any]:
@@ -230,6 +256,7 @@ def _image_recipe(doc, meta: Dict[str, Any]) -> Dict[str, Any]:
     _row(rows, "size", meta.get("dimensions"))
     _row(rows, "steps", meta.get("steps"))
     _row(rows, "guidance", meta.get("guidance"))
+    _row(rows, "render_time", _render_seconds(doc, meta, batch_id))
     _row(rows, "style", meta.get("style"))
     _row(rows, "negative_prompt", cfg.get("negativePrompt") or None)
     preset = cfg.get("selectedPreset") or params.get("content_preset")

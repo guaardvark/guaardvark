@@ -81,3 +81,21 @@ describe("ImageLightbox icon button names", () => {
     expect(screen.getByRole("button", { name: "Close" })).toBeInTheDocument();
   });
 });
+
+describe("ImageLightbox render details (#691)", () => {
+  const LINE = "FLUX 3 Image Klein · 1024×1024 · 15 steps · guidance 1.0 · seed 4117345930 · 51 s";
+
+  it("shows the line under the prompt and copies the seed", () => {
+    copied.length = 0;
+    render(<ImageLightbox imageUrl={URL_} prompt="a tram" details={LINE} seed={4117345930} onClose={() => {}} />);
+    expect(screen.getByTestId("lightbox-render-details")).toHaveTextContent(LINE);
+    fireEvent.click(screen.getByLabelText("Copy seed"));
+    expect(copied).toEqual(["4117345930"]);
+  });
+
+  it("shows no line without details", () => {
+    render(<ImageLightbox imageUrl={URL_} prompt="a tram" seed={7} onClose={() => {}} />);
+    expect(screen.queryByTestId("lightbox-render-details")).toBeNull();
+    expect(screen.queryByLabelText("Copy seed")).toBeNull();
+  });
+});

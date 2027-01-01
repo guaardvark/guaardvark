@@ -149,7 +149,7 @@ const MediaDetailsModal = ({ open, target, onClose, onPrev, onNext, hasPrev = fa
   const formatValue = (key, value) => {
     if (Array.isArray(value)) return value.join(key === 'callouts' ? ' · ' : ', ');
     if (typeof value === 'boolean') return value ? t('images.details.yes') : t('images.details.no');
-    if (key === 'duration_s' && typeof value === 'number') return t('images.details.seconds', { value: Math.round(value * 10) / 10 });
+    if ((key === 'duration_s' || key === 'render_time') && typeof value === 'number') return t('images.details.seconds', { value: Math.round(value * 10) / 10 });
     return String(value);
   };
 

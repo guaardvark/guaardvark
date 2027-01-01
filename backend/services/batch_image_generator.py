@@ -281,6 +281,14 @@ def resolve_image_seed(prompt: "BatchPrompt", batch_id: str = "") -> int:
     return int.from_bytes(hashlib.blake2b(basis, digest_size=8).digest(), "big") % SEED_SPACE
 
 
+def _registered_image_meta(result: "BatchImageResult") -> Dict[str, Any]:
+    """What a finished picture's file record keeps: its result's metadata and
+    its render time (``generation_time``, seconds), for the file's Details."""
+    meta = dict(result.metadata or {})
+    if result.generation_time:
+        meta["generation_time"] = round(float(result.generation_time), 2)
+    return meta
+
 class BatchImageGenerator:
 
     _ACTIVE_STATUSES = frozenset({"queued", "pending", "running", "processing"})
@@ -2227,7 +2235,7 @@ class BatchImageGenerator:
                                             img_meta = {}
                                             for r in batch_status.results:
                                                 if r.success and r.image_path and Path(r.image_path).name == img_file.name:
-                                                    img_meta = r.metadata or {}
+                                                    img_meta = _registered_image_meta(r)
                                                     break
                                             register_file(
                                                 physical_path=str(img_file),

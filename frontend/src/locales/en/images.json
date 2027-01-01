@@ -345,6 +345,7 @@
       "preset": "Content preset",
       "cast": "Cast characters",
       "lora_strength": "Cast LoRA strength",
+      "render_time": "Render time",
       "director": "Director rewrite",
       "batch": "Batch",
       "title": "Title",
