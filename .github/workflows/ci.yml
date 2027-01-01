@@ -145,6 +145,13 @@ jobs:
           source backend/venv/bin/activate
           python scripts/gen_model_licences.py --check
 
+      # Unsloth caps packages backend/requirements.txt leaves open, so a new
+      # upstream release can break the Training libraries install by itself.
+      - name: Training libraries install beside today's packages
+        run: |
+          source backend/venv/bin/activate
+          python scripts/check_training_libraries.py
+
       - name: Check Python syntax
         run: |
           source backend/venv/bin/activate

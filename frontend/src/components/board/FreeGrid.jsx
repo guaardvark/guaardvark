@@ -53,6 +53,7 @@ const holdNativeDrag = (event) => {
  * @param {boolean} resizable  an item's own isResizable wins
  * @param {string} dragHandle  selector of what an item is dragged by
  * @param {string} dragCancel  selector of what never starts a drag
+ * @param {number} dragThreshold  px the pointer moves before a drag starts, for items that are also clicked
  * @param {React.Ref} gridRef  the grid's own element
  * Other props (className, style, onDragStart, onDragStop, onResizeStart,
  * onResizeStop, onLayoutChange) go to the grid as they are.
@@ -69,6 +70,7 @@ const FreeGrid = ({
   resizable = true,
   dragHandle,
   dragCancel,
+  dragThreshold = 0,
   gridRef,
   onDragStart,
   onResizeStart,
@@ -87,11 +89,11 @@ const FreeGrid = ({
     }),
     [cols, rowHeight, maxRows, marginX, marginY, paddingX, paddingY],
   );
-  // A press picks the item up at once (threshold 0): a card is raised, and a
+  // By default a press picks the item up at once: a card is raised, and a
   // minimize on the same press is told apart from a drag, as the press lands.
   const dragConfig = useMemo(
-    () => ({ enabled: draggable, handle: dragHandle, cancel: dragCancel, threshold: 0 }),
-    [draggable, dragHandle, dragCancel],
+    () => ({ enabled: draggable, handle: dragHandle, cancel: dragCancel, threshold: dragThreshold }),
+    [draggable, dragHandle, dragCancel, dragThreshold],
   );
   const resizeConfig = useMemo(
     () => ({ enabled: resizable, handles: RESIZE_HANDLES, handleComponent: renderHandle }),
@@ -134,6 +136,7 @@ FreeGrid.propTypes = {
   resizable: PropTypes.bool,
   dragHandle: PropTypes.string,
   dragCancel: PropTypes.string,
+  dragThreshold: PropTypes.number,
   gridRef: PropTypes.oneOfType([PropTypes.object, PropTypes.func]),
   onDragStart: PropTypes.func,
   onResizeStart: PropTypes.func,
