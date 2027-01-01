@@ -120,7 +120,7 @@
   "needsModel": {
     "install": "{{model}} installieren",
     "installing": "Wird installiert…",
-    "thenContinues": "Es wird automatisch fortgesetzt, wenn der Download abgeschlossen ist."
+    "thenContinues": "Es läuft automatisch weiter, sobald der Download beendet ist."
   },
   "cast": {
     "label": "Besetzung",
@@ -498,7 +498,7 @@
     "playerEmpty": "Erstelle die Clips und drücke dann auf „Video zusammenfügen“, um den Take hier abzuspielen.",
     "playerStale": "Der Take hat sich seit dem Zusammenfügen geändert. Drücke auf „Video zusammenfügen“, um ihn erneut zu verbinden.",
     "newTitle": "Starte mit deinen Bildern",
-    "newHelp": "Ordne die Bilder an. Jedes öffnet einen {{seconds}}-sekündigen Clip, der beim nächsten Bild landet; das letzte läuft weiter.",
+    "newHelp": "Ordne die Bilder an. Jedes Bild öffnet einen {{seconds}}-sekündigen Clip, der beim nächsten Bild ankommt; das letzte läuft weiter. Ein hier hineingezogenes Video erscheint als eigener Clip.",
     "newHelpSong": "Ordne die Bilder an. Mit einem Song singt jeder Clip seinen Teil des Liedes (Lippensynchronisation).",
     "newPick": "Bilder auswählen oder hochladen",
     "newCreate": "Take starten",
@@ -684,10 +684,12 @@
     "lastFrame": "Füge das letzte Frame als nächstes Bild hinzu, damit der Clip danach ohne Schnitt direkt weitergeht",
     "go": "Importieren",
     "mark": "Dein Video: {{name}}",
-    "detail": "Dieser Clip ist dein Video {{name}}. Er wird so abgespielt, wie er ist; seine Note wird nicht verwendet."
+    "detail": "Dieser Clip ist dein Video {{name}}. Er wird so abgespielt, wie er ist; seine Note wird nicht verwendet.",
+    "cutsToNext": "Dieses Video springt direkt zum nächsten Clip. Es wird hier nichts generiert, es sei denn, du bittest darum.",
+    "cutsToEnd": "Die Aufnahme endet mit diesem Video. Es wird danach nichts generiert, es sei denn, du bittest darum.",
+    "clipAfter": "Clip nach diesem Video generieren"
   },
   "timeline": {
-    "title": "Timeline",
     "label": "Timeline",
     "plain": "Clip {{number}}: {{from}} bis {{to}}",
     "sings": "Clip {{number}}: {{from}} bis {{to}}, singt",
@@ -700,7 +702,8 @@
     "zoomHelp": "Halte Strg gedrückt und drehe das Mausrad, um in die Clips hineinzuzoomen",
     "scrubHelp": "Klicke oder ziehe hier, um durch den Take zu navigieren; der Player zeigt diesen Moment an. Halte Strg gedrückt und drehe das Mausrad, um hineinzuzoomen.",
     "heightHelp": "Ziehe nach oben oder unten, um die Clips kürzer oder höher zu machen",
-    "zoomReset": "{{zoom}}x · Den ganzen Take zeigen"
+    "zoomReset": "{{zoom}}x · Den ganzen Take zeigen",
+    "title": "Timeline"
   },
   "directions": {
     "palette": "Richtungen",
@@ -738,16 +741,15 @@
     "bridgeConfirm": "Übergangspunkt von Clip {{before}} in Clip {{number}}: {{name}}. Das Videomodell wird dies mit den Notizen der Clips, die es ansteuert, mitgeteilt."
   },
   "drop": {
-    "hintNew": "Bilder ablegen, um eine Aufnahme zu starten, und ein Lied, das sie singen sollen",
+    "hintNew": "Ziehe Bilder oder Videos hierher, um eine Szene zu starten, und ein Lied, das die Bilder singen sollen",
     "hintBrief": "Ein Bild ablegen: das erste ist dort, wo die Aufnahme beginnt, das zweite, wo sie endet",
-    "hintEnd": "Bilder, ein Lied oder ein Video ablegen. Bilder werden am Ende der Timeline platziert.",
+    "hintEnd": "Bilder, Videos oder ein Lied ablegen. Bilder und Videos werden am Ende der Timeline platziert",
     "hintSmoothEnd": "Bilder ablegen. Sie werden am Ende der Timeline platziert.",
     "hintAt": "Ablegen, um es vor Bild {{number}} zu platzieren",
     "uploading": "Deine Dateien werden geladen…",
+    "fitting": "Video wird an die Szene angepasst…",
     "notMedia": "Ausgelassen, keine Bild-, Video- oder Sounddatei: {{names}}.",
     "oneSong": "Eine Aufnahme hat ein Lied, daher wurde {{name}} verwendet.",
-    "oneVideo": "Videos kommen nacheinander: {{name}} ist zuerst. Ziehe die anderen danach hinein.",
-    "videoNeedsTake": "Ein Video wird in einen Take verschoben, der bereits Bilder enthält. Erstelle den Take und ziehe das Video dann in seine Zeile.",
     "clipsOnly": "Ein Song oder Video wird in einen aus Bildern bestehenden Take verschoben. Dieses hier ist beschrieben, daher wurde es weggelassen.",
     "briefPictures": "Ein beschriebener Take hat zwei Bilder, eines für den Anfang und eines für das Ende. Die anderen wurden weggelassen; lösche eines, um es zu ändern.",
     "busy": "Der Take ist belegt. Ziehe ihn erneut hinein, wenn er fertig ist.",

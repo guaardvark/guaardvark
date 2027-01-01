@@ -115,7 +115,7 @@
     "label": "Modello keyframe",
     "noLora": "Il cast scelto non ha un LoRA per questo modello",
     "nestNote": "Questo movimento di camera costruisce i suoi keyframe verso l'esterno da un'immagine: {{model}} renderizza quell'immagine, e {{painter}} dipinge i dintorni nelle altre.",
-    "standsIn": "{{wanted}} non è installato, quindi le immagini sono disegnate con {{model}}."
+    "standsIn": "{{wanted}} non è installato, quindi le immagini vengono disegnate con {{model}}."
   },
   "needsModel": {
     "install": "Installa {{model}}",
@@ -498,7 +498,7 @@
     "playerEmpty": "Crea i clip, poi premi Unisci video per riprodurre la ripresa qui.",
     "playerStale": "La ripresa è cambiata da quando è stata unita. Premi Unisci video per unirla di nuovo.",
     "newTitle": "Inizia con le tue immagini",
-    "newHelp": "Metti le immagini in ordine. Ognuna apre un clip di {{seconds}} secondi che termina sulla successiva immagine; l'ultima continua a scorrere.",
+    "newHelp": "Metti le immagini in ordine. Ognuna apre un clip di {{seconds}} secondi che termina sulla successiva immagine; l'ultima continua a scorrere. Un video trascinato qui apparirà come un clip a sé stante.",
     "newHelpSong": "Metti le immagini in ordine. Con una canzone, ogni clip canta la sua parte (lip sync).",
     "newPick": "Scegli o carica le immagini",
     "newCreate": "Inizia la ripresa",
@@ -684,10 +684,12 @@
     "lastFrame": "Aggiungi l'ultimo fotogramma come immagine successiva, così la clip dopo prosegue senza tagli",
     "go": "Inserisci",
     "mark": "Il tuo video: {{name}}",
-    "detail": "Questa clip è il tuo video {{name}}. Viene riprodotto così com'è; la sua nota non viene utilizzata."
+    "detail": "Questa clip è il tuo video {{name}}. Viene riprodotto così com'è; la sua nota non viene utilizzata.",
+    "cutsToNext": "Questo video passa direttamente alla clip successiva. Non viene generato nulla qui a meno che tu non lo chieda.",
+    "cutsToEnd": "La ripresa termina con questo video. Non viene generato nulla dopo a meno che tu non lo chieda.",
+    "clipAfter": "Genera una clip dopo questo video"
   },
   "timeline": {
-    "title": "Timeline",
     "label": "Timeline",
     "plain": "Clip {{number}}: da {{from}} a {{to}}",
     "sings": "Clip {{number}}: da {{from}} a {{to}}, canta",
@@ -700,7 +702,8 @@
     "zoomHelp": "Tieni premuto Ctrl e ruota la rotella del mouse per zoomare sulle clip",
     "scrubHelp": "Clicca o trascina qui per scorrere la ripresa; il player mostra quel momento. Tieni premuto Ctrl e ruota la rotella del mouse per zoomare.",
     "heightHelp": "Trascina verso l'alto o verso il basso per rendere le clip più corte o più alte",
-    "zoomReset": "{{zoom}}x · Mostra l'intera ripresa"
+    "zoomReset": "{{zoom}}x · Mostra l'intera ripresa",
+    "title": "Timeline"
   },
   "directions": {
     "palette": "Direzioni",
@@ -738,16 +741,15 @@
     "bridgeConfirm": "Punto di transizione dal clip {{before}} al clip {{number}}: {{name}}. Il modello video viene istruito con le Note dei clip che dirige."
   },
   "drop": {
-    "hintNew": "Trascina le immagini per iniziare una ripresa e una canzone per farle cantare",
+    "hintNew": "Trascina immagini o video per iniziare una ripresa, e una canzone per far cantare le immagini",
     "hintBrief": "Trascina un'immagine: la prima è dove la ripresa inizia, la seconda dove finisce",
-    "hintEnd": "Trascina immagini, una canzone o un video. Le immagini verranno aggiunte alla fine della timeline",
+    "hintEnd": "Trascina immagini, video o una canzone. Immagini e video vanno alla fine della timeline",
     "hintSmoothEnd": "Trascina le immagini. Verranno aggiunte alla fine della timeline",
     "hintAt": "Trascina per metterlo prima dell'immagine {{number}}",
     "uploading": "Importazione dei tuoi File…",
+    "fitting": "Adattamento del video alla ripresa in corso…",
     "notMedia": "Escluso, non è un file immagine, video o audio: {{names}}.",
     "oneSong": "Una ripresa ha una sola canzone, quindi è stata usata {{name}}.",
-    "oneVideo": "I video arrivano uno alla volta: {{name}} è il primo. Trascina gli altri dopo di esso.",
-    "videoNeedsTake": "Un video va inserito in una clip che ha già delle immagini. Crea la clip, poi trascina il video sulla sua riga.",
     "clipsOnly": "Una canzone o un video vanno inseriti in una clip fatta di immagini. Questo è descritto, quindi è stato escluso.",
     "briefPictures": "Una clip descritta ha due immagini, dove inizia e dove finisce. Le altre sono state escluse; liberane una per cambiarla.",
     "busy": "La clip è occupata. Riprova quando sarà finita.",

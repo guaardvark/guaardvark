@@ -430,6 +430,20 @@ def create():
         if err or not path:
             return jsonify({"error": f"picture {n + 1}: {err or 'not found'}"}), 400
         pictures.append(path)
+    # media, in place of pictures: the take's row in order, each {"image": ref} or {"video": ref}. A video
+    # comes in as a clip of its own with its last frame as the picture after it.
+    media = []
+    for n, entry in enumerate(body.get("media") if isinstance(body.get("media"), list) else []):
+        entry = entry if isinstance(entry, dict) else {}
+        if entry.get("video"):
+            path, err = _resolve_video(entry["video"])
+            kind = "video"
+        else:
+            path, err = _resolve_image(entry.get("image"))
+            kind = "picture"
+        if err or not path:
+            return jsonify({"error": f"file {n + 1}: {err or 'not found'}"}), 400
+        media.append({kind: path})
     # song: an audio file (library id, filename or path) the one picture sings, clip by clip.
     song, err = _resolve_audio(body.get("song"))
     if err:
@@ -457,7 +471,7 @@ def create():
             body.get("brief") or "", duration, style=body.get("style"),
             start_image=start, end_image=end, settings=body.get("settings") if isinstance(body.get("settings"), dict) else None,
             title=body.get("title") if isinstance(body.get("title"), str) else None,
-            pictures=pictures or None, song=song,
+            pictures=pictures or None, song=song, media=media or None,
             # A library song brings the lyrics stored with it, as it does when put under a take.
             lyrics=_record_lyrics(body.get("song")) if song else None, lyrics_from="record",
             shots=shots,

@@ -27550,8 +27550,8 @@
       "out": "699edcc4e2eb"
     },
     "clips.newHelp": {
-      "en": "25c800d77a38",
-      "out": "e7332fac45c1"
+      "en": "d21f576c33a9",
+      "out": "8dafbcf5b68d"
     },
     "clips.newHelpSong": {
       "en": "541fce50cc42",
@@ -28236,9 +28236,17 @@
       "en": "057065734985",
       "out": "9ffd759fefd9"
     },
-    "timeline.title": {
-      "en": "018514a3d58a",
-      "out": "018514a3d58a"
+    "video.cutsToNext": {
+      "en": "6732a0fb083e",
+      "out": "300c5b57b7ac"
+    },
+    "video.cutsToEnd": {
+      "en": "dc36b849d3de",
+      "out": "07c22344a418"
+    },
+    "video.clipAfter": {
+      "en": "6bd78c8a9742",
+      "out": "e292752dc87e"
     },
     "timeline.label": {
       "en": "018514a3d58a",
@@ -28291,6 +28299,10 @@
     "timeline.zoomReset": {
       "en": "d85f088438a3",
       "out": "a139eb66e2a9"
+    },
+    "timeline.title": {
+      "en": "018514a3d58a",
+      "out": "018514a3d58a"
     },
     "directions.palette": {
       "en": "f814a9fb4687",
@@ -28401,16 +28413,16 @@
       "out": "6302dabe3d49"
     },
     "drop.hintNew": {
-      "en": "8fb5b349b270",
-      "out": "4f67210bd79f"
+      "en": "3bbe6dac6ee4",
+      "out": "9289a0d09c06"
     },
     "drop.hintBrief": {
       "en": "a20f5766bb1b",
       "out": "60a3c29695c8"
     },
     "drop.hintEnd": {
-      "en": "378171a39c4e",
-      "out": "81b935a52114"
+      "en": "8a5998955ad4",
+      "out": "d01318bf0816"
     },
     "drop.hintSmoothEnd": {
       "en": "b5183518ec00",
@@ -28424,6 +28436,10 @@
       "en": "121b30046059",
       "out": "d13cdb84c5f1"
     },
+    "drop.fitting": {
+      "en": "ab0ff638b441",
+      "out": "51e57f12746d"
+    },
     "drop.notMedia": {
       "en": "9b0d9d120f5c",
       "out": "310dcf219253"
@@ -28431,14 +28447,6 @@
     "drop.oneSong": {
       "en": "c43619330c43",
       "out": "6dd935d2f5e9"
-    },
-    "drop.oneVideo": {
-      "en": "66a97d058555",
-      "out": "826f0f9168d5"
-    },
-    "drop.videoNeedsTake": {
-      "en": "fe947ddf7ce2",
-      "out": "8d02657dd940"
     },
     "drop.clipsOnly": {
       "en": "1000fdb2f101",

@@ -25912,7 +25912,7 @@
     },
     "keyframeModel.standsIn": {
       "en": "03cb7032d856",
-      "out": "c14245bd9364"
+      "out": "ad6d08b46bab"
     },
     "needsModel.install": {
       "en": "2f13ff012139",
@@ -25924,7 +25924,7 @@
     },
     "needsModel.thenContinues": {
       "en": "ea02f9753c6e",
-      "out": "2975e61595bd"
+      "out": "684802c0f4b5"
     },
     "cast.label": {
       "en": "60745aef336b",
@@ -27079,8 +27079,8 @@
       "out": "d64cef1f2903"
     },
     "clips.newHelp": {
-      "en": "25c800d77a38",
-      "out": "85dd5ad70111"
+      "en": "d21f576c33a9",
+      "out": "2b0aec6ca401"
     },
     "clips.newHelpSong": {
       "en": "541fce50cc42",
@@ -27752,9 +27752,17 @@
       "en": "057065734985",
       "out": "748e4a987a24"
     },
-    "timeline.title": {
-      "en": "018514a3d58a",
-      "out": "959b9ea4d73b"
+    "video.cutsToNext": {
+      "en": "6732a0fb083e",
+      "out": "a2d121a63317"
+    },
+    "video.cutsToEnd": {
+      "en": "dc36b849d3de",
+      "out": "eddb8e6639bd"
+    },
+    "video.clipAfter": {
+      "en": "6bd78c8a9742",
+      "out": "52f103ce327c"
     },
     "timeline.label": {
       "en": "018514a3d58a",
@@ -27807,6 +27815,10 @@
     "timeline.zoomReset": {
       "en": "d85f088438a3",
       "out": "49d3929a6002"
+    },
+    "timeline.title": {
+      "en": "018514a3d58a",
+      "out": "959b9ea4d73b"
     },
     "directions.palette": {
       "en": "f814a9fb4687",
@@ -27917,16 +27929,16 @@
       "out": "5a088408c0c5"
     },
     "drop.hintNew": {
-      "en": "8fb5b349b270",
-      "out": "1a7eab9c6d4b"
+      "en": "3bbe6dac6ee4",
+      "out": "833be2940b25"
     },
     "drop.hintBrief": {
       "en": "a20f5766bb1b",
       "out": "bdca20750d6e"
     },
     "drop.hintEnd": {
-      "en": "378171a39c4e",
-      "out": "72da450ca1f2"
+      "en": "8a5998955ad4",
+      "out": "2e968dee341e"
     },
     "drop.hintSmoothEnd": {
       "en": "b5183518ec00",
@@ -27940,6 +27952,10 @@
       "en": "121b30046059",
       "out": "235af0b114b3"
     },
+    "drop.fitting": {
+      "en": "ab0ff638b441",
+      "out": "a7199314f751"
+    },
     "drop.notMedia": {
       "en": "9b0d9d120f5c",
       "out": "d22b017d74d3"
@@ -27947,14 +27963,6 @@
     "drop.oneSong": {
       "en": "c43619330c43",
       "out": "f7a1f532854b"
-    },
-    "drop.oneVideo": {
-      "en": "66a97d058555",
-      "out": "a313e1e01856"
-    },
-    "drop.videoNeedsTake": {
-      "en": "fe947ddf7ce2",
-      "out": "c7f0bac18a42"
     },
     "drop.clipsOnly": {
       "en": "1000fdb2f101",

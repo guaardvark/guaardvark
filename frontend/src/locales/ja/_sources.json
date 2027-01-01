@@ -26936,7 +26936,7 @@
     },
     "clips.mouthSkipped": {
       "en": "184a12844e7b",
-      "out": "ceaf0266aa62"
+      "out": "a7ea077a8788"
     },
     "clips.finishedAll": {
       "en": "b1bd0ce74685",
@@ -27087,8 +27087,8 @@
       "out": "06dd7c4da485"
     },
     "clips.newHelp": {
-      "en": "25c800d77a38",
-      "out": "30ababb00e4c"
+      "en": "d21f576c33a9",
+      "out": "9e06f57a0e83"
     },
     "clips.newHelpSong": {
       "en": "541fce50cc42",
@@ -27760,9 +27760,17 @@
       "en": "057065734985",
       "out": "d1ca32566064"
     },
-    "timeline.title": {
-      "en": "018514a3d58a",
-      "out": "0ded8c457dac"
+    "video.cutsToNext": {
+      "en": "6732a0fb083e",
+      "out": "4a1f1e866c2e"
+    },
+    "video.cutsToEnd": {
+      "en": "dc36b849d3de",
+      "out": "c50ef00fd3aa"
+    },
+    "video.clipAfter": {
+      "en": "6bd78c8a9742",
+      "out": "46e4f455b00b"
     },
     "timeline.label": {
       "en": "018514a3d58a",
@@ -27815,6 +27823,10 @@
     "timeline.zoomReset": {
       "en": "d85f088438a3",
       "out": "9e366f6e5f67"
+    },
+    "timeline.title": {
+      "en": "018514a3d58a",
+      "out": "0ded8c457dac"
     },
     "directions.palette": {
       "en": "f814a9fb4687",
@@ -27925,16 +27937,16 @@
       "out": "4d5e812614fa"
     },
     "drop.hintNew": {
-      "en": "8fb5b349b270",
-      "out": "b6a73b246373"
+      "en": "3bbe6dac6ee4",
+      "out": "06040baed325"
     },
     "drop.hintBrief": {
       "en": "a20f5766bb1b",
       "out": "8077d2f12186"
     },
     "drop.hintEnd": {
-      "en": "378171a39c4e",
-      "out": "0008b47bae0a"
+      "en": "8a5998955ad4",
+      "out": "0404cc3edf96"
     },
     "drop.hintSmoothEnd": {
       "en": "b5183518ec00",
@@ -27948,6 +27960,10 @@
       "en": "121b30046059",
       "out": "d0fe6054f75c"
     },
+    "drop.fitting": {
+      "en": "ab0ff638b441",
+      "out": "1fdba468045d"
+    },
     "drop.notMedia": {
       "en": "9b0d9d120f5c",
       "out": "dda415585124"
@@ -27955,14 +27971,6 @@
     "drop.oneSong": {
       "en": "c43619330c43",
       "out": "78ec80c4ee7a"
-    },
-    "drop.oneVideo": {
-      "en": "66a97d058555",
-      "out": "466b7c0895f3"
-    },
-    "drop.videoNeedsTake": {
-      "en": "fe947ddf7ce2",
-      "out": "f525c6466f10"
     },
     "drop.clipsOnly": {
       "en": "1000fdb2f101",
