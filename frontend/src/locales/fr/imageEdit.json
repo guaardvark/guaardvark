@@ -161,7 +161,11 @@
     "seed": "Graine {{seed}}",
     "loras": "LoRAs : {{names}}",
     "masked": "zone peinte uniquement",
-    "size": "{{width}} × {{height}} pixels"
+    "size": "{{width}} × {{height}} pixels",
+    "joinNotes": {
+      "words_left_out": "Ce que vous avez décrit n'a pas pu être intégré à cette photo, la nouvelle zone continue donc la photo sans cet élément.",
+      "may_not_line_up": "La nouvelle zone peut ne pas s'aligner avec la photo sur le bord. Relancez-la pour un autre essai."
+    }
   },
   "likeness": {
     "strong": "Ressemblance {{score}} : forte",

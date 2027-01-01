@@ -161,7 +161,11 @@
     "seed": "Seed {{seed}}",
     "loras": "LoRAs: {{names}}",
     "masked": "alleen het geschilderde gebied",
-    "size": "{{width}} × {{height}} pixels"
+    "size": "{{width}} × {{height}} pixels",
+    "joinNotes": {
+      "words_left_out": "Wat je beschreef kon niet in deze foto worden geplaatst, dus het nieuwe gedeelte zet de foto voort zonder dit.",
+      "may_not_line_up": "Het nieuwe gedeelte komt mogelijk niet precies in de pas met de foto aan de rand. Voer het opnieuw uit voor een andere poging."
+    }
   },
   "likeness": {
     "strong": "Gelijkenis {{score}}: sterk",
