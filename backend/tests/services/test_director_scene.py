@@ -115,6 +115,18 @@ def test_a_single_picture_is_asked_for_neither_place_nor_side():
     assert all(new in text for _, new in director._STAGED_LINES) and "hair and face" not in text
 
 
+def test_a_film_that_moves_writes_each_shot_in_its_own_place(replies):
+    queue, asked = replies
+    dock = {"id": "L2", "called": "the dock", "looks": "gray planks over still water", "holds": ["a rope coil by a post", "a red buoy"]}
+    queue.append(_plan(_shot(where="L1"), _shot("P1 sits down.", where="L2"), places=[{"id": "L1", **DEPOT}, dock]))
+    first, second = (s.prompt for s in director.plan(_brief(2, scene=director.SceneForm(max_places=3))).shots)
+    assert "the bus depot" in first and "the dock" not in first and "gray planks" in second and "brick" not in second
+    system, schema = asked[0][0][0]["content"], asked[0][1]["properties"]
+    assert '"places" are where it happens' in system and '"place" is the one place' not in system and '"where": the id' in system
+    assert schema["places"]["maxItems"] == 3 and "place" not in schema
+    assert schema["shots"]["items"]["properties"]["where"]["enum"] == ["L1", "L2", "L3"]
+
+
 @pytest.mark.parametrize("action, says", [
     ("The ranger P1 waits.", "The ranger, a lean woman in her fifties with a gray braid, wearing an olive shirt and dusty boots, waits."),
     ("P1 holds the boy's P2 hand.", "holds the boy's hand."),

@@ -1,13 +1,15 @@
 """Long shots: one continuous camera move built from first/last-frame clips.
 
-POST  /api/long-shot                      {brief, duration_s, title?, style?, start_image?, end_image?, settings?, run_through?}
+POST  /api/long-shot                      {brief, duration_s, title?, style?, start_image?, end_image?, settings?, run_through?, shots?}
                                           settings.size is "full", "draft" or "quick"; settings.aspect_ratio one of the offered shapes
-                                          -> plans it; with run_through the keyframes and the render follow on their own
+                                          -> plans it; with run_through the keyframes and the render follow on their own;
+                                          with shots the brief is a whole video, planned as separate shots joined by cuts
+                                          (409 with missing_model and install when the planner is not installed)
 GET   /api/long-shot                      recent long shots, the length limits with a render estimate per length and speed,
                                           whether the Lightning LoRAs are installed, the zoom range, the range of each
                                           join setting, the image models and Cast Library members keyframes can render with
 GET   /api/long-shot/<id>                 the project, with file URLs, its render estimate and the running stage's heartbeat
-PATCH /api/long-shot/<id>/plan            edit title (also before a plan), brief, motion (motion_from_notes: true goes back to the notes), camera, look, keyframes[], segments[] (motion, seed, frames, direction, ease,
+PATCH /api/long-shot/<id>/plan            edit title (also before a plan), brief, motion (motion_from_notes: true goes back to the notes), camera, look, keyframes[] (cut: whether the video cuts to it), segments[] (motion, seed, frames, direction, ease,
                                           turn: {start_s, length_s} or null for a quick camera turn),
                                           move, follow_subject, settings.{speed_profile, keyframe_model, keyframe_chain ("auto" | "draw" | "edit"), picture_editor,
                                           subject_ids, nest_zoom, nest_anchor,
@@ -432,6 +434,13 @@ def create():
     song, err = _resolve_audio(body.get("song"))
     if err:
         return jsonify({"error": f"song: {err}"}), 400
+    shots = bool(body.get("shots"))
+    if shots:
+        # The video is written by the Director's own model; ask for it before a take is made.
+        from backend.services.director_service import model_need
+        need = model_need()
+        if need:
+            return jsonify({"error": need["message"], "missing_model": need["model"], "install": need["install"]}), 409
     if body.get("run_through"):
         # One request through to the finished take: its clips render on ComfyUI, so ask before a take is made.
         try:
@@ -451,6 +460,7 @@ def create():
             pictures=pictures or None, song=song,
             # A library song brings the lyrics stored with it, as it does when put under a take.
             lyrics=_record_lyrics(body.get("song")) if song else None, lyrics_from="record",
+            shots=shots,
         )
     except (long_shot.LongShotError, ValueError) as e:
         return _error(e)
