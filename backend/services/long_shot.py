@@ -1982,7 +1982,7 @@ def stop(project_id: str) -> Dict[str, Any]:
     """Stop the running stage and give the take back: its queued task is
     revoked, its ComfyUI prompt is stopped, and the claim is cleared so the
     worker keeps nothing it finishes afterwards. A keyframe picture that is
-    being made when Stop is pressed finishes on the GPU and is discarded."""
+    being made ends at its next step (_make_keyframe watches the claim)."""
     with _locked(project_id):
         p = load(project_id)
         if p.get("status") != "running":
@@ -4580,6 +4580,19 @@ def _carry_picture(p: Dict[str, Any], i: int, out: str) -> str:
 
 
 def _make_keyframe(p: Dict[str, Any], i: int, out: str, seed: int) -> str:
+    """``_keyframe_picture``, ended at its next step with LongShotStopped once
+    the take is stopped."""
+    from backend.services.gpu_resource_policy import stop_scope
+    with stop_scope(lambda: not _owns(p), every_s=1.0):
+        try:
+            return _keyframe_picture(p, i, out, seed)
+        except Exception as e:
+            if _owns(p):
+                raise
+            raise LongShotStopped("stopped") from e
+
+
+def _keyframe_picture(p: Dict[str, Any], i: int, out: str, seed: int) -> str:
     """Make keyframe ``i``'s picture at ``out`` the way its source says: drawn
     from its text, or built from the keyframe it is nested in, edited from or
     holds on. Returns the picture's path."""
