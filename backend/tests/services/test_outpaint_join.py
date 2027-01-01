@@ -98,3 +98,39 @@ def test_a_margin_longer_than_the_photo_still_fits():
     size = canvas.sampled(0.5)
     start = join.start(photo, canvas, size)
     assert start.size == size and join.lay_back(start, photo, canvas).size == (1000, 300)
+
+
+# Three faces side by side, as find_faces lists them (x0, y0, x1, y1).
+LEFT, MIDDLE, RIGHT = [60, 120, 130, 220], [165, 110, 235, 210], [270, 120, 340, 220]
+
+
+def _scene_and_its_second_render():
+    rng = np.random.default_rng(3)
+    scene = Image.fromarray(rng.integers(0, 256, (500, 400, 3), dtype=np.uint8))
+    return scene, Image.fromarray(rng.integers(0, 256, (500, 400, 3), dtype=np.uint8))
+
+
+@pytest.mark.parametrize("heads, others", [([MIDDLE], [LEFT, RIGHT]), ([LEFT, RIGHT], [MIDDLE])])
+def test_only_the_chosen_heads_change(heads, others):
+    scene, rendered = _scene_and_its_second_render()
+    out = np.asarray(join.lay_around_heads(rendered, scene, heads, others))
+    changed = (out != np.asarray(scene)).any(-1)
+    share = join.head_share(scene.size, heads, others)
+    assert not changed[share == 0].any()
+    for x0, y0, x1, y1 in others:
+        assert not changed[y0:y1, x0:x1].any()
+    for x0, y0, x1, y1 in heads:
+        assert changed[y0:y1, x0:x1].mean() > 0.95
+    # Well away from every chosen head nothing is touched at all.
+    far = np.ones(changed.shape, bool)
+    for x0, y0, x1, y1 in heads:
+        w, h = x1 - x0, y1 - y0
+        far[max(0, y0 - 2 * h):y1 + 2 * h, max(0, x0 - w):x1 + w] = False
+    assert far.any() and not changed[far].any()
+
+
+def test_a_head_takes_the_scenes_tone():
+    scene = Image.new("RGB", (400, 500), (120, 110, 100))
+    rendered = Image.new("RGB", (400, 500), (140, 128, 116))
+    out = np.asarray(join.lay_around_heads(rendered, scene, [MIDDLE])).astype(int)
+    assert np.abs(out - (120, 110, 100)).max() <= 3

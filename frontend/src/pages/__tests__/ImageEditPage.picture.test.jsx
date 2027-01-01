@@ -5,7 +5,7 @@ import { MemoryRouter } from "react-router-dom";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const api = vi.hoisted(() => ({ runs: [], sizes: {} }));
+const api = vi.hoisted(() => ({ runs: [], sizes: {}, asked: [] }));
 vi.mock("../../api/imageEditService", () => {
   const ok = (data) => Promise.resolve({ data });
   const info = (url) => {
@@ -29,6 +29,7 @@ vi.mock("../../api/imageEditService", () => {
     turnPhoto: (image, turn) => ok({ runs: [made("turn", image, "/turned.png", { turn })] }),
     cropPhoto: ({ image, settings }) => ok({ runs: [made("crop", image, "/cut.png", settings)] }),
     startRun: (body) => {
+      api.asked.push(body);
       const run = { id: "slow", mode: body.mode, status: "running", created: 2, sources: [body.image], request: body, result: null };
       api.runs = [run, ...api.runs];
       return ok({ runs: [run] });
@@ -41,7 +42,14 @@ vi.mock("../../components/board", () => ({
   CardWorkspace: ({ cards }) => cards.map((card) => <section key={card.id} aria-label={card.id}>{card.body}</section>),
 }));
 // jsdom lays nothing out; the stage's own drawing is checked in a browser.
-vi.mock("../../components/images/ImageStage", () => ({ default: ({ photo }) => <output>{photo ? photo.url : "none"}</output> }));
+vi.mock("../../components/images/ImageStage", () => ({
+  default: ({ photo, before, beforeLabel }) => (
+    <>
+      <output>{photo ? photo.url : "none"}</output>
+      {before && <p>{`${beforeLabel}: ${before.join(" ")}`}</p>}
+    </>
+  ),
+}));
 vi.mock("../../components/layout/PageStatus", () => ({
   default: ({ children }) => children, PagePrimaryAction: ({ children }) => children, StatusChip: () => null,
 }));
@@ -96,5 +104,21 @@ describe("the picture in the middle", () => {
     expect(shown()).toBe("/turned.png");
     await press(/a red door/);
     await waitFor(() => expect(shown()).toBe("/edited.png"));
+  });
+
+  it("made by putting faces on a scene is compared with the scene and can be run again", async () => {
+    api.sizes["/placed.png"] = [300, 400];
+    api.runs = [{ id: "placed", mode: "identity", status: "done", created: 3, sources: ["/me.png"],
+      request: { mode: "identity", image: "/me.png", scene: "/scene.png", prompt: "at the lanes", settings: { face: 2, weight: 1 } },
+      result: { image_url: "/placed.png", stage: "faces" } }];
+    await openPage();
+    await press(/at the lanes/);
+    await waitFor(() => expect(shown()).toBe("/placed.png"));
+    await press("Compare with the picture it was made from");
+    expect(screen.getByText("Scene: /scene.png")).toBeInTheDocument();
+    await press("Run again");
+    const { scene, settings } = api.asked.at(-1);
+    expect(scene).toBe("/scene.png");
+    expect(settings).toMatchObject({ face: 2, weight: 1, seed: expect.any(Number) });
   });
 });

@@ -107,6 +107,44 @@ def test_two_people_get_chained_apply_nodes_each_with_its_mask():
     assert wf["sampler"]["inputs"]["model"] == ["apply_2", 0]
 
 
+@pytest.mark.parametrize("new_take", [False, True])
+def test_putting_two_faces_on_a_scene_changes_nobody_else(tmp_path, monkeypatch, new_take):
+    import numpy as np
+    from backend.services import comfyui_image_generator as cig, face_reference
+    rng = np.random.default_rng(4)
+    scene, rendered = (rng.integers(0, 256, (500, 400, 3), dtype=np.uint8) for _ in range(2))
+    for name, pixels in (("scene", scene), ("me", scene), ("friend", scene)):
+        Image.fromarray(pixels).save(tmp_path / f"{name}.png")
+    asked = []
+
+    def render(self, workflow, output_path, **_kw):
+        asked.append(workflow)
+        Image.fromarray(rendered).save(output_path)
+        return output_path
+
+    gen = cig.ComfyUIImageGenerator
+    monkeypatch.setattr("backend.config.OUTPUT_DIR", str(tmp_path))
+    monkeypatch.setattr(face_reference, "find_faces", lambda path: {"count": 1, "faces": [{"box": [0, 0, 9, 9]}]})
+    monkeypatch.setattr(gen, "pulid_installed", lambda self: True)
+    monkeypatch.setattr(gen, "_require_up", lambda self, message: None)
+    monkeypatch.setattr(gen, "_upload_image_to_comfyui", lambda self, path: os.path.basename(path))
+    monkeypatch.setattr(gen, "_run_edit_graph", render)
+    monkeypatch.setattr("backend.services.image_editing_packs.commercial_block_reason", lambda *_a: None)
+    mine, other, friends = [60, 120, 130, 220], [165, 110, 235, 210], [270, 120, 340, 220]
+    out = gen().generate_with_identity(
+        image_path=str(tmp_path / "me.png"), prompt="three friends", output_path=str(tmp_path / "out.png"),
+        width=400, height=500, seed=7, face_box=mine,
+        second_person={"paths": [str(tmp_path / "friend.png")], "face_box": friends},
+        scene={"path": str(tmp_path / "scene.png"), "heads": [mine, friends], "others": [other], "new_take": new_take})
+    with Image.open(out) as made:
+        changed = (np.asarray(made.convert("RGB")) != scene).any(-1)
+    assert changed[120:220, 60:130].mean() > 0.95 and changed[120:220, 270:340].mean() > 0.95
+    assert not changed[110:210, 165:235].any() and not changed[450:].any()
+    # Another seed would draw another layout, so a new take samples the heads alone.
+    assert asked[0]["sampler"]["inputs"]["latent_image"] == (["masked", 0] if new_take else ["latent", 0])
+    assert ("latent" in asked[0]) is not new_take
+
+
 def test_the_scene_render_keeps_every_identity_at_weight_zero():
     wf = ComfyUIImageGenerator()._build_pulid_workflow(
         people=[{"names": ["a.png"], "weight": 0.0, "mask": None}],

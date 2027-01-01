@@ -8,6 +8,9 @@ plain functions on pictures with no model and no GPU:
     start, mask the canvas the model paints on, and where it paints
     mismatch    how far a painted canvas is from meeting the photo
     lay_back    the photo's own pixels over the painted canvas, with no visible join
+
+lay_around_heads does the same for a scene rendered again with somebody's face
+in it: the scene's own pixels everywhere but the chosen heads.
 """
 from __future__ import annotations
 
@@ -24,6 +27,12 @@ SIDES = ("left", "right", "top", "bottom")
 REACH = 12
 # A reference keeps at least this share of the photo's width and height.
 MIN_REFERENCE_SHARE = 0.35
+
+
+# A head, face and hair, as an oval around the face box: its half width and half
+# height in face widths and heights, how far its middle sits below the face's,
+# and the part of it that is the soft edge.
+HEAD_ACROSS, HEAD_TALL, HEAD_DOWN, HEAD_EDGE = 1.35, 1.6, 0.25, 0.25
 
 
 @dataclass(frozen=True)
@@ -139,10 +148,7 @@ def _blur(x, sigma: float):
 def _toned(painted, photo, canvas: Canvas):
     """``painted`` with its margins in the photo's tone, at its own size, as 8-bit pixels.
 
-    The tone is measured where both exist, in the strip of the photo the model
-    painted over, and carried outward from there. A place counts when the model
-    painted the same thing there, or when both are plain: a smooth sky a shade
-    lighter is a difference of tone, a leg in another place is not.
+    The tone is measured where both exist: the strip of the photo the model painted over.
     """
     from PIL import Image
     x0, y0, x1, y1 = canvas.photo_box(painted.size)
@@ -150,7 +156,16 @@ def _toned(painted, photo, canvas: Canvas):
     own = made.copy()
     own[y0:y1, x0:x1] = np.asarray(photo.resize((x1 - x0, y1 - y0), Image.LANCZOS))[:made.shape[0] - y0, :made.shape[1] - x0]
     depth = _depth(canvas, painted.size)
-    strip = ((depth > 0) & (depth < REACH)).astype(np.float32)
+    return _match_tone(made, own, ((depth > 0) & (depth < REACH)).astype(np.float32))
+
+
+def _match_tone(made, own, strip):
+    """``made`` moved to the tone ``own`` has in ``strip`` (1 where both are to be compared), as 8-bit pixels.
+
+    A place counts when both show the same thing there, or when both are plain:
+    a smooth sky a shade lighter is a difference of tone, a leg in another place
+    is not. What is found is carried outward from the strip.
+    """
     difference = own - made
     apart = np.linalg.norm(_blur(difference * strip[..., None], 2), axis=-1) / 3 ** 0.5
     rough = sum(np.sqrt(np.maximum(_blur(x ** 2, 4) - _blur(x, 4) ** 2, 0)) for x in (own.mean(-1), made.mean(-1)))
@@ -229,6 +244,48 @@ def lay_back(painted, photo, canvas: Canvas, *, grain: bool = True):
         for side in ("top", "bottom"):
             _carry_grain(out, side, getattr(canvas, side), canvas.height)
     return Image.fromarray(out)
+
+
+def _head_distance(box, size: Tuple[int, int]):
+    """How far each pixel of a ``size`` picture is from a head: 1 on the oval around its face and hair, less inside."""
+    x0, y0, x1, y1 = (float(v) for v in box)
+    w, h = max(1.0, x1 - x0), max(1.0, y1 - y0)
+    cx, cy = (x0 + x1) / 2, (y0 + y1) / 2 + HEAD_DOWN * h
+    x = (np.arange(size[0], dtype=np.float32)[None, :] + 0.5 - cx) / (HEAD_ACROSS * w)
+    y = (np.arange(size[1], dtype=np.float32)[:, None] + 0.5 - cy) / (HEAD_TALL * h)
+    return np.sqrt(x * x + y * y)
+
+
+def head_share(size: Tuple[int, int], heads, others=()):
+    """How much of each pixel belongs to the chosen ``heads`` (face boxes): 1 on a head, 0 past its soft edge.
+
+    Where two heads meet, a pixel belongs to the nearer one, so nothing of
+    ``others`` is ever taken, however close they stand.
+    """
+    near = np.min([_head_distance(box, size) for box in heads], axis=0)
+    share = np.clip((1 - near) / HEAD_EDGE, 0, 1)
+    if len(others):
+        other = np.min([_head_distance(box, size) for box in others], axis=0)
+        share = np.minimum(share, np.clip((other - near) / HEAD_EDGE, 0, 1))
+    return share * share * (3 - 2 * share)
+
+
+def lay_around_heads(rendered, scene, heads, others=()):
+    """``scene`` with only the chosen ``heads`` taken from ``rendered``, the same scene rendered again.
+
+    Rendering a scene again with a face in it changes more than that face:
+    expressions, lettering, folds. Every pixel outside ``head_share`` is the
+    scene's own.
+    """
+    from PIL import Image
+    own = np.asarray(scene.convert("RGB"))
+    if rendered.size != scene.size:
+        rendered = rendered.resize(scene.size, Image.LANCZOS)
+    share = head_share(scene.size, heads, others)
+    made = np.asarray(rendered.convert("RGB")).astype(np.float32)
+    toned = _match_tone(made, own.astype(np.float32), ((share > 0) & (share < 1)).astype(np.float32))
+    share = share[..., None]
+    return Image.fromarray((toned * share + own * (1 - share)).round().astype(np.uint8))
 
 
 def _carry_grain(pixels, side: str, added: int, photo_length: int) -> None:

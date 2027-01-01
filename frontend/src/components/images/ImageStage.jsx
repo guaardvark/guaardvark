@@ -82,9 +82,10 @@ const SceneFaces = ({ scene, assign, onPick, t }) => scene.faces.map((face, i) =
  * @param {object} plan  what an expand adds (expandPlan), to draw the new canvas
  * @param {string} overlay  strokes of a painted area, tinted over the picture
  * @param {string[]} before  the pictures it was made from, shown beside it to compare
+ * @param {string} beforeLabel  what those are called, when they are not the person's photos
  */
 const ImageStage = ({
-  photo, scene, assign, onPickFace, crop, plan, overlay, before, transparent, uploading, addLabel, onFile, onOpen, t,
+  photo, scene, assign, onPickFace, crop, plan, overlay, before, beforeLabel, transparent, uploading, addLabel, onFile, onOpen, t,
 }) => {
   const shown = scene || photo;
   const outlined = !scene && plan ? plan : null;
@@ -132,10 +133,10 @@ const ImageStage = ({
       {before?.length > 0 && !scene && (
         <Box sx={{ flex: 1, minWidth: 0, minHeight: 0, display: "flex", flexDirection: "column", gap: 0.5 }}>
           <Typography variant="caption" sx={{ color: "text.secondary" }}>
-            {before.length > 1 ? t("imageEdit.result.beforeMany") : t("imageEdit.result.before")}
+            {beforeLabel || (before.length > 1 ? t("imageEdit.result.beforeMany") : t("imageEdit.result.before"))}
           </Typography>
           {before.map((url) => (
-            <Box key={url} component="img" src={guardedMediaSrc(url)} alt={t("imageEdit.result.before")}
+            <Box key={url} component="img" src={guardedMediaSrc(url)} alt={beforeLabel || t("imageEdit.result.before")}
               sx={{ flex: 1, minHeight: 0, width: "100%", objectFit: "contain", display: "block" }} />
           ))}
         </Box>
