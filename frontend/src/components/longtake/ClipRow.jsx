@@ -33,7 +33,7 @@ import { useUiTranslation } from "../../i18n";
 import { DirectionFields } from "./directions";
 import { longTakeFileUrl } from "../../api/longTakeService";
 import { orderAfterMove } from "./keyframeOrder";
-import { canMakeClip, clipLabelKey, songTime } from "./clips";
+import { canMakeClip, clipLabelKey, nextText, secondsText, songTime } from "./clips";
 import { edgeLimits } from "./TakeTimeline";
 import { lipSyncChip } from "../../utils/lipSync";
 
@@ -168,7 +168,7 @@ const NoteDialog = ({ title, help, remakeHint, from, to, aspect, saved, draft, p
 export const joinStandsOut = (seg) => Boolean(seg?.state === "ready" && seg.join && (seg.join.flagged || seg.join.pace?.flagged));
 
 // A clip's length, typed: the same change as dragging its edge on the timeline.
-const LengthField = ({ length, limits, disabled, onSet }) => {
+export const LengthField = ({ length, limits, disabled, onSet }) => {
   const { t } = useUiTranslation();
   const [text, setText] = useState(String(length));
   useEffect(() => { setText(String(length)); }, [length]);
@@ -503,6 +503,18 @@ const ClipRow = ({
                   : t("longTake.clips.joinEven", { before: detail })}
                 {shownSeg.join.pace?.flagged && Number.isFinite(shownSeg.join.pace.ratio)
                   ? ` ${t("longTake.clips.joinPace", { before: detail, ratio: shownSeg.join.pace.ratio })}` : ""}
+              </Typography>
+            )}
+            {shownSeg.url && shownSeg.made && (
+              <Typography variant="body2" data-testid="clip-made" sx={{ mt: 1 }}>
+                {shownSeg.made.length_s != null
+                  ? t("longTake.clips.madeWith", { seconds: secondsText(shownSeg.made.length_s), seed: shownSeg.made.seed })
+                  : t("longTake.clips.madeWithSeed", { seed: shownSeg.made.seed })}
+              </Typography>
+            )}
+            {shownSeg.next && (
+              <Typography variant="body2" data-testid="clip-next" sx={{ mt: shownSeg.made ? 0.25 : 1 }}>
+                {nextText(t, detail + 1, shownSeg.next, Boolean(shownSeg.url))}
               </Typography>
             )}
             {onLength && edgeLimits(take, shownSeg, sings(shownSeg)) && (

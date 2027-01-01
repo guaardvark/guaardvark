@@ -26629,6 +26629,10 @@
       "en": "8e1822c97eaa",
       "out": "6e6879ff7cca"
     },
+    "clips.oneClip": {
+      "en": "f89cd3df5f3c",
+      "out": "643c3dbb0ecc"
+    },
     "clips.eachClip": {
       "en": "c232fd1f6336",
       "out": "367774146504"
@@ -26912,6 +26916,54 @@
     "clips.makeOne": {
       "en": "d056276db025",
       "out": "7371f80945a7"
+    },
+    "clips.changeLength": {
+      "en": "ea132abcb38d",
+      "out": "2200810720d1"
+    },
+    "clips.changeLengthTitle": {
+      "en": "bd41adb914e9",
+      "out": "87c5d293cac7"
+    },
+    "clips.madeWith": {
+      "en": "1b85fe7488b0",
+      "out": "94863049f4f7"
+    },
+    "clips.madeWithSeed": {
+      "en": "2478d4df82e0",
+      "out": "4f150a5585fe"
+    },
+    "clips.nextRender": {
+      "en": "34cc76d94328",
+      "out": "0ed89d6d7a9e"
+    },
+    "clips.nextRenderFirst": {
+      "en": "b9135b820682",
+      "out": "4308f44dfd24"
+    },
+    "clips.nextVersion": {
+      "en": "25849f0efef1",
+      "out": "671ebd0f3198"
+    },
+    "clips.nextCut": {
+      "en": "2371f690e27b",
+      "out": "44dc88afdf5a"
+    },
+    "clips.keptClips_one": {
+      "en": "432906d65238",
+      "out": "88789509ba95"
+    },
+    "clips.keptClips_other": {
+      "en": "81e53e0a8772",
+      "out": "7bb6f8cc1f08"
+    },
+    "clips.nothingYet": {
+      "en": "3d6f0c4d32bd",
+      "out": "abf817ff659d"
+    },
+    "clips.nothingRendered": {
+      "en": "13ae2ac85f05",
+      "out": "9a3afb927fac"
     },
     "clips.lengthLabel": {
       "en": "18ad756ff362",
@@ -49087,6 +49139,18 @@
       "en": "acdd3dc71ddb",
       "out": "e4de585e59c2"
     },
+    "tools.cut.useNewer": {
+      "en": "147bde176165",
+      "out": "c479ef993f8e"
+    },
+    "tools.cut.clipOlder": {
+      "en": "1c1c0b15024f",
+      "out": "1e795460e51e"
+    },
+    "tools.cut.clipRemaking": {
+      "en": "bb6efa0cc51f",
+      "out": "1af650d5284e"
+    },
     "tools.cut.noSong": {
       "en": "4336be75cc70",
       "out": "ecaef2275d2b"
@@ -49158,6 +49222,10 @@
     "tools.cut.shotcut": {
       "en": "6e71ad591503",
       "out": "8ef03aa6b3f7"
+    },
+    "tools.cut.startingEditor": {
+      "en": "cf694b07620a",
+      "out": "cef9952a2220"
     },
     "tools.cut.shotcutOpened": {
       "en": "717e50bc00ab",

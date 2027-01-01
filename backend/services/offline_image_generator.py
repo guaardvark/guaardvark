@@ -457,6 +457,11 @@ def _cudnn_benchmark_off():
         torch.backends.cudnn.benchmark = prev
 
 
+# Models of several billion parameters: on the processor they take tens of GB of
+# RAM and lock the desktop, so generate_image refuses them without CUDA or MPS.
+_CARD_ONLY_FAMILIES = ("zimage", "krea2")
+
+
 class OfflineImageGenerator:
 
     def __init__(self):
@@ -1600,15 +1605,32 @@ class OfflineImageGenerator:
         return self._ram_estimate_gb(model_id)
 
     def model_fits_ram(self, model_key: str, total_gb: Optional[float] = None) -> bool:
-        """False only when ``model_key``'s RAM need can never be admitted on this
-        machine (system_load_gate.ram_fits_machine); unknown counts as fitting."""
-        from backend.services.system_load_gate import ram_fits_machine
+        """False only when ``model_key``'s RAM need cannot be admitted here beside
+        Guaardvark itself (system_load_gate.ram_fits_beside_app); unknown counts
+        as fitting. Z-Image sent to ComfyUI is admitted at a smaller figure than
+        the one listed here, so there it is asked against all the RAM only."""
+        from backend.services.stills_pipeline import zimage_via_comfyui_enabled
+        from backend.services.system_load_gate import (
+            available_ram_gb, ram_fits_beside_app, ram_fits_machine,
+        )
         try:
             need = self.model_ram_need_gb(model_key)
         except Exception as e:  # noqa: BLE001 — no figure: never refuse on a guess
             logger.debug("RAM need for %s unavailable: %s", model_key, e)
             need = None
-        return ram_fits_machine(need, total_gb) is not False
+        if zimage_via_comfyui_enabled() \
+                and self._model_family(self.available_models.get(model_key) or model_key) == "zimage":
+            return ram_fits_machine(need, total_gb) is not False
+        return ram_fits_beside_app(need, total_gb, available_ram_gb()) is not False
+
+    def model_needs_missing_card(self, model_key: str) -> bool:
+        """True for a model this pipeline refuses to run on the processor, on a
+        machine that has no graphics card at all. A card that could not be read
+        counts as there."""
+        from backend.services.gpu_resource_coordinator import no_gpu_hardware
+        if not no_gpu_hardware():
+            return False
+        return self._model_family(self.available_models.get(model_key) or model_key) in _CARD_ONLY_FAMILIES
 
     def model_vram_need_mb(self, model_key: str) -> Optional[int]:
         """VRAM a render on ``model_key`` is booked at on this card at its default
@@ -1967,14 +1989,18 @@ class OfflineImageGenerator:
                 if self._is_model_downloaded(model_id) and _usable(key):
                     yield key
 
-        # An installed model whose RAM need this machine can never hold would be
-        # refused at admission; the next installed one that fits renders instead.
+        # An installed model whose RAM need this machine can never hold, or that
+        # needs a graphics card it does not have, would be refused; the next
+        # installed one that can run renders instead.
         # With none that fits, the first stays, so the refusal says why.
         from backend.services.system_load_gate import total_ram_gb
         total_ram = total_ram_gb()
         first_installed = None
         for key in _installed():
             first_installed = first_installed or key
+            if self.model_needs_missing_card(key):
+                logger.info("Auto: skipping %r, it needs a graphics card and there is none", key)
+                continue
             if self.model_fits_ram(key, total_ram):
                 logger.info(f"Auto-router selected '{key}' for prompt: {prompt[:60]}...")
                 return key
@@ -2177,7 +2203,10 @@ class OfflineImageGenerator:
         logger.error(msg)
         return False, msg
 
-    def _download_model(self, model_id: str, stop=None) -> tuple[bool, str | None]:
+    def _download_model(self, model_id: str, stop=None, fetched=None) -> tuple[bool, str | None]:
+        """Install a model. ``stop`` (an Event) asks a wedged download to end;
+        ``fetched`` is set once every byte is here and only loading and saving
+        are left."""
         if not self.service_available:
             msg = "Diffusion service not available for model download"
             logger.error(msg)
@@ -2290,8 +2319,14 @@ class OfflineImageGenerator:
 
             logger.info(f"Downloading with {pipeline_class.__name__} (family: {family})")
 
+            def fetch_and_load():
+                pipeline_class.download(model_id, **load_kwargs)
+                if fetched is not None:
+                    fetched.set()
+                return pipeline_class.from_pretrained(model_id, **load_kwargs)
+
             try:
-                pipeline = pipeline_class.from_pretrained(model_id, **load_kwargs)
+                pipeline = fetch_and_load()
             except ValueError as e:
                 # diffusers raises this before fetching any weights when the repo
                 # has no fp16 files (Realistic Vision 5.1, epiCRealism).
@@ -2299,7 +2334,7 @@ class OfflineImageGenerator:
                     raise
                 logger.info(f"{model_id} has no fp16 variant; downloading its default weights")
                 load_kwargs.pop("variant")
-                pipeline = pipeline_class.from_pretrained(model_id, **load_kwargs)
+                pipeline = fetch_and_load()
 
             pipeline.save_pretrained(model_path)
 
@@ -3423,7 +3458,7 @@ Negative Prompt: {negative_prompt}""",
                 # an older build). fp32 CPU inference of a 6B DiT consumes tens of GB
                 # of RAM and locks the desktop — identical symptoms to the GPU crash,
                 # with only one WARNING line as evidence. Fail loud instead.
-                if family in ('zimage', 'krea2') and self._device not in ("cuda", "mps"):
+                if family in _CARD_ONLY_FAMILIES and self._device not in ("cuda", "mps"):
                     result.error = (
                         f"No CUDA or Apple MPS accelerator available (device="
                         f"{self._device}) — refusing to run {family} on CPU (fp32 CPU "
@@ -4119,6 +4154,14 @@ Negative Prompt: {negative_prompt}""",
             except PostProcessFailed as e:
                 logger.error("Image rendered, then %s", e)
                 result.error = f"{e} The picture without it is at {result.image_path}."
+                result.generation_time = time.time() - start_time
+            except GpuBusyError as e:
+                # Refused before a model loaded; the kind goes with the reason, so
+                # the batch and the chat name the step that helps.
+                from backend.services.job_operation_gate import classify_render_exception
+                from backend.services.job_types import RenderFailure
+                logger.warning("Image generation refused: %s", e)
+                result.error = RenderFailure(classify_render_exception(e), str(e))
                 result.generation_time = time.time() - start_time
             except Exception as e:
                 logger.error(f"Image generation failed: {type(e).__name__}: {e}", exc_info=True)

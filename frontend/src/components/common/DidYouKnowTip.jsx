@@ -1,16 +1,14 @@
 // frontend/src/components/common/DidYouKnowTip.jsx
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { Box, Button, IconButton, Paper, Typography } from "@mui/material";
+import { Box, Button, IconButton, Typography } from "@mui/material";
 import CloseIcon from "@mui/icons-material/Close";
 import LightbulbOutlinedIcon from "@mui/icons-material/LightbulbOutlined";
 import StarBorderIcon from "@mui/icons-material/StarBorder";
 import { useShallow } from "zustand/react/shallow";
 import { useAppStore } from "../../stores/useAppStore";
 import { useFloatingChatStore } from "../../stores/useFloatingChatStore";
-import { NAV_CHROME, navChromeWidth } from "../../config/navCatalog";
 import { brand } from "../../config/brand";
-import { spacing } from "../../theme/tokens";
 import { TIPS } from "../../config/tips";
 import { SHOW_SHORTCUTS_EVENT } from "./KeyboardShortcutsOverlay";
 import {
@@ -35,8 +33,7 @@ export const TIP_DELAY_MS = 6000;
 // next page to settle first.
 export const STAR_ASK_AFTER_WIN_MS = 4000;
 const DIALOG_RETRY_MS = 5000;
-const GAP = 16;
-// Elsewhere the card would lie over the page someone is working on.
+// Elsewhere it would take room from the page someone is working on.
 const HOME_ROUTES = ["/", "/dashboard"];
 // The theme's wide letter spacing would break each label onto two lines; in
 // longer languages the row wraps instead, between buttons.
@@ -54,16 +51,66 @@ export const TIP_ACTIONS = {
   "floating-chat": () => useFloatingChatStore.getState().setIsOpen(true),
 };
 
+// A row of its own in the page layout. Floating over the page it covered whatever
+// was at the bottom left there, such as Image Gen's Install.
+const stripSx = {
+  flexShrink: 0,
+  display: "flex",
+  flexWrap: "wrap",
+  alignItems: "center",
+  columnGap: 1.5,
+  rowGap: 0.25,
+  px: 2,
+  py: 0.5,
+  borderTop: 1,
+  borderColor: "divider",
+  bgcolor: "background.paper",
+};
+
+/** The row, which tells the floating chat button how far to move up (--tip-row-height). */
+const Strip = ({ label, children }) => {
+  const ref = useRef(null);
+  useEffect(() => {
+    const { style } = document.documentElement;
+    const measure = () => style.setProperty("--tip-row-height", `${ref.current?.offsetHeight || 0}px`);
+    const observer = new ResizeObserver(measure);
+    observer.observe(ref.current);
+    measure();
+    return () => {
+      observer.disconnect();
+      style.removeProperty("--tip-row-height");
+    };
+  }, []);
+  return (
+    <Box ref={ref} role="region" aria-label={label} sx={stripSx}>
+      {children}
+    </Box>
+  );
+};
+
+/** The icon, title and sentence; the sentence takes the width that is left. */
+const StripText = ({ icon: Icon, title, children }) => (
+  <Box sx={{ display: "flex", alignItems: "center", gap: 1, flex: "1 1 260px", minWidth: 0 }}>
+    <Icon sx={{ fontSize: 16, color: "primary.main", flexShrink: 0 }} />
+    <Typography variant="body2" sx={{ color: "text.primary", lineHeight: 1.4, minWidth: 0 }}>
+      <Box component="span" sx={{ fontWeight: 700, mr: 1 }}>
+        {title}
+      </Box>
+      {children}
+    </Typography>
+  </Box>
+);
+
 /**
- * A small "Did you know" card at the bottom left of the canvas, one per browser
- * session, on the Home page only. It waits for the first-run profile choice,
- * stays clear of the navigation, the footer bar and the update notice, and sits
- * below dialogs. Settings → General turns it off, as does "Don't show tips".
+ * A "Did you know" strip between the page and the footer bar, one per browser
+ * session, on the Home page only. The page gives up the strip's height, so the
+ * strip never lies on a control. It waits for the first-run profile choice and
+ * stays off while the update notice is up. Settings → General turns it off, as
+ * does "Don't show tips".
  *
- * The same card slot asks, at most twice ever, for a star on GitHub: on Home
- * after a render has finished when no card is showing, or in place of the
- * session's tip once a render has finished or on the third day of use
- * (starAskModel.js).
+ * The same strip asks, at most twice ever, for a star on GitHub: on Home after a
+ * render has finished when no strip is showing, or in place of the session's tip
+ * once a render has finished or on the third day of use (starAskModel.js).
  *
  * @param {{tips?: Array<object>, delayMs?: number, starRepoUrl?: string|null, starDelayMs?: number}} props
  *   All four are test seams.
@@ -77,18 +124,15 @@ const DidYouKnowTip = ({
   const { t } = useUiTranslation();
   const navigate = useNavigate();
   const { pathname } = useLocation();
-  const { tipsEnabled, setTipsEnabled, ready, updateNoticeVisible, profile, navChrome, sidebarExpanded } =
-    useAppStore(
-      useShallow((s) => ({
-        tipsEnabled: s.tipsEnabled,
-        setTipsEnabled: s.setTipsEnabled,
-        ready: s.systemInfoLoaded && !s.profileFirstRun,
-        updateNoticeVisible: s.updateNoticeVisible,
-        profile: s.profile,
-        navChrome: s.navChrome,
-        sidebarExpanded: s.sidebarExpanded,
-      })),
-    );
+  const { tipsEnabled, setTipsEnabled, ready, updateNoticeVisible, profile } = useAppStore(
+    useShallow((s) => ({
+      tipsEnabled: s.tipsEnabled,
+      setTipsEnabled: s.setTipsEnabled,
+      ready: s.systemInfoLoaded && !s.profileFirstRun,
+      updateNoticeVisible: s.updateNoticeVisible,
+      profile: s.profile,
+    })),
+  );
   const [tip, setTip] = useState(null);
   const [starAsk, setStarAsk] = useState(false);
   // The page a render just finished on; the ask is held while it is open.
@@ -191,86 +235,46 @@ const DidYouKnowTip = ({
 
   if ((!tip && !starAsk) || !tipsEnabled || updateNoticeVisible || !onHome) return null;
 
-  const left = navChromeWidth(navChrome || NAV_CHROME.SOFTWARE, sidebarExpanded) + GAP;
-  const cardSx = (theme) => ({
-    position: "fixed",
-    left,
-    bottom: spacing.footerHeight + GAP,
-    width: 320,
-    maxWidth: `calc(100vw - ${left + GAP}px)`,
-    zIndex: theme.zIndex.speedDial,
-    borderRadius: "8px",
-    border: `1px solid ${theme.palette.divider}`,
-    px: 1.75,
-    pt: 1.25,
-    pb: 1,
-  });
-
   if (starAsk) {
     const appName = brand.appName;
     return (
-      <Paper role="region" aria-label={t("layoutCommon.starAsk.regionLabel")} elevation={6} sx={cardSx}>
-        <Box sx={{ display: "flex", alignItems: "center", gap: 0.75, mb: 0.5 }}>
-          <StarBorderIcon sx={{ fontSize: 16, color: "primary.main" }} />
-          <Typography variant="caption" sx={{ fontWeight: 700, letterSpacing: 0.5, flexGrow: 1 }}>
-            {t("layoutCommon.starAsk.title", { appName })}
-          </Typography>
-          <IconButton
-            size="small"
-            aria-label={t("layoutCommon.starAsk.close")}
-            onClick={starLater}
-            sx={{ p: 0.25, mr: -0.75 }}
-          >
-            <CloseIcon sx={{ fontSize: 16 }} />
-          </IconButton>
-        </Box>
-        <Typography variant="body2" sx={{ color: "text.primary", lineHeight: 1.45 }}>
+      <Strip label={t("layoutCommon.starAsk.regionLabel")}>
+        <StripText icon={StarBorderIcon} title={t("layoutCommon.starAsk.title", { appName })}>
           {t("layoutCommon.starAsk.text", { appName })}
-        </Typography>
-        <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 0.25, mt: 1, mx: -0.75 }}>
+        </StripText>
+        <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 0.25, ml: "auto" }}>
           <Button
             size="small"
             variant="contained"
             disableElevation
             startIcon={<StarBorderIcon sx={{ fontSize: 16 }} />}
             onClick={starNow}
-            sx={{ ...starButtonSx, ml: 0.75 }}
+            sx={starButtonSx}
           >
             {t("layoutCommon.starAsk.star")}
           </Button>
           <Button size="small" onClick={starLater} sx={starButtonSx}>
             {t("layoutCommon.starAsk.later")}
           </Button>
-          <Button
-            size="small"
-            color="inherit"
-            onClick={starNever}
-            sx={{ ...starButtonSx, ml: "auto", color: "text.secondary" }}
-          >
+          <Button size="small" color="inherit" onClick={starNever} sx={{ ...starButtonSx, color: "text.secondary" }}>
             {t("layoutCommon.starAsk.never")}
           </Button>
+          <IconButton size="small" aria-label={t("layoutCommon.starAsk.close")} onClick={starLater} sx={{ p: 0.25 }}>
+            <CloseIcon sx={{ fontSize: 16 }} />
+          </IconButton>
         </Box>
-      </Paper>
+      </Strip>
     );
   }
 
   const hasShowMe = Boolean(tip.route || TIP_ACTIONS[tip.action]);
 
   return (
-    <Paper role="region" aria-label={t("layoutCommon.didYouKnow.regionLabel")} elevation={6} sx={cardSx}>
-      <Box sx={{ display: "flex", alignItems: "center", gap: 0.75, mb: 0.5 }}>
-        <LightbulbOutlinedIcon sx={{ fontSize: 16, color: "primary.main" }} />
-        <Typography variant="caption" sx={{ fontWeight: 700, letterSpacing: 0.5, flexGrow: 1 }}>
-          {t("layoutCommon.didYouKnow.title")}
-        </Typography>
-        <IconButton size="small" aria-label={t("layoutCommon.didYouKnow.closeTip")} onClick={close} sx={{ p: 0.25, mr: -0.75 }}>
-          <CloseIcon sx={{ fontSize: 16 }} />
-        </IconButton>
-      </Box>
-      <Typography variant="body2" sx={{ color: "text.primary", lineHeight: 1.45 }}>
-        {tip.text}
-      </Typography>
-      <Box sx={{ display: "flex", alignItems: "center", gap: 0.5, mt: 1, mx: -0.75 }}>
+    <Strip label={t("layoutCommon.didYouKnow.regionLabel")}>
+      <StripText icon={LightbulbOutlinedIcon} title={t("layoutCommon.didYouKnow.title")}>
+        <span>{tip.text}</span>
+      </StripText>
+      <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 0.25, ml: "auto" }}>
         {hasShowMe && (
           <Button size="small" onClick={showMe} sx={{ textTransform: "none" }}>
             {t("layoutCommon.didYouKnow.showMe")}
@@ -279,16 +283,14 @@ const DidYouKnowTip = ({
         <Button size="small" onClick={nextTip} sx={{ textTransform: "none" }}>
           {t("layoutCommon.didYouKnow.nextTip")}
         </Button>
-        <Button
-          size="small"
-          color="inherit"
-          onClick={stopTips}
-          sx={{ textTransform: "none", ml: "auto", color: "text.secondary" }}
-        >
+        <Button size="small" color="inherit" onClick={stopTips} sx={{ textTransform: "none", color: "text.secondary" }}>
           {t("layoutCommon.didYouKnow.stopTips")}
         </Button>
+        <IconButton size="small" aria-label={t("layoutCommon.didYouKnow.closeTip")} onClick={close} sx={{ p: 0.25 }}>
+          <CloseIcon sx={{ fontSize: 16 }} />
+        </IconButton>
       </Box>
-    </Paper>
+    </Strip>
   );
 };
 

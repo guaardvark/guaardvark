@@ -1696,6 +1696,8 @@ def video_models_payload() -> dict:
     models = []
     total_vram_mb = _detected_total_vram_mb()
     total_ram_gb = _detected_total_ram_gb()
+    from backend.services.gpu_resource_coordinator import no_gpu_hardware
+    no_gpu = not total_vram_mb and no_gpu_hardware()
     from backend.services.video_model_registry import lower_ram_variant_suggested, short_on_ram
     active_t2v, _ = resolve_active_video_model("t2v", comfyui_down_ok=True)
     active_i2v, _ = resolve_active_video_model("i2v", comfyui_down_ok=True)
@@ -1721,7 +1723,7 @@ def video_models_payload() -> dict:
             # min_vram_gb is the card size the preflight refuses below.
             "vram_mb": info["vram_mb"],
             "min_vram_gb": card_vram_floor_gb(model_id),
-            "below_card_floor": card_below_vram_floor(model_id, total_vram_mb),
+            "below_card_floor": card_below_vram_floor(model_id, total_vram_mb, no_gpu),
             # UI/SSOT dimension helpers (mirror videoGeneratorPresets MODEL_OPTIONS).
             "dimension_alignment": info.get("dimension_alignment"),
             "max_pixel_area": info.get("max_pixel_area"),
@@ -1779,6 +1781,9 @@ def video_models_payload() -> dict:
         # This machine's card, 0 when unread; the page names it in the
         # warning on a model the card is under.
         "total_vram_mb": total_vram_mb,
+        # True only when the machine has no graphics card at all; 0 MB above also
+        # stands for a card that could not be read.
+        "no_gpu": no_gpu,
         "total_ram_gb": total_ram_gb,
     }
 

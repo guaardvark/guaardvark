@@ -1038,6 +1038,16 @@ def has_gpu() -> bool:
         return False
 
 
+def no_gpu_hardware() -> bool:
+    """True when the probe found no NVIDIA, AMD or Apple GPU at all. A card that
+    could not be read this time is not this, so nothing is refused on a bad probe."""
+    try:
+        return (get_available_vram() or {}).get("reason") == "no_gpu_hardware"
+    except Exception as e:  # noqa: BLE001 - an unknown card is treated as present
+        logger.debug("GPU presence probe failed: %s", e)
+        return False
+
+
 def unload_ollama_models(ollama_url: Optional[str] = None,
                          keep: Optional[List[str]] = None) -> Dict[str, Any]:
     """Unload Ollama models. Convenience wrapper for get_gpu_coordinator().unload_ollama_models()"""

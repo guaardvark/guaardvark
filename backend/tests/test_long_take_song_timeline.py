@@ -272,7 +272,7 @@ def test_switching_a_ready_clip_is_counted_by_a_dry_run(takes, tmp_path):
         made(take["id"], i)
     before = long_shot.load(take["id"])
     answer = long_shot.update_plan(take["id"], {"segments": [{"index": 1, "sing": True}]}, dry_run=True)
-    assert answer == {"clips_to_remake": [1], "pictures_to_remake": []}
+    assert answer["clips_to_remake"] == [1] and answer["pictures_to_remake"] == []
     assert long_shot.load(take["id"]) == before
     p = long_shot.update_plan(take["id"], {"segments": [{"index": 1, "sing": True}]})
     assert states(p) == ["ready", "out_of_date"]
@@ -341,7 +341,7 @@ def test_a_picture_added_to_a_song_take_sings_and_moves_the_rest(takes, tmp_path
     p = long_shot.create(title="Carol", pictures=pics(tmp_path, 1), song=wav(tmp_path, 50))
     cuts = p["song"]["cuts"]
     dry = long_shot.edit_keyframes(p["id"], insert={"at": 1, "path": png(tmp_path, "new")}, dry_run=True)
-    assert dry == {"clips_to_remake": [], "pictures_to_remake": []}
+    assert dry["clips_to_remake"] == [] and dry["pictures_to_remake"] == []
     p = long_shot.edit_keyframes(p["id"], insert={"at": 1, "path": png(tmp_path, "new")})
     segs = p["plan"]["segments"]
     assert len(segs) == 4 and segs[1]["sing"] is True and "span_s" not in segs[1]

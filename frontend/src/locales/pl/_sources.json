@@ -27739,6 +27739,10 @@
       "en": "8e1822c97eaa",
       "out": "a9c3c199314a"
     },
+    "clips.oneClip": {
+      "en": "f89cd3df5f3c",
+      "out": "f30bc5a20b90"
+    },
     "clips.eachClip": {
       "en": "c232fd1f6336",
       "out": "53e797334f6a"
@@ -28026,6 +28030,56 @@
     "clips.makeOne": {
       "en": "d056276db025",
       "out": "b11a4f0fc902"
+    },
+    "clips.changeLength": {
+      "en": "ea132abcb38d",
+      "out": "e601c6a0da52"
+    },
+    "clips.changeLengthTitle": {
+      "en": "bd41adb914e9",
+      "out": "82392751a18c"
+    },
+    "clips.madeWith": {
+      "en": "1b85fe7488b0",
+      "out": "65723c08d818"
+    },
+    "clips.madeWithSeed": {
+      "en": "2478d4df82e0",
+      "out": "896df87e88b1"
+    },
+    "clips.nextRender": {
+      "en": "34cc76d94328",
+      "out": "3b868de5df82"
+    },
+    "clips.nextRenderFirst": {
+      "en": "b9135b820682",
+      "out": "62568191f614"
+    },
+    "clips.nextVersion": {
+      "en": "25849f0efef1",
+      "out": "7125dad91ad7"
+    },
+    "clips.nextCut": {
+      "en": "2371f690e27b",
+      "out": "700a68908b87"
+    },
+    "clips.keptClips_one": {
+      "en": "432906d65238",
+      "out": "e13110b7a0ac"
+    },
+    "clips.keptClips_few": {
+      "en": "81e53e0a8772",
+      "out": "ec977065719e"
+    },
+    "clips.keptClips_many": {
+      "en": "81e53e0a8772",
+      "out": "ec977065719e"
+    },
+    "clips.nothingYet": {
+      "en": "3d6f0c4d32bd"
+    },
+    "clips.nothingRendered": {
+      "en": "13ae2ac85f05"
     },
     "clips.lengthLabel": {
       "en": "18ad756ff362",
@@ -51724,6 +51778,18 @@
       "en": "acdd3dc71ddb",
       "out": "1490b0e204e1"
     },
+    "tools.cut.useNewer": {
+      "en": "147bde176165",
+      "out": "8d940428e4bf"
+    },
+    "tools.cut.clipOlder": {
+      "en": "1c1c0b15024f",
+      "out": "2c23d499a465"
+    },
+    "tools.cut.clipRemaking": {
+      "en": "bb6efa0cc51f",
+      "out": "52cefc8b5820"
+    },
     "tools.cut.noSong": {
       "en": "4336be75cc70",
       "out": "a31747e593c6"
@@ -51799,6 +51865,10 @@
     "tools.cut.shotcut": {
       "en": "6e71ad591503",
       "out": "a5adade4ff6f"
+    },
+    "tools.cut.startingEditor": {
+      "en": "cf694b07620a",
+      "out": "ea96f42b4ff0"
     },
     "tools.cut.shotcutOpened": {
       "en": "717e50bc00ab",

@@ -97,6 +97,8 @@ Right-click an **empty part of the dashboard** for:
 | Image Gen | a batch in the history | Browse, Download, Load batch, Adjust & Retry, Clear from list (as fits the batch) |
 | Video Gen | a clip | Play, Open in new tab, Approve clip, Re-render clip, Rename…, Delete video… (as fits the clip) |
 | Video Gen | a batch in Video Library | Open, Download All Videos, Adjust & Retry, Retry, Cancel batch…, Delete batch… (as fits the batch) |
+| Video Editor | a picture, its bar on the timeline, or a clip in the player | Play clip, Change picture, Make this clip, Make another version, Change length, Move earlier or later, Delete picture (as fits the clip) |
+| Video Editor | a clip on the Cut card | Trim, Move earlier or later, Take this clip out of the cut; for a clip of the open take also Make this clip, Make another version, Change length and Use the newer version (as fits the clip) |
 | Jobs | a job | See or edit its settings, Run now, Add to night shift, At a time, Put on hold, Pause, Stop, Remove or Delete; which ones show depends on where the job stands |
 | Jobs | the background | New Job |
 | Activity | a job | Details, Copy ID, Resume / Re-index, Cancel job |
@@ -300,7 +302,7 @@ and one light. Pick one and press **Apply Theme**. The theme is saved in this br
 
 ## Did you know tips
 
-After first-run setup, a small "Did you know?" card appears at the bottom left of the Home
+After first-run setup, a small "Did you know?" row appears at the bottom of the Home
 page, one per visit, with a tip about the interface. **Show me** opens the page the tip is about,
 **Next tip** shows another, and **Don't show tips** turns them off. Tips you have seen
 are remembered in this browser, so new ones come first. Turn tips back on, or off, with

@@ -83,8 +83,9 @@ def test_bigger_builds_have_no_defaults_for_a_smaller_card(client):
     assert rows["minimax-h3-bf16"]["tier_defaults"] == {}
 
 
-def _rows_on_card(client, monkeypatch, total_mb):
-    from backend.services import comfyui_version
+def _rows_on_card(client, monkeypatch, total_mb, no_gpu=False):
+    from backend.services import comfyui_version, gpu_resource_coordinator
+    monkeypatch.setattr(gpu_resource_coordinator, "no_gpu_hardware", lambda: no_gpu)
     monkeypatch.setattr(api, "_detected_total_vram_mb", lambda: total_mb)
     monkeypatch.setattr(comfyui_version, "offered", lambda *_a, **_k: True)
     payload = client.get("/api/batch-video/models").get_json()
@@ -115,8 +116,16 @@ def test_a_12gb_card_is_marked_under_the_16gb_floor_only(client, monkeypatch):
 
 def test_an_unread_card_marks_nothing(client, monkeypatch):
     data, rows = _rows_on_card(client, monkeypatch, 0)
-    assert data["total_vram_mb"] == 0
+    assert data["total_vram_mb"] == 0 and data["no_gpu"] is False
     assert not any(r["below_card_floor"] for r in rows.values())
+
+
+def test_with_no_card_at_all_every_video_model_is_marked(client, monkeypatch):
+    data, rows = _rows_on_card(client, monkeypatch, 0, no_gpu=True)
+    assert data["no_gpu"] is True
+    for model_id in ("wan22-5b", "wan22-14b", "ltx25-distilled-int8", "minimax-h3-t2i"):
+        assert rows[model_id]["below_card_floor"] is True, model_id
+    assert rows["wan-vae"]["below_card_floor"] is False
 
 
 def test_loras_name_the_models_they_apply_to(client):

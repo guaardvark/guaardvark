@@ -327,7 +327,7 @@ function ImagePromptCard({
           <Hint>
             {installNeed.blocks
               ? installStartOff || t('imagesBatch.install.startOff', { model: installName })
-              : t('imagesBatch.install.noModelShort')}
+              : t(installNeed.option.fitsRam === false ? 'imagesBatch.install.noneFitsShort' : 'imagesBatch.install.noModelShort')}
           </Hint>
           {installButton}
         </Box>
