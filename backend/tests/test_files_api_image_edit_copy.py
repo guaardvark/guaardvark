@@ -157,3 +157,24 @@ def test_a_copy_skips_a_name_a_row_holds_even_without_a_file(client, photo, uplo
 
     assert resp.status_code == 200, resp.get_json()
     assert resp.get_json()["data"]["filename"] == "photo_edited_2.png"
+
+
+def test_a_picture_from_the_image_edit_page_is_saved_over_or_beside_the_document(client, photo, uploads, tmp_path, monkeypatch):
+    from backend.api import image_edit_api
+    (tmp_path / "generated_images").mkdir()
+    Image.new("RGB", (80, 60), (20, 30, 200)).save(tmp_path / "generated_images" / "crop_1.png")
+    monkeypatch.setattr(image_edit_api, "_outputs_dir", lambda: str(tmp_path))
+    ask = {"document_id": photo.id, "picture": "/api/outputs/generated_images/crop_1.png"}
+
+    copy = client.post("/api/files/image/edit", json={**ask, "save_mode": "copy"}).get_json()["data"]
+    assert (copy["filename"], copy["width"], copy["height"]) == ("photo_edited.png", 80, 60)
+    with Image.open(uploads / "Images" / "photo.png") as kept:
+        assert kept.size == (40, 20)
+
+    over = client.post("/api/files/image/edit", json={**ask, "save_mode": "overwrite"}).get_json()["data"]
+    assert over["document_id"] == photo.id
+    with Image.open(uploads / "Images" / "photo.png") as replaced:
+        assert replaced.size == (80, 60)
+
+    missing = client.post("/api/files/image/edit", json={**ask, "picture": "/etc/passwd"})
+    assert missing.status_code == 404

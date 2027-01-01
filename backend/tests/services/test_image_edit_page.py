@@ -530,8 +530,42 @@ def test_a_crop_keeps_transparency_and_runs_again(crop_client, tmp_path):
     assert retried.status_code == 202 and retried.get_json()["data"]["runs"][0]["result"]["width"] == 80
 
 
+@pytest.mark.parametrize("how, size, corner", [
+    ("left", (160, 200), (0, 255, 0)),      # the top right quarter comes to the top left
+    ("right", (160, 200), (0, 0, 255)),
+    ("mirror", (200, 160), (0, 255, 0)),
+    ("flip", (200, 160), (0, 0, 255)),
+])
+def test_a_photo_is_turned_at_full_size_and_kept_as_a_new_picture(crop_client, tmp_path, how, size, corner):
+    photo = _upload(crop_client, _quadrants(200, 160))
+    res = crop_client.post("/api/image-edit/turn", json={"image": photo["url"], "settings": {"turn": how}})
+    assert res.status_code == 201, res.get_json()
+    run = res.get_json()["data"]["runs"][0]
+    assert run["mode"] == "turn" and (run["result"]["width"], run["result"]["height"]) == size
+    with Image.open(tmp_path / "generated_images" / run["result"]["filename"]) as made:
+        assert made.size == size and made.convert("RGB").getpixel((2, 2)) == corner
+
+
+def test_a_large_photo_stays_full_size_through_a_turn_and_a_crop(crop_client):
+    from backend.api import image_edit_api as api
+    photo = _upload(crop_client, _quadrants(4000, 3000))
+    made = crop_client.post("/api/image-edit/turn", json={"image": photo["url"], "settings": {"turn": "left"}})
+    row = crop_client.post("/api/image-edit/faces", json={
+        "image": made.get_json()["data"]["runs"][0]["result"]["image_url"], "check_faces": False}).get_json()["data"]
+    assert (row["width"], row["height"], row["full_width"], row["full_height"]) == (1536, 2048, 3000, 4000)
+    with Image.open(api.full_size_picture(row["url"])) as full:
+        assert full.size == (3000, 4000)
+
+
+def test_a_turn_that_is_not_one_is_refused(crop_client):
+    photo = _upload(crop_client, _quadrants(200, 160))
+    res = crop_client.post("/api/image-edit/turn", json={"image": photo["url"], "settings": {"turn": "sideways"}})
+    assert res.status_code == 400 and "left, right, mirror or flip" in res.get_json()["error"]["message"]
+
+
 def test_crops_and_kept_originals_are_cleared_with_the_other_results():
     from backend.services.generation_history_service import OUTPUT_HISTORY
     names = {folder: pattern for _key, folder, pattern in OUTPUT_HISTORY}
     assert names["generated_images"].match("crop_20261231_120000_0a1b2c3d.png")
+    assert names["generated_images"].match("turn_20261231_120000_0a1b2c3d.png")
     assert names["edit_inputs"].match("page_orig_0a1b2c3d4e5f.jpeg")
