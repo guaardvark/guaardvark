@@ -1764,8 +1764,8 @@ class OfflineImageGenerator:
 
     def _denoise_callback(self, should_stop: Optional[Callable[[], bool]] = None,
                           total_steps: Optional[int] = None):
-        """Per-step denoise callback: the RAM watchdog, the caller's stop check
-        when one is given, and the step count on the progress footer entry this
+        """Per-step denoise callback: the RAM watchdog, a stop of this work
+        (the caller's check or the thread's own), and the step count on the progress footer entry this
         render shows on. None when there is none of these.
 
         A stop raises RenderStopped for the same reason the watchdog raises:
@@ -1774,9 +1774,9 @@ class OfflineImageGenerator:
         from backend.services import footer_jobs
         watchdog = self._ram_watchdog_callback()
         entry = footer_jobs.current() if total_steps else None
-        if should_stop is None and entry is None:
+        from backend.services.gpu_resource_policy import raise_if_stopped, stop_possible
+        if should_stop is None and entry is None and not stop_possible():
             return watchdog
-        from backend.services.gpu_resource_policy import raise_if_stopped
 
         def _cb(pipe, step, timestep, callback_kwargs):
             raise_if_stopped(should_stop, f"at denoise step {step}")
@@ -4704,6 +4704,7 @@ Negative Prompt: {negative_prompt}""",
             result.error = fault
             return result
 
+        from backend.services.gpu_resource_policy import RenderStopped, raise_if_stopped
         with self._generation_lock:
             self._notify_vision_pipeline("start")
             pipeline_pinned = False
@@ -4751,6 +4752,8 @@ Negative Prompt: {negative_prompt}""",
                     self._install_needed = model_id
                     result.error = self._load_failure_reason(model, model_id)
                     return result
+
+                raise_if_stopped(None, "before the model loaded")
 
                 # Priced admission, as for txt2img: book sd:pipeline against the
                 # real card before loading, so a too-large edit is refused as
@@ -4823,7 +4826,8 @@ Negative Prompt: {negative_prompt}""",
                     guidance_scale=guidance_scale,
                     generator=generator,
                 )
-                _watchdog = self._ram_watchdog_callback()
+                raise_if_stopped(None, "before the first denoise step")
+                _watchdog = self._denoise_callback(None, num_inference_steps)
                 if _watchdog:
                     call_kwargs["callback_on_step_end"] = _watchdog
 
@@ -4869,6 +4873,12 @@ Negative Prompt: {negative_prompt}""",
 
                 logger.info(f"img2img generated in {result.generation_time:.2f}s: {image_path}")
 
+            except RenderStopped as stopped:
+                logger.info("img2img %s", stopped)
+                _detach_exception(stopped)
+                result.error = "Stopped before the image finished; nothing was saved."
+                result.metadata = {"stopped": True}
+                result.generation_time = time.time() - start_time
             except Exception as e:
                 logger.error(f"img2img failed: {type(e).__name__}: {e}", exc_info=True)
                 error_msg = str(e) or f"{type(e).__name__} (no message)"

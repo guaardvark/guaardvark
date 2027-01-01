@@ -1436,6 +1436,8 @@ class GenerationStatusTool(BaseTool):
         result = snapshot.get("result") or {}
         meta = result.get("metadata") or {}
         status = snapshot.get("status")
+        if status == "failed" and meta.get("stopped"):
+            status = "stopped"
         files = []
         if status == "done":
             for key in ("image_url", "gif_url", "video_url"):
@@ -1452,7 +1454,7 @@ class GenerationStatusTool(BaseTool):
             "batch_id": snapshot.get("job_id"), "status": status, "note": snapshot.get("note"),
             "elapsed_s": snapshot.get("elapsed_s"),
             "output": result.get("output") if status == "done" else None,
-            "error": result.get("error") if status == "failed" else None,
+            "error": result.get("error") if status in ("failed", "stopped") else None,
             "errors": [], "files": files, "studio_url": None,
             "failure": failure, "failures": [] if failure else None,
         }
@@ -1728,11 +1730,12 @@ class CancelGenerationTool(BaseTool):
         "speech job (a 32-character id) from generate_music or generate_speech, a style analysis "
         "(a 12-character id) from analyze_video_style, or a music video (music_video:<id>) from "
         "generate_music_video. It sends the cancel the Studio's Cancel button sends: a video batch "
-        "stops its clip at once, while an image or music-video clip already rendering finishes "
-        "first; files already made are kept. Returns 'Cancelled <kind> <id>.'; a job that already "
-        "ended, or an id nothing knows, is an error that says so. Film Crew productions "
-        "(production:<id>) and tool jobs (tooljob_...) from edit_image, outpaint_image, "
-        "remove_background and generate_animation have no cancel and are refused with the reason. "
+        "stops its clip at once and an image batch stops the image it is rendering at its next step, "
+        "while a music-video clip already rendering finishes first; files already made are kept. Returns 'Cancelled <kind> <id>.'; a job that already "
+        "ended, or an id nothing knows, is an error that says so. A tool job "
+        "(tooljob_...) from edit_image, outpaint_image or generate_animation is asked to stop and ends "
+        "at its next step. Film Crew productions (production:<id>) have no cancel and are refused with "
+        "the reason. "
         "Needs the Guaardvark backend running."
     )
     parameters = {
@@ -1782,8 +1785,11 @@ class CancelGenerationTool(BaseTool):
                 return False, f"No music video {batch_id}."
             return False, f"Music video {batch_id} was not cancelled: {self._said(body) or f'HTTP {status}'}."
         if _tool_jobs.is_job_id(batch_id):
-            return False, (f"{batch_id} is a tool job, which cannot be cancelled; it ends on its own, and "
-                           "get_generation_status reports it.")
+            status, body = self._post(f"/api/tools/jobs/{ref}/stop")
+            if status == 200:
+                return True, (f"Cancelled tool job {batch_id}. It ends at its next step, and "
+                              "get_generation_status then says stopped.")
+            return False, f"No running tool job {batch_id}: it has ended or the id is wrong."
         if batch_id.startswith("bulk_gen_"):
             status, body = self._post(f"/api/jobs/unified:{ref}/cancel")
             if status == 200 and body.get("cancelled"):
@@ -1813,7 +1819,8 @@ class CancelGenerationTool(BaseTool):
                     raise
                 status, image_down = 503, e
             if status == 200:
-                return True, f"Cancelled image batch {batch_id}. An image already rendering finishes first."
+                return True, (f"Cancelled image batch {batch_id}. The image being rendered stops at its next "
+                              "step; images already made are kept.")
         if not batch_id.startswith(("ImageBatch_", "InfographicBatch_")):
             status, body = self._post(f"/api/batch-video/batch/{ref}/cancel")
             if status == 200:
@@ -2003,6 +2010,9 @@ class AnimationGeneratorTool(BaseTool):
                 error="Animation generation dependencies not available.",
             )
         except Exception as e:
+            stopped = _stopped_result(e)
+            if stopped:
+                return stopped
             logger.error(f"AnimationGeneratorTool error: {e}", exc_info=True)
             return ToolResult(
                 success=False,
@@ -2948,6 +2958,8 @@ class EditImageTool(BaseTool):
             if refusal is None:
                 raise
             return ToolResult(success=False, error=refusal)
+        if (result.metadata or {}).get("stopped"):
+            return ToolResult(success=False, error=_RENDER_STOPPED, metadata={"stopped": True})
         if not result.success or not result.image_path:
             return ToolResult(success=False, error=result.error or "img2img edit failed")
         os.makedirs(os.path.dirname(output_path), exist_ok=True)

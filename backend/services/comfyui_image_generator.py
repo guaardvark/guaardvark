@@ -1303,6 +1303,9 @@ class ComfyUIImageGenerator:
     # a chat model was at step 2 of 12 of its last stage at 900 s.
     STEP_GAP_S = 600
     RENDER_CEILING_S = 10800
+    # Seconds a stopped prompt is given to leave ComfyUI. A large model being
+    # read from disk is the longest it takes no notice of an interrupt.
+    STOP_WAIT_S = 120
 
     def _wait(self, prompt_id: str, timeout: int = RENDER_TIMEOUT_S, should_stop=None,
               bridge=None) -> Optional[dict]:
@@ -1311,8 +1314,8 @@ class ComfyUIImageGenerator:
         ComfyUI's queue does not use it up. ``bridge`` (_step_bridge) hears the
         prompt's steps: while they keep coming the prompt is slow, not stuck,
         and may run on to RENDER_CEILING_S. When ``should_stop`` answers True,
-        or the work is stopped from the progress footer, the prompt is
-        cancelled and RenderStopped is raised."""
+        or this thread's work is stopped another way (``stop_asked``), the
+        prompt is cancelled and RenderStopped is raised."""
         from backend.services.gpu_resource_policy import RenderStopped, stop_asked
         start = time.time()
         queued_s = 0.0
@@ -1340,7 +1343,7 @@ class ComfyUIImageGenerator:
             if self._prompt_pending(prompt_id) and queued_s < self.QUEUE_TIMEOUT_S:
                 queued_s += now - last
             last = now
-            time.sleep(2)
+            time.sleep(1)
         # The caller gives up and releases the GPU; the prompt must not keep rendering.
         self._cancel(prompt_id)
         return None
@@ -1356,13 +1359,18 @@ class ComfyUIImageGenerator:
     def _prompt_pending(self, prompt_id: str) -> bool:
         """True while the prompt waits in ComfyUI's queue behind others, not yet
         started. False when it runs, has finished, or the queue can't be read."""
+        return self._in_queue(prompt_id, "queue_pending")
+
+    def _in_queue(self, prompt_id: str, *sections: str) -> bool:
+        """Whether one of these ``/queue`` sections lists the prompt."""
         try:
             resp = requests.get(f"{self.comfy_url}/queue", timeout=5)
             resp.raise_for_status()
-            pending = resp.json().get("queue_pending") or []
+            queue = resp.json()
+            listed = [entry for section in sections for entry in queue.get(section) or []]
         except (requests.exceptions.RequestException, ValueError):
             return False
-        for entry in pending:
+        for entry in listed:
             if isinstance(entry, (list, tuple)) and len(entry) > 1 and str(entry[1]) == prompt_id:
                 return True
             if isinstance(entry, dict) and str(entry.get("prompt_id")) == prompt_id:
@@ -1377,6 +1385,10 @@ class ComfyUIImageGenerator:
         goes first: ``/interrupt`` with a prompt_id acts only on a running
         prompt, so in the other order a prompt that started between the two
         calls would render to the end.
+
+        Returns once ComfyUI has let go of the prompt, so the caller's GPU claim
+        is not released while the card is still busy: ComfyUI acts on an
+        interrupt between two steps, and finishes a model load first.
         """
         from backend.services import interrupt_requests
         interrupt_requests.note(prompt_id, reason="image cancel")
@@ -1385,6 +1397,12 @@ class ComfyUIImageGenerator:
                 requests.post(f"{self.comfy_url}/{route}", json=body, timeout=5)
             except requests.exceptions.RequestException as e:
                 logger.warning("ComfyUI /%s for stopped prompt %s failed: %s", route, prompt_id, e)
+        end = time.time() + self.STOP_WAIT_S
+        while self._in_queue(prompt_id, "queue_running", "queue_pending"):
+            if time.time() >= end:
+                logger.warning("ComfyUI still runs stopped prompt %s after %s s", prompt_id, self.STOP_WAIT_S)
+                return
+            time.sleep(0.5)
 
     def _fetch_first_image(self, outputs: dict, output_path: str) -> Optional[str]:
         for node_output in outputs.values():

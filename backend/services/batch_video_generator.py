@@ -1366,8 +1366,10 @@ class BatchVideoGenerator:
 
         Returns the still's path. A still that cannot be drawn raises
         RuntimeError with the reason; the clip is never rendered as plain
-        text-to-video in its place.
+        text-to-video in its place. A still stopped with its batch raises
+        RenderStopped.
         """
+        from backend.services.gpu_resource_policy import RenderStopped
         try:
             from backend.services.gpu_resource_policy import free_comfyui_vram
             import os
@@ -1420,6 +1422,8 @@ class BatchVideoGenerator:
                     keep_pipeline=keep_warm,
                     extra_loras=extras or None,
                 )
+                if (still_res.metadata or {}).get("stopped"):
+                    raise RenderStopped("while its keyframe still rendered")
                 if not still_res.success:
                     logger.error(
                         "Cast keyframe still failed: %s (lock=%r family=%s)",
@@ -1465,7 +1469,7 @@ class BatchVideoGenerator:
                     "The keyframe still was not drawn (the image render returned no picture), so this "
                     "clip was not rendered. Turn Keyframe → I2V off to render it from the prompt alone.")
             return still
-        except RuntimeError:
+        except (RuntimeError, RenderStopped):
             raise
         except Exception as e:  # noqa: BLE001
             if require_cast:
@@ -1625,7 +1629,11 @@ class BatchVideoGenerator:
         *,
         parallel_comfyui: bool = False,
     ) -> None:
+        from backend.services.gpu_resource_policy import RenderStopped, stop_scope
         cancel_event = self.cancel_events.get(batch_request.batch_id)
+
+        def batch_stopped() -> bool:
+            return bool(cancel_event and cancel_event.is_set())
 
         try:
             status.start_time = datetime.now()
@@ -1816,21 +1824,22 @@ class BatchVideoGenerator:
                                 still_path = str(Path(batch_dir) / f"keyframe_{item.id}.png")
                                 _cast_ids = list(getattr(batch_request, "subject_ids", None) or [])
                                 try:
-                                    kf = self._generate_keyframe_still(
-                                        prompt=item.prompt,
-                                        width=batch_request.width,
-                                        height=batch_request.height,
-                                        out_path=still_path,
-                                        seed=(batch_request.seed if batch_request.seed is not None else 1000),
-                                        keyframe_model=(batch_request.metadata or {}).get("keyframe_model"),
-                                        image_loras=(batch_request.metadata or {}).get("image_loras") or None,
-                                        loras=(cast_lora_paths or None),
-                                        subject_ids=_cast_ids or None,
-                                        lora_strength=cast_lora_strength,
-                                        training_resolution=cast_training_res,
-                                        require_cast=bool(_cast_ids or cast_lora_paths),
-                                    )
-                                except RuntimeError as e:
+                                    with stop_scope(batch_stopped):
+                                        kf = self._generate_keyframe_still(
+                                            prompt=item.prompt,
+                                            width=batch_request.width,
+                                            height=batch_request.height,
+                                            out_path=still_path,
+                                            seed=(batch_request.seed if batch_request.seed is not None else 1000),
+                                            keyframe_model=(batch_request.metadata or {}).get("keyframe_model"),
+                                            image_loras=(batch_request.metadata or {}).get("image_loras") or None,
+                                            loras=(cast_lora_paths or None),
+                                            subject_ids=_cast_ids or None,
+                                            lora_strength=cast_lora_strength,
+                                            training_resolution=cast_training_res,
+                                            require_cast=bool(_cast_ids or cast_lora_paths),
+                                        )
+                                except (RuntimeError, RenderStopped) as e:
                                     from backend.services.job_operation_gate import classify_render_exception
                                     br = BatchVideoResult(
                                         item_id=item.id,
@@ -1983,20 +1992,24 @@ class BatchVideoGenerator:
                             continue  # brought its own image / no prompt → no keyframe needed
                         _cast_ids = list(getattr(batch_request, "subject_ids", None) or [])
                         try:
-                            _kf = self._generate_keyframe_still(
-                                prompt=_it.prompt,
-                                width=batch_request.width, height=batch_request.height,
-                                out_path=str(Path(batch_dir) / f"keyframe_{_it.id}.png"),
-                                seed=(batch_request.seed if batch_request.seed is not None else 1000),
-                                keyframe_model=(batch_request.metadata or {}).get("keyframe_model"),
-                                image_loras=(batch_request.metadata or {}).get("image_loras") or None,
-                                loras=(cast_lora_paths or None),
-                                subject_ids=_cast_ids or None,
-                                lora_strength=cast_lora_strength,
-                                keep_warm=True,  # hold the still model across ALL keyframes
-                                training_resolution=cast_training_res,
-                                require_cast=bool(_cast_ids or cast_lora_paths),
-                            )
+                            with stop_scope(batch_stopped):
+                                _kf = self._generate_keyframe_still(
+                                    prompt=_it.prompt,
+                                    width=batch_request.width, height=batch_request.height,
+                                    out_path=str(Path(batch_dir) / f"keyframe_{_it.id}.png"),
+                                    seed=(batch_request.seed if batch_request.seed is not None else 1000),
+                                    keyframe_model=(batch_request.metadata or {}).get("keyframe_model"),
+                                    image_loras=(batch_request.metadata or {}).get("image_loras") or None,
+                                    loras=(cast_lora_paths or None),
+                                    subject_ids=_cast_ids or None,
+                                    lora_strength=cast_lora_strength,
+                                    keep_warm=True,  # hold the still model across ALL keyframes
+                                    training_resolution=cast_training_res,
+                                    require_cast=bool(_cast_ids or cast_lora_paths),
+                                )
+                        except RenderStopped as e:
+                            logger.info("Batch %s: keyframe %s", batch_request.batch_id, e)
+                            break
                         except RuntimeError as e:
                             logger.error("Warm keyframe failed for %s: %s", _it.id, e)
                             _kf = None
