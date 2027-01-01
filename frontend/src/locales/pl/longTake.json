@@ -51,8 +51,8 @@
     "restore": "Przywróć ujęcie",
     "delete": "Usuń wersję",
     "confirm": "Trwale Usuń pliki wideo",
-    "editor": "Dodaj wideo do cięcia",
-    "editorDone": "{{name}} znajduje się w Bibliotece i na karcie Cięcia.",
+    "editor": "Dodaj wideo do osi czasu",
+    "editorDone": "{{name}} jest w Bibliotece i na osi czasu.",
     "audio": "Projekt efektów dźwiękowych",
     "useDraft": "Użyj opisu sceny z {{title}} ({{duration}} s)",
     "crew": "Projekt skryptu Film Crew",
@@ -65,7 +65,9 @@
     "pictures": "Zdjęcia i klipy",
     "library": "Biblioteka",
     "cut": "Cięcie",
-    "captions": "Napisy"
+    "captions": "Napisy",
+    "timeline": "Oś czasu",
+    "preview": "Podgląd"
   },
   "picker": {
     "label": "Ujęcie",
@@ -466,9 +468,9 @@
     "mouthSkipped": "Usta w tym wideo nie zostały zmienione tak, aby śpiewały. {{reason}}",
     "finishedAll": "Wszystkie {{of}} klipy zostały połączone.",
     "finishFailed": "Błąd łączenia: {{error}}",
-    "openInEditor": "Dodaj klipy do cięcia",
-    "openInEditorHelp": "Umieszcza gotowe klipy z tego ujęcia na karcie Cięcia, aby móc je przyciąć, dodać podkład muzyczny i stworzyć wideo.",
-    "openInEditorDone": "Gotowe klipy są na karcie Cięcia.",
+    "openInEditor": "Dodaj klipy do osi czasu",
+    "openInEditorHelp": "Umieszcza gotowe klipy z tego ujęcia na osi czasu, aby je przyciąć, dodać podkład muzyczny i stworzyć wideo.",
+    "openInEditorDone": "Gotowe klipy są na osi czasu.",
     "openInEditorNeedClip": "Najpierw stwórz przynajmniej jeden klip.",
     "confirmRemakeTitle": "Klipy będą wymagały ponownego wykonania",
     "confirmRemake_one": "{{count}} klip będzie wymagał ponownego wykonania. Nic nie zostanie wykonane, dopóki nie naciśniesz „Twórz klipy”, a klip, który masz, pozostanie odtwarzalny do czasu, aż nowy będzie gotowy.",
@@ -713,7 +715,7 @@
     "scrubHelp": "Kliknij lub przeciągnij tutaj, aby przesuwać się po nagraniu; odtwarzacz pokaże ten moment. Przytrzymaj Ctrl i użyj kółka myszy, aby przybliżyć.",
     "heightHelp": "Przeciągnij w górę lub w dół, aby skrócić lub wydłużyć klipy",
     "zoomReset": "{{zoom}}x · Pokaż całe nagranie",
-    "title": "Oś czasu"
+    "title": "To ujęcie w czasie"
   },
   "directions": {
     "palette": "Kierunki",
@@ -751,10 +753,10 @@
     "bridgeConfirm": "Punkt przejścia z klipu {{before}} do klipu {{number}}: {{name}}. Model wideo otrzymuje tę informację wraz z notatkami klipów, do których się odnosi."
   },
   "drop": {
-    "hintNew": "Przeciągnij obrazy lub filmy, aby rozpocząć ujęcie, oraz utwór, który obrazy mają zaśpiewać",
+    "hintNew": "Przeciągnij wideo, aby dodać je do osi czasu, lub zdjęcia, aby stworzyć z nich ujęcie",
     "hintBrief": "Przeciągnij obraz: pierwszy to miejsce rozpoczęcia ujęcia, drugi to miejsce jego zakończenia",
-    "hintEnd": "Przeciągnij zdjęcia, filmy lub utwór. Zdjęcia i filmy zostaną dodane na końcu osi czasu",
-    "hintSmoothEnd": "Przeciągnij obrazy. Zostaną dodane na końcu osi czasu",
+    "hintEnd": "Przeciągnij zdjęcia, wideo lub utwór. Zdjęcia i wideo zostaną dodane na końcu ujęcia",
+    "hintSmoothEnd": "Przeciągnij zdjęcia. Zostaną dodane na końcu ujęcia",
     "hintAt": "Przeciągnij, aby umieścić przed obrazem {{number}}",
     "uploading": "Importowanie Twoich plików…",
     "fitting": "Dopasowywanie wideo do ujęcia…",
@@ -764,7 +766,8 @@
     "briefPictures": "Opisane ujęcie ma dwa obrazy – początkowy i końcowy. Pozostałe zostały pominięte; usuń jeden, aby go zmienić.",
     "busy": "Ujęcie jest zajęte. Przeciągnij ponownie, gdy zostanie zakończone.",
     "busySongVideo": "Trwa tworzenie klipów, więc utwór lub wideo został pominięty. Przeciągnij go ponownie, gdy zakończą się procesy.",
-    "busyEnd": "Trwa tworzenie klipów, więc obrazy zostały przesunięte na koniec rzędu. Przeciągnij je na właściwe miejsce po zakończeniu procesu."
+    "busyEnd": "Trwa tworzenie klipów, więc obrazy zostały przesunięte na koniec rzędu. Przeciągnij je na właściwe miejsce po zakończeniu procesu.",
+    "hintTimeline": "Wideo trafia na oś czasu. Przeciągnij zdjęcia tutaj, aby dodać je do ujęcia"
   },
   "describe": {
     "title": "Opisz wideo",

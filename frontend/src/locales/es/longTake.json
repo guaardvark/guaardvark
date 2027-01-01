@@ -51,8 +51,8 @@
     "restore": "Restaurar toma",
     "delete": "Eliminar versión",
     "confirm": "Eliminar Archivos de video permanentemente",
-    "editor": "Añadir el video al corte",
-    "editorDone": "{{name}} está en la Biblioteca y en la tarjeta de Corte.",
+    "editor": "Añadir el vídeo a la línea de tiempo",
+    "editorDone": "{{name}} está en la Biblioteca y en la línea de tiempo.",
     "audio": "Borrador de efectos de sonido",
     "useDraft": "Usar descripción de escena de {{title}} ({{duration}} s)",
     "crew": "Borrador de guion de Film Crew",
@@ -65,7 +65,9 @@
     "pictures": "Imágenes y clips",
     "library": "Biblioteca",
     "cut": "Corte",
-    "captions": "Subtítulos"
+    "captions": "Subtítulos",
+    "timeline": "Línea de tiempo",
+    "preview": "Vista previa"
   },
   "picker": {
     "label": "Toma",
@@ -461,9 +463,9 @@
     "mouthSkipped": "Las bocas en este video no se cambiaron para cantar. {{reason}}",
     "finishedAll": "Todos los {{of}} clips están unidos.",
     "finishFailed": "Error al unir: {{error}}",
-    "openInEditor": "Añadir los clips al corte",
-    "openInEditorHelp": "Pone los clips listos de esta toma en la tarjeta de Corte para recortarlos, ponerles una canción y crear el video.",
-    "openInEditorDone": "Los clips listos están en la tarjeta de Corte.",
+    "openInEditor": "Añadir los clips a la línea de tiempo",
+    "openInEditorHelp": "Pone los clips listos de esta toma en la línea de tiempo para recortarlos, poner una canción debajo y crear el vídeo.",
+    "openInEditorDone": "Los clips listos están en la línea de tiempo.",
     "openInEditorNeedClip": "Crea al menos un clip primero.",
     "confirmRemakeTitle": "Los clips deberán crearse de nuevo",
     "confirmRemake_one": "1 clip deberá crearse de nuevo. No se creará nada hasta que presiones Crear clips, y el clip que tienes seguirá siendo reproducible hasta que el nuevo esté listo.",
@@ -703,7 +705,7 @@
     "scrubHelp": "Haz clic o arrastra aquí para desplazarte por la toma; el reproductor muestra ese momento. Mantén Ctrl y gira la rueda del ratón para acercar.",
     "heightHelp": "Arrastra hacia arriba o hacia abajo para hacer los clips más cortos o más altos",
     "zoomReset": "{{zoom}}x · Mostrar la toma completa",
-    "title": "Línea de tiempo"
+    "title": "Esta toma en el tiempo"
   },
   "directions": {
     "palette": "Direcciones",
@@ -741,10 +743,10 @@
     "bridgeConfirm": "Punto de puente desde el clip {{before}} hacia el clip {{number}}: {{name}}. Se le indica esto al modelo de video con las notas de los clips que dirige."
   },
   "drop": {
-    "hintNew": "Arrastra imágenes o videos para empezar una toma, y una canción para que las imágenes canten",
+    "hintNew": "Arrastra vídeos para ponerlos en la línea de tiempo, o imágenes para crear una toma",
     "hintBrief": "Arrastra una imagen: la primera es donde abre la toma, la segunda donde termina",
-    "hintEnd": "Arrastra imágenes, videos o una canción. Las imágenes y videos se añadirán al final de la línea de tiempo",
-    "hintSmoothEnd": "Arrastra imágenes. Se añadirán al final de la línea de tiempo",
+    "hintEnd": "Arrastra imágenes, vídeos o una canción. Las imágenes y vídeos se añaden al final de la toma",
+    "hintSmoothEnd": "Arrastra imágenes. Se añaden al final de la toma",
     "hintAt": "Arrastra para ponerlo antes de la imagen {{number}}",
     "uploading": "Importando tus Archivos…",
     "fitting": "Ajustando tu video a la toma…",
@@ -754,7 +756,8 @@
     "briefPictures": "Un take descrito tiene dos imágenes, donde abre y donde termina. Los demás se dejaron fuera; borra uno para cambiarlo.",
     "busy": "El take está ocupado. Suéltalo de nuevo cuando termine.",
     "busySongVideo": "Se están creando clips, así que la canción o el video se dejaron fuera. Suéltalo de nuevo cuando terminen.",
-    "busyEnd": "Se están creando clips, así que las imágenes fueron al final de la fila. Arrástralas a su lugar cuando termine."
+    "busyEnd": "Se están creando clips, así que las imágenes fueron al final de la fila. Arrástralas a su lugar cuando termine.",
+    "hintTimeline": "Los vídeos van en la línea de tiempo. Arrastra imágenes aquí para añadirlas a la toma"
   },
   "describe": {
     "title": "Describe el video",
