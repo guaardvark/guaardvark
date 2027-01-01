@@ -2,7 +2,7 @@ import json
 import os
 import re
 import requests
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from pathlib import Path
 from celery import Celery
 from flask import current_app
@@ -1216,17 +1216,20 @@ def run_editor(prod_id: int, i2v=None, audio_foundry=None, ffmpeg=None):
             # vram_estimate_mb debits the GPU orchestrator budget so this ~14GB render is
             # VISIBLE to it (it can evict competing in-process models) — without it the
             # render and a resident chat model both think they own the 16GB card.
-            with gpu_session_when_free(
-                JobKind.VIDEO_RENDER,
-                render_id,
-                wait_s=_GPU_CLAIM_WAIT_S,
-                should_stop=ctx.stopped,
-                evict_ollama=True,
-                free_comfyui=True,
-                vram_estimate_mb=vram_estimate_mb,
-                require_fit=True,
-                cross_process=True,
-            ):
+            with ExitStack() as claim:
+                claim.enter_context(gpu_session_when_free(
+                    JobKind.VIDEO_RENDER,
+                    render_id,
+                    wait_s=_GPU_CLAIM_WAIT_S,
+                    should_stop=ctx.stopped,
+                    evict_ollama=True,
+                    free_comfyui=True,
+                    vram_estimate_mb=vram_estimate_mb,
+                    require_fit=True,
+                    cross_process=True,
+                ))
+                # The score is made after the last clip, on a card this render has given back.
+                editor.release_gpu = claim.close
                 progress.update_process(job_id, 5, f"Rendering {len(shot_inputs)} shots")
                 res = editor.render(
                     production_id=prod_id,

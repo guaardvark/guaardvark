@@ -11,6 +11,7 @@ For v1 the cuts are intentional:
 from __future__ import annotations
 
 import logging
+import time
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Protocol
@@ -120,6 +121,12 @@ class RenderResult:
     sound_notes: list[str] = field(default_factory=list)
 
 
+# How long the score waits for a card another job took, and how often it asks.
+# Audio Foundry itself waits up to two minutes before it answers "busy".
+SCORE_WAIT_S = 3600
+SCORE_RETRY_S = 10
+
+
 class RenderCancelled(RuntimeError):
     """The person cancelled the film between two steps of its render."""
 
@@ -142,6 +149,7 @@ class Editor:
         talking: TalkingGenerator | None = None,
         reuse: dict[tuple, dict] | None = None,
         stopped: Callable[[], bool] | None = None,
+        release_gpu: Callable[[], None] | None = None,
     ):
         self.i2v = i2v
         self.audio_foundry = audio_foundry
@@ -161,6 +169,9 @@ class Editor:
         self.reuse = dict(reuse or {})
         # Asked before each clip, line and mix: True ends the render there.
         self.stopped = stopped
+        # Called once the last clip and line are done: Audio Foundry makes the
+        # score on the card, and does not while a render holds it.
+        self.release_gpu = release_gpu
         # The clip and the line finished for each shot so far, by position.
         self._clips_done: dict[int, str] = {}
         self._lines_done: dict[int, str] = {}
@@ -315,6 +326,8 @@ class Editor:
         # cut to the first scene left the rest of the film silent.
         music_path: str | None = None
         self._go_on()
+        if self.release_gpu is not None:
+            self.release_gpu()
         if self.audio_foundry is not None:
             moods: list[str] = []
             for s in sorted(shots, key=lambda s: (s.scene_number or 0, s.shot_number)):
@@ -535,10 +548,24 @@ class Editor:
         if self.audio_foundry is None:
             return None
         music_path = str(audio_dir / f"score{suffix}.wav")
+        from backend.services.swarm.clients import AudioFoundryBusy
+        give_up_at = time.monotonic() + SCORE_WAIT_S
         try:
-            return self.audio_foundry.generate_music(
-                mood=mood, duration_seconds=duration_seconds, output_path=music_path,
-            )
+            while True:
+                try:
+                    return self.audio_foundry.generate_music(
+                        mood=mood, duration_seconds=duration_seconds, output_path=music_path,
+                    )
+                except AudioFoundryBusy as e:
+                    # Another job took the card after the last clip. The film
+                    # is finished but for this, so it waits its turn.
+                    if time.monotonic() >= give_up_at:
+                        raise
+                    logger.info("The score waits for the graphics card: %s", e)
+                    time.sleep(SCORE_RETRY_S)
+                    self._go_on()
+        except RenderCancelled:
+            raise
         except Exception as e:  # noqa: BLE001 - the film ships without the score, and says so
             logger.warning("Music generation failed, continuing without score: %s", e)
             self._sound_notes.append(f"The score could not be made ({str(e)[:200]}); this film has no music.")
