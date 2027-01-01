@@ -64,22 +64,52 @@ def test_every_picture_describes_the_same_place_and_a_close_one_only_names_it(re
     assert whole not in close and "In the bus depot." in close
 
 
+def test_a_close_picture_keeps_the_words_of_the_fixed_things_it_shows():
+    room = {"called": "motel room", "looks": "a small room with beige wallpaper", "holds": ["a wooden dresser against the far wall", "a brass lamp in the corner"]}
+    text = director.picture_text(_shot("Light crosses the dresser.", who=(), framing="close-up"), [], room)
+    assert "In the motel room, with a wooden dresser." in text and "lamp" not in text
+
+
 def test_someone_seen_from_behind_has_no_face_in_the_words():
     ranger = {**RANGER, "face": "a crooked nose"}
-    front = director.picture_text(_shot(facing="toward us"), [ranger])
-    behind = director.picture_text(_shot("P1 walks on.", facing="away from us"), [ranger])
+    back = [{"id": "P1", "seen": "back"}]
+    front = director.picture_text(_shot(who=[{"id": "P1", "seen": "face"}]), [ranger])
+    behind = director.picture_text(_shot("P1 walks on.", who=back), [ranger])
     assert "a crooked nose" in front and "behind" not in front
-    assert behind.startswith("Wide shot from behind, the ranger's back to us. The ranger,") and "nose" not in behind
+    assert behind.startswith("Wide shot from behind, the ranger's back to us. The ranger, seen from behind,") and "nose" not in behind
     assert "an olive shirt" in behind
-    both = director.picture_text(_shot("P1 and P2 walk on.", who=("P1", "P2"), facing="away from us"), [ranger, BOY])
+    both = director.picture_text(_shot("P1 and P2 walk on.", who=[*back, {"id": "P2", "seen": "back"}]), [ranger, BOY])
     assert both.startswith("Wide shot from behind, their backs to us.")
-    assert "behind" not in director.picture_text(_shot("The hall is empty.", who=(), facing="away from us"), [])
+    # One turned away from us and one facing us: only the first is without a face.
+    boy = {**BOY, "face": "a gap in his teeth"}
+    one = director.picture_text(_shot("P1 listens to P2.", who=[*back, {"id": "P2", "seen": "face"}]), [ranger, boy])
+    assert one.startswith("Wide shot. The ranger, seen from behind,") and "nose" not in one and "a gap in his teeth" in one
+
+
+def test_people_keep_their_side_of_the_picture(replies):
+    queue, asked = replies
+    ranger, boy = {**RANGER, "at": "left"}, {**BOY, "at": "right"}
+    both = [{"id": "P1", "seen": "side"}, {"id": "P2", "seen": "side"}]
+    queue.append(_plan(_shot("P1 talks to P2.", who=both), _shot("P2 answers P1.", who=both), _shot(who=both[:1]), people=(ranger, boy)))
+    first, second, alone = (s.prompt for s in director.plan(_brief(3)).shots)
+    for text in (first, second):
+        assert "The ranger, on the left of the picture, a lean" in text.replace("the ranger, on", "The ranger, on")
+        assert "the boy, on the right of the picture, a freckled" in text.replace("The boy, on", "the boy, on")
+    assert "of the picture" not in alone
+    assert "of the picture" not in director.picture_text(_shot("P1 talks to P2.", who=both), [ranger, boy], keep_sides=False)
+    # Both at one side goes back, and is not written when it stays.
+    same = _plan(_shot("P1 talks to P2.", who=both), people=(ranger, {**boy, "at": "left"}))
+    queue += [same, same]
+    result = director.plan(_brief())
+    assert "own side of the picture" in asked[-1][0][-1]["content"] and "of the picture" not in result.shots[0].prompt
 
 
 def test_a_single_picture_is_asked_for_neither_place_nor_side():
     staged, single = (director.scene_schema(1, director.SceneForm(staged=x))["properties"] for x in (True, False))
     assert "place" in staged and "place" not in single
-    assert "facing" in staged["shots"]["items"]["properties"] and "facing" not in single["shots"]["items"]["properties"]
+    who = [x["shots"]["items"]["properties"]["who"]["items"] for x in (staged, single)]
+    assert who[0]["properties"]["seen"]["enum"] == ["face", "side", "back"] and who[1]["type"] == "string"
+    assert "at" in staged["people"]["items"]["properties"] and "at" not in single["people"]["items"]["properties"]
     assert director._scene_system(director.SceneForm(staged=False)) == director._SCENE_SYSTEM
     text = director._scene_system(director.SceneForm())
     assert all(new in text for _, new in director._STAGED_LINES) and "hair and face" not in text

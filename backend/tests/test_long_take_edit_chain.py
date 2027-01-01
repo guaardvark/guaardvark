@@ -109,14 +109,28 @@ def test_code_mends_what_a_small_model_gets_wrong_about_a_take(editor, monkeypat
     ("The camera leads P1 down the hall.", "P1 steps out from behind a pillar.", False),
 ])
 def test_a_camera_behind_someone_sees_their_back_in_every_picture(editor, monkeypatch, camera, motion, behind):
-    shot = {"who": ["P1"], "facing": "toward us", "framing": "full shot", "action": "P1 walks toward us.", "around": "a hall",
+    shot = {"who": [{"id": "P1", "seen": "face"}], "framing": "full shot", "action": "P1 walks toward us.", "around": "a hall",
             "detail": "a key"}
     _directed(monkeypatch, shots=[shot, {**shot, "action": "P1 passes a door."}], camera=camera,
               segments=[{"motion": motion, "turn": False}])
     plan = long_shot.choreograph("a woman walks home", LAYOUT)
     assert [k["frame"].startswith("Full shot from behind, the woman's back to us.") for k in plan["keyframes"]] == [behind] * 2
     assert ("walks away from us" in plan["keyframes"][0]["frame"]) is behind
-    assert "P1" not in plan["camera"]
+    assert "P1" not in str(plan)
+
+
+@pytest.mark.parametrize("move, turn, kept", [("push_in", False, [True, True, True]), ("other", False, [False] * 3),
+                                              ("static", True, [True, False, False])])
+def test_two_people_keep_their_sides_until_the_camera_goes_round_or_turns(editor, monkeypatch, move, turn, kept):
+    people = [{"id": x, "called": c, "looks": "tall", "face": "a scar", "wears": "a coat", "at": at}
+              for x, c, at in (("P1", "the woman", "left"), ("P2", "the man", "right"))]
+    shot = {"who": [{"id": "P1", "seen": "side"}, {"id": "P2", "seen": "side"}], "framing": "medium shot",
+            "action": "P1 talks to P2.", "around": "a hall", "detail": "a key"}
+    _directed(monkeypatch, people=people, shots=[shot] * 3, move=move,
+              segments=[{"motion": "They talk.", "turn": turn}, {"motion": "They talk.", "turn": False}])
+    frames = long_shot._take_draft("two people talk", {**LAYOUT, "keyframes": 3, "segments": 2}, style=None, facts=[],
+                                   ending=False, model=None)["keyframes"]
+    assert ["on the left of the picture" in k["frame"] for k in frames] == kept
 
 
 @pytest.mark.parametrize("brief, plan, says", [

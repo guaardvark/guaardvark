@@ -683,7 +683,8 @@ few seconds apart, and the video model fills in the movement between them.
 - Everyone the brief has together is together in the first picture, and stays in the pictures the move keeps them in.
 - "framing" follows the move: with push_in it starts wide and gets closer, with pull_back and crane_up it starts close
   and gets wider, with follow, a track, a pan or static it stays the same in every picture.
-- "facing" follows the camera: behind someone it is "away from us" in every picture, in front of them "toward us".
+- What is "seen" of a person follows the camera: behind someone it is their back in every picture, in front of them their
+  face.
 - Write every picture complete, as a still: never "the camera", never "now", never "same as before".
 - "segments" are the stretches between pictures, in order. Each "motion" is one or two sentences in the present tense, the
   camera first, in the same words every time. When someone walks, runs or pushes, every motion says that they keep
@@ -725,14 +726,14 @@ def _mend_take(data: Dict[str, Any], brief: str) -> None:
     """Put right, in place, what a small model gets wrong about a take and code can: pictures framed
     against the move, pictures that show the face of someone the camera follows from behind, a picture
     that speaks of the camera it faces, and a stretch that does not say a person keeps going, which the video model takes as leave to let them glide."""
-    from backend.services.director_service import FRAMINGS
+    from backend.services.director_service import FRAMINGS, seen_people
     shots, move, people = data.get("shots") or [], data.get("move"), data.get("people") or []
     for s in shots:
         for key in ("action", "around", "detail"):
             s[key] = _as_still(s.get(key))
     if people and move == "follow" and _FROM_BEHIND.search(_camera_words(data)):
         for s in shots:
-            s["facing"] = "away from us"
+            s["who"] = [{"id": pid, "seen": "back"} for pid in seen_people(s)]
             s["action"] = re.sub(r"\btowards? us\b", "away from us", s["action"], flags=re.IGNORECASE)
     nearer = move == "push_in"
     if nearer or move in ("pull_back", "crane_up"):
@@ -796,10 +797,14 @@ def _take_draft(brief: str, layout: Dict[str, Any], *, style: Optional[str], fac
                             f"{(result.diagnostics or {}).get('error') or (result.diagnostics or {}).get('reason')}")
     data, people = result.raw, result.raw.get("people") or []
     _mend_take(data, brief)
+    # A camera that goes round people, or turns to another view, takes them from their side of the picture.
+    turn = next((i for i, s in enumerate(data.get("segments") or []) if s.get("turn") is True), len(data["shots"]))
     return {
         "chat_model": (result.diagnostics or {}).get("model"), "title": data.get("title"), "move": data.get("move"),
-        "camera": director.named_text(data.get("camera"), people), "look": data.get("look"),
-        "keyframes": [{"frame": director.picture_text(shot, people, data.get("place"))} for shot in data["shots"]],
+        "camera": director.named_text(data.get("camera"), people), "look": director.named_text(data.get("look"), people),
+        "keyframes": [{"frame": director.picture_text(shot, people, data.get("place"),
+                                                      keep_sides=data.get("move") != "other" and i <= turn)}
+                      for i, shot in enumerate(data["shots"])],
         "segments": [{"motion": director.named_text(s.get("motion"), people), "turn": s.get("turn") is True}
                      for s in data.get("segments") or []],
         "ending": director.named_text(data.get("ending"), people),

@@ -89,8 +89,9 @@ class SceneForm:
     shot_fields: dict = field(default_factory=dict)
     after_fields: dict = field(default_factory=dict)  # plan fields written after the shots
     max_people: int = 3
-    # Several pictures of one place: the place is described once, as people are, and written into every
-    # picture, and each picture says which side of the people it sees. Off for a single picture.
+    # Several pictures of one place: the place, and the side of the frame each person keeps, are set once
+    # and written into every picture, and each shot says whether it sees a person's face, side or back.
+    # Off for a single picture.
     staged: bool = True
     # Problems of a reply only the product can see, as sentences; any sends it back once.
     check: Optional[Callable[[dict], list[str]]] = None
@@ -598,6 +599,7 @@ _STAGED_LINES = (
 """, """- "looks": one phrase saying man, woman, boy or girl, the age, build, skin and hair, as seen from any side, like "a lean
   man in his fifties with cropped gray hair". Nothing of the face, no mood.
 - "face": the face alone, like "gray stubble and a crooked nose". Only what stays the same: no expression.
+- "at": the side of the picture they keep for the whole film, left, middle or right. Two people are never at the same.
 """),
     ("""
 "look" is the light,""", """
@@ -609,9 +611,9 @@ _STAGED_LINES = (
   stands, like "a green ticket booth by the far door". Only things such a place really has. Nobody is in this list.
 
 "look" is the light,"""),
-    ("""- "framing": how""", """- "facing": which side of the people the picture sees: "toward us", "sideways" or "away from us", which shows their
-  backs. With nobody in the shot, "toward us".
-- "framing": how"""),
+    ("""- "who": the ids of the people seen in this shot.
+""", """- "who": the people seen in this shot, each with their id and what of them is "seen": their face, their side or their back.
+"""),
     ("""- "around": what surrounds them in this picture, near and far.
 - "detail": one small, particular thing the eye finds.
 """, """- "around": which part of the place is seen from here, and where its things stand in this picture. It is the same place
@@ -644,7 +646,8 @@ def _scene_system(form: SceneForm) -> str:
     return f"{text}\n\n{form.rules.strip()}".strip()
 
 
-FACINGS = ("toward us", "sideways", "away from us")
+SEEN = ("face", "side", "back")
+PLACES_IN_FRAME = ("left", "middle", "right")
 CLOSE_FRAMINGS = FRAMINGS[:3]
 
 
@@ -652,9 +655,13 @@ def scene_schema(shots: int, form: SceneForm) -> dict:
     """The fixed form: exactly ``shots`` shots, whatever the model would have written."""
     ids = [f"P{i + 1}" for i in range(form.max_people)]
     person = {"id": {"type": "string", "enum": ids}, "called": _phrase(3, 40), "looks": _phrase(20, 220),
-              **({"face": _phrase(8, 120)} if form.staged else {}), "wears": _phrase(8, 180)}
-    shot = {"who": {"type": "array", "items": {"type": "string", "enum": ids}, "maxItems": form.max_people},
-            **({"facing": {"type": "string", "enum": list(FACINGS)}} if form.staged else {}),
+              **({"face": _phrase(8, 120)} if form.staged else {}), "wears": _phrase(8, 180),
+              **({"at": {"type": "string", "enum": list(PLACES_IN_FRAME)}} if form.staged else {})}
+    one: dict = {"type": "string", "enum": ids}
+    if form.staged:
+        seen = {"id": one, "seen": {"type": "string", "enum": list(SEEN)}}
+        one = {"type": "object", "properties": seen, "required": list(seen)}
+    shot = {"who": {"type": "array", "items": one, "maxItems": form.max_people},
             "framing": {"type": "string", "enum": list(FRAMINGS)}, "action": _phrase(20, 260),
             "around": _phrase(20, 180 if form.staged else 260), "detail": _phrase(8, 130), **form.shot_fields}
 
@@ -684,32 +691,55 @@ def named_text(text: Any, people: Sequence[dict]) -> str:
     return re.sub(r"(^|[.!?]\s+)([a-z])", lambda m: m.group(1) + m.group(2).upper(), out)
 
 
-def _place_text(place: Optional[dict], framing: Any) -> str:
-    """The plan's place in its own words, the same in every picture; a close picture has room for its name only."""
+def seen_people(shot: dict) -> dict:
+    """{person's id: what the shot sees of them, or None where the form does not ask}."""
+    return {(x.get("id") if isinstance(x, dict) else x): (x.get("seen") if isinstance(x, dict) else None)
+            for x in shot.get("who") or []}
+
+
+_WHERE_IT_STANDS = re.compile(r"\s+(?:by|against|on|in|at|under|near|along|beside|across|behind|from|to|above|over|between"
+                              r"|standing|leaning|hanging|mounted|set|next|facing|covering|running|with|of)\b.*$", re.IGNORECASE)
+
+
+def _place_text(place: Optional[dict], shot: dict) -> str:
+    """The plan's place in its own words, the same in every picture. A close picture has room for its
+    name and, so that they keep their color and material, the fixed things it speaks of."""
     if not isinstance(place, dict) or not str(place.get("called") or "").strip():
         return ""
     called = str(place["called"]).strip().rstrip(".")
-    if framing in CLOSE_FRAMINGS:
-        return f"In {called}"
+    if not re.match(r"(the|a|an|his|her|their|our|my)\b|[A-Z]", called):
+        called = f"the {called}"
     holds = [str(x).strip().rstrip(".") for x in place.get("holds") or [] if str(x).strip()]
+    if shot.get("framing") in CLOSE_FRAMINGS:
+        said = f"{shot.get('action')} {shot.get('around')} {shot.get('detail')}".lower()
+        things = [_WHERE_IT_STANDS.sub("", x) for x in holds]
+        things = [x for x in things if x and re.search(rf"\b{re.escape(x.split()[-1].lower())}", said)]
+        return f"In {called}" + (f", with {' and '.join(things)}" if things else "")
     listed = " and ".join(x for x in (", ".join(holds[:-1]), holds[-1]) if x) if holds else ""
     return f"The place is {called}, {str(place.get('looks') or '').strip().rstrip('.')}" + (f", with {listed}" if listed else "")
 
 
-def picture_text(shot: dict, people: Sequence[dict], place: Optional[dict] = None) -> str:
+def picture_text(shot: dict, people: Sequence[dict], place: Optional[dict] = None, keep_sides: bool = True) -> str:
     """One shot as a picture prompt that stands on its own. Each person is written out in full the
     first time and by what they are called after that, in the plan's own words, so every picture of
     someone describes the same person in the same clothes, and every picture the same ``place``.
-    Someone seen from behind has no face in the words: an image model turns them round to show it."""
-    behind = shot.get("facing") == "away from us"
+    Someone whose back is seen has no face in the words: an image model turns them round to show it.
+    People seen together are each at their own side of the picture, unless the move takes them from it
+    (``keep_sides`` False)."""
     known = {p.get("id"): p for p in people if isinstance(p, dict)}
     told: set = set()
+    seen = {pid: side for pid, side in seen_people(shot).items() if pid in known}
+    backs = [pid for pid, side in seen.items() if side == "back"]
+    at = {pid: known[pid].get("at") for pid in seen}
+    sides = keep_sides and len(seen) > 1 and None not in at.values() and len(set(at.values())) == len(at)
 
     def full(pid: str) -> str:
         p = known[pid]
         told.add(pid)
         looks, face, wears = (str(p.get(k) or "").strip().rstrip(".") for k in ("looks", "face", "wears"))
-        looks = ", ".join(x for x in (looks, "" if behind else face) if x)
+        where = f"{'in' if at[pid] == 'middle' else 'on'} the {at[pid]} of the picture" if sides and pid in at else ""
+        looks = ", ".join(x for x in (where, "seen from behind" if pid in backs else "", looks, "" if pid in backs else face)
+                          if x)
         wears = re.sub(r"^(wears|wearing|in)\s+", "", wears, flags=re.IGNORECASE)
         return ", ".join(x for x in (str(p.get("called") or "someone").strip(), looks, f"wearing {wears}" if wears else "")
                          if x)
@@ -735,14 +765,13 @@ def picture_text(shot: dict, people: Sequence[dict], place: Optional[dict] = Non
 
     action = sentence(shot.get("action"))
     # Someone the shot lists but its action never mentions, or mentions only as an owner.
-    missing = [pid for pid in shot.get("who") or [] if pid in known and pid not in told]
-    seen = [pid for pid in shot.get("who") or [] if pid in known] or sorted(told)
+    missing = [pid for pid in seen if pid not in told]
     framing = str(shot.get("framing") or "")
-    if behind and seen:
-        owner = f"{known[seen[0]].get('called') or 'someone'}'s back" if len(seen) == 1 else "their backs"
+    if seen and len(backs) == len(seen):
+        owner = f"{known[backs[0]].get('called') or 'someone'}'s back" if len(seen) == 1 else "their backs"
         framing = f"{framing} from behind, {owner} to us"
     parts = [sentence(framing), *[sentence(full(pid)) for pid in missing], action,
-             sentence(_place_text(place, shot.get("framing"))), sentence(shot.get("around")), sentence(shot.get("detail"))]
+             sentence(_place_text(place, shot)), sentence(shot.get("around")), sentence(shot.get("detail"))]
     return " ".join(x for x in parts if x)
 
 
@@ -759,9 +788,12 @@ def _scene_problems(data: Any, shots: int, brief: DirectorBrief, form: SceneForm
     known = {p.get("id") for p in data.get("people") or [] if isinstance(p, dict)}
     for i, shot in enumerate(data["shots"]):
         said = {f"P{m.group(1)}" for m in _PERSON_ID.finditer(f"{shot.get('action')} {shot.get('around')}")}
-        unknown = (said | set(shot.get("who") or [])) - known
+        unknown = (said | set(seen_people(shot))) - known
         if unknown:
             problems.append(f"shot {i + 1} shows {', '.join(sorted(unknown))}, who is not in \"people\"")
+    places = [p.get("at") for p in data.get("people") or [] if isinstance(p, dict) and p.get("at")]
+    if len(set(places)) < len(places):
+        problems.append("two people have the same \"at\": give each their own side of the picture")
     return problems + list(form.check(data) if form.check else [])
 
 
