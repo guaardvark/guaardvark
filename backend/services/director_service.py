@@ -531,7 +531,12 @@ def ask(messages: Sequence[dict], schema: dict, *, model: str, reply_tokens: int
     if keep_alive is not None:
         body["keep_alive"] = keep_alive
     started = time.monotonic()
-    response = requests.post(f"{get_ollama_base_url().rstrip('/')}/api/chat", json=body, timeout=(5, timeout))
+    url = f"{get_ollama_base_url().rstrip('/')}/api/chat"
+    response = requests.post(url, json=body, timeout=(5, timeout))
+    if response.status_code >= 500:
+        # Ollama now and then gives up on its own reply part way through; the same request then goes through.
+        log.warning("planner request to %s failed with %s, asking once more: %s", model, response.status_code, response.text[:300])
+        response = requests.post(url, json=body, timeout=(5, timeout))
     elapsed = time.monotonic() - started
     response.raise_for_status()
     payload = response.json()

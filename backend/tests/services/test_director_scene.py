@@ -143,6 +143,8 @@ def test_the_call_sends_the_schema_and_reads_the_reply(machine, monkeypatch):
     sent = []
 
     class Reply:
+        status_code = 200
+
         def raise_for_status(self):
             pass
 
@@ -157,3 +159,25 @@ def test_the_call_sends_the_schema_and_reads_the_reply(machine, monkeypatch):
     assert data == {"a": 1} and info["tokens"] == 9 and info["num_ctx"] == director.SCENE_NUM_CTX
     assert body["format"] == {"type": "object"} and body["think"] is False and body["keep_alive"] == "1m"
     assert body["options"]["num_gpu"] == 0 and body["options"]["num_predict"] == 50
+
+
+@pytest.mark.parametrize("codes, asked, works", [([500, 200], 2, True), ([500, 500], 2, False), ([404], 1, False)])
+def test_a_reply_ollama_dropped_is_asked_for_once_more(machine, monkeypatch, codes, asked, works):
+    import requests
+    sent = []
+
+    def post(url, json=None, timeout=None):
+        reply = requests.Response()
+        reply.status_code, reply._content = codes[len(sent)], b'{"message": {"content": "{}"}}'
+        sent.append(json)
+        return reply
+
+    monkeypatch.setattr(requests, "post", post)
+    monkeypatch.setattr(orm, "think_payload", lambda model: {})
+    call = lambda: director.ask([], {"type": "object"}, model="gemma4:12b", reply_tokens=50, cpu_only=True)  # noqa: E731
+    if works:
+        assert call()[0] == {}
+    else:
+        with pytest.raises(requests.HTTPError):
+            call()
+    assert len(sent) == asked
