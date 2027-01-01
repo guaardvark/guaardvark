@@ -26,6 +26,7 @@ def rag_tools(monkeypatch):
     # Indexing imports probe hardware; load the tool with only that dependency stubbed.
     indexing = ModuleType("backend.services.indexing_service")
     indexing.search_with_llamaindex = _unexpected_call
+    indexing.files_given = lambda results: []
     monkeypatch.setitem(sys.modules, indexing.__name__, indexing)
     path = Path(__file__).resolve().parents[2] / "tools" / "rag_tools.py"
     spec = importlib.util.spec_from_file_location("_test_rag_tools", path)
@@ -75,7 +76,7 @@ def test_backend_search_runs_locally(monkeypatch, rag_tools):
     assert isinstance(result, ToolResult)
     assert result.success
     assert "[1] unknown source\nA source passage" in result.output
-    assert result.metadata == {"retrieval": payload["trace"], "results": payload["results"]}
+    assert result.metadata == {"retrieval": payload["trace"], "results": payload["results"], "given_from": []}
     assert calls == [("find passages", {
         "max_chunks": 7, "project_id": "project-1",
         "filters": {"content_type": "document"}, "with_trace": True, "profile": None,
