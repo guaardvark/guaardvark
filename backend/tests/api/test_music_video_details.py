@@ -25,6 +25,8 @@ def app(tmp_path, monkeypatch):
     monkeypatch.setattr(photos, "installed_engine", lambda preferred=None: "qwen")
     monkeypatch.setattr(photos, "describe",
                         lambda photo: {"person": "man", "pronoun": "He", "description": "in a coat"})
+    monkeypatch.setattr("backend.services.lora_library_paths.library_lora_file",
+                        lambda path, *a: None if path.startswith("/elsewhere") else path)
     monkeypatch.setattr(api, "_image_lora_problem", lambda settings, picks, cut=None: None)
     monkeypatch.setattr(api, "_store_video_choices",
                         lambda s, asked: s.update({"video_adapters": asked.get("video_adapters") or []}))
@@ -183,6 +185,8 @@ def test_what_cannot_be_used_is_refused_before_anything_is_saved(app, tmp_path):
     mv = _finished(tmp_path)
     untrained = _character("Extra", lora=None)
     assert "no trained LoRA" in _change(app, mv, status=400, subject_ids=[untrained.id])["error"]
+    stray = _character("Stray", lora="/elsewhere/b.safetensors")
+    assert "b.safetensors" in _change(app, mv, status=400, subject_ids=[stray.id])["error"]
     _change(app, mv, status=400, source_photos=["b" * 32 + ".png"])
     _change(app, mv, status=400, song_document_id=999)
     assert mv.current_stage == "complete" and MusicVideoRevision.query.count() == 0

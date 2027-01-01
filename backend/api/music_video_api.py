@@ -1916,6 +1916,7 @@ def _cast_change(settings: dict, raw) -> str | None:
     """Put the cast ``raw`` (Cast Library ids) into ``settings``; why it cannot
     be used, or None. No cast goes back to a keyframe model of its own."""
     from backend.models import Subject
+    from backend.services.lora_library_paths import lora_path_problem
     if not isinstance(raw, list) or any(isinstance(x, bool) or not isinstance(x, int) for x in raw):
         return "subject_ids must be a list of Cast Library ids"
     ids, cast = list(dict.fromkeys(raw)), []
@@ -1925,6 +1926,9 @@ def _cast_change(settings: dict, raw) -> str | None:
             return f"No character with id {sid} in the Cast Library."
         if not subject.lora_path:
             return f"{subject.name} has no trained LoRA yet; train it in the Cast Library first."
+        problem = lora_path_problem(subject.lora_path)
+        if problem:
+            return problem
         cast.append(subject)
     if cast:
         from backend.services.cast_lora_selection import CastLoraRefusal
