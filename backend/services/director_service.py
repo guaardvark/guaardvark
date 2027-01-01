@@ -661,8 +661,12 @@ def _phrase(low: int, high: int) -> dict:
 # What a staged form that moves between places asks for in place of the staged lines.
 _PLACES_LINES = (
     ('''"place" is the one place all of it happens in, described once and the same in every shot:
-''', '''"places" are where it happens, one entry each and no more than the brief needs, described once and the same in every
-shot there:
+''', '''"opens_at" and "closes_at" name where the brief begins and where it ends, in a few words, like "her kitchen" and
+"the beach". When nobody leaves the first place, both are the same words.
+
+"places" are where it happens, each described once and the same in every shot there: where the film opens, where it closes
+when that is another place, and a place passed on the way when the brief names one. Outside a building, inside it and in a
+car are different places. A brief that stays in one place has one:
 '''),
     ('''- "framing": how''', '''- "where": the id of the place.
 - "framing": how'''),
@@ -707,6 +711,7 @@ def scene_schema(shots: int, form: SceneForm) -> dict:
     return whole({
         "title": _phrase(3, 80),
         "people": {"type": "array", "items": whole(person), "maxItems": form.max_people},
+        **({"opens_at": _phrase(3, 60), "closes_at": _phrase(3, 60)} if spots else {}),
         **({"places": {"type": "array", "items": whole({"id": where, **place}), "minItems": 1, "maxItems": len(spots)}}
            if spots else {"place": whole(place)} if form.staged else {}),
         "look": _phrase(30, 260),
@@ -816,6 +821,14 @@ def picture_text(shot: dict, people: Sequence[dict], place: Optional[dict] = Non
     return " ".join(x for x in parts if x)
 
 
+def _goes_elsewhere(data: dict) -> bool:
+    """Whether the plan says it closes in another place than it opens in. Two names that share a word
+    ("the diner booth", "the diner door") are one place."""
+    opens, closes = ({w for w in re.findall(r"[a-z]{3,}", str(data.get(k) or "").lower())} - {"the", "his", "her", "their", "its"}
+                     for k in ("opens_at", "closes_at"))
+    return bool(opens and closes and not opens & closes)
+
+
 def _scene_problems(data: Any, shots: int, brief: DirectorBrief, form: SceneForm) -> list[str]:
     if not isinstance(data, dict) or not isinstance(data.get("shots"), list):
         return ["the answer is not the JSON object that was asked for"]
@@ -833,6 +846,14 @@ def _scene_problems(data: Any, shots: int, brief: DirectorBrief, form: SceneForm
         if unknown:
             problems.append(f"shot {i + 1} shows {', '.join(sorted(unknown))}, who is not in \"people\"")
     spots = {x.get("id") for x in data.get("places") or [] if isinstance(x, dict)}
+    if _goes_elsewhere(data) and len(data["shots"]) > 1:
+        opens, closes = data["opens_at"], data["closes_at"]
+        if len(spots) < 2:
+            problems.append(f"the film opens at {opens} and closes at {closes}, and \"places\" has only one: add the other, and "
+                            "set the last shot there")
+        elif data["shots"][0].get("where") == data["shots"][-1].get("where"):
+            problems.append(f"the film closes at {closes}, and its last shot is still where the first one is: tell the brief to "
+                            "its end")
     lost = [i + 1 for i, s in enumerate(data["shots"]) if s.get("where") and s["where"] not in spots]
     if lost:
         problems.append(f"shot {', '.join(map(str, lost))} is in a place that is not in \"places\"")
