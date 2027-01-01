@@ -43,7 +43,7 @@ Casting: `shotbook.json` also holds a private `cast_avoid` list (global and per 
 
 Checks: length against the model's budget and target; negation words on models that draw every noun (Z-Image); source names and borrowed-style phrases; text, logo and brand words; religious imagery; retired subjects (dragons, foxes, lighthouses, sailboats, fantasy creatures); likeness words; quality tags; parentheses on UMT5, which ComfyUI reads as prompt weights.
 
-Each tokenizer path is its own variable (`CANE_ZIMAGE_TOKENIZER`, `CANE_MOSS_TOKENIZER`, `CANE_UMT5_FILE`), falling back to its place in the Guaardvark folder named by `GUAARDVARK_ROOT`; with neither set the writer stops and names the variable. The LLM is `CANE_SHOT_LLM` (default `gemma4:12b`) at `CANE_OLLAMA_URL`.
+Each tokenizer path is its own variable (`CANE_ZIMAGE_TOKENIZER`, `CANE_MOSS_TOKENIZER`, `CANE_UMT5_FILE`), falling back to its place in the Guaardvark folder named by `GUAARDVARK_ROOT`; with neither set the writer stops and names the variable. The LLM is `CANE_SHOT_LLM` (default `gemma4:12b`) at `CANE_OLLAMA_URL`. Inside Guaardvark (`GUAARDVARK_ROOT` set and `CANE_OLLAMA_URL` not), the writer plans and writes through Guaardvark's Director, `backend/services/director_service.py`, which describes each person once and holds the reply to a fixed form; on its own it asks Ollama itself.
 
 ## What the first tests showed (2026-11-13, 124 stills, 9 clips)
 

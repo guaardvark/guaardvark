@@ -133,3 +133,60 @@ def test_every_recipe_composes_without_problems(recipe_id, model_id):
         pytest.skip(f"{recipe_id} is not a {use} recipe")
     shot = writer.write("", recipe_id, model_id, use_llm=False)
     assert shot.problems == []
+
+
+# --- planning through Guaardvark's Director ----------------------------------------------------------
+
+class _Director:
+    """What writer.py uses of backend.services.director_service, answering with one plan."""
+    class DirectorMode:
+        SCENE = "scene"
+
+    def __init__(self, plan):
+        self.raw, self.asked, self.said = plan, [], []
+        self.SceneForm = self.DirectorBrief = lambda **kw: kw
+
+    def plan(self, brief):
+        self.asked.append(brief)
+        return type("Result", (), {"raw": self.raw, "shots": [1] if self.raw else []})()
+
+    def named_text(self, text, people):
+        return (text or "").replace("P1", people[0]["called"])
+
+    def ask(self, messages, schema, **kw):
+        self.said.append(messages[-1]["content"])
+        return {"prompt": "A prompt."}, {}
+
+
+def test_the_slots_come_from_a_one_shot_plan(monkeypatch):
+    people = [{"id": "P1", "called": "the cook", "looks": "a broad man", "wears": "a white apron"},
+              {"id": "P2", "called": "the waiter", "looks": "a thin woman", "wears": "a black vest"}]
+    director = _Director({"people": people, "shots": [{"action": "P1 leans on the counter", "around": "a diner at night",
+                                                      "detail": "a chipped cup"}]})
+    monkeypatch.setattr(writer, "_director", lambda: director)
+    slots = writer.fill_slots(book.recipe("diner-window-night"), "two people in a diner", "m")
+    assert slots == {"subject": "the cook: a broad man; the waiter: a thin woman",
+                     "wardrobe": "the cook: a white apron; the waiter: a black vest", "setting": "a diner at night",
+                     "action": "the cook leans on the counter", "detail": "a chipped cup"}
+    assert (director.asked[0]["concept"], director.asked[0]["num_shots"], director.asked[0]["model"]) == ("two people in a diner", 1, "m")
+    assert writer._prose("m", "s", "u") == "A prompt." and director.said == ["u"]
+
+
+def test_a_plan_that_failed_leaves_the_recipe_its_own_cast(monkeypatch):
+    monkeypatch.setattr(writer, "_director", lambda: _Director(None))
+    recipe = book.recipe("diner-window-night")
+    assert writer.fill_slots(recipe, "two people", "m") == {k: recipe["defaults"][k] for k in book.SLOTS}
+
+
+def test_a_pack_on_its_own_asks_ollama_itself(monkeypatch):
+    monkeypatch.delenv("GUAARDVARK_ROOT", raising=False)
+    assert writer._director() is None
+    monkeypatch.setattr(writer, "ollama_chat", lambda llm, system, user, **kw: '"Its own prompt."')
+    assert writer._prose("m", "s", "u") == "Its own prompt."
+
+
+def test_a_recast_recipe_does_not_bring_its_own_people():
+    recipe = book.recipe("diner-window-night")
+    assert "Story of the frame: " + book.public_recipe(recipe)["story"] in writer._brief(recipe, recipe["defaults"], "landscape", False)
+    recast = writer._brief(recipe, {**recipe["defaults"], "subject": "the cook: a broad man; the waiter: a thin woman"}, "landscape", False)
+    assert "strangers" not in recast and "the waiter: a thin woman" in recast
