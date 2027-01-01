@@ -191,9 +191,9 @@
     "jumpsSome_one": "Znaczniki pokazują połączenia kluczowych klatek i najtrudniejsze skoki zmierzone w tym take'u. {{count}} przekracza {{ratio}}×.",
     "jumpsSome_few": "Znaczniki pokazują połączenia kluczowych klatek i najtrudniejsze skoki zmierzone w tym take'u. {{count}} przekracza {{ratio}}×.",
     "jumpsSome_many": "Znaczniki pokazują połączenia kluczowych klatek i najtrudniejsze skoki zmierzone w tym take'u. {{count}} przekracza {{ratio}}×.",
-    "cut": "Przejdź do następnego ujęcia w czasie {{time}}",
+    "cut": "Cięcie do następnego ujęcia w {{time}}",
     "cuts_one": "Linia przerywana to cięcie między dwoma ujęciami.",
-    "cuts_few": "{{count}} linii przerywanych to cięcia między ujęciami.",
+    "cuts_few": "{{count}} linie przerywane to cięcia między ujęciami.",
     "cuts_many": "{{count}} linii przerywanych to cięcia między ujęciami."
   },
   "strip": {
@@ -604,7 +604,7 @@
     "restyleConfirm": "Zastąpić obraz {{number}} przerysowanym? Obecny obraz zostanie usunięty z ujęcia.",
     "earlierJoined": "Wcześniej połączone filmy",
     "restoreJoined": "Przywróć tę wersję (obrazy, notatki i połączony film)",
-    "cutOn": "Przejdź do tego obrazu",
+    "cutOn": "Cięcie do tego obrazu",
     "cutOff": "Przejdź do tego obrazu bez cięcia"
   },
   "settings": {
@@ -770,7 +770,7 @@
     "help": "Powiedz, kto w nim jest, gdzie się znajduje i co się dzieje. Otrzymasz rząd ujęć do zmiany przed narysowaniem czegokolwiek.",
     "length": "Długość",
     "shots_one": "1 ujęcie, {{seconds}} sekund",
-    "shots_few": "{{count}} ujęć, {{seconds}} sekund",
+    "shots_few": "{{count}} ujęcia, {{seconds}} sekund",
     "shots_many": "{{count}} ujęć, {{seconds}} sekund",
     "write": "Napisz ujęcia",
     "smallPlanner": "Napisane przez {{model}}, planista dla komputerów bez dużej karty graficznej."
