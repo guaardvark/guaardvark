@@ -56,7 +56,8 @@
   "loading": "Mappatura del Sistema…",
   "panel": {
     "findings": "Risultati",
-    "activity": "Attività"
+    "activity": "Attività",
+    "blueprint": "Blueprint"
   },
   "findings": {
     "actionable": "Azione",
@@ -87,5 +88,37 @@
     "missing": "Nessun indice di ricerca Codice ancora, quindi search_codebase corrisponde solo a parole e nomi. Clicca per costruirne uno con il plugin zvec_grep; non viene scaricato nulla.",
     "notInstalled": "Installa il plugin zvec_grep dalla pagina Plugin per costruire un indice di ricerca Codice.",
     "failed": "La costruzione dell'indice di ricerca Codice è fallita: {{reason}}"
+  },
+  "blueprint": {
+    "intro": "Quale processo esegue cosa e come ognuno condivide la GPU. Clicca su un processo per i suoi compiti, su un compito per il suo flusso.",
+    "kind": {
+      "web": "{{name}} (processo web)",
+      "celery_worker": "worker {{name}}",
+      "celery_beat": "{{name}} (Celery beat)"
+    },
+    "onDemand": "avviato su richiesta, si ferma quando inattivo",
+    "startedBy": "avviato da {{file}}",
+    "noGpu": "non vede la GPU",
+    "routes_one": "1 rotta HTTP",
+    "routes_other": "{{count}} rotte HTTP",
+    "schedules_one": "invia 1 compito programmato",
+    "schedules_other": "invia {{count}} compiti programmati",
+    "tasks_one": "1 compito",
+    "tasks_other": "{{count}} compiti",
+    "claims_one": "1 richiede la GPU",
+    "claims_other": "{{count}} richiedono la GPU",
+    "waits_one": "1 aspetta",
+    "waits_other": "{{count}} aspettano",
+    "checks_one": "1 controlla",
+    "checks_other": "{{count}} controllano",
+    "unguarded_one": "1 può chiamare un modello senza controllo GPU",
+    "unguarded_other": "{{count}} possono chiamare un modello senza controllo GPU",
+    "unconsumed": "Inviato a una coda senza worker: {{tasks}}",
+    "taskListIntro": "Compiti che esegue il processo {{name}}. Clicca su uno per il suo flusso.",
+    "flowIntro": "Segui un percorso o un task di Celery: il suo gestore, i task che avvia, il processo worker di ciascuno e il suo Lavoro GPU.",
+    "show": "Mostra",
+    "staticNote": "Legge dal Codice, non da un Sistema in esecuzione. Le chiamate su oggetti di tipo sconosciuto non vengono seguite, quindi una riga GPU o di modello mancante non è prova che non esista.",
+    "computing": "La mappa si sta costruendo. Riprova tra qualche secondo.",
+    "unavailable": "Questa mappa non ha una sezione di runtime."
   }
 }

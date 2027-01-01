@@ -100,7 +100,10 @@
     "publish": "共有 / 公開 (S)",
     "useSeedTooltip": "この画像のシードを使用 ({{seed}})",
     "useSeed": "シード {{seed}} を使用",
-    "copied": "コピーしました"
+    "copied": "コピーしました",
+    "previous": "前の画像",
+    "next": "次の画像",
+    "download": "画像をダウンロード"
   },
   "grid": {
     "name": "名前",

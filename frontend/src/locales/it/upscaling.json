@@ -86,7 +86,9 @@
     "dropVideos": "Trascina e rilascia i video qui, oppure clicca per sfogliare",
     "filesReady_one": "1 file pronto",
     "filesReady_other": "{{count}} file pronti",
-    "clearAll": "Cancella tutto"
+    "clearAll": "Cancella tutto",
+    "previewFile": "Anteprima di {{name}}",
+    "removeFile": "Rimuovi {{name}}"
   },
   "result": {
     "original": "Originale",

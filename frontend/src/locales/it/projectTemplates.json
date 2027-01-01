@@ -1,0 +1,21 @@
+{
+  "save": "Salva come modello",
+  "saveTooltip": "Salva il testo e le Impostazioni di questo progetto in un file da condividere o da cui iniziare un nuovo progetto. Media, cast e qualsiasi dato relativo a questo computer vengono esclusi.",
+  "saved": "Modello salvato come {{filename}}",
+  "saveFailed": "Il modello non è stato salvato.",
+  "load": "Carica modello",
+  "loadTooltip": "Inizia da un file modello (.gvtemplate.json) salvato da un altro progetto.",
+  "loadFailed": "Il modello non è stato letto.",
+  "notATemplate": "{{filename}} non è un modello di progetto Guaardvark.",
+  "using": "Modello: {{name}}",
+  "usingCuts_one": "Modello: {{name}} · {{count}} taglio",
+  "usingCuts_other": "Modello: {{name}} · {{count}} tagli",
+  "usingPictures_one": "Modello: {{name}} · {{count}} immagine",
+  "usingPictures_other": "Modello: {{name}} · {{count}} immagini",
+  "musicVideoHelp": "I prompt del modello sono sovrapposti ai tagli della tua canzone, sezione per sezione, e attendono la tua approvazione prima di qualsiasi rendering. Uno stile che modifichi qui sostituisce quello del modello su ogni taglio. La storia viene mantenuta con il video: il Director la usa se richiederai nuovi prompt in seguito.",
+  "longTakeHelp": "La clip è realizzata con il brief, il look, le linee delle immagini e le Note del modello. Nulla viene disegnato o renderizzato finché non lo chiedi.",
+  "longTakeCreate": "Crea clip dal modello",
+  "filmCrewLoaded": "Caricato {{name}}. Controlla i campi, poi crea la produzione.",
+  "remove": "Smetti di usare questo modello",
+  "dropEdits": "Il piano contiene modifiche non salvate. Salva il modello senza di esse?"
+}

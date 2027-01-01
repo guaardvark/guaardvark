@@ -86,7 +86,9 @@
     "dropVideos": "Videos hier hineinziehen oder klicken, um zu durchsuchen",
     "filesReady_one": "{{count}} Datei bereit",
     "filesReady_other": "{{count}} Dateien bereit",
-    "clearAll": "Alle löschen"
+    "clearAll": "Alle löschen",
+    "previewFile": "{{name}} Vorschau",
+    "removeFile": "{{name}} entfernen"
   },
   "result": {
     "original": "Original",

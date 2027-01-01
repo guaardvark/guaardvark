@@ -85,7 +85,9 @@
     "dropImages": "将图像拖放至此处，或点击浏览",
     "dropVideos": "将视频拖放至此处，或点击浏览",
     "filesReady_other": "已有 {{count}} 个文件就绪",
-    "clearAll": "清空全部"
+    "clearAll": "清空全部",
+    "previewFile": "预览 {{name}}",
+    "removeFile": "移除 {{name}}"
   },
   "result": {
     "original": "原始",

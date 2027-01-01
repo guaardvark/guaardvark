@@ -108,7 +108,7 @@
     "blocked": "{{reason}}. Os botões são liberados quando a GPU estiver livre.",
     "job": "Trabalho: {{detail}}",
     "noGpu": {
-      "images": "Esta máquina não possui GPU, e a geração de imagens precisa de uma: os modelos de imagem são muito grandes ou lentos demais para rodar no processador.",
+      "images": "Esta máquina não possui GPU, então as imagens são criadas no processador. Isso é lento, levando minutos para cada uma, e apenas os modelos de imagem menores rodam dessa forma.",
       "imageEdit": "Esta máquina não possui GPU, e a edição de fotos precisa de uma: os modelos de edição rodam no ComfyUI em uma placa de vídeo.",
       "video": "Esta máquina não possui GPU, e a geração de vídeo precisa de uma: os modelos de vídeo só rodam em uma placa de vídeo.",
       "musicVideo": "Esta máquina não possui GPU, e vídeos musicais precisam de uma: cada cena é renderizada por um modelo de imagem e um modelo de vídeo.",

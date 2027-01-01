@@ -55,7 +55,8 @@
   "loading": "正在映射系统……",
   "panel": {
     "findings": "发现项",
-    "activity": "活动"
+    "activity": "活动",
+    "blueprint": "蓝图"
   },
   "findings": {
     "actionable": "可操作",
@@ -86,5 +87,30 @@
     "missing": "尚未构建代码搜索索引，因此 search_codebase 仅匹配单词和名称。点击使用 zvec_grep 插件构建一个；不会下载任何内容。",
     "notInstalled": "请在插件页面安装 zvec_grep 插件以构建代码搜索索引。",
     "failed": "构建代码搜索索引失败：{{reason}}"
+  },
+  "blueprint": {
+    "intro": "哪个进程运行什么内容，以及每个进程如何共享 GPU。点击进程查看其任务，点击任务查看其流程。",
+    "kind": {
+      "web": "{{name}} (web 进程)",
+      "celery_worker": "{{name}} worker",
+      "celery_beat": "{{name}} (Celery beat)"
+    },
+    "onDemand": "按需启动，空闲时停止",
+    "startedBy": "由 {{file}} 启动",
+    "noGpu": "无法识别 GPU",
+    "routes_other": "{{count}} 个 HTTP 路由",
+    "schedules_other": "发送 {{count}} 个定时任务",
+    "tasks_other": "{{count}} 个任务",
+    "claims_other": "{{count}} 个占用 GPU",
+    "waits_other": "{{count}} 个等待它",
+    "checks_other": "{{count}} 个检查它",
+    "unguarded_other": "{{count}} 个可以在无 GPU 检查的情况下调用模型",
+    "unconsumed": "路由至无 worker 处理的队列：{{tasks}}",
+    "taskListIntro": "{{name}} 进程运行的任务。点击其中一个查看其流程。",
+    "flowIntro": "追踪一个路由或 Celery 任务：其处理器、它启动的任务、每个任务的 worker 进程及其 GPU 工作。",
+    "show": "显示",
+    "staticNote": "从代码中读取，而非从运行中的系统。对未知类型对象的调用不会被追踪，因此缺失的 GPU 或模型行并不代表不存在。",
+    "computing": "正在构建地图。请几秒钟后重试。",
+    "unavailable": "此地图没有运行时部分。"
   }
 }

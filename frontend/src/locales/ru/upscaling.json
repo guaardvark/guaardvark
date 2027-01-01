@@ -87,7 +87,9 @@
     "filesReady_one": "{{count}} файл готов",
     "filesReady_few": "{{count}} файлов готово",
     "filesReady_many": "{{count}} файлов готово",
-    "clearAll": "Очистить всё"
+    "clearAll": "Очистить всё",
+    "previewFile": "Предпросмотр {{name}}",
+    "removeFile": "Удалить {{name}}"
   },
   "result": {
     "original": "Оригинал",

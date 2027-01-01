@@ -53,7 +53,11 @@
     "noModel": "尚未安装图像模型。安装 {{model}} 以供自动模式使用。",
     "startOff": "开始按钮已关闭：{{model}} 未安装。",
     "startOffCast": "启动已关闭：{{model}}，该角色渲染所需的模型未安装。",
-    "noModelShort": "尚未安装图像模型。"
+    "noModelShort": "尚未安装图像模型。",
+    "noneFitsWsl": "目前尚无图像模型可运行：Ubuntu 的 RAM 太少。{{model}} 是需求最低的。请在 %UserProfile%\\.wslconfig 的 [wsl2] 下写入 write memory={{memory}}GB，然后在 PowerShell 中运行 wsl --shutdown 并重新启动 Guaardvark，然后再进行安装。PC 总共需要超过 {{memory}} GB 的内存。",
+    "noneFitsApp": "目前尚无图像模型可运行：Guaardvark 的内存太少。在拥有 16 GB 或更多内存的 PC 上，按 Alt 键，打开 Guaardvark 菜单，选择 Guaardvark 的内存并让其重启，然后安装需求最低的 {{model}}。",
+    "noneFits": "当前 PC 的 RAM 无法运行任何图像模型。{{model}} 需求最低：在 Guaardvark 使用之外，还需要 {{ram}} GB 的可用内存。",
+    "noneFitsShort": "当前 RAM 尚无法运行任何图像模型；“设置”中说明了需要更改的内容。"
   },
   "dimensions": {
     "square": "正方形 ({{width}}x{{height}})",

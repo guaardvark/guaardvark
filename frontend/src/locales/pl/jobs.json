@@ -113,7 +113,8 @@
       "tool_call": "Narzędzie",
       "music": "Utwór",
       "film_crew": "Film Crew",
-      "varkvid": "VarkVid"
+      "varkvid": "VarkVid",
+      "long_take": "Długie ujęcie"
     },
     "when": {
       "night": "Nocna zmiana",

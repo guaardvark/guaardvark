@@ -87,7 +87,9 @@
     "filesReady_one": "1 plik gotowy",
     "filesReady_few": "{{count}} plików gotowych",
     "filesReady_many": "{{count}} plików gotowych",
-    "clearAll": "Wyczyść wszystko"
+    "clearAll": "Wyczyść wszystko",
+    "previewFile": "Podgląd {{name}}",
+    "removeFile": "Usuń {{name}}"
   },
   "result": {
     "original": "Oryginał",

@@ -143,8 +143,6 @@
     "empty": "Rien à promouvoir pour le moment. Les brouillons, le partage automatique et les extraits restent vides jusqu'à ce que vous ajoutiez un nom et un argument."
   },
   "queue": {
-    "changed": "Ce brouillon a été modifié ailleurs. Le recharger efface les modifications non enregistrées.",
-    "loadMore": "Charger plus de brouillons",
     "title": "File d'attente ({{count}})",
     "newTooltip": "Commencer un nouveau brouillon à partir de zéro",
     "new": "Nouveau",
@@ -164,6 +162,8 @@
     "empty": "Aucun brouillon en attente. Ajoutez un passage de Prospection à la file d'attente des Tâches, ou attendez les cycles programmés, puis actualisez pour voir les nouvelles entrées.",
     "grade": "note {{grade}}",
     "emptyDraft": "(brouillon vide)",
+    "changed": "Ce brouillon a été modifié ailleurs. Le recharger efface les modifications non enregistrées.",
+    "loadMore": "Charger plus de brouillons",
     "rejectAll": "Tout rejeter ({{count}})",
     "rejectAllTooltip": "Rejeter tous les brouillons ici, en attente ou approuvés, pour qu'aucun d'entre eux ne soit publié",
     "approvedEditNote": "La version approuvée peut être publiée tant que vous n’avez pas enregistré vos modifications. Après enregistrement, une nouvelle approbation est nécessaire.",
@@ -207,7 +207,6 @@
     "insert": "Insérer la citation"
   },
   "preflight": {
-    "ungraded": "Non évalué",
     "title": "Pré-vol",
     "draftPresent": "Brouillon présent",
     "lengthOk": "Longueur OK",
@@ -215,16 +214,17 @@
     "noCap": "(pas de limite plateforme)",
     "linksOk": "Liens valides",
     "none": "(aucun)",
+    "ungraded": "Non évalué",
     "gradeOk": "Note ≥ 0,7",
     "noDraftSelected": "(aucun brouillon sélectionné)"
   },
   "action": {
-    "saveForReview": "Enregistrer pour validation",
-    "regrade": "Réévaluer le brouillon enregistré",
-    "reload": "Recharger le brouillon",
     "title": "Action",
     "approve": "Approuver pour publication",
     "fixWarnings": "Corriger les avertissements de pré-vol (longueur / note / brouillon vide) avant d'approuver.",
+    "reload": "Recharger le brouillon",
+    "regrade": "Réévaluer le brouillon enregistré",
+    "saveForReview": "Enregistrer pour validation",
     "saveEdits": "Enregistrer les modifications",
     "reject": "Rejeter",
     "note": "Un brouillon Reddit, YouTube ou Facebook approuvé rejoint la file d'attente de publication et se publie automatiquement ; le bot Discord envoie les brouillons Discord. Rejeter le retire de la file d'attente.",

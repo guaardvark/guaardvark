@@ -57,7 +57,8 @@
   "loading": "Mapowanie systemu…",
   "panel": {
     "findings": "Wyniki",
-    "activity": "Aktywność"
+    "activity": "Aktywność",
+    "blueprint": "Blueprint"
   },
   "findings": {
     "actionable": "Możliwe do naprawy",
@@ -88,5 +89,44 @@
     "missing": "Brak indeksu wyszukiwania kodu, więc search_codebase dopasowuje tylko słowa i nazwy. Kliknij, aby zbudować go za pomocą wtyczki zvec_grep; nic nie jest pobierane.",
     "notInstalled": "Zainstaluj wtyczkę zvec_grep ze strony Wtyczki, aby zbudować indeks wyszukiwania kodu.",
     "failed": "Budowanie indeksu wyszukiwania kodu nie powiodło się: {{reason}}"
+  },
+  "blueprint": {
+    "intro": "Który proces wykonuje co i jak każdy z nich współdzieli GPU. Kliknij proces, aby zobaczyć jego zadania, a zadanie, aby zobaczyć jego przepływ.",
+    "kind": {
+      "web": "{{name}} (proces web)",
+      "celery_worker": "worker {{name}}",
+      "celery_beat": "{{name}} (Celery beat)"
+    },
+    "onDemand": "uruchamiany na żądanie, zatrzymuje się w stanie bezczynności",
+    "startedBy": "uruchomiony przez {{file}}",
+    "noGpu": "nie widzi GPU",
+    "routes_one": "1 trasa HTTP",
+    "routes_few": "{{count}} tras HTTP",
+    "routes_many": "{{count}} tras HTTP",
+    "schedules_one": "wysyła 1 zaplanowane zadanie",
+    "schedules_few": "wysyła {{count}} zaplanowanych zadań",
+    "schedules_many": "wysyła {{count}} zaplanowanych zadań",
+    "tasks_one": "1 zadanie",
+    "tasks_few": "{{count}} zadań",
+    "tasks_many": "{{count}} zadań",
+    "claims_one": "1 zajmuje GPU",
+    "claims_few": "{{count}} zajmuje GPU",
+    "claims_many": "{{count}} zajmuje GPU",
+    "waits_one": "1 czeka na to",
+    "waits_few": "{{count}} czeka na to",
+    "waits_many": "{{count}} czeka na to",
+    "checks_one": "1 sprawdza to",
+    "checks_few": "{{count}} sprawdza to",
+    "checks_many": "{{count}} sprawdza to",
+    "unguarded_one": "1 może wywołać model bez sprawdzenia GPU",
+    "unguarded_few": "{{count}} może wywołać model bez sprawdzenia GPU",
+    "unguarded_many": "{{count}} mogą wywołać model bez sprawdzenia GPU",
+    "unconsumed": "Przekierowano do kolejki, której żaden worker nie konsumuje: {{tasks}}",
+    "taskListIntro": "Zadania, które uruchamia proces {{name}}. Kliknij jedno, aby zobaczyć jego przepływ.",
+    "flowIntro": "Śledź trasę lub zadanie Celery: jego obsługę, zadania, które uruchamia, proces worker dla każdego z nich oraz ich Praca na GPU.",
+    "show": "Pokaż",
+    "staticNote": "Odczytane z kodu, a nie z działającego systemu. Wywołania na obiektach nieznanego typu nie są śledzone, więc brak linii GPU lub modelu nie jest dowodem na ich nieistnienie.",
+    "computing": "Mapa jest w trakcie budowania. Spróbuj ponownie za kilka sekund.",
+    "unavailable": "Ta mapa nie posiada sekcji czasu wykonywania."
   }
 }

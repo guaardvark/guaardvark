@@ -71,6 +71,7 @@
     "stop": "停止 (Esc)",
     "preparingImage": "正在准备图片...",
     "analyzeImage": "分析图片",
+    "clearImages": "移除已添加的图片",
     "send": "发送消息",
     "planModeBadge": "计划模式",
     "planModeToggle": "计划模式",

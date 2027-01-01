@@ -1,0 +1,21 @@
+{
+  "save": "Opslaan als sjabloon",
+  "saveTooltip": "Sla de tekst en Instellingen van dit project op als een bestand dat je kunt delen of waarmee je een nieuw project kunt starten. Media, cast en andere gegevens van deze computer worden niet meegenomen.",
+  "saved": "Sjabloon opgeslagen als {{filename}}",
+  "saveFailed": "Het sjabloon kon niet worden opgeslagen.",
+  "load": "Sjabloon laden",
+  "loadTooltip": "Start vanaf een sjabloonbestand (.gvtemplate.json) dat is opgeslagen uit een ander project.",
+  "loadFailed": "Het sjabloon kon niet worden gelezen.",
+  "notATemplate": "{{filename}} is geen Guaardvark-projectsjabloon.",
+  "using": "Sjabloon: {{name}}",
+  "usingCuts_one": "Sjabloon: {{name}} · {{count}} cut",
+  "usingCuts_other": "Sjabloon: {{name}} · {{count}} cuts",
+  "usingPictures_one": "Sjabloon: {{name}} · {{count}} afbeelding",
+  "usingPictures_other": "Sjabloon: {{name}} · {{count}} afbeeldingen",
+  "musicVideoHelp": "De prompts van het sjabloon zijn over de cuts van je lied overgelegd, sectie voor sectie, en wachten op jouw goedkeuring voordat er iets wordt gerenderd. Een stijl die je hier aanpast, vervangt de eigen stijl van het sjabloon bij elke cut. Het verhaal blijft bij de video: de Director gebruikt het als je later om nieuwe prompts vraagt.",
+  "longTakeHelp": "De take wordt gemaakt met de briefing, look, beeldregels en clip-Notities van het sjabloon. Niets wordt getekend of gerenderd totdat je daarom vraagt.",
+  "longTakeCreate": "Take maken vanuit sjabloon",
+  "filmCrewLoaded": "{{name}} geladen. Controleer de velden en maak dan de productie aan.",
+  "remove": "Stop met het gebruik van dit sjabloon",
+  "dropEdits": "Het plan bevat niet-opgeslagen wijzigingen. Sjabloon opslaan zonder deze wijzigingen?"
+}

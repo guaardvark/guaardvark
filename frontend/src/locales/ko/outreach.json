@@ -138,8 +138,6 @@
     "empty": "아직 홍보할 내용이 없습니다. 이름과 피치를 추가할 때까지 초안, 셀프 공유 및 스니펫이 비어 있는 상태로 유지됩니다."
   },
   "queue": {
-    "changed": "다른 곳에서 초안이 변경되었습니다. 다시 불러오면 저장하지 않은 변경 사항이 사라집니다.",
-    "loadMore": "초안 더 보기",
     "title": "대기열 ({{count}})",
     "newTooltip": "처음부터 새 초안 작성",
     "new": "새로 만들기",
@@ -159,6 +157,8 @@
     "empty": "대기 중인 초안이 없습니다. 작업 대기열에 아웃리치 단계를 추가하거나, 예약된 틱을 기다린 후 새로고침하여 새 항목을 확인하세요.",
     "grade": "{{grade}} 등급",
     "emptyDraft": "(빈 초안)",
+    "changed": "다른 곳에서 초안이 변경되었습니다. 다시 불러오면 저장하지 않은 변경 사항이 사라집니다.",
+    "loadMore": "초안 더 보기",
     "rejectAll": "모두 거부 ({{count}})",
     "rejectAllTooltip": "대기 중이거나 승인된 모든 초안을 거부하여 게시되지 않도록 합니다.",
     "approvedEditNote": "저장 전에는 승인된 버전이 게시될 수 있습니다. 저장 후 다시 승인해야 합니다.",
@@ -201,7 +201,6 @@
     "insert": "인용 삽입"
   },
   "preflight": {
-    "ungraded": "미평가",
     "title": "사전 점검",
     "draftPresent": "초안 존재",
     "lengthOk": "길이 확인됨",
@@ -209,16 +208,17 @@
     "noCap": "(플랫폼 제한 없음)",
     "linksOk": "링크 형식 올바름",
     "none": "(없음)",
+    "ungraded": "미평가",
     "gradeOk": "점수 ≥ 0.7",
     "noDraftSelected": "(선택된 초안 없음)"
   },
   "action": {
-    "saveForReview": "검토용으로 저장",
-    "regrade": "저장한 초안 재평가",
-    "reload": "초안 다시 불러오기",
     "title": "동작",
     "approve": "게시를 위해 승인",
     "fixWarnings": "승인 전 사전 점검 경고(길이 / 등급 / 빈 초안)를 수정하십시오.",
+    "reload": "초안 다시 불러오기",
+    "regrade": "저장한 초안 재평가",
+    "saveForReview": "검토용으로 저장",
     "saveEdits": "수정 사항 저장",
     "reject": "거부",
     "note": "승인된 Reddit, YouTube 또는 Facebook 초안은 게시 대기열에 추가되어 자동으로 게시됩니다. Discord 봇은 Discord 초안을 전송합니다. 거부하면 대기열에서 제거됩니다.",

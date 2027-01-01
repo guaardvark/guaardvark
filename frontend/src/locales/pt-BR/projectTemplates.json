@@ -1,0 +1,21 @@
+{
+  "save": "Salvar como modelo",
+  "saveTooltip": "Salve o texto e as Configurações deste projeto como um arquivo que você pode compartilhar ou usar para iniciar um novo projeto. Mídia, elenco e qualquer coisa sobre este computador são excluídos.",
+  "saved": "Modelo salvo como {{filename}}",
+  "saveFailed": "O modelo não pôde ser salvo.",
+  "load": "Carregar modelo",
+  "loadTooltip": "Comece a partir de um arquivo de modelo (.gvtemplate.json) salvo de outro projeto.",
+  "loadFailed": "O modelo não pôde ser lido.",
+  "notATemplate": "{{filename}} não é um modelo do Guaardvark.",
+  "using": "Modelo: {{name}}",
+  "usingCuts_one": "Modelo: {{name}} · {{count}} corte",
+  "usingCuts_other": "Modelo: {{name}} · {{count}} cortes",
+  "usingPictures_one": "Modelo: {{name}} · {{count}} imagem",
+  "usingPictures_other": "Modelo: {{name}} · {{count}} imagens",
+  "musicVideoHelp": "Os prompts do modelo estão sobrepostos aos cortes da sua música, seção por seção, e aguardam sua aprovação antes de qualquer renderização. Um estilo que você alterar aqui substitui o do próprio modelo em todos os cortes. A história é mantida com o vídeo: o Diretor a utiliza se você pedir novos prompts mais tarde.",
+  "longTakeHelp": "A tomada é feita com o resumo, visual, linhas de imagem e Notas do modelo. Nada é desenhado ou renderizado até que você peça.",
+  "longTakeCreate": "Criar tomada a partir do modelo",
+  "filmCrewLoaded": "{{name}} carregado. Verifique os campos e, em seguida, crie a produção.",
+  "remove": "Parar de usar este modelo",
+  "dropEdits": "O plano tem edições não salvas. Salvar o modelo sem elas?"
+}

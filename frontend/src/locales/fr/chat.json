@@ -76,6 +76,7 @@
     "stop": "Arrêter (Esc)",
     "preparingImage": "Préparation de l'image...",
     "analyzeImage": "Analyser l'image",
+    "clearImages": "Supprimer les images jointes",
     "send": "Envoyer le message",
     "planModeBadge": "MODE PLAN",
     "planModeToggle": "Mode plan",

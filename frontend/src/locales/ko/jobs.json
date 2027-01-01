@@ -113,7 +113,8 @@
       "tool_call": "도구",
       "music": "노래",
       "film_crew": "Film Crew",
-      "varkvid": "VarkVid"
+      "varkvid": "VarkVid",
+      "long_take": "롱테이크"
     },
     "when": {
       "night": "야간 작업",

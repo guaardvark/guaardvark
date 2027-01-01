@@ -100,7 +100,10 @@
     "publish": "공유 / 게시 (S)",
     "useSeedTooltip": "이 이미지의 시드 사용 ({{seed}})",
     "useSeed": "시드 {{seed}} 사용",
-    "copied": "복사됨"
+    "copied": "복사됨",
+    "previous": "이전 이미지",
+    "next": "다음 이미지",
+    "download": "이미지 다운로드"
   },
   "grid": {
     "name": "이름",

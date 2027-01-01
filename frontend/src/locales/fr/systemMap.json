@@ -56,7 +56,8 @@
   "loading": "Cartographie du système…",
   "panel": {
     "findings": "Résultats",
-    "activity": "Activité"
+    "activity": "Activité",
+    "blueprint": "Schéma"
   },
   "findings": {
     "actionable": "Actionnable",
@@ -87,5 +88,37 @@
     "missing": "Aucun index de recherche de code pour le moment, donc search_codebase ne correspond qu'aux mots et noms. Cliquez pour en construire un avec le plugin zvec_grep ; rien n'est téléchargé.",
     "notInstalled": "Installez le plugin zvec_grep depuis la page des Plugins pour construire un index de recherche de code.",
     "failed": "Échec de la construction de l'index de recherche de code : {{reason}}"
+  },
+  "blueprint": {
+    "intro": "Quel processus exécute quoi, et comment chacun partage le GPU. Cliquez sur un processus pour ses tâches, sur une tâche pour son flux.",
+    "kind": {
+      "web": "{{name}} (processus web)",
+      "celery_worker": "worker {{name}}",
+      "celery_beat": "{{name}} (Celery beat)"
+    },
+    "onDemand": "démarré à la demande, s'arrête quand inactif",
+    "startedBy": "démarré par {{file}}",
+    "noGpu": "ne voit pas le GPU",
+    "routes_one": "{{count}} route HTTP",
+    "routes_other": "{{count}} routes HTTP",
+    "schedules_one": "envoie {{count}} tâche planifiée",
+    "schedules_other": "envoie {{count}} tâches planifiées",
+    "tasks_one": "{{count}} tâche",
+    "tasks_other": "{{count}} tâches",
+    "claims_one": "{{count}} réclame le GPU",
+    "claims_other": "{{count}} réclament le GPU",
+    "waits_one": "{{count}} attend pour cela",
+    "waits_other": "{{count}} attendent",
+    "checks_one": "{{count}} vérifie cela",
+    "checks_other": "{{count}} vérifient",
+    "unguarded_one": "{{count}} peut appeler un modèle sans vérification GPU",
+    "unguarded_other": "{{count}} peuvent appeler un modèle sans vérification GPU",
+    "unconsumed": "Routé vers une file dont aucun worker ne consomme : {{tasks}}",
+    "taskListIntro": "Tâches que le processus {{name}} exécute. Cliquez sur l'une d'elles pour son flux.",
+    "flowIntro": "Suivez une route ou une tâche Celery : son gestionnaire, les tâches qu'elle lance, le processus worker de chacune et son Travail GPU.",
+    "show": "Afficher",
+    "staticNote": "Lecture à partir du code, pas d'un Système en cours d'exécution. Les appels sur des objets de type inconnu ne sont pas suivis, donc l'absence d'une ligne GPU ou de modèle n'est pas une preuve de son inexistence.",
+    "computing": "La carte est en cours de construction. Réessayez dans quelques secondes.",
+    "unavailable": "Cette carte n'a pas de section d'exécution."
   }
 }

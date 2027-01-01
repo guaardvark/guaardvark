@@ -108,7 +108,10 @@
     "publish": "Udostępnij / Opublikuj (S)",
     "useSeedTooltip": "Użyj ziarna tego obrazu ({{seed}})",
     "useSeed": "Użyj ziarna {{seed}}",
-    "copied": "Skopiowano"
+    "copied": "Skopiowano",
+    "previous": "Poprzednie zdjęcie",
+    "next": "Następne zdjęcie",
+    "download": "Pobierz zdjęcie"
   },
   "grid": {
     "name": "Nazwa",

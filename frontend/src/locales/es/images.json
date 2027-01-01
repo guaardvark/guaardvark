@@ -104,7 +104,10 @@
     "publish": "Compartir / Publicar (S)",
     "useSeedTooltip": "Usar la semilla de esta imagen ({{seed}})",
     "useSeed": "Usar semilla {{seed}}",
-    "copied": "Copiado"
+    "copied": "Copiado",
+    "previous": "Imagen anterior",
+    "next": "Siguiente imagen",
+    "download": "Descargar imagen"
   },
   "grid": {
     "name": "Nombre",

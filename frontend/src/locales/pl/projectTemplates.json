@@ -1,0 +1,23 @@
+{
+  "save": "Zapisz jako szablon",
+  "saveTooltip": "Zapisz tekst i ustawienia tego projektu jako plik, który możesz udostępnić lub z którego możesz rozpocząć nowy projekt. Media, obsada i wszelkie dane o tym komputerze zostaną pominięte.",
+  "saved": "Szablon zapisany jako {{filename}}",
+  "saveFailed": "Nie udało się zapisać szablonu.",
+  "load": "Załaduj szablon",
+  "loadTooltip": "Rozpocznij od pliku szablonu (.gvtemplate.json) zapisanego z innego projektu.",
+  "loadFailed": "Nie można odczytać szablonu.",
+  "notATemplate": "{{filename}} nie jest szablonem projektu Guaardvark.",
+  "using": "Szablon: {{name}}",
+  "usingCuts_one": "Szablon: {{name}} · {{count}} cięcie",
+  "usingCuts_few": "Szablon: {{name}} · {{count}} cięcia",
+  "usingCuts_many": "Szablon: {{name}} · {{count}} cięcia",
+  "usingPictures_one": "Szablon: {{name}} · {{count}} obraz",
+  "usingPictures_few": "Szablon: {{name}} · {{count}} obrazów",
+  "usingPictures_many": "Szablon: {{name}} · {{count}} obrazów",
+  "musicVideoHelp": "Prompty szablonu są nałożone na cięcia Twojej piosenki, sekcja po sekcji, i czekają na Twoją akceptację przed renderowaniem czegokolwiek. Styl, który tutaj zmienisz, zastąpi własny styl szablonu na każdym cięciu. Historia jest zachowana z wideo: Director użyje jej, jeśli poprosisz o nowe prompty później.",
+  "longTakeHelp": "Ujęcie jest tworzone na podstawie zwięzłego opisu szablonu, wyglądu, linii obrazu i notatek do klipu. Nic nie jest rysowane ani renderowane, dopóki nie poprosisz.",
+  "longTakeCreate": "Utwórz ujęcie z szablonu",
+  "filmCrewLoaded": "Załadowano {{name}}. Sprawdź pola, a następnie utwórz produkcję.",
+  "remove": "Przestań używać tego szablonu",
+  "dropEdits": "Plan zawiera niezapisane zmiany. Zapisz szablon bez nich?"
+}

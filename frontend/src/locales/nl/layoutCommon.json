@@ -108,7 +108,7 @@
     "blocked": "{{reason}}. Knoppen worden ontgrendigd wanneer de GPU vrij is.",
     "job": "Taak: {{detail}}",
     "noGpu": {
-      "images": "Deze machine heeft geen GPU, en voor het genereren van afbeeldingen is er een nodig: de beeldmodellen zijn te groot of te traag om op de processor te draaien.",
+      "images": "Deze machine heeft geen GPU, dus afbeeldingen worden gemaakt op de processor. Dat is traag, minuten per stuk, en alleen de kleinere beeldmodellen werken op die manier.",
       "imageEdit": "Deze machine heeft geen GPU, en voor het bewerken van foto's is er een nodig: de bewerkingsmodellen draaien in ComfyUI op een videokaart.",
       "video": "Deze machine heeft geen GPU, en voor het genereren van video is er een nodig: de videomodellen draaien alleen op een videokaart.",
       "musicVideo": "Deze machine heeft geen GPU, en voor muziekvideo's is er een nodig: elke scène wordt gerenderd door een beeld- en videomodel.",

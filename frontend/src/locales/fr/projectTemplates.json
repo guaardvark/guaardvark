@@ -1,0 +1,21 @@
+{
+  "save": "Enregistrer comme modèle",
+  "saveTooltip": "Enregistrer le texte et les Paramètres de ce projet dans un fichier que vous pouvez partager ou utiliser pour démarrer un nouveau projet. Les Médias, les casts et tout ce qui concerne cet ordinateur sont exclus.",
+  "saved": "Modèle enregistré sous {{filename}}",
+  "saveFailed": "Le modèle n'a pas pu être enregistré.",
+  "load": "Charger le modèle",
+  "loadTooltip": "Commencer à partir d'un fichier de modèle (.gvtemplate.json) enregistré depuis un autre projet.",
+  "loadFailed": "Le modèle n'a pas pu être lu.",
+  "notATemplate": "{{filename}} n'est pas un modèle de projet Guaardvark.",
+  "using": "Modèle : {{name}}",
+  "usingCuts_one": "Modèle : {{name}} · {{count}} coupe",
+  "usingCuts_other": "Modèle : {{name}} · {{count}} coupes",
+  "usingPictures_one": "Modèle : {{name}} · {{count}} image",
+  "usingPictures_other": "Modèle : {{name}} · {{count}} images",
+  "musicVideoHelp": "Les prompts du modèle sont superposés aux coupes de votre chanson, section par section, et attendent votre approbation avant tout rendu. Un style que vous modifiez ici remplace celui du modèle sur chaque coupe. L'histoire est conservée avec la vidéo : le Director l'utilise si vous demandez de nouveaux prompts plus tard.",
+  "longTakeHelp": "La prise est réalisée avec le brief, le look, les lignes d'images et les notes de clip du modèle. Rien n'est dessiné ou rendu tant que vous ne le demandez pas.",
+  "longTakeCreate": "Créer la prise à partir du modèle",
+  "filmCrewLoaded": "{{name}} chargé. Vérifiez les champs, puis créez la production.",
+  "remove": "Arrêter d'utiliser ce modèle",
+  "dropEdits": "Le plan contient des modifications non enregistrées. Enregistrer le modèle sans elles ?"
+}

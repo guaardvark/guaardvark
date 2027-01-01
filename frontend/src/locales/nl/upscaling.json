@@ -86,7 +86,9 @@
     "dropVideos": "Sleep & zet video's hierheen, of klik om te zoeken",
     "filesReady_one": "1 bestand klaar",
     "filesReady_other": "{{count}} bestanden klaar",
-    "clearAll": "Alles wissen"
+    "clearAll": "Alles wissen",
+    "previewFile": "Bekijk {{name}}",
+    "removeFile": "Verwijder {{name}}"
   },
   "result": {
     "original": "Origineel",

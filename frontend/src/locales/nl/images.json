@@ -104,7 +104,10 @@
     "publish": "Delen / Publiceren (S)",
     "useSeedTooltip": "Gebruik seed van deze afbeelding ({{seed}})",
     "useSeed": "Gebruik seed {{seed}}",
-    "copied": "Gekopieerd"
+    "copied": "Gekopieerd",
+    "previous": "Vorige afbeelding",
+    "next": "Volgende afbeelding",
+    "download": "Afbeelding downloaden"
   },
   "grid": {
     "name": "Naam",

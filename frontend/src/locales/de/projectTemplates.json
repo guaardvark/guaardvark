@@ -1,0 +1,21 @@
+{
+  "save": "Als Vorlage speichern",
+  "saveTooltip": "Speichere den Text und die Einstellungen dieses Projekts als Datei, die du teilen oder für ein neues Projekt nutzen kannst. Medien, Cast und alles andere auf diesem Computer werden ausgeschlossen.",
+  "saved": "Vorlage als {{filename}} gespeichert",
+  "saveFailed": "Die Vorlage konnte nicht gespeichert werden.",
+  "load": "Vorlage laden",
+  "loadTooltip": "Starte von einer Vorlagen-Datei (.gvtemplate.json), die aus einem anderen Projekt gespeichert wurde.",
+  "loadFailed": "Die Vorlage konnte nicht gelesen werden.",
+  "notATemplate": "{{filename}} ist keine Guaardvark-Projektvorlage.",
+  "using": "Vorlage: {{name}}",
+  "usingCuts_one": "Vorlage: {{name}} · {{count}} Schnitt",
+  "usingCuts_other": "Vorlage: {{name}} · {{count}} Schnitte",
+  "usingPictures_one": "Vorlage: {{name}} · {{count}} Bild",
+  "usingPictures_other": "Vorlage: {{name}} · {{count}} Bilder",
+  "musicVideoHelp": "Die Prompts der Vorlage sind über die Schnitte deines Songs verteilt, Abschnitt für Abschnitt, und warten auf deine Freigabe, bevor etwas gerendert wird. Ein Stil, den du hier änderst, ersetzt den der Vorlage bei jedem Schnitt. Die Geschichte bleibt mit dem Video erhalten: Der Director nutzt sie, wenn du später nach neuen Prompts fragst.",
+  "longTakeHelp": "Der Take wird mit dem Brief, dem Look, den Bildzeilen und den Clip-Notizen der Vorlage erstellt. Nichts wird gezeichnet oder gerendert, bis du danach fragst.",
+  "longTakeCreate": "Take aus Vorlage erstellen",
+  "filmCrewLoaded": "{{name}} geladen. Überprüfe die Felder und erstelle dann die Produktion.",
+  "remove": "Diese Vorlage nicht mehr verwenden",
+  "dropEdits": "Der Plan enthält nicht gespeicherte Änderungen. Vorlage ohne diese speichern?"
+}

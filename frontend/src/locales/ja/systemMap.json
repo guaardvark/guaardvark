@@ -55,7 +55,8 @@
   "loading": "システムをマッピング中…",
   "panel": {
     "findings": "検出事項",
-    "activity": "アクティビティ"
+    "activity": "アクティビティ",
+    "blueprint": "ブループリント"
   },
   "findings": {
     "actionable": "対応可能",
@@ -86,5 +87,30 @@
     "missing": "まだコード検索インデックスがないため、search_codebase は単語と名前のみに一致します。クリックして zvec_grep プラグインでインデックスを構築します（何もダウンロードされません）。",
     "notInstalled": "コード検索インデックスを構築するには、プラグインページから zvec_grep プラグインをインストールしてください。",
     "failed": "コード検索インデックスの構築に失敗しました：{{reason}}"
+  },
+  "blueprint": {
+    "intro": "どのプロセスが何を動かし、それぞれがどのようにGPUを共有するかを表示します。プロセスをクリックするとそのタスクが表示され、タスクをクリックするとそのフローが表示されます。",
+    "kind": {
+      "web": "{{name}} (webプロセス)",
+      "celery_worker": "{{name}} worker",
+      "celery_beat": "{{name}} (Celery beat)"
+    },
+    "onDemand": "オンデマンドで起動、アイドル時は停止",
+    "startedBy": "{{file}} によって起動",
+    "noGpu": "GPUを認識できません",
+    "routes_other": "{{count}} 個のHTTPルート",
+    "schedules_other": "{{count}} 個のスケジュール済みタスクを送信",
+    "tasks_other": "{{count}} 個のタスク",
+    "claims_other": "{{count}} がGPUを要求",
+    "waits_other": "{{count}} が待機",
+    "checks_other": "{{count}} が確認",
+    "unguarded_other": "{{count}} がGPUチェックなしでモデルを呼び出せます",
+    "unconsumed": "ワーカーが消費しないキューにルーティングされました: {{tasks}}",
+    "taskListIntro": "{{name}} プロセスが実行するタスクです。クリックするとそのフローが表示されます。",
+    "flowIntro": "ルートまたはCeleryタスクを追跡します：そのハンドラー、開始されるタスク、それぞれのワーカープロセス、およびそのGPUワークを表示します。",
+    "show": "表示",
+    "staticNote": "実行中のシステムではなく、コードから読み取られています。不明な型のオブジェクトに対する呼び出しは追跡されないため、GPUやモデルの行が欠落していることが、それらが存在しないことの証明にはなりません。",
+    "computing": "マップを構築中です。数秒待ってから再度お試しください。",
+    "unavailable": "このマップにはランタイムセクションがありません。"
   }
 }
