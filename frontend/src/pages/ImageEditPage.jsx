@@ -193,11 +193,12 @@ const LIKENESS_COLORS = { strong: "success", partial: "warning", not_taken: "err
 const LIKENESS_MISSED = ["partial", "not_taken", "no_face"];
 
 /** How close each person's face in the result is to their photos, as scored after the render. */
-const LikenessReport = ({ likeness, t }) => {
+const LikenessReport = ({ likeness, ofScene, t }) => {
   const people = likeness?.people || [];
   if (!people.length) return null;
   const named = people.length > 1;
-  const spread = people.length === 1 ? people[0].faces_with_likeness : 0;
+  // In a scene only the chosen heads were changed, so another face that scores is somebody who looks alike.
+  const spread = people.length === 1 && !ofScene ? people[0].faces_with_likeness : 0;
   return (
     <Stack spacing={0.5}>
       <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: "wrap", alignItems: "center" }}>
@@ -1092,7 +1093,7 @@ const ImageEditPage = () => {
       )}
       {result && !scene && (
         <Box sx={{ display: "flex", flexDirection: "column", gap: 0.5 }}>
-          {result.mode === "identity" && <LikenessReport likeness={result.likeness} t={t} />}
+          {result.mode === "identity" && <LikenessReport likeness={result.likeness} ofScene={result.ofScene} t={t} />}
           {restageMissed && (
             <Typography variant="caption" sx={{ color: "text.secondary" }}>{t("imageEdit.likeness.retryPulidHelp")}</Typography>
           )}
