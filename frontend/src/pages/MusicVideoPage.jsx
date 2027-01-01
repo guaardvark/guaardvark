@@ -1212,7 +1212,8 @@ const isAnalysisRunning = (mv) =>
 const storyboardLine = (mv, drawing) => {
   const row = (mv.progress?.stages || []).find((s) => s.key === "storyboards");
   const counts = { done: row?.detail?.done ?? 0, total: row?.detail?.total ?? 0 };
-  if (drawing) return translate("musicVideo.detail.storyboardsDrawing", counts);
+  // Nothing is counted until the run has started.
+  if (drawing) return counts.total ? translate("musicVideo.detail.storyboardsDrawing", counts) : "";
   if (row?.state === "stopped") return translate("musicVideo.page.storyboardsStopped", counts);
   return (mv.clips || []).some((c) => c.storyboard_path)
     ? translate("musicVideo.detail.storyboardsReady")
@@ -2207,6 +2208,9 @@ const MusicVideoPage = () => {
         try {
           const redraw = detail.storyboard_redrawing != null;
           showDetail(await cancelMusicVideo(id, { only: "storyboards" }));
+          // The answer says they ended, so the wait for them is over too.
+          storyboardWaitRef.current?.abort();
+          doneDrawing(id);
           if (redraw) setNotice({ id, severity: "info", text: t("musicVideo.page.redrawStopped") });
           return;
         } catch (e) {
