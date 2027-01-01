@@ -22,6 +22,7 @@ import {
   Checkbox,
   Chip,
   CircularProgress,
+  Divider,
   Dialog,
   DialogActions,
   DialogContent,
@@ -107,6 +108,7 @@ import {
 } from "../api/longTakeService";
 import { formatUiError } from "../utils/uiError";
 import { offerComfyInstall } from "../api/pluginsService";
+import DescribeVideo from "../components/longtake/DescribeVideo";
 import MissingModelAlert, { missingModelOf } from "../components/longtake/MissingModelAlert";
 import { useUiTranslation } from "../i18n";
 
@@ -730,11 +732,14 @@ const LongTakePage = () => {
     else setNewSize(value);
   };
 
-  const handleCreate = async () => {
+  // described: { brief, durationS } of a whole video, planned as separate shots; without it the form's one-shot brief.
+  const handleCreate = async (described = null) => {
     const data = await apply(() => createLongTake({
-      brief: brief.trim(), title: newTitle.trim(), durationS: durationNumber, style: look.trim(), speedProfile: newSpeed,
+      brief: described?.brief || brief.trim(), durationS: described?.durationS || durationNumber, shots: Boolean(described),
+      title: newTitle.trim(), style: look.trim(), speedProfile: newSpeed,
       keyframeModel: newModel, subjectIds: newCast, pictureEditor: newEditor,
-      startImage: startPicture ? String(startPicture.id) : null, endImage: endPicture ? String(endPicture.id) : null,
+      startImage: startPicture && !described ? String(startPicture.id) : null,
+      endImage: endPicture && !described ? String(endPicture.id) : null,
       aspectRatio: newRatio,
       size: formSize,
       loras: {
@@ -1081,6 +1086,10 @@ const LongTakePage = () => {
   const carryOn = (index) => {
     patchWide({ keyframes: [{ index, source: "carry" }] });
   };
+  // Whether the video cuts to this picture, or the clip before it travels there.
+  const setCut = (index, cut) => {
+    patchWide({ keyframes: [{ index, cut }] });
+  };
   // The picture redrawn in the take's style by the image editor; it comes back to use or discard.
   const restylePicture = (index) => {
     if (editInfo.installed === false) {
@@ -1277,6 +1286,9 @@ const LongTakePage = () => {
       k.url && { label: t("longTake.clips.restyle"), disabled: locked, onClick: () => restylePicture(k.index) },
       !k.url && position > 0 && { label: t("longTake.clips.fromPrevious"), disabled: locked, onClick: () => fromPrevious(k.index) },
       position > 0 && k.source !== "carry" && !seg.own && { label: t("longTake.clips.carryOn"), disabled: locked, onClick: () => carryOn(k.index) },
+      position > 0 && k.source !== "carry" && {
+        label: t(k.cut ? "longTake.clips.cutOff" : "longTake.clips.cutOn"), disabled: locked, onClick: () => setCut(k.index, !k.cut),
+      },
       !k.url && k.frame && k.source !== "carry" && { label: t("longTake.clips.drawPicture"), disabled: locked, onClick: drawPictures },
       canMakeClip(seg) && { label: t("longTake.clips.makeOne"), disabled: locked, onClick: () => makeOneClip(position) },
       seg.url && !seg.own && { label: t("longTake.clips.redoClip"), disabled: locked, onClick: () => remakeClip(position) },
@@ -1821,6 +1833,9 @@ const LongTakePage = () => {
         {t("longTake.clips.summary", { pictures: keyframes.length, length: lengthText(take), ready: clipCounts.ready, total: clipCounts.total })}
         {take.disk_bytes ? ` · ${t("longTake.clips.disk", { size: sizeText(take.disk_bytes) })}` : ""}
       </Typography>
+      {plan?.small_planner && (
+        <Typography variant="caption" sx={{ opacity: 0.8 }}>{t("longTake.describe.smallPlanner", { model: plan.chat_model })}</Typography>
+      )}
       {running && (
         <Box>
           <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 1 }}>
@@ -2006,6 +2021,10 @@ const LongTakePage = () => {
 
         {!takeId && !fromBrief && (
           <Stack spacing={1.25}>
+            <DescribeVideo
+              shotSeconds={limits.segment_s} maxSeconds={limits.max_s} busy={saving} onWrite={handleCreate}
+            />
+            <Divider />
             <Typography variant="subtitle2">{t("longTake.clips.newTitle")}</Typography>
             <Typography variant="body2" sx={{ opacity: 0.8 }}>
               {newSong ? t("longTake.clips.newHelpSong") : t("longTake.clips.newHelp", { seconds: trimSeconds(clipSeconds) })}
@@ -2159,7 +2178,7 @@ const LongTakePage = () => {
                   variant="contained"
                   disabled={saving || !brief.trim() || !durationValid}
                   startIcon={saving ? <CircularProgress size={16} color="inherit" /> : null}
-                  onClick={handleCreate}
+                  onClick={() => handleCreate()}
                 >
                   {saving ? t("longTake.form.planning") : t("longTake.form.plan")}
                 </Button>

@@ -432,6 +432,13 @@ def create():
     song, err = _resolve_audio(body.get("song"))
     if err:
         return jsonify({"error": f"song: {err}"}), 400
+    shots = bool(body.get("shots"))
+    if shots:
+        # The video is written by the Director's own model; ask for it before a take is made.
+        from backend.services.director_service import model_need
+        need = model_need()
+        if need:
+            return jsonify({"error": need["message"], "missing_model": need["model"], "install": need["install"]}), 409
     if body.get("run_through"):
         # One request through to the finished take: its clips render on ComfyUI, so ask before a take is made.
         try:
@@ -451,6 +458,7 @@ def create():
             pictures=pictures or None, song=song,
             # A library song brings the lyrics stored with it, as it does when put under a take.
             lyrics=_record_lyrics(body.get("song")) if song else None, lyrics_from="record",
+            shots=shots,
         )
     except (long_shot.LongShotError, ValueError) as e:
         return _error(e)

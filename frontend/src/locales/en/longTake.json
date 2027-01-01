@@ -591,7 +591,9 @@
     "restyleUse": "Use in its place",
     "restyleConfirm": "Replace picture {{number}} with the redrawn one? The picture you have now leaves the take.",
     "earlierJoined": "Earlier joined videos",
-    "restoreJoined": "Restore this version (pictures, notes and joined video)"
+    "restoreJoined": "Restore this version (pictures, notes and joined video)",
+    "cutOn": "Cut to this picture",
+    "cutOff": "Move to this picture without a cut"
   },
   "settings": {
     "open": "Take settings",
@@ -748,5 +750,15 @@
     "busy": "The take is busy. Drop again when it is done.",
     "busySongVideo": "Clips are being made, so the song or video was left out. Drop it again when they are done.",
     "busyEnd": "Clips are being made, so the pictures went to the end of the row. Drag them into place when it is done."
+  },
+  "describe": {
+    "title": "Describe the video",
+    "label": "What happens in the video?",
+    "help": "Say who is in it, where it is and what happens. You get a row of shots to change before anything is drawn.",
+    "length": "Length",
+    "shots_one": "{{count}} shot, {{seconds}} seconds",
+    "shots_other": "{{count}} shots, {{seconds}} seconds",
+    "write": "Write the shots",
+    "smallPlanner": "Written by {{model}}, the planner for computers without a large graphics card."
   }
 }

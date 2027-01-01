@@ -1,6 +1,7 @@
 """Long takes made clip by clip: one stored clip per picture, each landing on
 the next picture and the last running free. Local takes with real picture
 files; nothing renders (the video call is replaced where a test needs one)."""
+import json
 from pathlib import Path
 
 import pytest
@@ -2324,3 +2325,111 @@ def test_a_clip_not_rendered_adds_nothing_to_the_estimate(take3, renders, monkey
     long_shot.run_clips(take3["id"])
     p = long_shot.update_plan(take3["id"], {"segments": [{"index": 0, "span_s": 5}]})
     assert states(p)[0] == "out_of_date" and long_shot.to_make_estimate_s(p, one, 1) == 0
+
+
+# ── a described video: separate shots joined by cuts ─────────────────────
+
+def _shots_reply(n, **first):
+    person = {"id": "P1", "called": "the baker", "looks": "a stout man in his sixties", "face": "a gray mustache",
+              "wears": "a white apron", "at": "left"}
+    places = [{"id": "L1", "called": "the bakery", "looks": "a brick room under one bulb", "holds": ["a steel oven by the wall", "a long wooden table"]},
+              {"id": "L2", "called": "the street", "looks": "wet cobbles before sunrise", "holds": ["a green van by the curb", "a row of shutters"]}]
+    frames = ["wide shot", "close-up", "medium shot"]
+    shots = [{"who": [{"id": "P1", "seen": "face"}], "where": "L2" if i == n - 1 else "L1", "framing": frames[i % 3],
+              "action": f"P1 does step {i}.", "around": "the table stands behind him", "detail": "flour on his sleeve",
+              "motion": f"P1 kneads the dough, step {i}. The camera holds still."} for i in range(n)]
+    shots[0].update(first)
+    return {"title": "Before the town wakes", "people": [person], "places": places, "look": "blue hour", "shots": shots}
+
+
+@pytest.fixture()
+def director(monkeypatch):
+    """The Director answering from ``replies``; what it was asked is kept."""
+    from backend.services import director_service
+    replies, asked = [], []
+
+    def ask(messages, schema, **kw):
+        asked.append((messages, schema))
+        return json.loads(json.dumps(replies.pop(0))), {"seconds": 1.0}
+    monkeypatch.setattr(director_service, "ask", ask)
+    monkeypatch.setattr(director_service, "scene_model", lambda preferred=None: "gemma4:12b")
+    return replies, asked
+
+
+def test_a_described_video_is_a_row_of_separate_shots(takes, director):
+    replies, asked = director
+    replies.append(_shots_reply(3))
+    p = long_shot.run_plan(long_shot.create("a baker before dawn", 15, shots=True)["id"])
+    assert p["status"] == "planned", p.get("error")
+    plan = p["plan"]
+    assert [k["source"] for k in plan["keyframes"]] == ["render"] * 3
+    assert [bool(k.get("cut")) for k in plan["keyframes"]] == [False, True, True]
+    assert [s["motion"] for s in plan["segments"]] == [f"The baker kneads the dough, step {i}. The camera holds still." for i in range(3)]
+    assert p["title"] == "Before the town wakes" and plan["look"] == "Blue hour" and "who" not in plan
+    first, close, last = (k["frame"] for k in plan["keyframes"])
+    assert "a stout man in his sixties, a gray mustache, wearing a white apron" in first and "a brick room under one bulb" in first
+    assert "In the bakery" in close and "brick" not in close and "wet cobbles" in last and "brick" not in last
+    assert asked[0][1]["properties"]["shots"]["minItems"] == 3 and not plan["small_planner"]
+    assert p["settings"]["hold_face"] is False
+
+
+def test_a_shot_ends_where_the_next_begins_only_without_a_cut(takes, director, tmp_path):
+    director[0].append(_shots_reply(3))
+    p = long_shot.run_plan(long_shot.create("a baker before dawn", 15, shots=True)["id"])
+    for i, k in enumerate(p["plan"]["keyframes"]):
+        picture = tmp_path / f"s{i}.png"
+        picture.write_bytes(b"p%d" % i)
+        k.update(path=str(picture), status="done")
+    long_shot.save(p)
+    assert [long_shot.clip_inputs(p, i)["end"] for i in range(3)] == [None] * 3
+    assert [e["drop"] for e in long_shot.song_timeline(p)] == [0, 0, 0]
+    made(p, 0), made(p, 1)
+    # Another picture in the second shot leaves the first shot's clip as it is.
+    p = long_shot.load(p["id"])
+    p["plan"]["keyframes"][1]["path"] = str(tmp_path / "s2.png")
+    assert [long_shot.clip_state(p, i) for i in range(2)] == ["ready", "out_of_date"]
+    # Without the cut the clip travels to the next picture again, and the picture stays.
+    p = long_shot.update_plan(p["id"], {"keyframes": [{"index": 1, "cut": False}]})
+    assert p["plan"]["keyframes"][1]["status"] == "done" and long_shot.clip_inputs(p, 0)["end"]
+    assert long_shot.update_plan(p["id"], {"keyframes": [{"index": 1, "cut": True}]})["plan"]["keyframes"][1]["cut"] is True
+
+
+@pytest.mark.parametrize("wrong, says", [
+    ({"action": "The camera sees P1."}, "speaks of the camera"),
+    ({"where": "L4"}, "a place that is not in"),
+    ({"action": "P1 does step 1."}, "the same action"),
+])
+def test_a_shot_list_with_a_fault_goes_back_once(takes, director, wrong, says):
+    replies, asked = director
+    replies += [_shots_reply(3, **wrong), _shots_reply(3)]
+    p = long_shot.run_plan(long_shot.create("a baker before dawn", 15, shots=True)["id"])
+    assert p["status"] == "planned" and len(asked) == 2 and says in asked[1][0][-1]["content"]
+
+
+def test_planning_a_described_video_again_keeps_its_pictures(takes, director, tmp_path):
+    director[0].extend([_shots_reply(3), _shots_reply(3)])
+    p = long_shot.run_plan(long_shot.create("a baker before dawn", 15, shots=True)["id"])
+    picture = tmp_path / "mine.png"
+    picture.write_bytes(b"mine")
+    p = long_shot.update_plan(p["id"], {"keyframes": [{"index": 1, "path": str(picture)}]})
+    p = long_shot.run_plan(p["id"])
+    assert p["plan"]["keyframes"][1]["source"] == "file" and p["plan"]["keyframes"][1]["cut"] is True
+    assert len(p["plan"]["segments"]) == 3
+
+
+def test_describing_without_the_planner_offers_to_install_it(client, monkeypatch):
+    from backend.utils import ollama_resource_manager as orm
+    monkeypatch.setattr(orm, "get_system_resources", lambda: {"gpu_total_mb": 16000.0})
+    monkeypatch.setattr(orm, "ollama_tags_if_up", lambda *a, **k: [])
+    before = len(long_shot.list_projects()) if hasattr(long_shot, "list_projects") else None
+    resp = client.post("/api/long-shot", json={"brief": "a baker before dawn", "duration_s": 15, "shots": True})
+    body = resp.get_json()
+    assert resp.status_code == 409 and body["missing_model"] == "gemma4:12b"
+    assert body["install"] == {"kind": "ollama", "body": {"model": "gemma4:12b"}}
+    monkeypatch.setattr(orm, "get_system_resources", lambda: {"gpu_total_mb": 6000.0})
+    small = client.post("/api/long-shot", json={"brief": "a baker", "shots": True}).get_json()
+    assert small["missing_model"] == "qwen3.5:4b" and "without a large graphics card" in small["error"]
+    monkeypatch.setattr(orm, "ollama_tags_if_up", lambda *a, **k: None)
+    assert client.post("/api/long-shot", json={"brief": "a baker", "shots": True}).get_json()["install"] is None
+    assert before is None or len(long_shot.list_projects()) == before
+

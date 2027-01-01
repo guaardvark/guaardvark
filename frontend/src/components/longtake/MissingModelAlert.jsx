@@ -36,7 +36,7 @@ export default function MissingModelAlert({ need, onInstalled, onClose }) {
     from.current = version;
     setAsked(true);
     useModelDownloadsStore.getState().installAll(kind, [
-      { body, name: need.model, status: { current_model: body.model_id || body.model_path } },
+      { body, name: need.model, status: { current_model: body.model_id || body.model_path || body.model } },
     ]);
   };
 

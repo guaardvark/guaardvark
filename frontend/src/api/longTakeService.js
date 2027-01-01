@@ -22,9 +22,11 @@ export const getLongTake = async (id) => (await axios.get(`${BASE}/${id}`)).data
 
 // Starts the plan stage; the take comes back with status "running".
 // startImage and endImage are library document ids: the pictures the take opens and ends on.
-export const createLongTake = async ({ brief, title, durationS, style, speedProfile, keyframeModel, subjectIds, pictureEditor, startImage, endImage, aspectRatio, size, loras }) =>
+export const createLongTake = async ({ brief, title, durationS, style, speedProfile, keyframeModel, subjectIds, pictureEditor, startImage, endImage, aspectRatio, size, loras, shots }) =>
   (await axios.post(BASE, {
     brief,
+    // The brief describes a whole video: it is planned as separate shots joined by cuts.
+    ...(shots ? { shots: true } : {}),
     ...(title ? { title } : {}),
     duration_s: durationS,
     style: style || undefined,

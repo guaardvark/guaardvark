@@ -94,6 +94,8 @@ class SceneForm:
     # and written into every picture, and each shot says whether it sees a person's face, side or back.
     # Off for a single picture.
     staged: bool = True
+    # How many places a staged film may move between. More than one: each has an id and each shot names its own.
+    max_places: int = 1
     # Problems of a reply only the product can see, as sentences; any sends it back once.
     check: Optional[Callable[[dict], list[str]]] = None
 
@@ -485,6 +487,22 @@ def own_model() -> Optional[str]:
     return None
 
 
+def model_need() -> Optional[dict]:
+    """What is missing before the Director can plan on its own model, or None: ``{"message", "model",
+    "install"}``, with ``install`` as useModelDownloadsStore.js takes it, or None when Ollama is not running."""
+    from backend.utils import ollama_resource_manager as orm
+    if own_model():
+        return None
+    total = orm.get_system_resources().get("gpu_total_mb") or 0.0
+    name = next(row["name"] for row in DIRECTOR_MODELS if total >= row["needs_vram_mb"])
+    if orm.ollama_tags_if_up() is None:
+        return {"message": "Ollama is not running. Start it on the Plugins page, then press the button again.",
+                "model": name, "install": None}
+    small = "" if name == DIRECTOR_MODELS[0]["name"] else ", the planner for computers without a large graphics card"
+    return {"message": f"The shots are written by {name}{small}. It is not installed yet.", "model": name,
+            "install": {"kind": "ollama", "body": {"model": name}}}
+
+
 def scene_model(preferred: Optional[str] = None) -> str:
     """The model a scene is planned with: ``preferred`` when a job names an installed one, else the
     Director's own, else the one planning used before it had its own (``_director_candidates``). The
@@ -640,10 +658,23 @@ def _phrase(low: int, high: int) -> dict:
     return {"type": "string", "minLength": low, "maxLength": high}
 
 
+# What a staged form that moves between places asks for in place of the staged lines.
+_PLACES_LINES = (
+    ('''"place" is the one place all of it happens in, described once and the same in every shot:
+''', '''"places" are where it happens, one entry each and no more than the brief needs, described once and the same in every
+shot there:
+'''),
+    ('''- "framing": how''', '''- "where": the id of the place.
+- "framing": how'''),
+    ("never another room", "never a place that is not in the list"),
+)
+
+
 def _scene_system(form: SceneForm) -> str:
     text = _SCENE_SYSTEM
-    for line, staged in _STAGED_LINES if form.staged else ():
-        text = text.replace(line, staged)
+    lines = (*(_STAGED_LINES if form.staged else ()), *(_PLACES_LINES if form.staged and form.max_places > 1 else ()))
+    for line, asked in lines:
+        text = text.replace(line, asked)
     return f"{text}\n\n{form.rules.strip()}".strip()
 
 
@@ -662,7 +693,11 @@ def scene_schema(shots: int, form: SceneForm) -> dict:
     if form.staged:
         seen = {"id": one, "seen": {"type": "string", "enum": list(SEEN)}}
         one = {"type": "object", "properties": seen, "required": list(seen)}
-    shot = {"who": {"type": "array", "items": one, "maxItems": form.max_people},
+    place = {"called": _phrase(3, 50), "looks": _phrase(20, 180),
+             "holds": {"type": "array", "items": _phrase(5, 80), "minItems": 2, "maxItems": 3}}
+    spots = [f"L{i + 1}" for i in range(form.max_places)] if form.staged and form.max_places > 1 else []
+    where = {"type": "string", "enum": spots}
+    shot = {"who": {"type": "array", "items": one, "maxItems": form.max_people}, **({"where": where} if spots else {}),
             "framing": {"type": "string", "enum": list(FRAMINGS)}, "action": _phrase(20, 260),
             "around": _phrase(20, 180 if form.staged else 260), "detail": _phrase(8, 130), **form.shot_fields}
 
@@ -672,9 +707,8 @@ def scene_schema(shots: int, form: SceneForm) -> dict:
     return whole({
         "title": _phrase(3, 80),
         "people": {"type": "array", "items": whole(person), "maxItems": form.max_people},
-        **({"place": whole({"called": _phrase(3, 50), "looks": _phrase(20, 180),
-                            "holds": {"type": "array", "items": _phrase(5, 80), "minItems": 2, "maxItems": 3}})}
-           if form.staged else {}),
+        **({"places": {"type": "array", "items": whole({"id": where, **place}), "minItems": 1, "maxItems": len(spots)}}
+           if spots else {"place": whole(place)} if form.staged else {}),
         "look": _phrase(30, 260),
         **form.plan_fields,
         "shots": {"type": "array", "items": whole(shot), "minItems": shots, "maxItems": shots},
@@ -718,6 +752,12 @@ def _place_text(place: Optional[dict], shot: dict) -> str:
         return f"In {called}" + (f", with {' and '.join(things)}" if things else "")
     listed = " and ".join(x for x in (", ".join(holds[:-1]), holds[-1]) if x) if holds else ""
     return f"The place is {called}, {str(place.get('looks') or '').strip().rstrip('.')}" + (f", with {listed}" if listed else "")
+
+
+def place_of(data: dict, shot: dict) -> Optional[dict]:
+    """The place a shot of the plan ``data`` is in: the plan's one place, or the one the shot names."""
+    places = [x for x in data.get("places") or [] if isinstance(x, dict)]
+    return next((x for x in places if x.get("id") == shot.get("where")), places[0]) if places else data.get("place")
 
 
 def picture_text(shot: dict, people: Sequence[dict], place: Optional[dict] = None, keep_sides: bool = True) -> str:
@@ -792,6 +832,10 @@ def _scene_problems(data: Any, shots: int, brief: DirectorBrief, form: SceneForm
         unknown = (said | set(seen_people(shot))) - known
         if unknown:
             problems.append(f"shot {i + 1} shows {', '.join(sorted(unknown))}, who is not in \"people\"")
+    spots = {x.get("id") for x in data.get("places") or [] if isinstance(x, dict)}
+    lost = [i + 1 for i, s in enumerate(data["shots"]) if s.get("where") and s["where"] not in spots]
+    if lost:
+        problems.append(f"shot {', '.join(map(str, lost))} is in a place that is not in \"places\"")
     places = [p.get("at") for p in data.get("people") or [] if isinstance(p, dict) and p.get("at")]
     if len(set(places)) < len(places):
         problems.append("two people have the same \"at\": give each their own side of the picture")
@@ -829,5 +873,5 @@ def _plan_scene(brief: DirectorBrief) -> DirectorResult:
     people, lock = data.get("people") or [], _cast_lock(brief.cast)
     return DirectorResult(
         treatment=data.get("look"), raw=data, diagnostics=diagnostics,
-        shots=[ShotPrompt(prompt=_apply_lock(picture_text(s, people, data.get("place")), lock), index=i, framing=s.get("framing"))
+        shots=[ShotPrompt(prompt=_apply_lock(picture_text(s, people, place_of(data, s)), lock), index=i, framing=s.get("framing"))
                for i, s in enumerate(data["shots"])])
