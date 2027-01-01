@@ -63,7 +63,11 @@
     "sync": "Zsynchronizuj tożsamość ze zdjęć",
     "bibleCount": "{{chars}} z {{limit}} znaków.",
     "bibleOver": "Cały tekst zostaje zapisany, ale obraz tworzony z wytrenowaną LoRA czyta tylko pierwsze {{limit}}, do „… {{words}}”. Umieść najważniejsze na początku albo skróć tekst.",
-    "bibleFullBody": "Obraz całej postaci czyta najwyżej {{limit}} z nich."
+    "bibleFullBody": "Obraz całej postaci czyta najwyżej {{limit}} z nich.",
+    "bibleChars": "Znaki: {{chars}}.",
+    "bibleWhole": "Obraz tworzony z wytrenowaną LoRA na {{model}} czyta cały tekst.",
+    "bibleShared": "Twoje polecenie zawsze ma pierwszeństwo: przy drugiej postaci albo bardzo długim poleceniu każdy opis dostaje część z około {{room}} znaków.",
+    "bibleCrowded": "Cały tekst zostaje zapisany, ale {{model}} czyta łącznie około {{room}} znaków, a twoje polecenie ma pierwszeństwo. Umieść najważniejsze na początku albo skróć tekst."
   },
   "generate": {
     "replanConfirm_one": "Ponowne planowanie odrzuci obecną arkusz, w tym Twoją {{count}} zatwierdzoną próbkę. Aby DODAĆ więcej bez utraty tej, użyj zamiast tego \"Wygeneruj dodatkowe\".\n\nPonownie zaplanować od zera?",

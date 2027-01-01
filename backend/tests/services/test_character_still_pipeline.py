@@ -86,6 +86,40 @@ def test_render_injects_trigger_and_uses_offline_for_zimage(tmp_path, zimage_rou
         Comfy.assert_not_called()
 
 
+@pytest.mark.parametrize("family, tokens, read", [
+    ("zimage", 1024, "all"), ("zimage", 200, "some"), ("moss-image", None, "480"),
+])
+def test_how_much_of_the_bible_a_picture_reads(tmp_path, zimage_route, monkeypatch, family, tokens, read):
+    from types import SimpleNamespace
+    monkeypatch.delenv("GUAARDVARK_ZIMAGE_USE_COMFYUI", raising=False)
+    out = tmp_path / "out.png"
+    out.write_bytes(b"\x89PNG")
+    bible = "A woman with black hair, " + "a long green coat with brass buttons, " * 15 + "a swallow on her hand."
+    member = SimpleNamespace(lora_path=str(tmp_path / "x.safetensors"), trigger_word="tok", name="Hero", bible=bible,
+                             training_settings_json={"base_model_id": "zimage-turbo" if family == "zimage" else family,
+                                                     "class_token": "woman"})
+    route = zimage_route
+    gen = MagicMock()
+    gen.generate_image.return_value = SimpleNamespace(success=True, image_path=str(out), seed_used=1, error=None, metadata={})
+    comfy = MagicMock()
+    comfy.generate_image.return_value = str(out)
+    monkeypatch.setattr("backend.services.media_model_registry.resolve_inference_for_loras", lambda paths: route)
+    monkeypatch.setattr("backend.services.offline_image_generator.get_image_generator", lambda: gen)
+    monkeypatch.setattr("backend.services.comfyui_image_generator.ComfyUIImageGenerator", lambda **k: comfy)
+    monkeypatch.setattr("backend.services.prompt_token_budget.max_prompt_tokens", lambda f: tokens)
+    request = "waiting under a clock at a train station " + "with suitcases " * 30
+    used = render_character_still(request, subjects=[member], output_path=str(tmp_path / "d.png")).prompt_used
+    assert used.endswith(request.strip())
+    coats = used.count("green coat")
+    if read == "all":
+        assert coats == 15 and "a swallow on her hand" in used
+    elif read == "480":
+        assert coats == 12 and "swallow" not in used
+    else:
+        from backend.services.prompt_token_budget import estimate_prompt_tokens
+        assert 0 < coats < 15 and estimate_prompt_tokens(used) <= 200
+
+
 def test_render_routes_zimage_to_comfy_when_opted_in(tmp_path, zimage_route, monkeypatch):
     monkeypatch.setenv("GUAARDVARK_ZIMAGE_USE_COMFYUI", "1")
     out = tmp_path / "out.png"

@@ -63,7 +63,11 @@
     "sync": "从照片同步身份",
     "bibleCount": "{{chars}} / {{limit}} 个字符。",
     "bibleOver": "全文都会保存,但用训练好的 LoRA 绘制的图片只读取前 {{limit}} 个字符,到“… {{words}}”为止。请把最重要的内容放在前面,或缩短文字。",
-    "bibleFullBody": "全身图片最多读取其中 {{limit}} 个字符。"
+    "bibleFullBody": "全身图片最多读取其中 {{limit}} 个字符。",
+    "bibleChars": "{{chars}} 个字符。",
+    "bibleWhole": "在 {{model}} 上用训练好的 LoRA 绘制的图片会读取全文。",
+    "bibleShared": "你的请求始终优先:有第二个角色或请求很长时,各个描述会分享大约 {{room}} 个字符的空间。",
+    "bibleCrowded": "全文都会保存,但 {{model}} 总共读取大约 {{room}} 个字符,并且你的请求优先。请把最重要的内容放在开头,或缩短文字。"
   },
   "generate": {
     "replanConfirm_other": "重新规划将丢弃当前表单，包括您已确认的 {{count}} 个样本。如要在不丢失这些样本的情况下“增加”更多，请改用“生成额外内容”。\n\n仍要从头开始重新规划？",

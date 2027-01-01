@@ -63,7 +63,11 @@
     "sync": "사진에서 아이덴티티 동기화",
     "bibleCount": "{{limit}}자 중 {{chars}}자.",
     "bibleOver": "글 전체가 저장되지만, 학습된 LoRA로 그리는 그림은 처음 {{limit}}자, “… {{words}}”까지만 읽습니다. 가장 중요한 내용을 앞에 쓰거나 줄이세요.",
-    "bibleFullBody": "전신 그림은 최대 {{limit}}자까지 읽습니다."
+    "bibleFullBody": "전신 그림은 최대 {{limit}}자까지 읽습니다.",
+    "bibleChars": "{{chars}}자.",
+    "bibleWhole": "{{model}}에서 학습된 LoRA로 그리는 그림은 글 전체를 읽습니다.",
+    "bibleShared": "요청이 항상 먼저입니다. 두 번째 캐릭터가 있거나 요청이 아주 길면 각 설명이 약 {{room}}자를 나누어 씁니다.",
+    "bibleCrowded": "글 전체가 저장되지만 {{model}}은 모두 합쳐 약 {{room}}자를 읽고, 요청이 먼저입니다. 가장 중요한 내용을 앞에 쓰거나 줄이세요."
   },
   "generate": {
     "replanConfirm_other": "재계획 시 {{count}}개의 승인된 샘플을 포함한 현재 시트가 삭제됩니다. 이를 유지하면서 더 추가하려면 \"추가 생성\"을 사용하세요.\n\n그래도 처음부터 다시 계획하시겠습니까?",

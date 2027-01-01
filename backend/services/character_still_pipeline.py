@@ -120,6 +120,22 @@ def _loras_and_lock(
 
 
 
+def _lock_for_model(subjs: list, base: str, family: str, engine: str, route: dict, full_body: bool) -> str:
+    """The identity lock with as much of the members' bibles as the model that
+    renders reads (``max_bible_chars`` and ``max_prompt_tokens`` of its family).
+    ComfyUI's tokenizers read the whole prompt, so only the offline pipelines
+    have a token limit."""
+    from backend.services.cast_lock import bible_max_chars, lock_that_fits
+    from backend.services.prompt_token_budget import max_prompt_tokens, prompt_counter
+    limit = max_prompt_tokens(family) if engine == "offline" else None
+    count = len
+    if limit:
+        from backend.services.offline_image_generator import get_image_generator
+        count = prompt_counter(get_image_generator(), family, route.get("offline_model_key"))
+    return lock_that_fits(subjs, base, max_chars=bible_max_chars(family), token_limit=limit,
+                          count=count, full_body=full_body)
+
+
 def _cast_route(paths: list, subjs: list) -> tuple[dict, Optional[str]]:
     """Family and engine a cast render takes: from the LoRA files, or from the
     first member's train base when no file tells its own. The error is set only
@@ -456,6 +472,10 @@ def render_character_still(
         # CUDA-only. On Apple Silicon (MPS) route through ComfyUI when the
         # operator opts in via GUAARDVARK_ZIMAGE_USE_COMFYUI=1.
         engine = "comfy" if _zimage_via_comfyui_enabled() else "offline"
+
+    if lock and include_bible and apply_subject_loras:
+        lock = _lock_for_model(subjs, base, family, engine, route, full_body)
+        final_prompt = apply_lock(base, lock, full_body=full_body)
 
     strength_model = _strength_model(route)
     strength = resolve_lora_strength(strength_model, lora_strength)

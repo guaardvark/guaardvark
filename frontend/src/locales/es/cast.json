@@ -63,7 +63,11 @@
     "sync": "Sincronizar identidad desde fotos",
     "bibleCount": "{{chars}} de {{limit}} caracteres.",
     "bibleOver": "Se guarda todo el texto, pero una imagen hecha con el LoRA entrenado solo lee los primeros {{limit}}, hasta «… {{words}}». Pon primero lo más importante o acórtalo.",
-    "bibleFullBody": "Una imagen de cuerpo entero lee como máximo {{limit}}."
+    "bibleFullBody": "Una imagen de cuerpo entero lee como máximo {{limit}}.",
+    "bibleChars": "{{chars}} caracteres.",
+    "bibleWhole": "Una imagen hecha con el LoRA entrenado en {{model}} lo lee entero.",
+    "bibleShared": "Tu petición siempre va primero: con un segundo personaje o una petición muy larga, cada descripción recibe una parte de unos {{room}} caracteres.",
+    "bibleCrowded": "Se guarda todo el texto, pero {{model}} lee unos {{room}} caracteres en total y tu petición va primero. Pon al principio lo más importante o acórtalo."
   },
   "generate": {
     "replanConfirm_one": "Re-planizar descartará la hoja actual, incluyendo tu {{count}} muestra aprobada. Para AÑADIR más sin perder estas, usa \"Generar adicionales\" en su lugar.\n\n¿Re-planizar desde cero de todos modos?",

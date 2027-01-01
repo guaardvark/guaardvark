@@ -63,7 +63,11 @@
     "sync": "Identiteit synchroniseren uit foto's",
     "bibleCount": "{{chars}} van {{limit}} tekens.",
     "bibleOver": "De hele tekst blijft bewaard, maar een afbeelding met de getrainde LoRA leest alleen de eerste {{limit}}, tot en met “… {{words}}”. Zet het belangrijkste vooraan of maak de tekst korter.",
-    "bibleFullBody": "Een afbeelding van top tot teen leest er hoogstens {{limit}}."
+    "bibleFullBody": "Een afbeelding van top tot teen leest er hoogstens {{limit}}.",
+    "bibleChars": "{{chars}} tekens.",
+    "bibleWhole": "Een afbeelding met de getrainde LoRA op {{model}} leest de hele tekst.",
+    "bibleShared": "Je verzoek gaat altijd voor: met een tweede personage of een heel lang verzoek krijgt elke beschrijving een deel van ongeveer {{room}} tekens.",
+    "bibleCrowded": "De hele tekst blijft bewaard, maar {{model}} leest ongeveer {{room}} tekens in totaal, en je verzoek gaat voor. Zet het belangrijkste vooraan of maak de tekst korter."
   },
   "generate": {
     "replanConfirm_one": "Herplannen gooit het huidige blad weg, inclusief je {{count}} goedgekeurde voorbeeld. Om er meer TOE te voegen zonder deze te verliezen, gebruik dan \"Genereer extra\".\n\nToch vanaf nul herplannen?",

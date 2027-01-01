@@ -63,7 +63,11 @@
     "sync": "Synchroniser l'identité depuis les photos",
     "bibleCount": "{{chars}} caractères sur {{limit}}.",
     "bibleOver": "Le texte entier est conservé, mais une image faite avec le LoRA entraîné ne lit que les {{limit}} premiers, jusqu’à « … {{words}} ». Mettez le plus important au début ou raccourcissez-le.",
-    "bibleFullBody": "Une image en pied en lit au plus {{limit}}."
+    "bibleFullBody": "Une image en pied en lit au plus {{limit}}.",
+    "bibleChars": "{{chars}} caractères.",
+    "bibleWhole": "Une image faite avec le LoRA entraîné sur {{model}} le lit en entier.",
+    "bibleShared": "Votre demande passe toujours en premier : avec un second personnage ou une demande très longue, chaque description reçoit une part d’environ {{room}} caractères.",
+    "bibleCrowded": "Le texte entier est conservé, mais {{model}} lit environ {{room}} caractères en tout, et votre demande passe en premier. Mettez le plus important au début ou raccourcissez-le."
   },
   "generate": {
     "replanConfirm_one": "Le re-planifier rejettera la feuille actuelle, y compris votre {{count}} échantillon approuvé. Pour en AJOUTER sans perdre ceux-ci, utilisez « Générer des supplémentaires » à la place.\n\nRe-planifier à partir de zéro quand même ?",

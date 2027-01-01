@@ -419,6 +419,17 @@ IMAGE_FAMILY_SPECS: dict[str, dict[str, Any]] = {
         "max_side": 2688, "max_pixel_area": 2048 * 2048, "min_side": 256, "dimension_alignment": 16,
         "width": 1024, "height": 1024, "default_steps": 9, "min_steps": 2, "cfg_when_unset": 0.0,
         "prompt_style": "natural", "engine": "offline", "max_prompt_tokens": 1024,
+        # How many characters of a Cast member's identity bible a picture with its
+        # LoRA reads (cast_lock). None: all that max_prompt_tokens leaves after the
+        # request. A family without the key reads DEFAULT_BIBLE_LOCK_MAX_CHARS (480),
+        # as none but Z-Image Turbo has been compared. Measured 2027-01-01, two
+        # members (653 and 805 characters), 1024², 9 steps, seed 1101, judged blind:
+        # of 8 pairs at 480 and whole, whole was better in 8. Marks named after
+        # character 480 (neck and hand tattoos, pearls, a watch) appeared, and a
+        # bicycle and a raincoat went to the member instead of someone behind her.
+        # ArcFace likeness to the photos: 0.68 at 480, 0.64 whole. Nothing longer
+        # than 805 characters was tried. Head-to-toe pictures keep their own 280.
+        "max_bible_chars": None,
         "vram_mb": 11000, "ram_gb": 21.0, "vram_slope_mb_per_mp": 500, "ram_slope_gb_per_mp": 1.0,
         # vram_mb above is the model-offload price: the mode on cards over
         # group_offload_at_or_below_vram_gb and the one an unknown card is priced
