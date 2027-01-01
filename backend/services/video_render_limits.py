@@ -441,10 +441,15 @@ def card_vram_floor_gb(model_id: str) -> int:
     return min_vram_gb(model_id) or int(entry.get("min_vram_gb") or 0)
 
 
-def card_below_vram_floor(model_id: str, total_vram_mb) -> bool:
+def card_below_vram_floor(model_id: str, total_vram_mb, no_gpu: bool = False) -> bool:
     """True when a card of ``total_vram_mb`` is under the model's floor, with
-    the preflight's half-GB grace. An unread card (0 or None) is never marked."""
+    the preflight's half-GB grace. An unread card (0 or None) is never marked.
+    With ``no_gpu`` (gpu_resource_coordinator.no_gpu_hardware: the machine has no
+    graphics card at all) every model that makes video, and every other with a
+    floor, is under it: the preflight refuses all of them there."""
     floor_gb = card_vram_floor_gb(model_id)
+    if no_gpu:
+        return bool(floor_gb or model_capabilities(model_id))
     if not floor_gb or not total_vram_mb:
         return False
     return float(total_vram_mb) + _MIN_VRAM_GRACE_MB < floor_gb * 1024

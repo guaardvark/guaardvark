@@ -3,6 +3,13 @@ import pytest
 from backend.services import video_model_registry as vmr
 
 
+@pytest.fixture(autouse=True)
+def _a_machine_with_a_card(monkeypatch):
+    """These models are asked for on a machine that has a graphics card, whatever runs the tests."""
+    from backend.services import video_model_registry
+    monkeypatch.setattr(video_model_registry, "_no_gpu_hardware", lambda: False)
+
+
 def test_preflight_unknown_model():
     ok, err = vmr.preflight_video_model("not-a-model")
     assert ok is False
@@ -105,6 +112,14 @@ def test_prepare_starts_comfyui_and_passes(bridge):
     ok, err = vmr.prepare_video_model("wan22-14b")
     assert ok is True and err == ""
     assert calls == [("video", "generating")]
+
+
+def test_prepare_says_there_is_no_card_before_asking_for_an_install(bridge, monkeypatch):
+    monkeypatch.setattr(vmr, "is_model_installed", lambda _m: False)
+    monkeypatch.setattr(vmr, "_no_gpu_hardware", lambda: True)
+    ready, err = vmr.prepare_video_model("wan22-5b")
+    assert not ready and str(err) == vmr.NO_VIDEO_GPU_MESSAGE
+    assert "not installed" not in err
 
 
 def test_prepare_does_nothing_when_ready(bridge):

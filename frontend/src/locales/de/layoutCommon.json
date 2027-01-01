@@ -114,7 +114,7 @@
       "musicVideo": "Diese Maschine hat keine GPU, und Musikvideos benötigen eine: Jeder Shot wird von einem Bild- und einem Videomodell gerendert.",
       "filmCrew": "Diese Maschine hat keine GPU, und Film Crew benötigt eine, um seine Storyboards und Shots zu rendern.",
       "upscaling": "Diese Maschine hat keine GPU, und die Hochskalierung benötigt eine: Der Hochskalierungsdienst führt seine Modelle auf einer Grafikkarte aus.",
-      "works": "Chat, Dokumentensuche, Sprache und der Coding Swarm funktionieren ohne GPU (docs/HARDWARE.md)."
+      "works": "Chat, Dokumentensuche, Sprache, der Coding Swarm und Bilder aus den kleineren Bildmodellen funktionieren ohne GPU (docs/HARDWARE.md)."
     }
   },
   "shortcuts": {

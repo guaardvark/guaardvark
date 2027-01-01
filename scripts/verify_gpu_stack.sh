@@ -187,7 +187,7 @@ if [ "$(gpu_vendor)" = none ]; then
     printf '{"degraded": false, "cpu_only": true, "components": []}\n' > "$STATUS_FILE"
     echo "No GPU found: this machine runs Guaardvark CPU-only."
     echo "  Works: chat and document search (through Ollama), voice, the coding Swarm, the video editor, MCP."
-    echo "  Needs a GPU: image, video and music generation, upscaling, LoRA training; screen agents are too slow on CPU."
+    echo "  Needs a GPU: video and music generation, upscaling, LoRA training. Pictures are slow on CPU, minutes each, with the smaller models only; screen agents are too slow."
     echo "  Details: docs/HARDWARE.md (Tier A)."
     exit 0
 fi
