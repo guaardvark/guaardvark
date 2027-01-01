@@ -11,7 +11,7 @@ from __future__ import annotations
 import logging
 import threading
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any, Callable, Optional
 
 from backend.services.image_render_limits import limits_for
 
@@ -53,6 +53,24 @@ def estimate_prompt_tokens(prompt: str) -> int:
     """Prose estimate when no tokenizer is at hand (~1.5 tokens/word; measured
     1.2-1.34 on real long prompts, so it errs toward the limit)."""
     return int(len(prompt.split()) * 1.5) + 1
+
+
+# For telling a person about how much text a model reads. Cast prompts measured
+# 4.1 to 4.4 characters a token on Z-Image and Krea 2 (English, 2026-12-31).
+CHARS_PER_TOKEN = 4
+
+
+def prompt_counter(generator: Any, family: str, model_key: Optional[str]) -> Callable[[str], int]:
+    """Counts a prompt's tokens with the tokenizer of ``model_key`` on disk,
+    else by the prose estimate, which errs toward the limit."""
+    tokenizer = None
+    try:
+        tokenizer = load_tokenizer(generator._get_model_path(generator._resolve_model_ref(model_key)))
+    except Exception as e:  # noqa: BLE001 - the estimate still keeps the request in
+        logger.debug("no tokenizer for %s: %s", model_key, e)
+    if tokenizer is None:
+        return estimate_prompt_tokens
+    return lambda text: count_prompt_tokens(family, text, tokenizer)
 
 
 def load_tokenizer(model_dir: Path) -> Any:

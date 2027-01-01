@@ -155,6 +155,23 @@ const promptOf = (s) => (s.status === 'done' && s.rendered_prompt) || s.image_pr
 // Generate Character sheet only: promoted samples already live on Training Data.
 const isOnGenerateSheet = (s) => !s.promoted_to_training;
 
+// Room a request takes of a prompt, for warning that a bible leaves it none.
+const REQUEST_CHARS = 400;
+
+/** What a picture with the member's LoRA reads of the bible, under the field. */
+const bibleNote = (t, reach, crowded, limits) => {
+  const { picture, room, model, shared } = limits;
+  const fullBody = t('cast.overview.bibleFullBody', { limit: limits.full_body });
+  if (picture) {
+    const count = t('cast.overview.bibleCount', { chars: reach.count, limit: picture });
+    return `${count} ${reach.over ? t('cast.overview.bibleOver', { limit: picture, words: reach.lastWords }) : fullBody}`;
+  }
+  const count = t('cast.overview.bibleChars', { chars: reach.count });
+  if (crowded) return `${count} ${t('cast.overview.bibleCrowded', { model, room })}`;
+  return [count, t('cast.overview.bibleWhole', { model }), shared && t('cast.overview.bibleShared', { limit: shared }), fullBody]
+    .filter(Boolean).join(' ');
+};
+
 // Where the class came from, told under the field.
 const CLASS_SOURCE_KEYS = {
   own: 'cast.trainingData.classOwn',
@@ -967,6 +984,8 @@ const CastMemberPage = () => {
 
   // Emptied before any training, the description comes from the photos again.
   const reach = bibleReach(form.bible, form.name, subject.bible_limits?.picture);
+  const { picture: bibleCap, room: promptRoom } = subject.bible_limits || {};
+  const crowded = !bibleCap && Boolean(promptRoom) && reach.count > promptRoom - REQUEST_CHARS;
   const classSource = trainingForm.dirty.includes('class_token') && trainingSettings.class_token.trim()
     ? 'own' : subject.class_choice?.source || 'text';
   const classUnknown = classSource === 'unknown';
@@ -1128,11 +1147,8 @@ const CastMemberPage = () => {
               />
               {subject.bible_limits && reach.count > 0 && (
                 <Typography variant="caption" data-testid="bible-reach"
-                            sx={{ color: reach.over ? 'warning.main' : 'text.secondary', display: 'block', mt: -1 }}>
-                  {t('cast.overview.bibleCount', { chars: reach.count, limit: subject.bible_limits.picture })}{' '}
-                  {reach.over
-                    ? t('cast.overview.bibleOver', { limit: subject.bible_limits.picture, words: reach.lastWords })
-                    : t('cast.overview.bibleFullBody', { limit: subject.bible_limits.full_body })}
+                            sx={{ color: reach.over || crowded ? 'warning.main' : 'text.secondary', display: 'block', mt: -1 }}>
+                  {bibleNote(t, reach, crowded, subject.bible_limits)}
                 </Typography>
               )}
               <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', alignItems: 'center' }}>

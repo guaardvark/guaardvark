@@ -104,6 +104,55 @@ def test_full_body_shortens_the_lock_and_leaves_face_detail_out():
     assert "black hair" in subjects_to_lock([S()], full_body=True)[1]  # no bible: the marks stay
 
 
+def _member(name, bible):
+    from types import SimpleNamespace
+    return SimpleNamespace(lora_path=f"/tmp/{name}.safetensors", trigger_word=f"{name}tok", name=name, bible=bible,
+                           training_settings_json={"class_token": "woman", "bible_identity_marks": "red hair"})
+
+
+def test_a_bible_is_cut_at_the_end_of_a_phrase():
+    from backend.services.cast_lock import bible_for_lock
+    bible = "A tall woman, a small swallow on her hand, 1.5 inch hoops; a green coat."
+    who = _member("Ruby", bible)
+    assert bible_for_lock(who, max_chars=None) == bible
+    assert bible_for_lock(who, max_chars=30) == "A tall woman"
+    assert bible_for_lock(who, max_chars=50) == "A tall woman, a small swallow on her hand"
+    assert bible_for_lock(_member("Ruby", "one two three four"), max_chars=10) == "one two"
+    assert bible_for_lock(who, max_chars=0) == ""
+
+
+def test_only_the_measured_family_reads_a_whole_bible():
+    from backend.services.cast_lock import bible_max_chars
+    from backend.services.media_model_registry import IMAGE_FAMILY_SPECS
+    assert bible_max_chars("zimage") is None and bible_max_chars("zimage-turbo") is None
+    assert {bible_max_chars(f) for f in IMAGE_FAMILY_SPECS if f != "zimage"} == {480}
+    assert {bible_max_chars(f, members=2) for f in IMAGE_FAMILY_SPECS} == {480}
+
+
+def test_the_request_keeps_its_room_and_the_bibles_share_the_rest():
+    from backend.services.cast_lock import lock_that_fits
+    def words(text):
+        return len(text.split())
+    request = "two friends on a pier at dawn, fishing boats behind them"
+    long, other = _member("Ruby", "coral mark, " * 200), _member("Kit", "pearl mark, " * 200)
+
+    def prompt(members, limit, text=request):
+        return apply_lock(text, lock_that_fits(members, text, max_chars=None, token_limit=limit, count=words))
+
+    assert prompt([long], None).count("coral mark") == 200
+    assert prompt([long], 1000).count("coral mark") == 200
+    one = prompt([long], 120)
+    assert one.endswith(request) and words(one) <= 120 and one.count("coral mark") > 40
+    two = prompt([long, other], 120)
+    assert two.endswith(request) and words(two) <= 120
+    assert abs(two.count("coral mark") - two.count("pearl mark")) <= 3 and two.count("pearl mark") > 15
+    # A short bible leaves the rest to the other.
+    assert prompt([long, _member("Kit", "pearl mark")], 120).count("coral mark") > two.count("coral mark") + 10
+    # A request that fills the prompt keeps all of it; the trigger and class stay.
+    full = prompt([long], 120, "boat " * 114)
+    assert full.startswith("a photo of Rubytok, woman, boat") and full.count("boat") == 114 and "red hair" not in full
+
+
 def test_full_body_eases_the_default_strength_only(monkeypatch):
     from backend.services import cast_lock
 

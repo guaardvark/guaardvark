@@ -19,7 +19,9 @@ export function bibleReach(bible, name, limit) {
   }
   const count = [...text].length;
   if (!limit || count <= limit) return { count, over: false, lastWords: '' };
-  const cut = [...text].slice(0, limit).join('');
-  const read = cut.slice(0, cut.lastIndexOf(' ') > 0 ? cut.lastIndexOf(' ') : undefined);
+  // To the end of a phrase, or of a word when no phrase ends before the limit.
+  const cut = [...text].slice(0, limit + 1).join('');
+  const phraseEnd = [...cut.matchAll(/[,.;](?=\s)/g)].pop()?.index;
+  const read = cut.slice(0, phraseEnd ?? Math.max(cut.lastIndexOf(' '), 0));
   return { count, over: true, lastWords: read.split(' ').slice(-4).join(' ').replace(/[.,;:]+$/, '') };
 }

@@ -20,6 +20,8 @@ The pieces:
   * ``subjects_to_lock(subjects, include_bible)`` — Subject objects → (deduped lora_paths,
     "trigger, bible, …" prefix).
   * ``apply_lock(base_prompt, lock_prefix)`` — front-load the lock onto a prompt.
+  * ``lock_that_fits(subjects, base_prompt, …)`` — the lock with the bibles cut to the
+    room the model's prompt has left after the request.
 """
 
 from __future__ import annotations
@@ -27,7 +29,7 @@ from __future__ import annotations
 import logging
 import re
 import sys
-from typing import Iterable, Optional
+from typing import Callable, Iterable, Optional
 
 logger = logging.getLogger(__name__)
 
@@ -174,7 +176,8 @@ def _dedup(seq: Iterable[str]) -> list[str]:
     return out
 
 
-# Z-Image has a long prompt budget; keep bible useful without drowning the scene.
+# What a picture reads of a bible on a model family that declares no
+# ``max_bible_chars`` (media_model_registry.IMAGE_FAMILY_SPECS).
 DEFAULT_BIBLE_LOCK_MAX_CHARS = 480
 # A head-to-toe picture gets a shorter description, no marks list, and the framing and the
 # prompt ahead of the description. Measured 2026-12-29 on Image Gen with one Z-Image Turbo
@@ -187,8 +190,30 @@ FULL_BODY_FRAMING = "full body shot, head to toe, the entire figure in frame, fe
 _IDENTITY_CORE_RE = re.compile(r"(a photo of [^,]+, [^,]+), (.+)", re.IGNORECASE | re.DOTALL)
 
 
-def bible_for_lock(subject, *, max_chars: int = DEFAULT_BIBLE_LOCK_MAX_CHARS, full_body: bool = False) -> str:
-    """Clean subject.bible for prompt lock: strip name prefix, collapse whitespace, cap length.
+_PHRASE_END_RE = re.compile(r"[,.;](?=\s)")
+
+
+def bible_max_chars(family: Optional[str], members: int = 1) -> Optional[int]:
+    """Characters of each bible a picture of ``members`` cast members on
+    ``family`` reads, or None for as much as its prompt has room for
+    (``lock_that_fits``)."""
+    from backend.services.image_render_limits import limits_for
+    key = "max_bible_chars_shared" if members > 1 else "max_bible_chars"
+    return limits_for(family).get(key, DEFAULT_BIBLE_LOCK_MAX_CHARS)
+
+
+def _cut_at_phrase(text: str, max_chars: int) -> str:
+    """The whole phrases in the first ``max_chars`` of ``text``, or its whole
+    words when not one phrase ends there. utils/bibleLimit.js cuts the same way."""
+    if len(text) <= max_chars:
+        return text
+    ends = [m.start() for m in _PHRASE_END_RE.finditer(text[:max_chars + 1])]
+    return text[:ends[-1]] if ends else text[:max_chars].rpartition(" ")[0]
+
+
+def bible_for_lock(subject, *, max_chars: Optional[int] = DEFAULT_BIBLE_LOCK_MAX_CHARS, full_body: bool = False) -> str:
+    """Clean subject.bible for prompt lock: strip name prefix, collapse whitespace,
+    cap length at the end of a phrase. ``max_chars`` None keeps all of it.
 
     ``full_body`` leaves out the fine facial detail, which pulls the picture up to the face."""
     raw = (getattr(subject, "bible", None) or "").replace("\n", " ").strip()
@@ -204,12 +229,10 @@ def bible_for_lock(subject, *, max_chars: int = DEFAULT_BIBLE_LOCK_MAX_CHARS, fu
     raw = " ".join(raw.split())
     if full_body:
         from backend.services.character_generator_service import _soften_face_detail
-        raw, max_chars = _soften_face_detail(raw), min(max_chars, FULL_BODY_BIBLE_MAX_CHARS)
-    if len(raw) > max_chars:
-        cut = raw[:max_chars].rsplit(" ", 1)[0].strip()
-        if full_body and max(cut.rfind(","), cut.rfind(".")) > 0:
-            cut = cut[:max(cut.rfind(","), cut.rfind("."))]  # end on a whole phrase
-        raw = cut or raw[:max_chars]
+        raw = _soften_face_detail(raw)
+        max_chars = FULL_BODY_BIBLE_MAX_CHARS if max_chars is None else min(max_chars, FULL_BODY_BIBLE_MAX_CHARS)
+    if max_chars is not None:
+        raw = _cut_at_phrase(raw, max_chars)
     return raw.strip().strip(",")
 
 
@@ -219,6 +242,7 @@ def subjects_to_lock(
     include_bible: bool = True,
     include_marks: bool = True,
     full_body: bool = False,
+    max_chars: Optional[int] = DEFAULT_BIBLE_LOCK_MAX_CHARS,
 ) -> tuple[list[str], str]:
     """Given trained cast Subject objects (anything with ``.lora_path``, ``.trigger_word`` /
     ``.name``, and optionally ``.bible``), return ``(lora_paths, lock_prefix)``.
@@ -234,7 +258,8 @@ def subjects_to_lock(
     costume detail (armor, cowl, emblem color, …) reaches Batch/Chat/Video — not only
     the weak one-line marks. Callers that pre-compose the full prompt (Cast sheet) should
     pass ``include_bible=False`` to avoid doubling. ``full_body`` shortens the lock for a
-    head-to-toe picture (``FULL_BODY_BIBLE_MAX_CHARS``).
+    head-to-toe picture (``FULL_BODY_BIBLE_MAX_CHARS``). ``max_chars`` is the most
+    each bible gives (``bible_max_chars``).
     """
     from backend.services.character_identity_prompt import (
         compose_identity_core,
@@ -251,7 +276,7 @@ def subjects_to_lock(
         trigger = (
             getattr(subj, "trigger_word", None) or getattr(subj, "name", None) or ""
         ).strip()
-        bible_txt = bible_for_lock(subj, full_body=full_body) if include_bible else ""
+        bible_txt = bible_for_lock(subj, max_chars=max_chars, full_body=full_body) if include_bible else ""
         # Marks repeat the face and hair; with a full figure they crowd out the body.
         use_marks = include_marks and not (full_body and bible_txt)
         marks = short_marks_from_subject(subj) if use_marks else ""
@@ -276,6 +301,49 @@ def subjects_to_lock(
         if piece_parts:
             lock_parts.append(", ".join(piece_parts))
     return _dedup(lora_paths), ", ".join(_dedup(lock_parts))
+
+
+def lock_that_fits(
+    subjects: Iterable,
+    base_prompt: str,
+    *,
+    max_chars: Optional[int],
+    token_limit: Optional[int],
+    count: Callable[[str], int],
+    full_body: bool = False,
+) -> str:
+    """The lock for ``base_prompt`` on a model that reads ``token_limit`` tokens
+    and drops the rest, which is the end of the prompt: the request itself.
+
+    The request always keeps its room. The bibles share what is left: each may
+    be as long as the others, and what a short one leaves goes to the rest. The
+    short marks go too when even they do not fit. ``token_limit`` None: no limit.
+    """
+    members = list(subjects or [])
+
+    def lock(chars: Optional[int]) -> str:
+        return subjects_to_lock(members, full_body=full_body, max_chars=chars)[1]
+
+    def fits(text: str) -> bool:
+        return count(apply_lock(base_prompt, text, full_body=full_body)) <= token_limit
+
+    whole = lock(max_chars)
+    if not token_limit or fits(whole):
+        return whole
+    low, high = 0, max((len(getattr(s, "bible", None) or "") for s in members), default=0)
+    if max_chars is not None:
+        high = min(high, max_chars)
+    while low < high:
+        middle = (low + high + 1) // 2
+        if fits(lock(middle)):
+            low = middle
+        else:
+            high = middle - 1
+    short = lock(low)
+    logger.info("Cast lock: %d characters of each bible fit beside the request in %d tokens", low, token_limit)
+    if fits(short):
+        return short
+    return subjects_to_lock(members, include_bible=False, include_marks=False, full_body=full_body)[1]
 
 
 def apply_lock(base_prompt: str, lock_prefix: str, *, full_body: bool = False) -> str:
