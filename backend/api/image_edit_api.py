@@ -5,9 +5,10 @@ edit_image, outpaint_image, remove_background) with the page's typed settings.
 Runs wait in line and render one at a time, and each is kept with what was
 asked and what came out (backend/services/image_edit_runs.py), so the page can
 list them, cancel them, run one again or load it back into the form. The page
-chooses the mode; nothing here guesses it from wording. A crop, a rotate or a
-flip needs no model and no turn in line: it is made while the page waits and
-kept with the runs.
+chooses the mode; nothing here guesses it from wording. An upscale waits in the
+same line and is made by the function behind /api/upscaling/upscale/image. A
+crop, a rotate or a flip needs no model and no turn in line: it is made while
+the page waits and kept with the runs.
 
 Pictures are named, not pathed: a photo uploaded here lives in
 outputs/edit_inputs and a result in outputs/generated_images, and the page
@@ -38,12 +39,16 @@ _SERVED_PREFIXES = {
     f"/api/outputs/{RESULT_DIR_NAME}/": RESULT_DIR_NAME,
 }
 # A photo larger than this on its longest side is scaled down on upload; every
-# model the page drives works at or below about 2 megapixels. The file as it was
-# sent is kept beside the scaled copy, so a crop is cut from the full picture.
+# editing model the page drives works at or below about 2 megapixels. The file as
+# it was sent is kept beside the copy, so a crop is cut from the full picture and
+# an upscale reads what the Upscaling page would.
 UPLOAD_MAX_SIDE = 2048
+# The long side of a strip picture, about twice what the strip draws (files_api._THUMB_SIZES).
+THUMBNAIL_SIDE = 320
 WORKING_PREFIX = "page_src_"
 ORIGINAL_PREFIX = "page_orig_"
-UPLOAD_MAX_BYTES = 40 * 1024 * 1024
+# What the app takes in one request (MAX_CONTENT_LENGTH).
+UPLOAD_MAX_BYTES = 100 * 1024 * 1024
 
 # What the progress footer calls each mode's job.
 MODE_TITLES = {
@@ -51,6 +56,7 @@ MODE_TITLES = {
     "edit": "Image Edit: edit the photo",
     "expand": "Image Edit: expand",
     "background": "Image Edit: remove background",
+    "upscale": "Image Edit: upscale",
 }
 MODE_TOOLS = {
     "identity": "generate_identity",
@@ -92,6 +98,16 @@ EXPAND_GRID = 8
 # trimmed to it: up to 7% of it at any shape inside the list and at 2.5 to 1,
 # 16% at 2.77 to 1 and 61% at 6 to 1, where the photo comes back 2.6 times larger.
 EXPAND_MAX_RATIO = 2.5
+# The sizes an upscale is asked for, in times the picture; none is the model's own.
+UPSCALE_SCALES = (2, 3, 4)
+# The most pixels an upscale may have, before it is brought to the size asked
+# for: OpenCV, which the upscaler and the next tool read pictures with, opens
+# no more (CV_IO_MAX_IMAGE_PIXELS).
+UPSCALE_MAX_PIXELS = 2 ** 30
+# The longest side Face Enhancement works on: OpenCV lifts a face out of no longer picture (SHRT_MAX).
+UPSCALE_FACES_MAX_SIDE = 32766
+# What the upscaler decodes as it is; a photo in another format is handed over as a PNG.
+_UPSCALER_READS = frozenset({"PNG", "JPEG", "MPO", "WEBP", "BMP", "TIFF"})
 # What the page's rotate and flip buttons ask for.
 TURNS = ("left", "right", "mirror", "flip")
 # The shortest side a crop may have, in pixels.
@@ -168,12 +184,30 @@ def full_size_picture(ref: Any) -> Optional[str]:
     return _original_of(path) if path else None
 
 
+def _open_picture(path: str):
+    """A picture of the page's own folders, opened. PIL refuses a file of over
+    179 million pixels as a possible attack; what was sent has passed that check
+    on its way in, and an upscale made here may be larger."""
+    from PIL import Image, PngImagePlugin
+    try:
+        return PngImagePlugin.PngImageFile(path)
+    except SyntaxError:
+        return Image.open(path)
+
+
+def _orientation(image) -> int:
+    """The EXIF orientation of an opened picture. A PNG that names none ahead of
+    its pixels has none: getexif would decode all of it to look behind them."""
+    if image.format == "PNG" and "exif" not in image.info:
+        return 1
+    return image.getexif().get(0x0112, 1)
+
+
 def _upright_size(path: str) -> tuple:
     """Width and height of a picture as it is seen, its EXIF orientation applied."""
-    from PIL import Image
-    with Image.open(path) as image:
+    with _open_picture(path) as image:
         width, height = image.size
-        turned = image.getexif().get(0x0112, 1) in (5, 6, 7, 8)
+        turned = _orientation(image) in (5, 6, 7, 8)
     return (height, width) if turned else (width, height)
 
 
@@ -187,25 +221,28 @@ def _scaled_for_models(image):
     return image.resize((max(1, round(image.width * ratio)), max(1, round(image.height * ratio))), Image.LANCZOS)
 
 
-def _crop_as_photo(path: str) -> str:
-    """A crop or a turned photo larger than the models take, brought in as an
-    upload is: a scaled copy to edit with the full-size picture kept beside it.
-    Other pictures are returned as they are."""
+def _copies_of(name: str) -> tuple:
+    """Where _crop_as_photo keeps the scaled copy and the full size of the
+    result ``name``: named after it, so opening it twice makes one of each."""
     import hashlib
+    folder = os.path.join(_outputs_dir(), UPLOAD_DIR_NAME)
+    stem = hashlib.sha256(name.encode()).hexdigest()[:12]
+    return os.path.join(folder, f"{WORKING_PREFIX}{stem}.png"), os.path.join(folder, f"{ORIGINAL_PREFIX}{stem}.png")
+
+
+def _crop_as_photo(path: str) -> str:
+    """A crop, a turned or an upscaled photo larger than the models take, brought
+    in as an upload is: a scaled copy to edit with the full-size picture kept
+    beside it. Other pictures are returned as they are."""
     import shutil
-    from PIL import Image
     name = os.path.basename(path)
-    if not name.startswith(("crop_", "turn_")) or os.path.basename(os.path.dirname(path)) != RESULT_DIR_NAME:
+    if not name.startswith(("crop_", "turn_", "upscale_")) or os.path.basename(os.path.dirname(path)) != RESULT_DIR_NAME:
         return path
-    with Image.open(path) as image:
+    with _open_picture(path) as image:
         if max(image.size) <= UPLOAD_MAX_SIDE:
             return path
-        folder = os.path.join(_outputs_dir(), UPLOAD_DIR_NAME)
-        os.makedirs(folder, exist_ok=True)
-        # Named after the crop, so opening it twice makes one copy.
-        stem = hashlib.sha256(name.encode()).hexdigest()[:12]
-        working = os.path.join(folder, f"{WORKING_PREFIX}{stem}.png")
-        original = os.path.join(folder, f"{ORIGINAL_PREFIX}{stem}.png")
+        working, original = _copies_of(name)
+        os.makedirs(os.path.dirname(working), exist_ok=True)
         if not os.path.isfile(original):
             try:
                 os.link(path, original)
@@ -214,7 +251,10 @@ def _crop_as_photo(path: str) -> str:
         if not os.path.isfile(working):
             if image.mode not in ("RGB", "RGBA"):
                 image = image.convert("RGBA" if "A" in image.getbands() or "transparency" in image.info else "RGB")
-            _scaled_for_models(image).save(working)
+            # Written aside first: the strip may ask for it while it is made.
+            part = f"{working}.{uuid.uuid4().hex[:8]}.part"
+            _scaled_for_models(image).save(part, "PNG")
+            os.replace(part, working)
     return working
 
 
@@ -231,9 +271,8 @@ def _face_report(path: str) -> Dict[str, Any]:
 
 
 def _picture_row(path: str, folder: str, *, check_faces: bool) -> Dict[str, Any]:
-    from PIL import Image
     from backend.services.consent_records import has_consent
-    with Image.open(path) as image:
+    with _open_picture(path) as image:
         width, height = image.size
     original = _original_of(path)
     full_width, full_height = (width, height) if original == path else _upright_size(original)
@@ -493,6 +532,7 @@ def capabilities():
                     "max_ratio": EXPAND_MAX_RATIO,
                 },
                 "crop": {"available": True, "reason": None, "min_side": CROP_MIN_SIDE},
+                "upscale": _upscale_capabilities(),
                 "turn": {"available": True, "reason": None},
                 "background": {
                     "available": any(p["installed"] for p in bg_packs),
@@ -532,11 +572,9 @@ def upload():
     os.makedirs(folder, exist_ok=True)
     stem = uuid.uuid4().hex[:12]
     path = os.path.join(folder, f"{WORKING_PREFIX}{stem}.png")
-    scaled = _scaled_for_models(image)
-    if scaled is not image:
-        with open(os.path.join(folder, f"{ORIGINAL_PREFIX}{stem}.{file_type}"), "wb") as kept:
-            kept.write(raw)
-    scaled.save(path)
+    with open(os.path.join(folder, f"{ORIGINAL_PREFIX}{stem}.{file_type}"), "wb") as kept:
+        kept.write(raw)
+    _scaled_for_models(image).save(path)
     check = str(request.form.get("check_faces", "")).lower() in ("1", "true", "yes")
     return success_response(data=_picture_row(path, UPLOAD_DIR_NAME, check_faces=check),
                             message="Photo stored", status_code=201)
@@ -597,6 +635,26 @@ def faces():
     folder = os.path.basename(os.path.dirname(path))
     check = body.get("check_faces") is not False
     return success_response(data=_picture_row(path, folder, check_faces=check), message="Picture")
+
+
+@image_edit_bp.route("/thumbnail", methods=["GET"])
+def thumbnail():
+    """A small WebP of a picture of the page (``image``, its served URL), for
+    the strip: an upscaled picture can be hundreds of megabytes."""
+    from pathlib import Path
+    from flask import send_file
+    from backend.api.files_api import _sized_thumbnail
+    path = _resolve(request.args.get("image"))
+    if not path:
+        return error_response("That picture is not one this page uploaded or made.", 404)
+    try:
+        small = _sized_thumbnail(Path(_crop_as_photo(path)), THUMBNAIL_SIDE)
+    except OSError as e:
+        return error_response(f"The picture could not be read: {e}", 500)
+    if small is None:
+        return error_response("No thumbnail for this picture.", 404)
+    # A picture never changes under its name.
+    return send_file(str(small), mimetype="image/webp", conditional=True, max_age=7 * 86400)
 
 
 @image_edit_bp.route("/consent", methods=["POST"])
@@ -850,6 +908,8 @@ def _enqueue(body: Dict[str, Any], takes: int = 1) -> List[Dict[str, Any]]:
     import random
 
     mode = str(body.get("mode") or "")
+    if mode == "upscale":
+        return [_enqueue_upscale(body)]
     tool_name = MODE_TOOLS.get(mode)
     if tool_name is None:
         raise _Refused(f"Unknown mode '{mode}'.")
@@ -939,6 +999,169 @@ def _enqueue(body: Dict[str, Any], takes: int = 1) -> List[Dict[str, Any]]:
     return records
 
 
+def _upscale_capabilities() -> Dict[str, Any]:
+    """What the page's Upscale can use here. It is always offered: a run starts
+    the service and installs what it lacks."""
+    from backend.api import upscaling_api
+    listing, up = upscaling_api.models_listing()
+    keep = ("name", "scale", "size_mb", "commercial_blocked")
+    models = [{**{k: m.get(k) for k in keep}, "installed": here}
+              for key, here in (("downloaded", True), ("available", False)) for m in listing.get(key) or []]
+    return {
+        "available": True, "reason": None,
+        "models": models,
+        "model": listing.get("request_default") or listing.get("default_model"),
+        "face_enhance": {k: (listing.get("face_enhance") or {}).get(k)
+                         for k in ("name", "supported", "installed", "size_mb", "commercial_blocked")},
+        "service": {"running": up, **upscaling_api.start_policy()},
+        "scales": list(UPSCALE_SCALES),
+        "max_pixels": UPSCALE_MAX_PIXELS,
+        "faces_max_side": UPSCALE_FACES_MAX_SIDE,
+    }
+
+
+def _upscale_source(path: str, folder: str) -> str:
+    """The file the upscaler reads for the photo at ``path``: the photo itself,
+    or a PNG of it in ``folder`` when its format is not one the upscaler decodes."""
+    from PIL import ImageOps
+    with _open_picture(path) as photo:
+        if photo.format in _UPSCALER_READS:
+            return path
+        copy = os.path.join(folder, f"upscale_in_{uuid.uuid4().hex[:12]}.png")
+        upright = ImageOps.exif_transpose(photo)
+        upright.convert("RGBA" if "A" in upright.getbands() or "transparency" in upright.info else "RGB").save(
+            copy, compress_level=1)
+        return copy
+
+
+def _upscale_problem(source: str, options: Dict[str, Any], listing: Dict[str, Any]) -> Optional[str]:
+    """Why this picture cannot be upscaled with ``options`` on this machine, or None."""
+    import shutil
+    import psutil
+    width, height = _upright_size(source)
+    name = options.get("model") or listing.get("request_default") or listing.get("default_model")
+    rows = [*(listing.get("downloaded") or []), *(listing.get("available") or [])]
+    own = next((m.get("scale") for m in rows if m.get("name") == name), None) or 4
+    passes = 2 if options.get("two_pass") else 1
+    times = max(own ** passes, options.get("scale") or 0)
+    pixels = width * height * times ** 2
+    way_out = "Turn off Two-Pass Mode, or crop the picture first." if passes == 2 else "Crop the picture first."
+    if pixels > UPSCALE_MAX_PIXELS:
+        return (f"The model would make {width * times:.0f} × {height * times:.0f} pixels of this picture, more than "
+                f"the upscaler can hold. {way_out}")
+    final = options.get("scale") or own ** passes
+    if options.get("face_enhance") and max(width, height) * final > UPSCALE_FACES_MAX_SIDE:
+        return (f"Face Enhancement works on pictures up to {UPSCALE_FACES_MAX_SIDE} pixels on a side, and this one becomes "
+                f"{max(width, height) * final:.0f}. Turn it off, or choose a smaller size.")
+    # Three bytes a pixel, held about two and a half times over while it is sharpened and saved.
+    need, free = pixels * 3 * 2.5, psutil.virtual_memory().available
+    if need > free:
+        return (f"This needs about {need / 1e9:.0f} GB of memory and {free / 1e9:.0f} GB is free. Close something, "
+                f"or: {way_out[0].lower()}{way_out[1:]}")
+    room = shutil.disk_usage(_outputs_dir()).free
+    if pixels * 3 > room:
+        return f"The picture may take {pixels * 3 / 1e9:.0f} GB and the disk has {room / 1e9:.0f} GB left. {way_out}"
+    return None
+
+
+def _enqueue_upscale(body: Dict[str, Any]) -> Dict[str, Any]:
+    """Put the upscale of one picture in line and return its run. Raises _Refused,
+    or NetworkAccessBlocked when something has to be installed and may not be."""
+    from backend.api import upscaling_api
+    from backend.services import image_edit_runs
+    from backend.services.upscaling_license import request_block_reason
+
+    source = full_size_picture(body.get("image"))
+    if not source:
+        raise _Refused("Add a photo first.")
+    settings = body.get("settings") or {}
+    try:
+        options = upscaling_api._image_options_from_form(
+            {k: str(v) for k, v in settings.items() if v not in (None, "")})
+    except (TypeError, ValueError) as e:
+        raise _Refused(f"A setting is not a number: {e}") from None
+    if options.get("scale") not in (None, *UPSCALE_SCALES):
+        raise _Refused(f"A picture is upscaled {', '.join(f'{s}x' for s in UPSCALE_SCALES)} or to the model's own size.")
+    for key in ("sharpen", "denoise_strength"):
+        if not 0 <= options.get(key, 0) <= 1:
+            raise _Refused(f"{key} goes from 0 to 1.")
+
+    listing, up = upscaling_api.models_listing()
+    names = {m.get("name") for key in ("downloaded", "available") for m in listing.get(key) or []}
+    if options.get("model") and options["model"] not in names:
+        raise _Refused(f"The upscaling model {options['model']} is not on this install any more. Choose another.")
+    policy = upscaling_api.start_policy()
+    if not up and not policy["starts_on_job"]:
+        raise _Refused("Upscaling is switched off. Start it to upscale.", 409, "UPSCALING_OFF")
+    blocked = request_block_reason(listing, options)
+    if blocked:
+        raise _Refused(str(blocked), 409, "LICENSE_NOT_COMMERCIAL")
+    problem = _upscale_problem(source, options, listing)
+    if problem:
+        raise _Refused(problem)
+    if upscaling_api.missing_for(options, listing):
+        from backend.utils import network_access as na
+        na.require_mode(na.INTERNET, "model-install")
+
+    kept = {"mode": "upscale", "image": body["image"], "settings": settings}
+    if body.get("name"):
+        # What the photo's own file is called: a row of uploads reads the same without it.
+        kept["name"] = str(body["name"])[:200]
+    try:
+        return image_edit_runs.create(
+            mode="upscale", request=kept, sources=[body["image"]], title=MODE_TITLES["upscale"],
+            tool="upscale_image", work=lambda: _upscale(source, options))
+    except image_edit_runs.RunsBusy as e:
+        raise _Refused(str(e), 429) from None
+
+
+def _upscale(source: str, options: Dict[str, Any]):
+    """One upscale, on its tool job's thread: a ToolResult."""
+    import time
+    from backend.api import upscaling_api
+    from backend.services import tool_jobs
+    from backend.services.agent_tools import ToolResult
+    from backend.services.gpu_resource_policy import raise_if_stopped
+    from backend.tools.image_tools import _tool_job_gpu_wait_s
+
+    title = MODE_TITLES["upscale"]
+
+    def note(stage, name=None, percent=None):
+        said = {"starting": "starting the upscaler", "installing": f"installing {name}"}.get(stage, "upscaling")
+        tool_jobs.note_stage(stage, f"{title}: {said}", percent)
+
+    folder = os.path.join(_outputs_dir(), RESULT_DIR_NAME)
+    os.makedirs(folder, exist_ok=True)
+    filename = f"upscale_{time.strftime('%Y%m%d_%H%M%S')}_{uuid.uuid4().hex[:8]}.png"
+    output = os.path.join(folder, filename)
+    read = None
+    try:
+        upscaling_api.make_ready(options, note=note, should_stop=tool_jobs.stop_requested)
+        tool_jobs.note_stage(None)
+        read = _upscale_source(source, os.path.join(_outputs_dir(), UPLOAD_DIR_NAME))
+        upscaling_api.upscale_picture(
+            read, output, options, begun=lambda: note("upscaling"),
+            wait={"wait_s": _tool_job_gpu_wait_s(), "on_wait": tool_jobs.note_gpu_wait,
+                  "should_stop": tool_jobs.stop_requested})
+        # The service cannot stop a picture it has started; a stop asked for meanwhile drops it here.
+        raise_if_stopped(tool_jobs.stop_requested, "upscaling")
+        with _open_picture(output) as made:
+            width, height = made.size
+        _crop_as_photo(output)
+    except upscaling_api.PictureNotUpscaled as e:
+        _forget_picture(output)
+        return ToolResult(success=False, error=e.message)
+    except BaseException:
+        _forget_picture(output)
+        raise
+    finally:
+        if read and read != source:
+            os.remove(read)
+    return ToolResult(success=True, output=f"Upscaled to {width} × {height}.",
+                      metadata={"image_url": _served_url(RESULT_DIR_NAME, filename), "filename": filename,
+                                "width": width, "height": height})
+
+
 def _full_photo(body: Dict[str, Any]):
     """The full-size photo a request names, upright. Raises _Refused."""
     from PIL import Image, ImageOps, UnidentifiedImageError
@@ -946,7 +1169,7 @@ def _full_photo(body: Dict[str, Any]):
     if not source:
         raise _Refused("Add a photo first.")
     try:
-        with Image.open(source) as opened:
+        with _open_picture(source) as opened:
             photo = ImageOps.exif_transpose(opened)
             photo.load()
             return photo
@@ -1090,11 +1313,22 @@ def retry_run(run_id: str):
     return success_response(data={"runs": records}, message="Queued", status_code=202)
 
 
+def _forget_picture(path: str) -> None:
+    """Delete a result and the copies made to edit it, unless a run was made from those."""
+    from backend.services import image_edit_runs
+    copies = _copies_of(os.path.basename(path))
+    if image_edit_runs.names_picture(_served_url(UPLOAD_DIR_NAME, os.path.basename(copies[0]))):
+        copies = ()
+    for gone in (path, *copies):
+        if os.path.isfile(gone):
+            os.remove(gone)
+
+
 def _remove_result(record: Dict[str, Any]) -> None:
     """Delete the picture a run made (and nothing else: its photos may be in other runs)."""
     path = _resolve((record.get("result") or {}).get("image_url"))
     if path and os.path.basename(os.path.dirname(path)) == RESULT_DIR_NAME:
-        os.remove(path)
+        _forget_picture(path)
 
 
 @image_edit_bp.route("/runs/<run_id>", methods=["DELETE"])

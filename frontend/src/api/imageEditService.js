@@ -41,6 +41,9 @@ export const uploadMask = async (imageUrl, strokes) => {
 
 export const checkFaces = (imageUrl) => postJson("/faces", { image: imageUrl });
 
+// The address of a small copy of a picture of the page, for a list of them.
+export const thumbnailUrl = (imageUrl) => `${BASE_URL}/thumbnail?image=${encodeURIComponent(imageUrl)}`;
+
 export const recordConsent = (imageUrl) => postJson("/consent", { image: imageUrl, confirmed: true });
 
 // A picture already on the page as the page lists it; checkFaces adds the face check.

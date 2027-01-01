@@ -5,14 +5,16 @@
     "expand": "Erweitern",
     "background": "Hintergrund entfernen",
     "crop": "Zuschneiden",
-    "turn": "Drehen oder Spiegeln"
+    "turn": "Drehen oder Spiegeln",
+    "upscale": "Hochskalierung"
   },
   "modeHelp": {
     "identity": "Behält das Gesicht aus deinen Fotos bei und setzt die Person in eine von dir beschriebene Szene.",
     "edit": "Ändert etwas im Foto und behält den Rest bei: gleiches Bild, dieselbe Pose.",
     "expand": "Erweitert das Bild über seine Ränder hinaus und füllt den neuen Bereich passend aus.",
     "background": "Schneidet das Motiv aus, auf einem transparenten Hintergrund oder auf einer Farbe deiner Wahl.",
-    "crop": "Behält den von dir gewählten Teil und schneidet ihn in voller Größe aus dem Foto aus. Es benötigt kein Modell und muss nicht in der Warteschlange warten."
+    "crop": "Behält den von dir gewählten Teil und schneidet ihn in voller Größe aus dem Foto aus. Es benötigt kein Modell und muss nicht in der Warteschlange warten.",
+    "upscale": "Macht das Bild größer und schärfer, ausgehend von seiner vollen Größe. Öffne mehrere Bilder gleichzeitig und jedes wird mit diesen Einstellungen hochskaliert."
   },
   "unavailable": "Nicht installiert",
   "install": "Installieren",
@@ -32,7 +34,8 @@
     "uploading": "Hochladen…",
     "remove": "Foto entfernen",
     "uploadFailed": "Das Foto konnte nicht hinzugefügt werden: {{message}}",
-    "notAnImage": "Diese Datei ist kein Bild."
+    "notAnImage": "Diese Datei ist kein Bild.",
+    "several": "Füge ein Foto oder mehrere hinzu, um sie gleichzeitig hochzuskalieren"
   },
   "people": {
     "only": "Nur diese Person",
@@ -142,7 +145,8 @@
     "sideTooFar": "{{side}} kann um maximal {{max}} Pixel wachsen.",
     "sideTooFarPercent": "{{side}} kann um maximal {{max}} % dieses Fotos wachsen.",
     "tooWide": "{{width}} × {{height}} ist zu breit für das Bearbeitungsmodell. Erweitere die Seiten weniger oder auch oben und unten.",
-    "tooTall": "{{width}} × {{height}} ist zu hoch für das Bearbeitungsmodell. Erweitere oben und unten weniger oder auch die Seiten."
+    "tooTall": "{{width}} × {{height}} ist zu hoch für das Bearbeitungsmodell. Erweitere oben und unten weniger oder auch die Seiten.",
+    "upscale": "Hochskalieren"
   },
   "job": {
     "running": "Arbeit... {{seconds}} s"
@@ -238,7 +242,15 @@
     "dismiss": "Aus der Liste entfernen",
     "clear": "Fehlgeschlagene und abgebrochene löschen",
     "listFailed": "Die Liste der Schnitte konnte nicht gelesen werden: {{message}}",
-    "cancelFailed": "Nicht abbrechen möglich: {{message}}"
+    "cancelFailed": "Nicht abbrechen möglich: {{message}}",
+    "stopAfter": "Stoppen. Der Upscaler beendet das Bild, das er begonnen hat, und es wird nicht gespeichert.",
+    "stoppingAfter": "Beendet das Bild, das es begonnen hat, welches nicht gespeichert wird",
+    "stages": {
+      "starting": "Hochskalierungsdienst wird gestartet…",
+      "downloading": "Lädt benötigte Daten herunter, {{percent}}%",
+      "installing": "Installiert benötigte Daten…",
+      "upscaling": "Hochskalierung…"
+    }
   },
   "history": {
     "title": "Vorherige Schnitte",
@@ -293,5 +305,22 @@
     "title": "Hier erstellt",
     "empty": "Die von dir erstellten Bilder werden hier angezeigt. Wähle eines aus, um es wieder in die Mitte zu setzen.",
     "ready": "Ein neues Bild ist bereit. Es hat einen grünen Rand unter „Hier erstellt“."
+  },
+  "upscale": {
+    "newSize": "Neue Größe: {{width}} × {{height}} Pixel",
+    "modelsOwn": "Neue Größe: die eigene des Modells",
+    "from": "Dieses Bild hat {{width}} × {{height}} Pixel.",
+    "toDownload": "{{size}} MB zum Herunterladen",
+    "fetchedFirst": "{{name}} ist noch nicht auf diesem Rechner. Hochskalierung lädt es zuerst herunter ({{size}} MB).",
+    "packagesFirst": "Die Python-Pakete von Face Enhancement werden ebenfalls zuerst installiert, was einige Minuten dauern kann.",
+    "startsFirst": "Der Hochskalierungsdienst ist gestoppt. Hochskalierung startet ihn, was einige Sekunden dauert.",
+    "tooLarge": "Dieses Bild ist zu groß für den Upscaler. Schneide es zuerst zu.",
+    "tooLargeTwoPass": "Zwei Durchgänge machen dieses Bild größer, als der Upscaler verarbeiten kann. Schalte den Two-Pass-Modus aus oder schneide das Bild zuerst zu.",
+    "adding": "Füge {{current}} von {{total}} hinzu…",
+    "added_one": "{{count}} Bild ist in der Warteschlange. Es wird unter „Hier erstellt“ angezeigt, wenn es fertig ist.",
+    "added_other": "{{count}} Bilder sind in der Warteschlange. Jedes wird unter „Hier erstellt“ angezeigt, wenn es fertig ist.",
+    "notAdded": "Nicht hinzugefügt: {{details}}",
+    "facesTooLarge": "Gesicht-Optimierung funktioniert auf Bildern bis zu {{max}} Pixeln pro Seite. Schalte sie aus oder wähle eine kleinere Größe.",
+    "already": "Dieses Bild ist bereits hochskaliert und zu groß, um noch einmal hochskaliert zu werden."
   }
 }

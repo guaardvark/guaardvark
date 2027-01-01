@@ -71,6 +71,35 @@ def test_without_a_target_the_scale_decides():
     assert _upscale(img, outscale=2.0).shape == (54, 96, 3)
 
 
+class _Uneven(_NearestX4):
+    """Values between and outside the 256 steps, so rounding and clamping both count."""
+
+    def __call__(self, tensor):
+        return super().__call__(tensor) * 1.0371 - 0.0113
+
+
+@pytest.mark.parametrize("two_pass", [False, True])
+@pytest.mark.parametrize("outscale", [None, 3.0])
+def test_a_large_result_has_the_pixels_a_small_one_has(monkeypatch, two_pass, outscale):
+    """Put together in main memory a tile at a time, or whole on the GPU: the same picture."""
+    from service import upscaler
+    img = np.random.default_rng(7).integers(0, 255, (37, 53, 3), dtype=np.uint8)
+    ask = {"device": "cpu", "precision": "bf16", "tile_size": 16, "sharpen": 0.3, "two_pass": two_pass, "outscale": outscale}
+    whole = upscale_image(img, _Uneven(), 4, **ask)
+    for most in (0, 37 * 53 * 16):
+        monkeypatch.setattr(upscaler, "GPU_OUTPUT_PIXELS", most)
+        assert np.array_equal(upscale_image(img, _Uneven(), 4, **ask), whole)
+
+
+def test_a_large_result_that_is_no_picture_is_refused(monkeypatch):
+    from service import upscaler
+    monkeypatch.setattr(upscaler, "GPU_OUTPUT_PIXELS", 0)
+    grey = np.full((40, 40, 3), 120, dtype=np.uint8)
+    for factor in (float("nan"), 0.0):
+        with pytest.raises(upscaler.UnusableOutputError):
+            upscale_image(grey, _Scaled(factor), 4, tile_size=16, device="cpu", precision="fp32")
+
+
 class _Scaled(torch.nn.Module):
     """A 4x "model" whose output is its nearest-neighbour upscale times ``factor``."""
 
@@ -138,3 +167,42 @@ def test_gfpgan_import_gets_the_torchvision_name_basicsr_expects(monkeypatch):
 
     assert upscaler._gfpganer_class() is object
     assert "torchvision.transforms.functional_tensor" in sys.modules
+
+
+def test_a_face_in_a_large_picture_is_laid_back_where_it_was(monkeypatch):
+    """The pixels facexlib's own way gives, found in a smaller copy and laid back in the face's surroundings."""
+    from service import upscaler
+
+    class Helper:
+        """facexlib's FaceRestoreHelper, as far as a picture passes through it."""
+        seen = None
+
+        def get_face_landmarks_5(self, resize=None, **_kw):
+            Helper.seen = resize
+
+        def paste_faces_to_input_image(self, save_path=None, upsample_img=None):
+            import cv2
+            out = self.input_img.astype(np.float64)
+            for face, place in zip(self.restored_faces, self.inverse_affine_matrices):
+                size = (self.input_img.shape[1], self.input_img.shape[0])
+                mask = cv2.warpAffine(np.ones(face.shape[:2]), place, size)[:, :, None]
+                out = mask * cv2.warpAffine(face, place, size) + (1 - mask) * out
+            return out.astype(np.uint8)
+
+    rng = np.random.default_rng(3)
+    helper = upscaler._helper_for_large_pictures(Helper)()
+    picture = rng.integers(0, 255, (300, 400, 3), dtype=np.uint8)
+    faces = [rng.integers(0, 255, (64, 64, 3), dtype=np.uint8) for _ in range(2)]
+    # One turned a little in the middle, one half out of the picture.
+    places = [np.array([[0.9, -0.2, 150.0], [0.2, 0.9, 90.0]]), np.array([[1.0, 0.0, -30.0], [0.0, 1.0, 270.0]])]
+    results = []
+    monkeypatch.setattr(upscaler, "FACE_SEARCH_PIXELS", 30000)
+    for most in (10**9, 30000):
+        monkeypatch.setattr(upscaler, "GPU_OUTPUT_PIXELS", most)
+        helper.input_img, helper.restored_faces, helper.inverse_affine_matrices = picture.copy(), faces, [p.copy() for p in places]
+        helper.get_face_landmarks_5(eye_dist_threshold=5)
+        results.append((Helper.seen, helper.paste_faces_to_input_image().astype(int)))
+    (whole_size, whole), (small_size, near) = results
+    assert whole_size is None and small_size == 150
+    # OpenCV places a pixel to 1/32, which on noise is up to 8 of 255.
+    assert np.abs(whole - near).max() <= 8 and (whole != picture).any()

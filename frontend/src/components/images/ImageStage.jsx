@@ -82,10 +82,11 @@ const SceneFaces = ({ scene, assign, onPick, t }) => scene.faces.map((face, i) =
  * @param {object} plan  what an expand adds (expandPlan), to draw the new canvas
  * @param {string} overlay  strokes of a painted area, tinted over the picture
  * @param {string[]} before  the pictures it was made from, shown beside it to compare
+ * @param {boolean} several  several pictures may be dropped or chosen at once
  * @param {string} beforeLabel  what those are called, when they are not the person's photos
  */
 const ImageStage = ({
-  photo, scene, assign, onPickFace, crop, plan, overlay, before, beforeLabel, transparent, uploading, addLabel, onFile, onOpen, t,
+  photo, scene, assign, onPickFace, crop, plan, overlay, before, beforeLabel, transparent, uploading, addLabel, several, onFile, onOpen, t,
 }) => {
   const shown = scene || photo;
   const outlined = !scene && plan ? plan : null;
@@ -94,7 +95,7 @@ const ImageStage = ({
   const [room, fit] = useFit(ratio);
 
   if (!shown) {
-    return <AddPhotoTile label={addLabel} uploading={uploading} onFile={onFile} minHeight={0} sx={{ flex: 1 }} t={t} />;
+    return <AddPhotoTile label={addLabel} uploading={uploading} multiple={several} onFile={onFile} minHeight={0} sx={{ flex: 1 }} t={t} />;
   }
   const src = guardedMediaSrc(shown.url);
   let picture = null;
@@ -127,8 +128,8 @@ const ImageStage = ({
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => {
         e.preventDefault();
-        const file = e.dataTransfer.files?.[0];
-        if (file) onFile(file);
+        const files = Array.from(e.dataTransfer.files || []);
+        if (files.length) onFile(files[0], files);
       }}>
       {before?.length > 0 && !scene && (
         <Box sx={{ flex: 1, minWidth: 0, minHeight: 0, display: "flex", flexDirection: "column", gap: 0.5 }}>

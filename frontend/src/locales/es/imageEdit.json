@@ -5,14 +5,16 @@
     "expand": "Expandir",
     "background": "Quitar fondo",
     "crop": "Recortar",
-    "turn": "Girar o voltear"
+    "turn": "Girar o voltear",
+    "upscale": "Escalado"
   },
   "modeHelp": {
     "identity": "Conserva el rostro de tus fotos y sitúa a la persona en la escena que describas.",
     "edit": "Cambia algo en la foto y mantiene el resto: misma imagen, misma pose.",
     "expand": "Extiende la imagen más allá de sus bordes y rellena el área nueva para que coincida.",
     "background": "Recorta al sujeto sobre un fondo transparente o sobre un color que elijas.",
-    "crop": "Mantiene la parte que elijas, recortada de la foto en su tamaño completo. No necesita modelo y no espera en la cola."
+    "crop": "Mantiene la parte que elijas, recortada de la foto en su tamaño completo. No necesita modelo y no espera en la cola.",
+    "upscale": "Hace la imagen más grande y nítida, desde su tamaño completo. Abre varias imágenes a la vez y cada una se escala con estos ajustes."
   },
   "unavailable": "No instalado",
   "install": "Instalar",
@@ -32,7 +34,8 @@
     "uploading": "Subiendo…",
     "remove": "Eliminar foto",
     "uploadFailed": "No se pudo añadir la foto: {{message}}",
-    "notAnImage": "Ese archivo no es una imagen."
+    "notAnImage": "Ese archivo no es una imagen.",
+    "several": "Añade una foto, o varias para escalar a la vez"
   },
   "people": {
     "only": "Solo esta persona",
@@ -142,7 +145,8 @@
     "sideTooFar": "{{side}} puede crecer como máximo {{max}} píxeles.",
     "sideTooFarPercent": "{{side}} puede crecer como máximo {{max}}% de esta foto.",
     "tooWide": "{{width}} × {{height}} es demasiado ancho para el modelo de edición. Extiende menos los lados, o también la parte superior e inferior.",
-    "tooTall": "{{width}} × {{height}} es demasiado alto para el modelo de edición. Extiende menos la parte superior e inferior, o también los lados."
+    "tooTall": "{{width}} × {{height}} es demasiado alto para el modelo de edición. Extiende menos la parte superior e inferior, o también los lados.",
+    "upscale": "Escalar"
   },
   "job": {
     "running": "Trabajando… {{seconds}} s"
@@ -238,7 +242,15 @@
     "dismiss": "Quitar de la lista",
     "clear": "Limpiar fallidos y cancelados",
     "listFailed": "No se pudo leer la lista de ediciones: {{message}}",
-    "cancelFailed": "No se pudo cancelar: {{message}}"
+    "cancelFailed": "No se pudo cancelar: {{message}}",
+    "stopAfter": "Detener. El escalador termina la imagen que ha empezado y no se guarda.",
+    "stoppingAfter": "Terminando la imagen que ha empezado, que no se guarda",
+    "stages": {
+      "starting": "Iniciando el servicio de escalado…",
+      "downloading": "Descargando lo que necesita, {{percent}}%",
+      "installing": "Instalando lo que necesita…",
+      "upscaling": "Escalando…"
+    }
   },
   "history": {
     "title": "Ediciones anteriores",
@@ -293,5 +305,22 @@
     "title": "Creado aquí",
     "empty": "Las imágenes que creas aparecerán aquí. Elige una para ponerla de nuevo en el centro.",
     "ready": "Una nueva imagen está lista. Tiene un borde verde bajo Creado aquí."
+  },
+  "upscale": {
+    "newSize": "Nuevo tamaño: {{width}} × {{height}} píxeles",
+    "modelsOwn": "Nuevo tamaño: el propio del modelo",
+    "from": "Esta imagen tiene {{width}} × {{height}} píxeles.",
+    "toDownload": "{{size}} MB para descargar",
+    "fetchedFirst": "{{name}} aún no está en esta máquina. Al escalar, se descarga primero ({{size}} MB).",
+    "packagesFirst": "Los paquetes de Python de Face Enhancement también se instalan primero, lo que puede tardar unos minutos.",
+    "startsFirst": "El servicio de escalado está detenido. Al escalar, se inicia, lo que tarda unos segundos.",
+    "tooLarge": "Esta imagen es demasiado grande para el escalador. Recórtala primero.",
+    "tooLargeTwoPass": "Dos pasadas hacen que esta imagen sea más grande de lo que el escalador puede soportar. Desactiva el Modo de Dos Pasadas o recorta la imagen primero.",
+    "adding": "Añadiendo {{current}} de {{total}}…",
+    "added_one": "{{count} imagen está en cola. Aparecerá en 'Hecho aquí' cuando termine.",
+    "added_other": "{{count}} imágenes están en cola. Cada una aparecerá en 'Hecho aquí' cuando termine.",
+    "notAdded": "No añadida: {{details}}",
+    "facesTooLarge": "La mejora de rostros funciona en imágenes de hasta {{max}} píxeles por lado. Desactívala o elige un tamaño más pequeño.",
+    "already": "Esta imagen ya está escalada y es demasiado grande para escalarla otra vez."
   }
 }

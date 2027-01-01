@@ -2017,13 +2017,13 @@ def edit_image():
 
         source_path = physical_path
         if data.get("picture"):
-            from backend.api.image_edit_api import full_size_picture
+            from backend.api.image_edit_api import _open_picture, full_size_picture
             source_path = full_size_picture(data["picture"])
             if not source_path:
                 return error_response("That picture is not one the Image Edit page made.", 404, "PICTURE_NOT_FOUND")
 
         # Open image
-        img = PILImage.open(str(source_path))
+        img = _open_picture(source_path) if data.get("picture") else PILImage.open(str(source_path))
         img = ImageOps.exif_transpose(img)  # Fix orientation from EXIF
 
         # Apply operations in order

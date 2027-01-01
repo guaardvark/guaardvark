@@ -166,11 +166,13 @@ def note_progress(percent: float, message: str) -> None:
 
 
 def note_stage(stage: Optional[str], message: str = "", percent: Optional[float] = None) -> None:
-    """The step before its work this thread's job is at, with how far it is
-    where that is known. None: the work itself begins, its progress unset."""
+    """The step this thread's job is at, with how far it is where that is
+    known. None: the work itself begins, its progress unset. A step that has
+    begun is no longer waiting for the GPU."""
     job = getattr(_current, "job", None)
     if job is not None:
         job.stage = stage
+        job.gpu_wait_mono = None
         job.progress = None if percent is None else round(max(0.0, min(100.0, float(percent))), 1)
     from backend.services import footer_jobs
     entry = footer_jobs.current()

@@ -19,13 +19,20 @@ import { Close as CloseIcon, Replay as ReplayIcon, Tune as TuneIcon } from "@mui
 export const ACTIVE_RUN = ["queued", "running"];
 const UNFINISHED = ["failed", "cancelled"];
 
-/** What a run is called in a list: its prompt, else its mode. */
-export const runLabel = (run, t) => (run.request?.prompt || "").trim() || t(`imageEdit.modes.${run.mode}`);
+/** What a run is called in a list: its prompt, else the picture's own name, else its mode. */
+export const runLabel = (run, t) => (run.request?.prompt || "").trim() || run.request?.name || t(`imageEdit.modes.${run.mode}`);
+
+/** The upscaler finishes a picture it has started, whatever is pressed. */
+const pastStopping = (run) => run.status === "running" && run.stage === "upscaling";
 
 const runState = (run, t) => {
   if (run.status === "queued") return t("imageEdit.queue.waiting", { position: run.position || 1 });
   if (run.status === "running") {
-    if (run.cancel_requested) return t("imageEdit.queue.stopping");
+    if (run.cancel_requested) return t(pastStopping(run) ? "imageEdit.queue.stoppingAfter" : "imageEdit.queue.stopping");
+    if (run.stage === "installing" && run.progress != null) {
+      return t("imageEdit.queue.stages.downloading", { percent: Math.round(run.progress) });
+    }
+    if (["starting", "installing", "upscaling"].includes(run.stage)) return t(`imageEdit.queue.stages.${run.stage}`);
     return run.note || t("imageEdit.job.running", { seconds: Math.round(run.elapsed_s || 0) });
   }
   return t(`imageEdit.queue.${run.status}`);
@@ -39,19 +46,23 @@ const iconSx = { fontSize: 16 };
 const QueueRow = ({ run, onCancel, onRetry, onAdjust, onDelete, t }) => {
   const active = ACTIVE_RUN.includes(run.status);
   const label = runLabel(run, t);
-  const endLabel = t(`imageEdit.queue.${run.status === "running" ? "stop" : active ? "cancel" : "dismiss"}`);
+  const endLabel = t(`imageEdit.queue.${pastStopping(run) ? "stopAfter" : run.status === "running" ? "stop" : active ? "cancel" : "dismiss"}`);
+  // What a run under way is doing or waiting for is read in full, on a line of its own.
+  const below = run.status === "running" && (run.note || run.stage || run.cancel_requested);
+  const state = (
+    <Typography variant="caption" noWrap={!below} sx={{ maxWidth: below ? "none" : "55%", lineHeight: below ? 1.3 : undefined, pb: below ? 0.5 : 0,
+      display: below ? "block" : undefined,
+      color: run.status === "failed" ? "error.main" : run.status === "cancelled" ? "warning.main" : "text.secondary" }}>
+      {runState(run, t)}
+    </Typography>
+  );
   return (
     <Box sx={{ ...rowSx, ...(run.status === "running" ? { borderColor: "primary.main", bgcolor: "action.hover" } : {}) }}>
       <Stack direction="row" spacing={1} sx={{ alignItems: "center", minHeight: 30 }}>
         <Typography variant="body2" noWrap title={label} sx={{ flex: 1, minWidth: 0, fontSize: "0.8rem" }}>
           {label}
         </Typography>
-        <Tooltip title={!active && run.error ? run.error : ""}>
-          <Typography variant="caption" noWrap sx={{ maxWidth: "55%",
-            color: run.status === "failed" ? "error.main" : run.status === "cancelled" ? "warning.main" : "text.secondary" }}>
-            {runState(run, t)}
-          </Typography>
-        </Tooltip>
+        {!below && <Tooltip title={!active && run.error ? run.error : ""}>{state}</Tooltip>}
         {!active && (
           <>
             <Tooltip title={t("imageEdit.queue.retry")}>
@@ -76,6 +87,7 @@ const QueueRow = ({ run, onCancel, onRetry, onAdjust, onDelete, t }) => {
           </span>
         </Tooltip>
       </Stack>
+      {below && state}
       {run.status === "running" && (
         <LinearProgress sx={{ position: "absolute", left: 0, right: 0, bottom: 0, height: 2 }} />
       )}
@@ -97,7 +109,7 @@ export const EditQueue = ({ runs, onCancel, onRetry, onAdjust, onDelete, onClear
         </Typography>
         <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
           {rows.length > active && (
-            <Button size="small" color="inherit" onClick={onClear} sx={{ textTransform: "none", py: 0 }}>
+            <Button size="small" color="inherit" onClick={onClear} sx={{ textTransform: "none", letterSpacing: 0, whiteSpace: "nowrap", py: 0 }}>
               {t("imageEdit.queue.clear")}
             </Button>
           )}

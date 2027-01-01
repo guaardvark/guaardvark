@@ -5,14 +5,16 @@
     "expand": "扩图",
     "background": "移除背景",
     "crop": "裁剪",
-    "turn": "旋转或翻转"
+    "turn": "旋转或翻转",
+    "upscale": "超分辨率"
   },
   "modeHelp": {
     "identity": "保留您照片中的面孔，并将此人置于您描述的场景中。",
     "edit": "修改照片中的某些内容并保留其余部分：相同的图片，相同的姿势。",
     "expand": "延伸图片边界并填充新区域以保持一致。",
     "background": "抠出主体，置于透明背景或您选定的颜色上。",
-    "crop": "保留您选择的部分，并按原尺寸从照片中裁剪。此操作无需模型，且无需排队。"
+    "crop": "保留您选择的部分，并按原尺寸从照片中裁剪。此操作无需模型，且无需排队。",
+    "upscale": "在原始尺寸基础上放大并提升清晰度。同时打开多张图片，每张图片都将按这些设置进行超分辨率处理。"
   },
   "unavailable": "未安装",
   "install": "安装",
@@ -32,7 +34,8 @@
     "uploading": "上传中……",
     "remove": "移除照片",
     "uploadFailed": "无法添加照片：{{message}}",
-    "notAnImage": "该文件不是图片。"
+    "notAnImage": "该文件不是图片。",
+    "several": "添加一张或多张照片进行同时超分辨率处理"
   },
   "people": {
     "only": "仅此人",
@@ -142,7 +145,8 @@
     "sideTooFar": "{{side}} 最多可增加 {{max}} 像素。",
     "sideTooFarPercent": "{{side}} 最多可增加此照片的 {{max}}%。",
     "tooWide": "{{width}} × {{height}} 对编辑模型来说太宽了。请减少两侧的扩展，或减少顶部和底部的扩展。",
-    "tooTall": "{{width}} × {{height}} 对编辑模型来说太高了。请减少顶部和底部的扩展，或减少两侧的扩展。"
+    "tooTall": "{{width}} × {{height}} 对编辑模型来说太高了。请减少顶部和底部的扩展，或减少两侧的扩展。",
+    "upscale": "开始超分辨率"
   },
   "job": {
     "running": "工作中… {{seconds}} 秒"
@@ -235,7 +239,15 @@
     "dismiss": "从列表中移除",
     "clear": "清除失败和已取消的任务",
     "listFailed": "无法读取编辑列表：{{message}}",
-    "cancelFailed": "无法取消：{{message}}"
+    "cancelFailed": "无法取消：{{message}}",
+    "stopAfter": "停止。超分辨率程序将完成当前正在处理的图片，且该图片将不被保留。",
+    "stoppingAfter": "正在完成当前正在处理的图片，且该图片将不被保留",
+    "stages": {
+      "starting": "正在启动超分辨率服务……",
+      "downloading": "正在下载所需资源，{{percent}}%",
+      "installing": "正在安装所需资源……",
+      "upscaling": "正在进行超分辨率处理……"
+    }
   },
   "history": {
     "title": "历史编辑",
@@ -290,5 +302,21 @@
     "title": "制作结果",
     "empty": "您制作的图片将显示在这里。选择一张图片将其重新置于中间。",
     "ready": "新图片已就绪。在“制作结果”下方显示绿色边框。"
+  },
+  "upscale": {
+    "newSize": "新尺寸：{{width}} × {{height}} 像素",
+    "modelsOwn": "新尺寸：模型原始尺寸",
+    "from": "此图片尺寸为 {{width}} × {{height}} 像素。",
+    "toDownload": "需下载 {{size}} MB",
+    "fetchedFirst": "{{name}} 尚未保存在此机器上。超分辨率将先下载它（{{size}} MB）。",
+    "packagesFirst": "Face Enhancement 的 Python 软件包也将首先安装，这可能需要几分钟。",
+    "startsFirst": "超分辨率服务已停止。超分辨率将启动该服务，这需要几秒钟。",
+    "tooLarge": "此图片太大，超分辨率程序无法处理。请先裁剪图片。",
+    "tooLargeTwoPass": "两轮处理会导致此图片超过超分辨率程序的处理上限。请关闭“两轮模式”或先裁剪图片。",
+    "adding": "正在添加 {{current}} / {{total}} …",
+    "added_other": "共有 {{count}} 张图片在排队中。完成后将显示在“制作结果”下。",
+    "notAdded": "未添加：{{details}}",
+    "facesTooLarge": "面部增强适用于边长不超过 {{max}} 像素的图片。请关闭此功能或选择更小的尺寸。",
+    "already": "此图片已经过超分辨率处理，尺寸过大，无法再次处理。"
   }
 }

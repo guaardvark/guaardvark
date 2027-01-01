@@ -10,9 +10,10 @@ import contextlib
 import io
 import logging
 import os
+import time
 import uuid
 from pathlib import Path
-from typing import Optional
+from typing import Callable, Optional
 
 import requests
 from flask import Blueprint, request as flask_request, send_file
@@ -20,6 +21,7 @@ from werkzeug.security import safe_join
 from werkzeug.utils import secure_filename
 
 from backend.services import upscale_supervisor
+from backend.services.gpu_resource_policy import raise_if_stopped
 from backend.utils.response_utils import success_response, error_response
 from backend.utils.secret_redaction import redact_fields
 from backend.utils.sidecar_guard import read_internal_token
@@ -58,8 +60,8 @@ def _upscaling_up() -> bool:
         return False
 
 
-def _start_upscaling_for_job():
-    """None when a job may be submitted; else the 503 response to return.
+def _why_not_started() -> Optional[str]:
+    """None when the service is up and may be given a job; else why not.
 
     Starts the upscaling plugin first when it is down, unless
     GUAARDVARK_JOB_SERVICE_START=0; then a down service is refused here,
@@ -71,17 +73,22 @@ def _start_upscaling_for_job():
     if not job_service_start_enabled("upscale"):
         if _upscaling_up():
             return None
-        return error_response("Upscaling service not running (automatic start is off)", 503)
+        return "Upscaling service not running (automatic start is off)"
     ok, why = start_for_job("upscale", "generating", is_up=_upscaling_up)
-    if ok:
-        return None
-    return error_response(f"Upscaling service not running ({why})", 503)
+    return None if ok else f"Upscaling service not running ({why})"
 
 
-def _gpu_turn(model: Optional[str]):
-    """The GPU turn a synchronous upscale holds; none when the escape hatch is off."""
+def _start_upscaling_for_job():
+    """None when a job may be submitted; else the 503 response to return (_why_not_started)."""
+    why = _why_not_started()
+    return error_response(why, 503) if why else None
+
+
+def _gpu_turn(model: Optional[str], **wait):
+    """The GPU turn a synchronous upscale holds; none when the escape hatch is off.
+    ``wait``: single_gpu_turn's, for work that waits its turn with nobody holding a request open."""
     if upscale_supervisor.enabled():
-        return upscale_supervisor.get_supervisor().single_gpu_turn(model)
+        return upscale_supervisor.get_supervisor().single_gpu_turn(model, **wait)
     return contextlib.nullcontext()
 
 
@@ -121,7 +128,11 @@ def _proxy_post(path: str, json_data: dict, timeout: int = UPSCALING_TIMEOUT):
             headers=_auth_headers(),
             timeout=timeout,
         )
-        return resp.json(), resp.status_code
+        try:
+            return resp.json(), resp.status_code
+        except ValueError:
+            # A crash in the service is answered as plain text.
+            return {"error": f"The upscaling service failed ({resp.text.strip()[:200] or resp.reason}). Its log says why."}, resp.status_code
     except requests.ConnectionError:
         return {"error": "Upscaling service not running"}, 503
     except Exception as e:
@@ -151,11 +162,9 @@ def _proxy_post_download(path: str, json_data: dict):
         return {"error": str(e)}, 500
 
 
-@upscaling_bp.route("/autostart", methods=["GET"])
-def autostart_policy():
+def start_policy() -> dict:
     """Whether a submitted job starts the service while it is down, and if not
-    why, so the page only says it will when it will. Same checks as
-    start_for_job, minus health."""
+    why. Same checks as start_for_job, minus health."""
     from backend.services.plugin_bridge import (
         _plugin_manager, auto_orchestrator_enabled, job_service_start_enabled,
     )
@@ -170,10 +179,13 @@ def autostart_policy():
                 why_not = "switched_off"
         except Exception:  # noqa: BLE001 - unknown preference: report the switches only
             pass
-    return success_response(
-        data={"starts_on_job": why_not is None, "why_not": why_not},
-        message="Upscaling start policy",
-    )
+    return {"starts_on_job": why_not is None, "why_not": why_not}
+
+
+@upscaling_bp.route("/autostart", methods=["GET"])
+def autostart_policy():
+    """start_policy, so the page only says a job starts the service when it will."""
+    return success_response(data=start_policy(), message="Upscaling start policy")
 
 
 @upscaling_bp.route("/health", methods=["GET"])
@@ -511,6 +523,9 @@ ALLOWED_IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tif", ".
 
 # A single still is seconds of GPU work; the request is held open for the result.
 UPSCALING_IMAGE_TIMEOUT = 300  # seconds
+# One that waited its turn in a queue has no request held open for it, and a
+# camera photo on HAT-L takes far longer (10.4 s a megapixel-sized frame).
+UPSCALING_QUEUED_IMAGE_TIMEOUT = 3600  # seconds
 
 IMAGE_MIME_TYPES = {
     ".png": "image/png",
@@ -605,6 +620,150 @@ def _image_options_from_form(form) -> dict:
     return options
 
 
+class PictureNotUpscaled(Exception):
+    """Why a picture was not upscaled: ``message``, and the HTTP ``status`` a route answers with."""
+
+    def __init__(self, message: str, status: int = 500):
+        super().__init__(message)
+        self.message, self.status = message, status
+
+
+def upscale_picture(source, output, options: dict, *, wait: Optional[dict] = None,
+                    begun: Optional[Callable[[], None]] = None) -> None:
+    """Upscale the picture file ``source`` into ``output``, a PNG. The one way a
+    single picture is upscaled: the Upscaling page, Files, the phone app and the
+    Image Edit page's queue all come here.
+
+    ``options`` are _image_options_from_form's. The caller has started the
+    service. Raises PictureNotUpscaled. With ``wait`` (single_gpu_turn's
+    arguments) the picture waits its turn on the GPU for that long, and behind a
+    job the service runs on its own (its watch folder) too; without it a busy
+    GPU is a 409 after a minute. ``begun`` is called once the turn has come.
+    """
+    payload = {"input_path": str(source), "output_path": str(output), **options}
+    try:
+        with _gpu_turn(payload.get("model"), **(wait or {})):
+            while True:
+                # A long wait can outlast the service.
+                why = _why_not_started() if wait else None
+                if why:
+                    raise PictureNotUpscaled(why, 503)
+                if begun:
+                    begun()
+                data, status = _proxy_post("/upscale/image", payload,
+                                           timeout=UPSCALING_QUEUED_IMAGE_TIMEOUT if wait else UPSCALING_IMAGE_TIMEOUT)
+                if status != 409 or not wait or not _service_has_job():
+                    break
+                wait["on_wait"]("a job of the upscaling service is under way")
+                raise_if_stopped(wait["should_stop"], "waiting for the upscaling service")
+                time.sleep(3)
+    except upscale_supervisor.UpscaleGpuBusy as e:
+        raise PictureNotUpscaled(str(e), 409) from e
+    if status != 200:
+        raise PictureNotUpscaled(_proxy_error(data, "Failed to upscale image"), status)
+
+
+def _service_has_job() -> bool:
+    data, status = _proxy_get("/status")
+    return status == 200 and isinstance(data, dict) and bool(data.get("running_job"))
+
+
+def models_listing() -> tuple[dict, bool]:
+    """(the upscaling models with their license fields, whether the service is
+    up). The service's own list, or while it is stopped what its catalog and
+    its models folder say, in the same shape."""
+    from backend.services.model_library import upscaling_models_on_disk
+    from backend.services.upscaling_license import with_license_fields
+    data, status = _proxy_get("/models", timeout=3)
+    up = status == 200 and isinstance(data, dict)
+    return with_license_fields(data if up else upscaling_models_on_disk()), up
+
+
+def missing_for(options: dict, listing: dict) -> list[dict]:
+    """What an upscale with ``options`` needs and this install lacks, as
+    ``{"name", "size_mb"}``: the model, Face Enhancement's Python packages
+    ("packages", no size) and its weights."""
+    missing = []
+    name = options.get("model") or listing.get("request_default") or listing.get("default_model")
+    row = next((m for m in listing.get("available") or [] if m.get("name") == name), None)
+    if row:
+        missing.append({"name": name, "size_mb": row.get("size_mb")})
+    face = listing.get("face_enhance") or {}
+    if options.get("face_enhance") and not face.get("installed"):
+        if face.get("supported") is False:
+            missing.append({"name": "packages", "size_mb": None})
+        if face.get("size_mb"):
+            missing.append({"name": face.get("name"), "size_mb": face["size_mb"]})
+    return missing
+
+
+def make_ready(options: dict, *, note: Callable, should_stop: Callable[[], bool]) -> None:
+    """Start the service and install what an upscale with ``options`` lacks.
+
+    Only for a request a person made with the missing parts named to them
+    beforehand (missing_for). ``note(stage, name, percent)`` hears each step:
+    "starting", then "installing" with what and how far. Raises
+    PictureNotUpscaled, or RenderStopped once ``should_stop()``.
+    """
+    from backend.services import face_restoration_service
+    if not _upscaling_up():
+        note("starting", None, None)
+    why = _why_not_started()
+    if why:
+        raise PictureNotUpscaled(why, 503)
+    raise_if_stopped(should_stop, "starting the upscaling service")
+    listing, _up = models_listing()
+    missing = missing_for(options, listing)
+    if any(m["name"] == "packages" for m in missing):
+        note("installing", "gfpgan", None)
+        state = face_restoration_service.start_packages_install()
+        while state.get("is_installing"):
+            # pip is not cut short; the packages are kept for the next time.
+            raise_if_stopped(should_stop, "installing the face packages")
+            time.sleep(1)
+            state = face_restoration_service.packages_status()
+        listing, _up = models_listing()
+        if (listing.get("face_enhance") or {}).get("supported") is False:
+            raise PictureNotUpscaled("Face Enhancement cannot run: its packages did not install or do not load. "
+                                     f"{state.get('error') or ''}".strip() + " Turn it off to upscale without it.", 409)
+        missing = missing_for(options, listing)
+    for part in missing:
+        _install_and_wait(part["name"], listing, note, should_stop)
+
+
+def _install_and_wait(name: str, listing: dict, note: Callable, should_stop: Callable[[], bool]) -> None:
+    """Have the service install ``name`` and follow it to the end. Raises PictureNotUpscaled."""
+    from backend.services import upscaling_license
+    from backend.utils import network_access as na
+    na.require_mode(na.INTERNET, "model-install")
+    blocked = upscaling_license.install_block_reason(listing, name)
+    if blocked:
+        raise PictureNotUpscaled(str(blocked), 409)
+    note("installing", name, 0)
+    while True:
+        data, status = _proxy_post_download("/models/download", {"model": name})
+        if status in (200, 202):
+            break
+        if status != 409 or not (_proxy_get("/models/download/status")[0] or {}).get("is_downloading"):
+            raise PictureNotUpscaled(f"{name} could not be installed: {_proxy_error(data, 'the download did not start')}", status)
+        # Another install runs; the service takes one at a time.
+        raise_if_stopped(should_stop, f"waiting to install {name}")
+        time.sleep(1)
+    while not data.get("already_installed"):
+        state, status = _proxy_get("/models/download/status")
+        if status != 200:
+            raise PictureNotUpscaled(f"{name} could not be installed: {_proxy_error(state, 'the service stopped')}", status)
+        if not state.get("is_downloading"):
+            if state.get("status") == "completed":
+                return
+            raise PictureNotUpscaled(f"{name} could not be installed: {state.get('error') or 'the download was cancelled'}")
+        note("installing", name, state.get("progress"))
+        if should_stop():
+            _proxy_post("/models/download/cancel", {})
+            raise_if_stopped(should_stop, f"installing {name}")
+        time.sleep(1)
+
+
 @upscaling_bp.route("/upscale/image", methods=["POST"])
 def upscale_image():
     """Upload one image and upscale it synchronously.
@@ -622,29 +781,20 @@ def upscale_image():
         return error_response(str(exc), 400)
 
     output_path = _image_output_dir() / f"{staged.stem}_upscaled.png"
-    payload = {
-        "input_path": str(staged),
-        "output_path": str(output_path),
-        **options,
-    }
-
     down = _start_upscaling_for_job()
     if down:
         return down
     try:
-        with _gpu_turn(payload.get("model")):
-            data, status = _proxy_post("/upscale/image", payload, timeout=UPSCALING_IMAGE_TIMEOUT)
-    except upscale_supervisor.UpscaleGpuBusy as e:
-        return error_response(str(e), 409)
-    if status == 200:
-        return success_response(
-            data={
-                "output_file": output_path.name,
-                "url": f"/api/upscaling/output/image/{output_path.name}",
-            },
-            message="Image upscaled",
-        )
-    return error_response(_proxy_error(data, "Failed to upscale image"), status)
+        upscale_picture(staged, output_path, options)
+    except PictureNotUpscaled as e:
+        return error_response(e.message, e.status)
+    return success_response(
+        data={
+            "output_file": output_path.name,
+            "url": f"/api/upscaling/output/image/{output_path.name}",
+        },
+        message="Image upscaled",
+    )
 
 
 @upscaling_bp.route("/upscale/images", methods=["POST"])
@@ -798,14 +948,12 @@ def upscale_document():
     down = _start_upscaling_for_job()
     if down:
         return down
-    payload = {"input_path": str(source), "output_path": str(out_path), **options}
     try:
-        with _gpu_turn(payload.get("model")):
-            data, status = _proxy_post("/upscale/image", payload, timeout=UPSCALING_IMAGE_TIMEOUT)
-    except upscale_supervisor.UpscaleGpuBusy as e:
-        return error_response(str(e), 409)
-    if status != 200 or not out_path.is_file():
-        return error_response(_proxy_error(data, "Failed to upscale image"), status if status != 200 else 500)
+        upscale_picture(source, out_path, options)
+    except PictureNotUpscaled as e:
+        return error_response(e.message, e.status)
+    if not out_path.is_file():
+        return error_response("Failed to upscale image", 500)
     return success_response(data=_file_beside(doc_id, out_path, doc_path), message="Image upscaled")
 
 

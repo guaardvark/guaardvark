@@ -11,15 +11,16 @@ import {
   Face as FaceIcon,
   Flip as FlipIcon,
   OpenWith as ExpandIcon,
+  PhotoSizeSelectLarge as UpscaleIcon,
   RotateLeft as RotateLeftIcon,
   RotateRight as RotateRightIcon,
 } from "@mui/icons-material";
 
 const GROUPS = [
   { id: "make", modes: ["identity"] },
-  { id: "change", modes: ["edit", "crop", "expand", "background"] },
+  { id: "change", modes: ["edit", "crop", "expand", "upscale", "background"] },
 ];
-const ICONS = { identity: FaceIcon, edit: EditIcon, crop: CropIcon, expand: ExpandIcon, background: CutOutIcon };
+const ICONS = { identity: FaceIcon, edit: EditIcon, crop: CropIcon, expand: ExpandIcon, upscale: UpscaleIcon, background: CutOutIcon };
 const TURNS = [
   ["left", RotateLeftIcon],
   ["right", RotateRightIcon],

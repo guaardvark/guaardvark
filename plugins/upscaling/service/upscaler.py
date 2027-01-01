@@ -86,6 +86,47 @@ def face_enhance_unavailable_message() -> Optional[str]:
     return missing_face_enhance_message()
 
 
+def _helper_for_large_pictures(helper_cls):
+    """``helper_cls`` (facexlib's FaceRestoreHelper) for pictures over
+    GPU_OUTPUT_PIXELS too. It looks for faces in the whole picture on the GPU,
+    where a 192 megapixel one ran out of memory, and lays each face back with
+    the whole picture in 64-bit floats. Here faces are looked for in a smaller
+    copy and laid back in their own surroundings."""
+
+    class LargePictures(helper_cls):
+        def get_face_landmarks_5(self, *args, **kwargs):
+            height, width = self.input_img.shape[:2]
+            if height * width > GPU_OUTPUT_PIXELS:
+                kwargs["resize"] = int(min(height, width) * math.sqrt(FACE_SEARCH_PIXELS / (height * width)))
+            return super().get_face_landmarks_5(*args, **kwargs)
+
+        def paste_faces_to_input_image(self, save_path=None, upsample_img=None):
+            picture = self.input_img
+            height, width = picture.shape[:2]
+            if height * width <= GPU_OUTPUT_PIXELS:
+                return super().paste_faces_to_input_image(save_path, upsample_img)
+            picture = picture.copy()
+            faces, places = self.restored_faces, self.inverse_affine_matrices
+            try:
+                for face, place in zip(faces, places):
+                    side_y, side_x = face.shape[:2]
+                    corners = np.array([[0, 0, 1], [side_x, 0, 1], [0, side_y, 1], [side_x, side_y, 1]]) @ place.T
+                    left, top = np.clip(np.floor(corners.min(0)).astype(int) - 2, 0, [width, height])
+                    right, bottom = np.clip(np.ceil(corners.max(0)).astype(int) + 2, 0, [width, height])
+                    if right <= left or bottom <= top:
+                        continue
+                    moved = place.copy()
+                    moved[:, 2] -= [left, top]
+                    self.input_img = picture[top:bottom, left:right]
+                    self.restored_faces, self.inverse_affine_matrices = [face], [moved]
+                    picture[top:bottom, left:right] = super().paste_faces_to_input_image()
+            finally:
+                self.restored_faces, self.inverse_affine_matrices = faces, places
+            return picture
+
+    return LargePictures
+
+
 def _gfpganer_reading_helper_from(helper_dir: Path, **kwargs):
     """GFPGANer whose face detector and parser load from ``helper_dir``.
 
@@ -103,7 +144,7 @@ def _gfpganer_reading_helper_from(helper_dir: Path, **kwargs):
 
         def helper(*args, **helper_kwargs):
             helper_kwargs["model_rootpath"] = str(helper_dir)
-            return helper_cls(*args, **helper_kwargs)
+            return _helper_for_large_pictures(helper_cls)(*args, **helper_kwargs)
 
         gfpgan_utils.FaceRestoreHelper = helper
         try:
@@ -160,19 +201,29 @@ class UnusableOutputError(ValueError):
 _BLACK_INPUT_MAX = 16
 
 
-def _require_picture(output: torch.Tensor, img: np.ndarray) -> None:
-    """Raise UnusableOutputError when the model's output holds NaN or infinity,
-    or is black all over although the input was not."""
+def _require_finite(output: torch.Tensor) -> None:
+    """Raise UnusableOutputError when the model's output holds NaN or infinity."""
     if not torch.isfinite(output).all():
         raise UnusableOutputError(
             "The upscaling model returned no picture (its output is not a number). "
             "Nothing was saved. Pick another model."
         )
-    if float(output.max()) * 255.0 < 0.5 and int(img.max()) > _BLACK_INPUT_MAX:
+
+
+def _require_not_black(brightest: float, img: np.ndarray) -> None:
+    """Raise UnusableOutputError when the output, whose highest value is
+    ``brightest``, is black all over although the input was not."""
+    if brightest * 255.0 < 0.5 and int(img.max()) > _BLACK_INPUT_MAX:
         raise UnusableOutputError(
             "The upscaling model returned an all-black picture from an input that "
             "is not black. Nothing was saved. Pick another model."
         )
+
+
+def _require_picture(output: torch.Tensor, img: np.ndarray) -> None:
+    """Raise UnusableOutputError when the model's output is not a picture."""
+    _require_finite(output)
+    _require_not_black(float(output.max()), img)
 
 
 def _post_process(tensor: torch.Tensor) -> np.ndarray:
@@ -182,18 +233,28 @@ def _post_process(tensor: torch.Tensor) -> np.ndarray:
     return output
 
 
-def _tile_process(
+# A result of more pixels than this is put together in main memory, tile by
+# tile. Measured on a 12 megapixel photo at 4x (4x_foolhardy_Remacri, fp16,
+# 2027-01-01): 10.3 GiB reserved on the GPU when it was held there whole, 3.7
+# this way, the same pixels. An 8K video frame (33 million) stays on the GPU.
+GPU_OUTPUT_PIXELS = 40_000_000
+# The size a larger result is brought to for finding its faces, which takes
+# about 200 bytes a pixel on the GPU: 3.2 GiB at 12.6 million pixels, 9.0 at 40
+# million (the same day and card, 16 GB).
+FACE_SEARCH_PIXELS = 12_000_000
+
+
+def _tiles(
     img_tensor: torch.Tensor,
     model: torch.nn.Module,
     scale: int,
     tile_size: int,
+    device: str,
     tile_pad: int = 10,
-) -> torch.Tensor:
-    """Process image in tiles to avoid VRAM OOM."""
-    batch, channel, height, width = img_tensor.shape
-    out_h = height * scale
-    out_w = width * scale
-    output = img_tensor.new_zeros((batch, channel, out_h, out_w))
+):
+    """Run ``model`` over the picture in tiles, to avoid VRAM OOM; yields each
+    tile's output with the rows and columns of the result it belongs to."""
+    _batch, _channel, height, width = img_tensor.shape
 
     tiles_x = math.ceil(width / tile_size)
     tiles_y = math.ceil(height / tile_size)
@@ -210,7 +271,7 @@ def _tile_process(
             y_start_pad = max(y_start - tile_pad, 0)
             y_end_pad = min(y_end + tile_pad, height)
 
-            tile = img_tensor[:, :, y_start_pad:y_end_pad, x_start_pad:x_end_pad]
+            tile = img_tensor[:, :, y_start_pad:y_end_pad, x_start_pad:x_end_pad].to(device)
 
             with torch.no_grad():
                 out_tile = model(tile)
@@ -225,11 +286,35 @@ def _tile_process(
             crop_y_start = (y_start - y_start_pad) * scale
             crop_y_end = crop_y_start + (y_end - y_start) * scale
 
-            output[:, :, oy_start:oy_end, ox_start:ox_end] = (
-                out_tile[:, :, crop_y_start:crop_y_end, crop_x_start:crop_x_end]
-            )
+            yield (slice(oy_start, oy_end), slice(ox_start, ox_end),
+                   out_tile[:, :, crop_y_start:crop_y_end, crop_x_start:crop_x_end])
 
+
+def _tile_process(img_tensor: torch.Tensor, model: torch.nn.Module, scale: int, tile_size: int, device: str) -> torch.Tensor:
+    """The whole output of ``model`` over the picture, as a tensor: on the GPU, or
+    in main memory when it is larger than GPU_OUTPUT_PIXELS."""
+    batch, channel, height, width = img_tensor.shape
+    out_h, out_w = height * scale, width * scale
+    output = torch.zeros((batch, channel, out_h, out_w), dtype=img_tensor.dtype,
+                         device="cpu" if out_h * out_w > GPU_OUTPUT_PIXELS else device)
+    for rows, columns, tile in _tiles(img_tensor, model, scale, tile_size, device):
+        output[:, :, rows, columns] = tile
     return output
+
+
+def _tile_to_picture(img_tensor: torch.Tensor, model: torch.nn.Module, scale: int, tile_size: int, device: str,
+                     img: np.ndarray) -> np.ndarray:
+    """_tile_process, _require_picture and _post_process a tile at a time, for a
+    result too large to hold as a tensor. The same pixels come out."""
+    _batch, channel, height, width = img_tensor.shape
+    picture = np.empty((height * scale, width * scale, channel), dtype=np.uint8)
+    brightest = 0.0
+    for rows, columns, tile in _tiles(img_tensor, model, scale, tile_size, device):
+        _require_finite(tile)
+        brightest = max(brightest, float(tile.max()))
+        picture[rows, columns] = _post_process(tile)
+    _require_not_black(brightest, img)
+    return picture
 
 
 def fit_long_edge(width: int, height: int, long_edge: int) -> Tuple[int, int]:
@@ -252,8 +337,8 @@ def _sharpen(img: np.ndarray, amount: float = 0.3, radius: int = 1) -> np.ndarra
     """
     ksize = radius * 2 + 1
     blurred = cv2.GaussianBlur(img, (ksize, ksize), 0)
-    sharpened = cv2.addWeighted(img, 1.0 + amount, blurred, -amount, 0)
-    return sharpened
+    # Into the blurred copy, so a large picture is held twice and not three times.
+    return cv2.addWeighted(img, 1.0 + amount, blurred, -amount, 0, dst=blurred)
 
 
 @torch.no_grad()
@@ -302,21 +387,24 @@ def upscale_image(
 
     tensor = _pre_process(img, device=device, precision=precision)
 
-    if tile_size > 0:
-        output_tensor = _tile_process(tensor, model, scale, tile_size)
-    else:
-        output_tensor = model(tensor)
-
-    if two_pass:
-        output_tensor = output_tensor.clamp(0, 1)
-        if tile_size > 0:
-            output_tensor = _tile_process(output_tensor, model, scale, tile_size)
+    passes = 2 if two_pass else 1
+    output = None
+    for n in range(1, passes + 1):
+        if n > 1:
+            tensor = tensor.clamp(0, 1)
+        last = n == passes
+        if tile_size > 0 and last and tensor.shape[2] * tensor.shape[3] * scale ** 2 > GPU_OUTPUT_PIXELS:
+            output = _tile_to_picture(tensor, model, scale, tile_size, device, img)
+        elif tile_size > 0:
+            tensor = _tile_process(tensor, model, scale, tile_size, device)
         else:
-            output_tensor = model(output_tensor)
-        scale = scale * scale
+            tensor = model(tensor)
+    scale = scale ** passes
 
-    _require_picture(output_tensor, img)
-    output = _post_process(output_tensor)
+    if output is None:
+        _require_picture(tensor, img)
+        output = _post_process(tensor)
+    del tensor
 
     if target_size is not None:
         target_w, target_h = int(target_size[0]), int(target_size[1])

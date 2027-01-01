@@ -210,3 +210,124 @@ def test_serve_image_output_is_contained(client):
     escape = c.get("/api/upscaling/output/image/..%252F..%252Fsecret.txt")
     assert escape.status_code == 404
     assert b"TOPSECRET-CONTENT-7731" not in escape.data
+
+
+# ---- one picture that waits its turn, and what it lacks --------------------
+def _wait(**more):
+    return {"wait_s": 60.0, "on_wait": lambda reason: None, "should_stop": lambda: False, **more}
+
+
+def test_a_picture_waits_behind_the_services_own_job(monkeypatch, tmp_path):
+    """A watch-folder job holds another model; the picture is sent again once it is through."""
+    answers = [({"detail": "A queued upscale job is using 4x-UltraSharp"}, 409), ({"status": "completed"}, 200)]
+    heard, began = [], []
+    monkeypatch.setattr(m, "_gpu_turn", lambda model, **wait: contextlib.nullcontext())
+    monkeypatch.setattr(m, "_why_not_started", lambda: None)
+    monkeypatch.setattr(m, "_proxy_get", lambda path, **k: ({"running_job": "watch1"}, 200))
+    monkeypatch.setattr(m, "_proxy_post", lambda path, payload, timeout=None: answers.pop(0))
+    monkeypatch.setattr(m.time, "sleep", lambda s: None)
+    m.upscale_picture(tmp_path / "a.png", tmp_path / "b.png", {"model": "x"}, wait=_wait(on_wait=heard.append),
+                      begun=lambda: began.append(1))
+    assert not answers and len(heard) == 1 and len(began) == 2
+
+
+def test_a_refusal_is_not_waited_out(monkeypatch, tmp_path):
+    monkeypatch.setattr(m, "_gpu_turn", lambda model, **wait: contextlib.nullcontext())
+    monkeypatch.setattr(m, "_why_not_started", lambda: None)
+    monkeypatch.setattr(m, "_proxy_get", lambda path, **k: ({"running_job": None}, 200))
+    monkeypatch.setattr(m, "_proxy_post", lambda path, payload, timeout=None: ({"detail": _REFUSAL}, 409))
+    for wait in (None, _wait()):
+        with pytest.raises(m.PictureNotUpscaled) as refused:
+            m.upscale_picture(tmp_path / "a.png", tmp_path / "b.png", {}, wait=wait)
+        assert refused.value.message == _REFUSAL and refused.value.status == 409
+
+
+@pytest.fixture
+def lacking(monkeypatch):
+    """A stopped service with neither its model nor Face Enhancement's weights, which installs what it is asked."""
+    listing = {"downloaded": [], "available": [{"name": "four", "scale": 4, "size_mb": 9}], "default_model": "four",
+               "face_enhance": {"name": "faces", "supported": True, "installed": False, "size_mb": 5, "licenses": []}}
+    state = {"up": False, "asked": [], "progress": [], "cancelled": False}
+    monkeypatch.setattr(m, "_upscaling_up", lambda: state["up"])
+    monkeypatch.setattr(m, "_why_not_started", lambda: state.update(up=True))
+    monkeypatch.setattr(m, "models_listing", lambda: (listing, state["up"]))
+    monkeypatch.setattr("backend.utils.network_access.get_mode", lambda: "internet")
+    monkeypatch.setattr(m.time, "sleep", lambda s: None)
+
+    def download(path, body):
+        state["asked"].append(body["model"])
+        state["progress"] = [10, 60]
+        return {"status": "started"}, 202
+
+    def status(path, **k):
+        if state["cancelled"]:
+            return {"is_downloading": False, "status": "cancelled"}, 200
+        if state["progress"]:
+            return {"is_downloading": True, "progress": state["progress"].pop(0)}, 200
+        return {"is_downloading": False, "status": "completed"}, 200
+
+    monkeypatch.setattr(m, "_proxy_post_download", download)
+    monkeypatch.setattr(m, "_proxy_get", status)
+    monkeypatch.setattr(m, "_proxy_post", lambda path, body: state.update(cancelled=path.endswith("/cancel")) or ({}, 200))
+    return state
+
+
+def test_a_press_starts_the_service_and_fetches_what_is_missing(lacking):
+    steps = []
+    m.make_ready({"face_enhance": True}, note=lambda *step: steps.append(step), should_stop=lambda: False)
+    assert steps[0] == ("starting", None, None)
+    assert lacking["asked"] == ["four", "faces"]
+    assert [s for s in steps if s[1] == "four"] == [("installing", "four", p) for p in (0, 10, 60)]
+
+
+def test_a_stop_ends_the_download(lacking):
+    from backend.services.gpu_resource_policy import RenderStopped
+    steps = []
+    with pytest.raises(RenderStopped):
+        m.make_ready({}, note=lambda *step: steps.append(step), should_stop=lambda: len(steps) > 2)
+    assert lacking["cancelled"] and lacking["asked"] == ["four"]
+
+
+def test_the_models_are_listed_while_the_service_is_stopped(monkeypatch, tmp_path):
+    """The same rows and the same pick the service gives, from its catalog and the models folder."""
+    from backend.services import model_library
+    monkeypatch.setattr(model_library, "UPSCALING_MODELS_DIR", tmp_path)
+    monkeypatch.setattr(m, "_proxy_get", lambda path, **k: ({"error": "not running"}, 503))
+    listing, up = m.models_listing()
+    assert not up and not listing["downloaded"] and listing["request_default"] is None
+    assert listing["default_model"] == "4x_foolhardy_Remacri"
+    assert m.missing_for({}, listing) == [{"name": "4x_foolhardy_Remacri", "size_mb": 67}]
+    # A file of the published size stands in for a whole model; one dropped in by hand is listed too.
+    sizes = {r["name"]: r["size_bytes"] for r in model_library._upscaling_catalog().MODEL_REGISTRY}
+    for name, size in (("realesr-general-x4v3", sizes["realesr-general-x4v3"]), ("my-own", 2_000_000)):
+        with open(tmp_path / f"{name}.pth", "wb") as f:
+            f.write(b"\x80\x02")
+            f.truncate(size)
+    listing, _up = m.models_listing()
+    assert {(r["name"], r["scale"]) for r in listing["downloaded"]} == {("realesr-general-x4v3", 4), ("my-own", None)}
+    assert listing["request_default"] == "realesr-general-x4v3" and m.missing_for({}, listing) == []
+
+
+@pytest.mark.parametrize("reason, says", [
+    ("GPU held by video_render:upscale:up_1", "an upscale is under way"),
+    ("GPU cooling down — try again in 5.0s", "it is being cleared after the last job"),
+    ("Not enough free VRAM for upscale:single_1: need ~2431MB (est 800 + 1631)", "something else is using its memory"),
+])
+def test_what_a_picture_waits_for_is_said_in_words(monkeypatch, reason, says):
+    from backend.services import gpu_resource_policy, upscale_supervisor
+
+    @contextlib.contextmanager
+    def waits_once(kind, op_id, *, on_wait, **_kw):
+        on_wait(reason)
+        yield True
+
+    monkeypatch.setattr(gpu_resource_policy, "gpu_session_when_free", waits_once)
+    monkeypatch.setattr(upscale_supervisor.UpscaleSupervisor, "_restore", lambda self: None)
+    supervisor, heard = upscale_supervisor.UpscaleSupervisor(), []
+    monkeypatch.setattr(supervisor, "resolve", lambda model: ("x", 800, None))
+    with supervisor.single_gpu_turn("x", wait_s=60, on_wait=heard.append):
+        assert heard == [says]
+    # Without a listener the turn is taken as before.
+    monkeypatch.setattr(gpu_resource_policy, "gpu_session_when_free", lambda *a, on_wait, **k: contextlib.nullcontext(heard.append(on_wait)))
+    with supervisor.single_gpu_turn("x"):
+        assert heard[-1] is None

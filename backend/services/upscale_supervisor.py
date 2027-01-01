@@ -400,11 +400,14 @@ class UpscaleSupervisor:
     # ---- single images and previews -------------------------------------------
 
     @contextlib.contextmanager
-    def single_gpu_turn(self, model: Optional[str]) -> Iterator[None]:
+    def single_gpu_turn(self, model: Optional[str], *, wait_s: float = SINGLE_GPU_WAIT_S,
+                        on_wait: Optional[Callable[[str], None]] = None,
+                        should_stop: Optional[Callable[[], bool]] = None) -> Iterator[None]:
         """Hold the GPU around one synchronous upscale request.
 
         Raises UpscaleGpuBusy, naming the holder, when the card does not come
-        free within SINGLE_GPU_WAIT_S.
+        free within ``wait_s``. ``on_wait(reason)`` hears what it waits for, in
+        words, and ``should_stop()`` ends the wait with GpuWaitStopped.
         """
         from backend.services.gpu_resource_policy import gpu_session_when_free
         from backend.services.job_operation_gate import GpuBusyError, GpuCapacityError, gpu_holder_label
@@ -413,9 +416,21 @@ class UpscaleSupervisor:
         name, vram_mb, _refusal = self.resolve(model)  # the service refuses a missing model itself
         op = f"upscale:single_{uuid.uuid4().hex[:8]}"
         stack = contextlib.ExitStack()
+
+        def say(reason: str) -> None:
+            holder = self.running_now() or gpu_holder_label(GpuBusyError(reason))
+            if holder:
+                on_wait(f"{holder} is under way")
+            elif "cooling down" in reason:
+                on_wait("it is being cleared after the last job")
+            elif "free VRAM" in reason:
+                on_wait("something else is using its memory")
+            else:
+                on_wait(reason)
+
         try:
             stack.enter_context(gpu_session_when_free(
-                JobKind.VIDEO_RENDER, op, wait_s=SINGLE_GPU_WAIT_S,
+                JobKind.VIDEO_RENDER, op, wait_s=wait_s, on_wait=say if on_wait else None, should_stop=should_stop,
                 evict_ollama=True, free_comfyui=True, cross_process=True, require_fit=True,
                 vram_estimate_mb=vram_mb, slot_id=op, upscale_model=name,
             ))
@@ -433,6 +448,11 @@ class UpscaleSupervisor:
                     "after unloading the chat model and asking ComfyUI to release its models. "
                     "Something else is still holding the card, such as another app or a "
                     "ComfyUI that kept its models loaded. Free it, then try again."
+                ) from e
+            if on_wait:
+                raise UpscaleGpuBusy(
+                    f"The GPU stayed busy{f' with {holder}' if holder else ''} for {max(1, round(wait_s / 60))} "
+                    "minutes, so this picture was not upscaled. Run it again when the GPU is free."
                 ) from e
             raise UpscaleGpuBusy(
                 f"The GPU is busy{f' with {holder}' if holder else ''}; try again when it finishes, "
@@ -476,6 +496,14 @@ class UpscaleSupervisor:
                 del self._jobs[k]
         self._save()
         return len(done)
+
+    def running_now(self) -> Optional[str]:
+        """What this queue has on the GPU now, in words, or None."""
+        with self._lock:
+            job = next((j for j in self._jobs.values() if j.status == "running"), None)
+        if job is None:
+            return None
+        return "a video upscale" if job.kind == "video" else "a batch of upscales"
 
     def active_count(self) -> int:
         with self._lock:

@@ -28,6 +28,10 @@ ACTIVE = ("queued", "running")
 # Most runs waiting or rendering at once. A Qwen-Image-Edit takes about two
 # minutes on a 16 GB card, so this is most of an hour of work already in line.
 MAX_ACTIVE = 24
+# Most pictures waiting to be upscaled at once, counted apart from the edits:
+# a 900x514 drawing at 4x took 4 s on a 16 GB card (2027-01-01), and a folder of them is
+# opened in one go.
+MAX_ACTIVE_UPSCALES = 200
 # What the page keeps of a finished tool result.
 RESULT_KEYS = ("image_url", "filename", "seed", "steps", "steps_notice", "likeness", "stage", "faces",
                "width", "height", "background", "backend", "join_notes")
@@ -48,7 +52,7 @@ _last_stamp = 0
 
 
 class RunsBusy(RuntimeError):
-    """MAX_ACTIVE runs are already waiting or rendering."""
+    """As many runs as the line takes are already waiting or rendering."""
 
 
 def _dir() -> str:
@@ -121,6 +125,8 @@ def _view(record: Dict[str, Any]) -> Dict[str, Any]:
         if job:
             view["elapsed_s"] = job.get("elapsed_s")
             view["note"] = job.get("note")
+            view["stage"] = job.get("stage")
+            view["progress"] = job.get("progress")
     return view
 
 
@@ -131,8 +137,11 @@ def create(*, mode: str, request: Dict[str, Any], sources: List[str], title: str
     app = current_app._get_current_object()
     with _lock:
         _load()
-        if sum(1 for r in _runs.values() if r["status"] in ACTIVE) >= MAX_ACTIVE:
-            raise RunsBusy(f"{MAX_ACTIVE} edits are already waiting or rendering. Add this one when some have finished.")
+        upscale = mode == "upscale"
+        most = MAX_ACTIVE_UPSCALES if upscale else MAX_ACTIVE
+        if sum(1 for r in _runs.values() if r["status"] in ACTIVE and (r["mode"] == "upscale") == upscale) >= most:
+            raise RunsBusy(f"{most} {'pictures' if upscale else 'edits'} are already waiting or "
+                           f"{'being upscaled' if upscale else 'rendering'}. Add this one when some have finished.")
         record = {
             "id": _new_run_id(),
             "created": time.time(), "status": "queued", "mode": mode, "title": title, "tool": tool,
@@ -178,6 +187,14 @@ def under_way() -> Optional[str]:
     """The title of a run that is waiting or rendering, or None."""
     with _lock:
         return next((r.get("title") or "Image Edit" for r in _runs.values() if r.get("status") in ACTIVE), None)
+
+
+def names_picture(url: str) -> bool:
+    """Whether a kept run was made from, or asks for, the picture at ``url``."""
+    with _lock:
+        _load()
+        return any(url == value or (isinstance(value, list) and url in value)
+                   for r in _runs.values() for value in (r.get("sources"), *(r.get("request") or {}).values()))
 
 
 def get(run_id: str) -> Optional[Dict[str, Any]]:

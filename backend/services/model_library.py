@@ -342,12 +342,52 @@ def _audio_rows() -> List[Dict[str, Any]]:
     return rows
 
 
-def _upscaling_catalog():
-    path = CODE_ROOT / "plugins" / "upscaling" / "service" / "model_catalog.py"
-    spec = importlib.util.spec_from_file_location("guaardvark_upscaling_catalog", path)
+def _upscaling_module(name: str):
+    """A module of the upscaling service that needs the standard library only, read by path."""
+    path = CODE_ROOT / "plugins" / "upscaling" / "service" / f"{name}.py"
+    spec = importlib.util.spec_from_file_location(f"guaardvark_upscaling_{name}", path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+def _upscaling_catalog():
+    return _upscaling_module("model_catalog")
+
+
+def upscaling_models_on_disk() -> Dict[str, Any]:
+    """The upscaling service's model list (its GET /models) read without the
+    service, for a page that shows what an upscale will use before one starts it."""
+    from backend.services.face_restoration_service import packages_missing
+    from backend.utils.model_file_integrity import expect_size, file_complete
+
+    catalog, config = _upscaling_catalog(), _upscaling_module("config")
+
+    def there(path: Path, spec: dict) -> bool:
+        if spec.get("size_bytes"):
+            expect_size(path, spec["size_bytes"])
+        return file_complete(path)
+
+    keep = ("name", "scale", "size_mb", "license")
+    rows = [({k: m.get(k) for k in keep}, there(UPSCALING_MODELS_DIR / f"{m['name']}.pth", m))
+            for m in catalog.MODEL_REGISTRY]
+    known = {m["name"] for m in catalog.MODEL_REGISTRY}
+    own = [{"name": p.stem, "scale": None} for p in sorted(UPSCALING_MODELS_DIR.glob("*.pth"))
+           if p.stem not in known and file_complete(p)]
+    downloaded = [row for row, here in rows if here] + own
+    default = config.load_config(str(CODE_ROOT / "plugins" / "upscaling")).default_model
+    lacking = [f for f in catalog.FACE_ENHANCE_FILES if not there(UPSCALING_MODELS_DIR / "face_enhance" / f["file"], f)]
+    supported = not packages_missing()
+    return {
+        "downloaded": downloaded,
+        "available": [row for row, here in rows if not here],
+        "default_model": default,
+        "request_default": config.resolve_default_model(default, [m["name"] for m in downloaded]) if downloaded else None,
+        "face_enhance": {
+            "name": catalog.FACE_ENHANCE_MODEL, "supported": supported, "installed": supported and not lacking,
+            "size_mb": sum(f["size_mb"] for f in lacking), "licenses": [f["license"] for f in catalog.FACE_ENHANCE_FILES],
+        },
+    }
 
 
 def _upscaling_rows() -> List[Dict[str, Any]]:

@@ -5,14 +5,16 @@
     "expand": "Expand",
     "background": "Remove background",
     "crop": "Crop",
-    "turn": "Rotate or flip"
+    "turn": "Rotate or flip",
+    "upscale": "Upscale"
   },
   "modeHelp": {
     "identity": "Keeps the face from your photos and puts the person in a scene you describe.",
     "edit": "Changes something in the photo and keeps the rest: same picture, same pose.",
     "expand": "Extends the picture past its edges and fills the new area to match.",
     "background": "Cuts the subject out, on a transparent background or on a color you pick.",
-    "crop": "Keeps the part you choose, cut from the photo at its full size. It needs no model and does not wait in the queue."
+    "crop": "Keeps the part you choose, cut from the photo at its full size. It needs no model and does not wait in the queue.",
+    "upscale": "Makes the picture larger and sharper, from its full size. Open several pictures at once and each is upscaled with these settings."
   },
   "unavailable": "Not installed",
   "install": "Install",
@@ -32,7 +34,8 @@
     "uploading": "Uploading…",
     "remove": "Remove photo",
     "uploadFailed": "The photo could not be added: {{message}}",
-    "notAnImage": "That file is not a picture."
+    "notAnImage": "That file is not a picture.",
+    "several": "Add a photo, or several to upscale at once"
   },
   "people": {
     "only": "Only this person",
@@ -142,7 +145,8 @@
     "sideTooFar": "{{side}} can grow by at most {{max}} pixels.",
     "sideTooFarPercent": "{{side}} can grow by at most {{max}}% of this photo.",
     "tooWide": "{{width}} × {{height}} is too wide for the editing model. Extend the sides less, or the top and bottom too.",
-    "tooTall": "{{width}} × {{height}} is too tall for the editing model. Extend the top and bottom less, or the sides too."
+    "tooTall": "{{width}} × {{height}} is too tall for the editing model. Extend the top and bottom less, or the sides too.",
+    "upscale": "Upscale"
   },
   "job": {
     "running": "Working… {{seconds}} s"
@@ -238,7 +242,15 @@
     "dismiss": "Remove from the list",
     "clear": "Clear failed and cancelled",
     "listFailed": "The list of edits could not be read: {{message}}",
-    "cancelFailed": "Could not cancel: {{message}}"
+    "cancelFailed": "Could not cancel: {{message}}",
+    "stopAfter": "Stop. The upscaler finishes the picture it has started, and it is not kept.",
+    "stoppingAfter": "Finishing the picture it has started, which is not kept",
+    "stages": {
+      "starting": "Starting the upscaling service…",
+      "downloading": "Downloading what it needs, {{percent}}%",
+      "installing": "Installing what it needs…",
+      "upscaling": "Upscaling…"
+    }
   },
   "history": {
     "title": "Previous edits",
@@ -293,5 +305,22 @@
     "title": "Made here",
     "empty": "The pictures you make show here. Choose one to put it in the middle again.",
     "ready": "A new picture is ready. It has a green edge under Made here."
+  },
+  "upscale": {
+    "newSize": "New size: {{width}} × {{height}} pixels",
+    "modelsOwn": "New size: the model's own",
+    "from": "This picture is {{width}} × {{height}} pixels.",
+    "toDownload": "{{size}} MB to download",
+    "fetchedFirst": "{{name}} is not on this machine yet. Upscale downloads it first ({{size}} MB).",
+    "packagesFirst": "Face Enhancement's Python packages are installed first too, which can take a few minutes.",
+    "startsFirst": "The upscaling service is stopped. Upscale starts it, which takes a few seconds.",
+    "tooLarge": "This picture is too large for the upscaler. Crop it first.",
+    "tooLargeTwoPass": "Two passes make this picture larger than the upscaler can hold. Turn off Two-Pass Mode, or crop the picture first.",
+    "adding": "Adding {{current}} of {{total}}…",
+    "added_one": "{{count}} picture is in line. It shows under Made here when it is done.",
+    "added_other": "{{count}} pictures are in line. Each shows under Made here when it is done.",
+    "notAdded": "Not added: {{details}}",
+    "facesTooLarge": "Face Enhancement works on pictures up to {{max}} pixels on a side. Turn it off, or choose a smaller size.",
+    "already": "This picture is already upscaled, and too large to upscale again."
   }
 }
