@@ -2139,6 +2139,13 @@ def attached_picture_note(message: Optional[str], history, has_picture: bool) ->
     return ATTACHED_PICTURE_IN_CONVERSATION
 
 
+# The chat model that cannot see answers from this alone. At the analyzer's usual 256
+# tokens a page of seven facts was cut before the last, and the chat model made that
+# one up; the writing comes first and there is room for it.
+_DESCRIBE_PICTURE = "Copy any writing in this image word for word, then describe the image in detail."
+_DESCRIBE_TOKENS = 700
+
+
 def pasted_image_prompt(user_message: Optional[str]) -> str:
     """The guide-dog prompt for one attached picture.
 
@@ -2147,8 +2154,8 @@ def pasted_image_prompt(user_message: Optional[str]) -> str:
     question, so the vision model gets the plain description prompt.
     """
     if not is_default_picture_message(user_message):
-        return f"Describe this image in detail. The user asks: {user_message}"
-    return "Describe this image in detail. What do you see?"
+        return f"{_DESCRIBE_PICTURE} The user asks: {user_message}"
+    return f"{_DESCRIBE_PICTURE} What do you see?"
 
 
 def _pin_image_edit_tools(has_image: bool, selected: List[str], all_tool_names: List[str]) -> List[str]:
@@ -7817,7 +7824,7 @@ class UnifiedChatEngine:
             image = Image.open(BytesIO(img_bytes))
             image.load()  # Force decode — catches deferred errors
 
-            result = analyzer.analyze(image, prompt)
+            result = analyzer.analyze(image, prompt, num_predict=_DESCRIBE_TOKENS)
             desc = (result.description or "").strip()
 
             if result.success and desc:
@@ -7835,7 +7842,7 @@ class UnifiedChatEngine:
 
         # --- Attempt 2: Raw base64 fallback (bypasses PIL entirely) ---
         try:
-            result = analyzer.analyze_base64(image_b64, prompt)
+            result = analyzer.analyze_base64(image_b64, prompt, num_predict=_DESCRIBE_TOKENS)
             desc = (result.description or "").strip()
 
             if result.success and desc:
