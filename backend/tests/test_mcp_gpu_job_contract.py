@@ -184,7 +184,8 @@ PHOTO_TOOLS = [
 
 
 @pytest.mark.parametrize("cls,args", PHOTO_TOOLS, ids=[c.name for c, _ in PHOTO_TOOLS])
-def test_photo_tools_name_a_stopped_comfyui_and_how_to_start_it(backend, comfyui, starts, cls, args):
+def test_photo_tools_name_a_stopped_comfyui_and_how_to_start_it(backend, comfyui, starts, monkeypatch, cls, args):
+    monkeypatch.setenv("GUAARDVARK_JOB_SERVICE_START", "0")  # picture jobs start ComfyUI unless told not to
     res = _mcp(cls).execute(**args, wait_for_result=True)
     assert res.success is False
     assert res.error.endswith(service_down_message("comfyui", context="image"))
@@ -200,9 +201,17 @@ def test_photo_tools_name_a_stopped_comfyui_and_how_to_start_it(backend, comfyui
     assert status.metadata["failure"]["kind"] == "comfyui_down"
 
 
+def test_a_picture_job_tries_to_start_comfyui_by_default(backend, comfyui, starts):
+    res = _mcp(it.EditImageTool).execute(instruction="make it night", image=IMG, wait_for_result=True)
+    assert starts == ["comfyui"]
+    assert res.success is False and res.metadata["error_kind"] == "comfyui_down"
+    assert "Automatic start did not bring it up: " in res.error
+
+
 def test_identity_in_chat_names_a_stopped_comfyui(backend, comfyui, starts, monkeypatch, tmp_path):
     from backend.services import consent_records
 
+    monkeypatch.setenv("GUAARDVARK_JOB_SERVICE_START", "0")  # picture jobs start ComfyUI unless told not to
     monkeypatch.setattr(consent_records, "has_consent", lambda path: True)
     face = tmp_path / "face.png"
     face.write_bytes(b"png")
@@ -308,6 +317,7 @@ def test_a_music3_song_with_comfyui_stopped_is_refused_with_its_kind(backend, st
     ("music-video", "GUAARDVARK_PIPELINE_STAGE_PREP"),
 ])
 def test_each_kind_of_job_names_the_setting_that_starts_its_service(starts, monkeypatch, context, switch):
+    monkeypatch.setenv("GUAARDVARK_JOB_SERVICE_START", "0")  # picture jobs start ComfyUI unless told not to
     monkeypatch.setenv("GUAARDVARK_PLUGIN_AUTO_ORCHESTRATOR", "1")
     if context == "video":
         monkeypatch.setenv("GUAARDVARK_PLUGIN_AUTO_ORCHESTRATOR", "0")
