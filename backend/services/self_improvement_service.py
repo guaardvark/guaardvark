@@ -1556,10 +1556,13 @@ class SelfImprovementService:
     def _keep_outcome(self, finding, run_record, staged, answer, turned_down) -> None:
         """Tell the System Map how the run on its finding ended. A run the
         agent never answered decided nothing, so it is left to be tried again."""
-        if not finding or not (staged or answer or turned_down):
+        if not finding:
             return
         try:
             from backend.services.system_mapper import actions
+            if not (staged or answer or turned_down):
+                actions.clear_dispatch(self._root(), finding)
+                return
             outcome = actions.STAGED if staged else actions.NOT_SOLVED if turned_down else actions.NO_CHANGE
             reason = (answer or {}).get("fix_description") if staged or not turned_down else run_record.error_message
             actions.record_outcome(self._root(), finding, outcome, reason or "", run_record.id)

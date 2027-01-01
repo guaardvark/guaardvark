@@ -850,3 +850,13 @@ def test_a_repeated_text_is_taken_in_the_function_the_finding_names(app, checkou
     stage_pending_fix("backend/c.py", old, new, "x", repo_root=checkout, meant=[("backend/c.py", 6)])
     fix = PendingFix.query.one()
     assert fix.original_content == "def two(x):\n" + old and fix.proposed_new_content == "def two(x):\n" + new
+
+
+def test_a_run_that_concluded_nothing_leaves_its_finding_free_to_send_again(app, checkout, gates_open, overlap):
+    from backend.services.system_mapper import actions, store
+    svc = _service()
+    with patch("backend.services.self_improvement_service.get_self_improvement_service", return_value=svc), \
+         patch.object(svc, "_attempt_fix", return_value=None):
+        svc.work_on_finding(overlap)
+    assert actions.open_dispatch(checkout, overlap) is None and actions.last_outcome(checkout, overlap) is None
+    assert [f["id"] for f in actions.waiting_findings(store.read_snapshot(checkout)[0], checkout)] == [overlap["id"]]

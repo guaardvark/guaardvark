@@ -160,6 +160,15 @@ def record_outcome(root: str | Path, finding: dict, outcome: str, reason: str = 
         "finished": _time.time(), "files": _file_hashes(root, paths)})
 
 
+def clear_dispatch(root: str | Path, finding: dict) -> None:
+    """Forget a dispatch whose run ended without deciding anything, so the
+    finding can be sent again at once."""
+    from .store import write_json_atomic
+    ledger = _load_ledger(root)
+    if ledger.pop(finding.get("id"), None) is not None:
+        write_json_atomic(_dispatched_path(root), ledger)
+
+
 def last_outcome(root: str | Path, finding: dict, ledger: dict | None = None) -> dict | None:
     """How the last finished run on ``finding`` ended: {outcome, reason, run_id,
     finished, current}, or None. ``current`` is False once one of its files
