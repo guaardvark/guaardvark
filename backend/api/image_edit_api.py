@@ -5,8 +5,9 @@ edit_image, outpaint_image, remove_background) with the page's typed settings.
 Runs wait in line and render one at a time, and each is kept with what was
 asked and what came out (backend/services/image_edit_runs.py), so the page can
 list them, cancel them, run one again or load it back into the form. The page
-chooses the mode; nothing here guesses it from wording. A crop needs no model
-and no turn in line: it is cut while the page waits and kept with the runs.
+chooses the mode; nothing here guesses it from wording. A crop, a rotate or a
+flip needs no model and no turn in line: it is made while the page waits and
+kept with the runs.
 
 Pictures are named, not pathed: a photo uploaded here lives in
 outputs/edit_inputs and a result in outputs/generated_images, and the page
@@ -91,6 +92,8 @@ EXPAND_GRID = 8
 # trimmed to it: up to 7% of it at any shape inside the list and at 2.5 to 1,
 # 16% at 2.77 to 1 and 61% at 6 to 1, where the photo comes back 2.6 times larger.
 EXPAND_MAX_RATIO = 2.5
+# What the page's rotate and flip buttons ask for.
+TURNS = ("left", "right", "mirror", "flip")
 # The shortest side a crop may have, in pixels.
 CROP_MIN_SIDE = 16
 # Modes PNG stores as they are; a crop in another mode is converted.
@@ -159,6 +162,12 @@ def _original_of(path: str) -> str:
     return next(iter(sorted(glob.glob(kept))), path)
 
 
+def full_size_picture(ref: Any) -> Optional[str]:
+    """The full-size file behind a picture the page names, or None."""
+    path = _resolve(ref)
+    return _original_of(path) if path else None
+
+
 def _upright_size(path: str) -> tuple:
     """Width and height of a picture as it is seen, its EXIF orientation applied."""
     from PIL import Image
@@ -179,14 +188,14 @@ def _scaled_for_models(image):
 
 
 def _crop_as_photo(path: str) -> str:
-    """A crop larger than the models take, brought in as an upload is: a scaled
-    copy to edit with the full-size crop kept beside it. Other pictures are
-    returned as they are."""
+    """A crop or a turned photo larger than the models take, brought in as an
+    upload is: a scaled copy to edit with the full-size picture kept beside it.
+    Other pictures are returned as they are."""
     import hashlib
     import shutil
     from PIL import Image
     name = os.path.basename(path)
-    if not name.startswith("crop_") or os.path.basename(os.path.dirname(path)) != RESULT_DIR_NAME:
+    if not name.startswith(("crop_", "turn_")) or os.path.basename(os.path.dirname(path)) != RESULT_DIR_NAME:
         return path
     with Image.open(path) as image:
         if max(image.size) <= UPLOAD_MAX_SIDE:
@@ -484,6 +493,7 @@ def capabilities():
                     "max_ratio": EXPAND_MAX_RATIO,
                 },
                 "crop": {"available": True, "reason": None, "min_side": CROP_MIN_SIDE},
+                "turn": {"available": True, "reason": None},
                 "background": {
                     "available": any(p["installed"] for p in bg_packs),
                     "reason": None if any(p["installed"] for p in bg_packs) else missing_message("remove_background"),
@@ -925,6 +935,43 @@ def _enqueue(body: Dict[str, Any], takes: int = 1) -> List[Dict[str, Any]]:
     return records
 
 
+def _full_photo(body: Dict[str, Any]):
+    """The full-size photo a request names, upright. Raises _Refused."""
+    from PIL import Image, ImageOps, UnidentifiedImageError
+    source = full_size_picture(body.get("image"))
+    if not source:
+        raise _Refused("Add a photo first.")
+    try:
+        with Image.open(source) as opened:
+            photo = ImageOps.exif_transpose(opened)
+            photo.load()
+            return photo
+    except (UnidentifiedImageError, OSError, Image.DecompressionBombError) as e:
+        raise _Refused(f"The photo could not be read: {e}") from None
+
+
+def _keep_picture(made, mode: str, body: Dict[str, Any], settings: Dict[str, Any]) -> Dict[str, Any]:
+    """Save ``made`` as a new picture and return its finished run. Raises _Refused."""
+    import time
+    from backend.services import image_edit_runs
+    if made.mode not in _PNG_MODES:
+        made = made.convert("RGBA" if "A" in made.getbands() else "RGB")
+        # The profile describes the colors before the conversion.
+        made.info.pop("icc_profile", None)
+    folder = os.path.join(_outputs_dir(), RESULT_DIR_NAME)
+    filename = f"{mode}_{time.strftime('%Y%m%d_%H%M%S')}_{uuid.uuid4().hex[:8]}.png"
+    try:
+        os.makedirs(folder, exist_ok=True)
+        made.save(os.path.join(folder, filename), compress_level=1)
+    except OSError as e:
+        raise _Refused(f"The picture could not be saved: {e}", 500) from None
+    return image_edit_runs.add_finished(
+        mode=mode, created=time.time(), sources=[body["image"]],
+        request={"mode": mode, "image": body["image"], "settings": settings},
+        result={"image_url": _served_url(RESULT_DIR_NAME, filename), "filename": filename,
+                "width": made.width, "height": made.height})
+
+
 def _crop(body: Dict[str, Any]) -> Dict[str, Any]:
     """Cut the asked rectangle out of the full-size photo, save it as a new
     picture and return its run. Raises _Refused.
@@ -932,13 +979,7 @@ def _crop(body: Dict[str, Any]) -> Dict[str, Any]:
     ``settings`` holds ``x``, ``y``, ``width`` and ``height`` in the full-size
     photo's own pixels, from its top left corner.
     """
-    import time
-    from PIL import Image, ImageOps, UnidentifiedImageError
-    from backend.services import image_edit_runs
-
-    source = _resolve(body.get("image"))
-    if not source:
-        raise _Refused("Add a photo first.")
+    photo = _full_photo(body)
     settings = body.get("settings") or {}
     try:
         x, y, width, height = (_int(settings.get(k)) for k in ("x", "y", "width", "height"))
@@ -946,47 +987,52 @@ def _crop(body: Dict[str, Any]) -> Dict[str, Any]:
         raise _Refused(f"A crop number is not a number: {e}") from None
     if None in (x, y, width, height):
         raise _Refused("A crop needs its left and top edge, its width and its height.")
-    try:
-        with Image.open(_original_of(source)) as opened:
-            photo = ImageOps.exif_transpose(opened)
-            photo.load()
-    except (UnidentifiedImageError, OSError, Image.DecompressionBombError) as e:
-        raise _Refused(f"The photo could not be read: {e}") from None
     if x < 0 or y < 0 or x + width > photo.width or y + height > photo.height:
         raise _Refused(f"That area reaches outside the photo, which is {photo.width} × {photo.height}.")
     if min(width, height) < CROP_MIN_SIDE:
         raise _Refused(f"A crop is at least {CROP_MIN_SIDE} pixels on each side.")
     if (width, height) == photo.size:
         raise _Refused("That is the whole photo. Choose a smaller area to keep.")
-    cut = photo.crop((x, y, x + width, y + height))
-    if cut.mode not in _PNG_MODES:
-        cut = cut.convert("RGBA" if "A" in cut.getbands() else "RGB")
-        # The profile describes the colors before the conversion.
-        cut.info.pop("icc_profile", None)
-    folder = os.path.join(_outputs_dir(), RESULT_DIR_NAME)
-    filename = f"crop_{time.strftime('%Y%m%d_%H%M%S')}_{uuid.uuid4().hex[:8]}.png"
-    try:
-        os.makedirs(folder, exist_ok=True)
-        cut.save(os.path.join(folder, filename), compress_level=1)
-    except OSError as e:
-        raise _Refused(f"The crop could not be saved: {e}", 500) from None
     kept = {k: settings[k] for k in ("shape",) if isinstance(settings.get(k), str)}
-    return image_edit_runs.add_finished(
-        mode="crop", created=time.time(), sources=[body["image"]],
-        request={"mode": "crop", "image": body["image"],
-                 "settings": {"x": x, "y": y, "width": width, "height": height, **kept}},
-        result={"image_url": _served_url(RESULT_DIR_NAME, filename), "filename": filename,
-                "width": width, "height": height})
+    return _keep_picture(photo.crop((x, y, x + width, y + height)), "crop", body,
+                         {"x": x, "y": y, "width": width, "height": height, **kept})
+
+
+def _turn(body: Dict[str, Any]) -> Dict[str, Any]:
+    """Rotate the full-size photo a quarter turn or flip it, save it as a new
+    picture and return its run. ``settings["turn"]`` is one of TURNS. Raises _Refused."""
+    from PIL import Image
+    how = (body.get("settings") or {}).get("turn")
+    if how not in TURNS:
+        raise _Refused(f"A picture turns {', '.join(TURNS[:-1])} or {TURNS[-1]}, not '{how}'.")
+    photo = _full_photo(body)
+    method = dict(zip(TURNS, (Image.Transpose.ROTATE_90, Image.Transpose.ROTATE_270,
+                              Image.Transpose.FLIP_LEFT_RIGHT, Image.Transpose.FLIP_TOP_BOTTOM)))[how]
+    return _keep_picture(photo.transpose(method), "turn", body, {"turn": how})
+
+
+# The modes that answer at once, with no model and no turn in line.
+_AT_ONCE = {"crop": _crop, "turn": _turn}
+
+
+def _make_now(mode: str):
+    try:
+        record = _AT_ONCE[mode](request.get_json(silent=True) or {})
+    except _Refused as e:
+        return error_response(e.message, e.status, e.code)
+    return success_response(data={"runs": [record]}, message="Done", status_code=201)
 
 
 @image_edit_bp.route("/crop", methods=["POST"])
 def crop():
-    """Crop a photo now and answer with the finished run. No model, no waiting in line."""
-    try:
-        record = _crop(request.get_json(silent=True) or {})
-    except _Refused as e:
-        return error_response(e.message, e.status, e.code)
-    return success_response(data={"runs": [record]}, message="Cropped", status_code=201)
+    """Crop a photo now and answer with the finished run."""
+    return _make_now("crop")
+
+
+@image_edit_bp.route("/turn", methods=["POST"])
+def turn():
+    """Rotate or flip a photo now and answer with the finished run."""
+    return _make_now("turn")
 
 
 @image_edit_bp.route("/run", methods=["POST"])
@@ -1033,7 +1079,8 @@ def retry_run(run_id: str):
         return error_response("That edit is not in the list any more.", 404)
     try:
         asked = dict(record.get("request") or {})
-        records = [_crop(asked)] if record.get("mode") == "crop" else _enqueue(asked)
+        at_once = _AT_ONCE.get(record.get("mode"))
+        records = [at_once(asked)] if at_once else _enqueue(asked)
     except _Refused as e:
         return error_response(e.message, e.status, e.code)
     return success_response(data={"runs": records}, message="Queued", status_code=202)

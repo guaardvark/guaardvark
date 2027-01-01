@@ -5,8 +5,7 @@
 // scaled copy.
 
 import React, { useEffect, useState } from "react";
-import { Box, Chip, IconButton, Stack, TextField, Tooltip, Typography } from "@mui/material";
-import { Close as CloseIcon } from "@mui/icons-material";
+import { Chip, Stack, TextField, Typography } from "@mui/material";
 import { ReactCrop } from "react-image-crop";
 import "react-image-crop/dist/ReactCrop.css";
 import { guardedMediaSrc } from "../../utils/assetGuard";
@@ -14,49 +13,38 @@ import { CROP_SHAPES, cropFromPercent, cropRatio, cropToPercent, sizeCrop } from
 
 const NAMED_SHAPES = ["free", "original"];
 
-const PhotoCropper = ({ photo, rect, shape, minSide, onChange, onRemove, t }) => {
+/** `fit` is the size in CSS pixels the photo is drawn at. */
+const PhotoCropper = ({ photo, rect, shape, minSide, onChange, fit, t }) => {
   const { full_width: width, full_height: height } = photo;
   const ratio = cropRatio(shape, width, height);
   const handle = (...sides) => t("imageEdit.crop.handle", {
     side: sides.map((side) => t(`imageEdit.settings.${side}`)).join(" "),
   });
   return (
-    <Box sx={{ display: "flex", flexDirection: "column", gap: 0.5 }}>
-      <Stack direction="row" sx={{ alignItems: "center", justifyContent: "space-between" }}>
-        <Typography variant="caption" sx={{ color: "text.secondary" }}>{t("imageEdit.crop.help")}</Typography>
-        <Tooltip title={t("imageEdit.photos.remove")}>
-          <IconButton size="small" onClick={onRemove} aria-label={t("imageEdit.photos.remove")}>
-            <CloseIcon fontSize="small" />
-          </IconButton>
-        </Tooltip>
-      </Stack>
-      <Box sx={{ display: "flex", justifyContent: "center" }}>
-        <ReactCrop
-          crop={cropToPercent(rect, width, height)}
-          aspect={ratio}
-          keepSelection
-          ruleOfThirds
-          onChange={(_pixels, percent) => {
-            // A press that has not moved yet draws an area with no size.
-            if (percent.width > 0 && percent.height > 0) onChange(cropFromPercent(percent, width, height, { ratio, minSide }));
-          }}
-          style={{ maxHeight: "52vh" }}
-          ariaLabels={{
-            cropArea: t("imageEdit.crop.area"),
-            nwDragHandle: handle("top", "left"),
-            nDragHandle: handle("top"),
-            neDragHandle: handle("top", "right"),
-            eDragHandle: handle("right"),
-            seDragHandle: handle("bottom", "right"),
-            sDragHandle: handle("bottom"),
-            swDragHandle: handle("bottom", "left"),
-            wDragHandle: handle("left"),
-          }}
-        >
-          <img src={guardedMediaSrc(photo.url)} alt="" draggable={false} />
-        </ReactCrop>
-      </Box>
-    </Box>
+    <ReactCrop
+      crop={cropToPercent(rect, width, height)}
+      aspect={ratio}
+      keepSelection
+      ruleOfThirds
+      onChange={(_pixels, percent) => {
+        // A press that has not moved yet draws an area with no size.
+        if (percent.width > 0 && percent.height > 0) onChange(cropFromPercent(percent, width, height, { ratio, minSide }));
+      }}
+      style={{ maxHeight: "none" }}
+      ariaLabels={{
+        cropArea: t("imageEdit.crop.area"),
+        nwDragHandle: handle("top", "left"),
+        nDragHandle: handle("top"),
+        neDragHandle: handle("top", "right"),
+        eDragHandle: handle("right"),
+        seDragHandle: handle("bottom", "right"),
+        sDragHandle: handle("bottom"),
+        swDragHandle: handle("bottom", "left"),
+        wDragHandle: handle("left"),
+      }}
+    >
+      <img src={guardedMediaSrc(photo.url)} alt="" draggable={false} style={{ ...fit, maxHeight: "none" }} />
+    </ReactCrop>
   );
 };
 
@@ -93,6 +81,7 @@ export const CropSettings = ({ photo, rect, shape, minSide, onShape, onChange, t
   }));
   return (
     <>
+      <Typography variant="caption" sx={{ color: "text.secondary" }}>{t("imageEdit.crop.help")}</Typography>
       <Typography variant="subtitle2">{t("imageEdit.crop.shape")}</Typography>
       <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: "wrap" }}>
         {Object.keys(CROP_SHAPES).map((key) => (

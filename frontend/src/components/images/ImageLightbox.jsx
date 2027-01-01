@@ -11,7 +11,6 @@ import {
   Edit as EditIcon,
   IosShare as ShareIcon,
   Casino as SeedIcon,
-  AutoFixHigh as AiEditIcon,
   ContentCopy as CopyIcon,
   Check as CheckIcon,
 } from '@mui/icons-material';
@@ -54,28 +53,23 @@ const CopyPromptButton = ({ text, label, copiedLabel }) => {
   );
 };
 
-/** Opens the picture on the Image Edit page, which copies it in as its photo. */
-const AiEditButton = ({ imageUrl, onClose, label }) => {
-  const navigate = useNavigate();
-  const { pathname } = useLocation();
+/**
+ * Opens the picture on the Image Edit page, which copies it in and can save the
+ * result back to the library file it came from. Null where there is no such
+ * page to go to: outside the router, on an install that hides it, for a
+ * picture that is not on this machine, and on the page itself.
+ */
+const useOpenInImageEdit = ({ imageUrl, documentId, onClose }) => {
+  // The lightbox is either inside the router for its whole life or never.
+  const inRouter = useInRouterContext();
+  const navigate = inRouter ? useNavigate() : null;
+  const pathname = inRouter ? useLocation().pathname : IMAGE_EDIT_PATH;
   const offered = useAppStore((state) => pageOffered(state.profile, IMAGE_EDIT_PATH));
-  // The Image Edit page has its own "Edit this result".
-  if (!offered || pathname === IMAGE_EDIT_PATH) return null;
-  return (
-    <Tooltip title={label}>
-      <IconButton
-        onClick={() => {
-          onClose?.();
-          navigate(`${IMAGE_EDIT_PATH}?image=${encodeURIComponent(imageUrl)}`);
-        }}
-        sx={{ color: 'white' }}
-        size="small"
-        aria-label={label}
-      >
-        <AiEditIcon />
-      </IconButton>
-    </Tooltip>
-  );
+  if (!offered || pathname === IMAGE_EDIT_PATH || !isLocalAssetUrl(imageUrl) || imageUrl.startsWith('data:')) return null;
+  return () => {
+    onClose?.();
+    navigate(`${IMAGE_EDIT_PATH}?image=${encodeURIComponent(imageUrl)}${documentId ? `&document=${documentId}` : ''}`);
+  };
 };
 
 const ImageLightbox = ({
@@ -102,17 +96,26 @@ const ImageLightbox = ({
   initialEditMode = false,
 }) => {
   const { t } = useUiTranslation();
-  const inRouter = useInRouterContext();
-  const [editMode, setEditMode] = useState(initialEditMode);
+  const openPage = useOpenInImageEdit({ imageUrl: imageUrl || '', documentId, onClose });
+  // The editor here is for installs without the Image Edit page.
+  const canEdit = Boolean(openPage || documentId);
+  const [editMode, setEditMode] = useState(initialEditMode && !openPage);
+  const edit = openPage || (() => setEditMode(true));
+  const openedRef = useRef(false);
+  useEffect(() => {
+    if (!initialEditMode || !openPage || openedRef.current) return;
+    openedRef.current = true;
+    openPage();
+  }, [initialEditMode, openPage]);
 
   const handleKeyDown = useCallback((e) => {
     if (editMode) return; // Editor handles its own keys
     if (e.key === 'Escape') onClose?.();
     else if (e.key === 'ArrowLeft' && hasPrev) onPrev?.();
     else if (e.key === 'ArrowRight' && hasNext) onNext?.();
-    else if (e.key === 'e') setEditMode(true);
+    else if (e.key === 'e' && canEdit) edit();
     else if (e.key === 's') onPublish?.();
-  }, [onClose, onPrev, onNext, onPublish, hasPrev, hasNext, editMode]);
+  }, [onClose, onPrev, onNext, onPublish, hasPrev, hasNext, editMode, canEdit, edit]);
 
   useEffect(() => {
     window.addEventListener('keydown', handleKeyDown);
@@ -200,15 +203,12 @@ const ImageLightbox = ({
           )}
         </Box>
         <Box sx={{ flexShrink: 0 }}>
-          {documentId && (
+          {canEdit && (
             <Tooltip title={t('images.lightbox.edit')}>
-              <IconButton onClick={() => setEditMode(true)} sx={{ color: 'white' }} size="small">
+              <IconButton onClick={edit} sx={{ color: 'white' }} size="small" aria-label={t('images.lightbox.edit')}>
                 <EditIcon />
               </IconButton>
             </Tooltip>
-          )}
-          {inRouter && isLocalAssetUrl(imageUrl) && !imageUrl.startsWith('data:') && (
-            <AiEditButton imageUrl={imageUrl} onClose={onClose} label={t('images.lightbox.aiEdit')} />
           )}
           {onPublish && (
             <Tooltip title={t('images.lightbox.publish')}>
