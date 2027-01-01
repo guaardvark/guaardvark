@@ -1,5 +1,15 @@
 # Changelog
 
+## 3.12.3 — Approving a tool from another device needs the key
+
+- **Security: approving a tool from another device needs the key.** With Network Access on, another device on your network could ask for a tool in chat and approve it itself, which let it read and change files, and could reach a few routes that run an agent without asking. A yes now counts only on the Guaardvark machine or from a browser signed in with its API key (Settings > Access), and those routes need the same. If you approve tools from a second computer, sign in there once. With Network Access off, the default, no other device could reach this. If yours is on, update now.
+- **Songs asked for in chat can write their own lyrics.** A song asked for without lyrics came out instrumental every time. Chat now has the lyrics written when you ask for singing, and says so when lyrics are too long for the song's length.
+- **Audio Studio shows songs started elsewhere.** A song, voice or sound started from chat, a schedule or another agent now shows its progress on the Audio Studio page.
+- **Batches survive a restart.** A picture batch that was waiting when Guaardvark restarted stayed "queued" for good and could not be cancelled or removed. It is now marked interrupted and can be run again.
+- **Pictures on AMD Radeon cards.** Some picture models failed at once on ROCm, because a faster mode was switched on that the card cannot run. It is now tried first, and left off where it does not work.
+- **The agent types addresses in a browser it just opened.** It was refused three times and gave up.
+- **Agents connected over MCP receive a finished picture**, not only a link to it.
+
 ## 3.12.2 — Pick MOSS-Image and Ideogram 4 to train a character, and full-body cast pictures
 
 - **Train on MOSS-Image and Ideogram 4 from the Cast page.** Train LoRA on now also offers MOSS-Image and Ideogram 4. They arrived in 3.11 but were missing from that list, and could only be reached through the default in Settings. Both need Linux, an NVIDIA graphics card and a download of about 25 and 48 GB; a computer that cannot train on them, or whose card has too little memory, is told so before anything is downloaded.
