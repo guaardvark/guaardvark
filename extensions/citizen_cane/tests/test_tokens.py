@@ -3,33 +3,15 @@ Guaardvark checkout. A tokenizer whose files are not on this machine skips."""
 import pytest
 
 from cane.shots import tokens
+from conftest import TOKENIZER_FILES, need_tokenizer
 
-FILES = {
-    "zimage": ("CANE_ZIMAGE_TOKENIZER", "data/models/stable_diffusion/Tongyi-MAI--Z-Image-Turbo/tokenizer"),
-    "moss": ("CANE_MOSS_TOKENIZER", "plugins/comfyui/ComfyUI/comfy/text_encoders/qwen35_tokenizer"),
-    "umt5": ("CANE_UMT5_FILE", "plugins/comfyui/ComfyUI/models/text_encoders/umt5_xxl_fp8_e4m3fn_scaled.safetensors"),
-}
 SHORT = "a red car"
 LONG = "a red car on a long desert road at dusk, seen from a low angle at the roadside"
 
 
-def on_this_machine(name):
-    env_key, rel = FILES[name]
-    try:
-        return tokens._path(env_key, rel).exists()
-    except RuntimeError:  # neither the tokenizer's own variable nor GUAARDVARK_ROOT is set
-        return False
-
-
-@pytest.fixture(params=sorted(FILES))
+@pytest.fixture(params=sorted(TOKENIZER_FILES))
 def name(request):
-    if not on_this_machine(request.param):
-        pytest.skip(f"the {request.param} tokenizer is not on this machine ({FILES[request.param][0]}, or GUAARDVARK_ROOT)")
-    if request.param == "umt5":
-        pytest.importorskip("sentencepiece")
-        pytest.importorskip("safetensors")
-    else:
-        pytest.importorskip("transformers")
+    need_tokenizer(request.param)
     return request.param
 
 
@@ -78,7 +60,5 @@ def test_the_wrapper_each_pipeline_adds_is_counted(name):
 
 
 def test_moss_strips_the_prompt_as_its_comfyui_node_does():
-    if not on_this_machine("moss"):
-        pytest.skip("the moss tokenizer is not on this machine (CANE_MOSS_TOKENIZER, or GUAARDVARK_ROOT)")
-    pytest.importorskip("transformers")
+    need_tokenizer("moss")
     assert tokens.count("moss", f"  {SHORT}\n") == tokens.count("moss", SHORT)

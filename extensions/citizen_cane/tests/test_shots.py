@@ -3,6 +3,7 @@ models' own tokenizers from the Guaardvark checkout, so these run under its back
 import pytest
 
 from cane.shots import book, writer
+from conftest import need_tokenizer
 
 # Hey Babe (music video 16), cut 5 as planned, and the same cut after the 2026-11-20 review.
 SIDEWAYS_CAR = ("Sage alone in her red 1960s convertible roadster with the top down, seen from outside the car beside "
@@ -22,10 +23,24 @@ def test_public_recipe_drops_the_sources_note():
     assert "sources" not in public and public["id"] == r["id"]
 
 
+def check(prompt, model_id):
+    need_tokenizer(book.model(model_id)["tokenizer"])
+    return writer.check(prompt, model_id)
+
+
+def book_with_notes():
+    """The book with a sources note on every recipe. The public copy has none, so it gets made-up ones."""
+    whole = book.load_book()
+    if "refuses" not in whole:
+        return whole
+    note = "Harrow Tidewell, The Copper Orchard; lit by Nell Quarrington"
+    return {**{k: v for k, v in whole.items() if k != "refuses"}, "recipes": [{**r, "sources": note} for r in whole["recipes"]]}
+
+
 @pytest.fixture
 def clean_copy(monkeypatch):
-    """The real book as tools/dist.py leaves it in a clean copy: no notes, the names kept as digests."""
-    whole = book.load_book()
+    """The book as the public copy has it: no notes, the names kept as digests."""
+    whole = book_with_notes()
     names = book.names_in(whole)
     copy = {**whole, "recipes": [book.public_recipe(r) for r in whole["recipes"]], "refuses": book.seal(names)}
     for cached in (book.load_book, book.leak_terms, book._refused):
@@ -39,13 +54,13 @@ def clean_copy(monkeypatch):
 
 def test_road_behind_a_side_on_driver_is_a_problem():
     assert writer.road_behind_side_on(SIDEWAYS_CAR) == ["highway at dusk behind her"]
-    _, problems, _ = writer.check(SIDEWAYS_CAR, "wan22-i2v")
+    _, problems, _ = check(SIDEWAYS_CAR, "wan22-i2v")
     assert any("across the road" in p for p in problems)
 
 
 def test_open_land_behind_a_side_on_driver_passes():
     assert writer.road_behind_side_on(FIXED) == []
-    _, problems, _ = writer.check(FIXED, "wan22-i2v")
+    _, problems, _ = check(FIXED, "wan22-i2v")
     assert not any("across the road" in p for p in problems)
 
 
@@ -64,12 +79,12 @@ def test_sentence_repair_drops_only_the_road_sentence():
 
 
 def test_negations_are_refused_on_zimage():
-    _, problems, _ = writer.check("A woman at a bar with no one else around", "zimage-turbo")
+    _, problems, _ = check("A woman at a bar with no one else around", "zimage-turbo")
     assert any("negation" in p for p in problems)
 
 
 def test_parentheses_are_refused_on_umt5():
-    _, problems, _ = writer.check("A slow push-in (dolly) on a face", "wan22-i2v")
+    _, problems, _ = check("A slow push-in (dolly) on a face", "wan22-i2v")
     assert any("parentheses" in p for p in problems)
 
 
@@ -78,7 +93,7 @@ def test_source_names_are_refused():
     if not names:
         pytest.skip("this copy keeps its source names as digests only, so no test here can spell one")
     for term in (names[0], names[-1]):
-        _, problems, _ = writer.check(f"A close-up of a face, lit like {term}", "zimage-turbo")
+        _, problems, _ = check(f"A close-up of a face, lit like {term}", "zimage-turbo")
         assert f"names a source: '{term}'" in problems
 
 
@@ -101,13 +116,13 @@ def test_a_clean_copy_refuses_the_same_names_without_holding_them(clean_copy):
     for term in names:
         assert term.lower() in book.named_sources(f"lit like {term.upper()}, at dusk"), term
         assert term.lower() not in book.named_sources(f"lit like x{term}x at dusk"), term
-    _, problems, _ = writer.check(f"A close-up of a face, lit like {names[0]}", "zimage-turbo")
+    _, problems, _ = check(f"A close-up of a face, lit like {names[0]}", "zimage-turbo")
     assert f"names a source: '{names[0].lower()}'" in problems
     assert book.named_sources("a woman at a bar, hands on the counter, eyes on the door") == []
 
 
 def test_a_book_with_its_notes_must_have_one_on_every_recipe(monkeypatch):
-    whole = book.load_book()
+    whole = book_with_notes()
     short = {**whole, "recipes": [book.public_recipe(whole["recipes"][0]), *whole["recipes"][1:]]}
     monkeypatch.setattr(book, "load_book", lambda: short)
     assert book.check_book() == [f"{whole['recipes'][0]['id']}: missing 'sources'"]
@@ -115,12 +130,12 @@ def test_a_book_with_its_notes_must_have_one_on_every_recipe(monkeypatch):
 
 @pytest.mark.parametrize("phrase", ["in the style of", "inspired by"])
 def test_borrowed_style_phrases_are_refused(phrase):
-    _, problems, _ = writer.check(f"A street at night {phrase} a thriller", "zimage-turbo")
+    _, problems, _ = check(f"A street at night {phrase} a thriller", "zimage-turbo")
     assert any("borrowed style" in p for p in problems)
 
 
 def test_branding_words_are_refused():
-    _, problems, _ = writer.check("A neon sign with the brand logo over the door", "zimage-turbo")
+    _, problems, _ = check("A neon sign with the brand logo over the door", "zimage-turbo")
     assert any("text or branding" in p for p in problems)
 
 
@@ -131,6 +146,7 @@ def test_every_recipe_composes_without_problems(recipe_id, model_id):
     use = "motion" if book.model(model_id)["kind"] == "motion" else "still"
     if use not in r["use"]:
         pytest.skip(f"{recipe_id} is not a {use} recipe")
+    need_tokenizer(book.model(model_id)["tokenizer"])
     shot = writer.write("", recipe_id, model_id, use_llm=False)
     assert shot.problems == []
 

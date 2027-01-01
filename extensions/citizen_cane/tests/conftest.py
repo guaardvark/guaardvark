@@ -365,6 +365,27 @@ def listener():
     made.close()
 
 
+TOKENIZER_FILES = {
+    "zimage": ("CANE_ZIMAGE_TOKENIZER", "data/models/stable_diffusion/Tongyi-MAI--Z-Image-Turbo/tokenizer"),
+    "moss": ("CANE_MOSS_TOKENIZER", "plugins/comfyui/ComfyUI/comfy/text_encoders/qwen35_tokenizer"),
+    "umt5": ("CANE_UMT5_FILE", "plugins/comfyui/ComfyUI/models/text_encoders/umt5_xxl_fp8_e4m3fn_scaled.safetensors"),
+}
+
+
+def need_tokenizer(name):
+    """Skip the calling test when the model that owns this tokenizer is not installed."""
+    from cane.shots import tokens
+    env_key, rel = TOKENIZER_FILES[name]
+    try:
+        there = tokens._path(env_key, rel).exists()
+    except RuntimeError:  # neither the tokenizer's own variable nor GUAARDVARK_ROOT is set
+        there = False
+    if not there:
+        pytest.skip(f"the {name} tokenizer is not on this machine ({env_key}, or GUAARDVARK_ROOT)")
+    for module in ("sentencepiece", "safetensors") if name == "umt5" else ("transformers",):
+        pytest.importorskip(module)
+
+
 needs_render_python = pytest.mark.skipif(
     not (RENDER_PYTHON and FFMPEG and FFPROBE),
     reason="no Python with the render dependencies (set CANE_TEST_PYTHON or create .venv), or no ffmpeg")
