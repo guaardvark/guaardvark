@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Cancel works while storyboards are drawn.** On the Music Video page the button was grayed out for as long as pictures were being made. It now reads Stop storyboards and ends the picture in progress and the ones after it. Finished pictures stay, and Generate Storyboards draws the rest.
+- **Storyboards give their memory back.** With Z-Image Turbo, a music video's storyboards left the picture model in main memory after the last picture, about 30 GB of it, until the worker closed. It is unloaded as soon as they end or are stopped.
+- **Change a music video after you made it.** The song, cast, photos and LoRAs of any music video can be changed from the video itself. Before anything happens you see which pictures and clips the change makes out of date; only those are made again, and the video as it was is saved under Versions. A new mix of the same song keeps every cut that lands on the same beats.
 - **Training libraries install again.** On a new install, Install in Settings > Training libraries always failed, because a package Guaardvark had since updated was too new for the pinned set. The set is now Unsloth 2026.12.19, TRL 1.20.0 and Datasets 5.2.0. If something on your computer cannot work with it, the button names it before anything downloads.
 - **Watch a fine-tune as it runs.** The step and loss of a text fine-tune now reach the Training page while it runs. Nearly all of those updates were being lost in the log.
 - **Folders in the Home page's File Manager.** Folder and file icons are readable in the small card and can be dragged into the order you want, and a double-click opens the folder. Before, the second click could land on the Delete button that had just appeared under it.

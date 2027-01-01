@@ -1774,6 +1774,9 @@ class CancelGenerationTool(BaseTool):
                 return False, f"{batch_id} is a Film Crew production; Guaardvark has no cancel for one."
             status, body = self._post(f"/api/music-video/{row_id}/cancel")
             if status == 200:
+                if body.get("cancelled") == "storyboards":
+                    return True, (f"Stopped the storyboard pictures of music video {batch_id}. The finished ones are "
+                                  "kept and the video waits for approval; cancel again to cancel the video itself.")
                 return True, f"Cancelled music video {batch_id}. A clip already rendering finishes first."
             if status == 404:
                 return False, f"No music video {batch_id}."

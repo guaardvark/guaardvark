@@ -14,6 +14,7 @@ export const STAGE_STATE_COLOR = {
   waiting: "warning",
   failed: "error",
   cancelled: "default",
+  stopped: "default",
   pending: "default",
   skipped: "default",
 };
@@ -26,6 +27,7 @@ export const stageStateText = () => ({
   waiting: translate("video.progress.state.waiting"),
   failed: translate("video.progress.state.failed"),
   cancelled: translate("video.progress.state.cancelled"),
+  stopped: translate("video.progress.state.stopped"),
   pending: translate("video.progress.state.pending"),
   skipped: translate("video.progress.state.skipped"),
 });
@@ -103,9 +105,16 @@ export function visibleStages(progress) {
   return ((progress && progress.stages) || []).filter((s) => s.state !== "skipped");
 }
 
+/** The stage the video is at: one at work before one that waits for the person
+ *  (storyboards are drawn while the plan waits for approval). */
+export function currentStage(stages) {
+  return stages.find((s) => ["active", "queued"].includes(s.state))
+    || stages.find((s) => ["waiting", "failed", "cancelled"].includes(s.state));
+}
+
 /** Index of the stage to highlight in the stepper. */
 export function activeStepIndex(stages) {
-  const i = stages.findIndex((s) => ["active", "queued", "waiting", "failed", "cancelled"].includes(s.state));
+  const i = stages.indexOf(currentStage(stages));
   if (i >= 0) return i;
   return stages.every((s) => s.state === "done") ? stages.length : 0;
 }

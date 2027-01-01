@@ -102,6 +102,7 @@
       "waiting": "En attente de vous",
       "failed": "Échoué",
       "cancelled": "Annulé",
+      "stopped": "Arrêté",
       "pending": "Non démarré",
       "skipped": "Passé"
     },
