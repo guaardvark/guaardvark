@@ -22,6 +22,7 @@ import logging
 import os
 import sys
 import uuid
+from fractions import Fraction
 from pathlib import Path
 from typing import Any, Optional
 
@@ -211,7 +212,7 @@ class ComposeArrangementBody(BaseModel):
     height: int = 1080
     render_mp4: bool = True
     register_result: bool = Field(True, alias="register")
-    # "source": the size and frame rate of the first clip, in place of width, height and fps.
+    # "source": the largest clip's size at the highest frame rate among the clips, in place of width, height and fps.
     frame: Optional[str] = Field(None, pattern="^source$")
     # What the library calls the result (no extension), and the folder under Videos it goes in.
     name: Optional[str] = Field(None, max_length=120)
@@ -450,8 +451,12 @@ def shotcut_compose(req: ShotcutComposeRequest) -> dict[str, Any]:
 
 # ---------- internals --------------------------------------------------------
 
+# More frames a second than this is not a rate a camera records.
+HIGHEST_RATE = 240
+
+
 def _profile_of(path: str) -> Optional[ProjectProfile]:
-    """The size and frame rate of a video file, with even sides; None when ffprobe cannot read it."""
+    """The size a video file is shown at, with even sides, and its frame rate; None when ffprobe cannot read it."""
     import shutil
     import subprocess
 
@@ -461,18 +466,33 @@ def _profile_of(path: str) -> Optional[ProjectProfile]:
     try:
         out = subprocess.run(
             [ffprobe, "-v", "error", "-select_streams", "v:0",
-             "-show_entries", "stream=width,height,r_frame_rate", "-of", "json", path],
+             "-show_entries", "stream=width,height,r_frame_rate,avg_frame_rate:stream_side_data=rotation", "-of", "json", path],
             capture_output=True, text=True, timeout=20, check=True,
         )
         stream = json.loads(out.stdout)["streams"][0]
-        num, _, den = str(stream["r_frame_rate"]).partition("/")
-        num, den = int(num), int(den or 1)
+        num, den = (int(x) for x in str(stream["r_frame_rate"]).split("/"))
+        if num > HIGHEST_RATE * den:  # uneven frame times: this is the clock they are counted in, not a rate
+            num, den = round(Fraction(stream["avg_frame_rate"])), 1
         width, height = int(stream["width"]) // 2 * 2, int(stream["height"]) // 2 * 2
-    except (subprocess.SubprocessError, OSError, ValueError, KeyError, IndexError):
+        turned = next((side["rotation"] for side in stream.get("side_data_list") or [] if "rotation" in side), 0)
+        if round(float(turned)) % 180:
+            width, height = height, width
+    except (subprocess.SubprocessError, OSError, ValueError, ArithmeticError, KeyError, IndexError):
         return None
     if min(width, height, num, den) <= 0:
         return None
     return ProjectProfile(frame_rate=FrameRate(num, den), width=width, height=height)
+
+
+def _profile_for(paths: list[str]) -> Optional[ProjectProfile]:
+    """The frame for clips of several sizes, so none loses detail: the largest one's size (the first of
+    equals) at the highest rate among them. None when none can be read."""
+    known = [profile for profile in map(_profile_of, dict.fromkeys(paths)) if profile]
+    if not known:
+        return None
+    largest = max(known, key=lambda profile: profile.width * profile.height)
+    fastest = max(known, key=lambda profile: profile.frame_rate.num / profile.frame_rate.den)
+    return ProjectProfile(frame_rate=fastest.frame_rate, width=largest.width, height=largest.height)
 
 
 def _require_paths(*paths: str) -> None:
@@ -691,7 +711,7 @@ def shotcut_compose_arrangement(body: ComposeArrangementBody) -> dict[str, Any]:
         height=body.height,
     )
     if body.frame == "source":
-        profile = _profile_of(clips[0]["source_path"]) or profile
+        profile = _profile_for([c["source_path"] for c in clips if c.get("source_path")]) or profile
 
     mlt_dir = Path(_paths["mlt_projects"])
     mlt_dir.mkdir(parents=True, exist_ok=True)

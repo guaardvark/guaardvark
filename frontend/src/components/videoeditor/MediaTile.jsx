@@ -57,7 +57,8 @@ const MediaTile = ({ item, kind, variant = "grid", onClick, onDragStart, selecte
       <Paper
         variant="outlined"
         {...drag}
-        onClick={() => onClick?.(item, kind)}
+        data-selected={selected || undefined}
+        onClick={(e) => onClick?.(item, kind, e)}
         sx={{
           display: "flex",
           alignItems: "center",
@@ -66,6 +67,7 @@ const MediaTile = ({ item, kind, variant = "grid", onClick, onDragStart, selecte
           py: 0.75,
           cursor: "grab",
           borderColor: selected ? iconColor : "divider",
+          boxShadow: selected ? (theme) => `inset 0 0 0 1px ${theme.palette.primary.main}` : undefined,
           "&:hover": { bgcolor: "action.hover", borderColor: iconColor },
           "&:active": { cursor: "grabbing" },
         }}
@@ -142,7 +144,8 @@ const MediaTile = ({ item, kind, variant = "grid", onClick, onDragStart, selecte
     <Paper
       variant="outlined"
       {...drag}
-      onClick={() => onClick?.(item, kind)}
+      data-selected={selected || undefined}
+        onClick={(e) => onClick?.(item, kind, e)}
       sx={{
         p: 1,
         cursor: "grab",
@@ -151,6 +154,7 @@ const MediaTile = ({ item, kind, variant = "grid", onClick, onDragStart, selecte
         alignItems: "center",
         gap: 0.5,
         borderColor: selected ? iconColor : "divider",
+          boxShadow: selected ? (theme) => `inset 0 0 0 1px ${theme.palette.primary.main}` : undefined,
         "&:hover": { bgcolor: "action.hover", borderColor: iconColor },
         "&:active": { cursor: "grabbing" },
         aspectRatio: "1 / 1",

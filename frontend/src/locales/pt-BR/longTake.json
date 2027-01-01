@@ -684,10 +684,12 @@
     "lastFrame": "Adicione seu último frame como a próxima imagem, para que o clipe seguinte continue sem cortes",
     "go": "Importar",
     "mark": "Seu vídeo: {{name}}",
-    "detail": "Este clipe é o seu vídeo {{name}}. Ele toca como está; sua nota não é usada."
+    "detail": "Este clipe é o seu vídeo {{name}}. Ele toca como está; sua nota não é usada.",
+    "cutsToNext": "Este vídeo corta direto para o clipe seguinte. Nada é gerado aqui, a menos que você peça.",
+    "cutsToEnd": "A tomada termina com este vídeo. Nada é gerado depois dele, a menos que você peça.",
+    "clipAfter": "Gerar um clipe após este vídeo"
   },
   "timeline": {
-    "title": "Linha do tempo",
     "label": "Linha do tempo",
     "plain": "Clipe {{number}}: {{from}} até {{to}}",
     "sings": "Clipe {{number}}: {{from}} até {{to}}, canta",
@@ -700,7 +702,8 @@
     "zoomHelp": "Segure Ctrl e gire a roda do mouse para dar zoom nos clipes",
     "scrubHelp": "Clique ou arraste aqui para percorrer a tomada; o player mostra aquele momento. Segure Ctrl e gire a roda do mouse para dar zoom.",
     "heightHelp": "Arraste para cima ou para baixo para tornar os clipes mais curtos ou mais altos",
-    "zoomReset": "{{zoom}}x · Mostrar a tomada inteira"
+    "zoomReset": "{{zoom}}x · Mostrar a tomada inteira",
+    "title": "Linha do tempo"
   },
   "directions": {
     "palette": "Direções",
@@ -738,16 +741,15 @@
     "bridgeConfirm": "Ponto de transição do clipe {{before}} para o clipe {{number}}: {{name}}. O modelo de vídeo é informado disso com as notas dos clipes que ele direciona."
   },
   "drop": {
-    "hintNew": "Arraste imagens para iniciar uma cena e uma música para elas cantarem",
+    "hintNew": "Solte imagens ou vídeos para iniciar uma cena, e uma música para as imagens cantarem",
     "hintBrief": "Arraste uma imagem: a primeira é onde a cena abre, a segunda onde termina",
-    "hintEnd": "Arraste imagens, uma música ou um vídeo. As imagens vão para o final da linha do tempo",
+    "hintEnd": "Solte fotos, vídeos ou uma música. Fotos e vídeos vão para o final da linha do tempo",
     "hintSmoothEnd": "Arraste imagens. Elas vão para o final da linha do tempo",
     "hintAt": "Arraste para colocar antes da imagem {{number}}",
     "uploading": "Importando seus Arquivos…",
+    "fitting": "Ajustando seu vídeo à cena…",
     "notMedia": "Excluído, não é um arquivo de imagem, vídeo ou som: {{names}}.",
     "oneSong": "Uma cena tem uma música, então {{name}} foi usada.",
-    "oneVideo": "Os vídeos entram um por vez: {{name}} é o primeiro. Solte os outros depois dele.",
-    "videoNeedsTake": "Um vídeo está indo para um take que já tem imagens. Crie o take e depois solte o vídeo na linha dele.",
     "clipsOnly": "Uma música ou vídeo está indo para um take feito de imagens. Este foi descrito, então foi deixado de fora.",
     "briefPictures": "Um take descrito tem duas imagens, onde abre e onde termina. Os outros foram deixados de fora; limpe um para alterá-lo.",
     "busy": "O take está ocupado. Solte novamente quando estiver pronto.",

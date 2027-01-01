@@ -51,8 +51,8 @@
     "restore": "Restore take",
     "delete": "Delete version",
     "confirm": "Delete video files permanently",
-    "editor": "Add the video to the cut",
-    "editorDone": "{{name}} is in the library and on the Cut card.",
+    "editor": "Add the video to the timeline",
+    "editorDone": "{{name}} is in the library and on the timeline.",
     "audio": "Draft sound effects",
     "useDraft": "Use scene description from {{title}} ({{duration}} s)",
     "crew": "Draft Film Crew script",
@@ -65,7 +65,9 @@
     "pictures": "Pictures and clips",
     "library": "Library",
     "cut": "Cut",
-    "captions": "Captions"
+    "captions": "Captions",
+    "timeline": "Timeline",
+    "preview": "Preview"
   },
   "picker": {
     "label": "Take",
@@ -461,9 +463,9 @@
     "mouthSkipped": "The mouths in this video were not changed to sing. {{reason}}",
     "finishedAll": "All {{of}} clips are joined.",
     "finishFailed": "Joining failed: {{error}}",
-    "openInEditor": "Add the clips to the cut",
-    "openInEditorHelp": "Puts this take's ready clips on the Cut card, to trim them, put a song under them and make the video.",
-    "openInEditorDone": "The ready clips are on the Cut card.",
+    "openInEditor": "Add the clips to the timeline",
+    "openInEditorHelp": "Puts this take's ready clips on the timeline, to trim them, put a song under them and make the video.",
+    "openInEditorDone": "The ready clips are on the timeline.",
     "openInEditorNeedClip": "Make at least one clip first.",
     "confirmRemakeTitle": "Clips will need making again",
     "confirmRemake_one": "{{count}} clip will need making again. Nothing is made until you press Make clips, and the clip you have stays playable until the new one is ready.",
@@ -684,10 +686,12 @@
     "lastFrame": "Add its last frame as the next picture, so the clip after it carries straight on with no cut",
     "go": "Bring in",
     "mark": "Your video: {{name}}",
-    "detail": "This clip is your video {{name}}. It plays as it is; its note is not used."
+    "detail": "This clip is your video {{name}}. It plays as it is; its note is not used.",
+    "cutsToNext": "This video cuts straight to the clip after it. Nothing is generated here unless you ask for it.",
+    "cutsToEnd": "The take ends with this video. Nothing is generated after it unless you ask for it.",
+    "clipAfter": "Generate a clip after this video"
   },
   "timeline": {
-    "title": "Timeline",
     "label": "Timeline",
     "plain": "Clip {{number}}: {{from}} to {{to}}",
     "sings": "Clip {{number}}: {{from}} to {{to}}, sings",
@@ -700,7 +704,8 @@
     "zoomHelp": "Hold Ctrl and turn the mouse wheel to zoom in on the clips",
     "scrubHelp": "Click or drag here to move through the take; the player shows that moment. Hold Ctrl and turn the mouse wheel to zoom in.",
     "heightHelp": "Drag up or down to make the clips shorter or taller",
-    "zoomReset": "{{zoom}}x · Show the whole take"
+    "zoomReset": "{{zoom}}x · Show the whole take",
+    "title": "This take in time"
   },
   "directions": {
     "palette": "Directions",
@@ -738,21 +743,21 @@
     "bridgeConfirm": "Bridge point from clip {{before}} into clip {{number}}: {{name}}. The video model is told this with the notes of the clips it directs."
   },
   "drop": {
-    "hintNew": "Drop pictures to start a take, and a song for them to sing",
+    "hintNew": "Drop videos to put them on the timeline, or pictures to make a take from",
     "hintBrief": "Drop a picture: the first is where the take opens, the second where it ends",
-    "hintEnd": "Drop pictures, a song or a video. Pictures go at the end of the timeline",
-    "hintSmoothEnd": "Drop pictures. They go at the end of the timeline",
+    "hintEnd": "Drop pictures, videos or a song. Pictures and videos go at the end of the take",
+    "hintSmoothEnd": "Drop pictures. They go at the end of the take",
     "hintAt": "Drop to put it before picture {{number}}",
     "uploading": "Bringing in your files…",
+    "fitting": "Fitting your video to the take…",
     "notMedia": "Left out, not a picture, video or sound file: {{names}}.",
     "oneSong": "A take has one song, so {{name}} was used.",
-    "oneVideo": "Videos come in one at a time: {{name}} is first. Drop the others after it.",
-    "videoNeedsTake": "A video goes into a take that already has pictures. Make the take, then drop the video on its row.",
     "clipsOnly": "A song or a video goes into a take made from pictures. This one is described, so they were left out.",
     "briefPictures": "A described take has two pictures, where it opens and where it ends. The others were left out; clear one to change it.",
     "busy": "The take is busy. Drop again when it is done.",
     "busySongVideo": "Clips are being made, so the song or video was left out. Drop it again when they are done.",
-    "busyEnd": "Clips are being made, so the pictures went to the end of the row. Drag them into place when it is done."
+    "busyEnd": "Clips are being made, so the pictures went to the end of the row. Drag them into place when it is done.",
+    "hintTimeline": "Videos go on the timeline. Drop pictures here to add them to the take"
   },
   "describe": {
     "title": "Describe the video",

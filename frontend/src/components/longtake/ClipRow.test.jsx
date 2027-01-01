@@ -39,6 +39,15 @@ describe("ClipRow", () => {
       ["Ready", "Needs remaking", "Making…", "Not made", "Not made"]);
   });
 
+  it("lets a ready clip be dragged to the editor's timeline, and no other", () => {
+    show();
+    const pictures = screen.getAllByTestId("clip-card").map((card) => within(card).getByRole("button"));
+    expect(pictures.map((el) => el.getAttribute("draggable"))).toEqual(["true", "false", "false", "false", "false"]);
+    const carried = {};
+    fireEvent.dragStart(pictures[0], { dataTransfer: { setData: (type, value) => { carried[type] = value; } } });
+    expect(JSON.parse(carried["application/x-guaardvark-take-clip"])).toEqual({ take: "ls_000000000001", clip: "s0" });
+  });
+
   it("shows nothing under a picture but the picture", () => {
     show();
     const card = screen.getAllByTestId("clip-card")[0];

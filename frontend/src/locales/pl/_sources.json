@@ -26894,7 +26894,7 @@
     },
     "keyframeModel.standsIn": {
       "en": "03cb7032d856",
-      "out": "6dc124478384"
+      "out": "a743742a0265"
     },
     "needsModel.install": {
       "en": "2f13ff012139",
@@ -28812,9 +28812,17 @@
       "en": "057065734985",
       "out": "f09bd061c8ef"
     },
-    "timeline.title": {
-      "en": "018514a3d58a",
-      "out": "4b5c4503a2a9"
+    "video.cutsToNext": {
+      "en": "6732a0fb083e",
+      "out": "c94b00ecbe90"
+    },
+    "video.cutsToEnd": {
+      "en": "dc36b849d3de",
+      "out": "59dc6b19360c"
+    },
+    "video.clipAfter": {
+      "en": "6bd78c8a9742",
+      "out": "965efc9b8a72"
     },
     "timeline.label": {
       "en": "018514a3d58a",
@@ -28867,6 +28875,10 @@
     "timeline.zoomReset": {
       "en": "d85f088438a3",
       "out": "4fa3a5dc66eb"
+    },
+    "timeline.title": {
+      "en": "018514a3d58a",
+      "out": "4b5c4503a2a9"
     },
     "directions.palette": {
       "en": "f814a9fb4687",
@@ -28977,16 +28989,16 @@
       "out": "752a133543d7"
     },
     "drop.hintNew": {
-      "en": "8fb5b349b270",
-      "out": "d360dbb58991"
+      "en": "3bbe6dac6ee4",
+      "out": "a07bd1368fd0"
     },
     "drop.hintBrief": {
       "en": "a20f5766bb1b",
       "out": "c4969b2606b8"
     },
     "drop.hintEnd": {
-      "en": "378171a39c4e",
-      "out": "a21c02e91036"
+      "en": "8a5998955ad4",
+      "out": "98d77b26d674"
     },
     "drop.hintSmoothEnd": {
       "en": "b5183518ec00",
@@ -29000,6 +29012,10 @@
       "en": "121b30046059",
       "out": "3f84c23322a0"
     },
+    "drop.fitting": {
+      "en": "ab0ff638b441",
+      "out": "4aeee32355a6"
+    },
     "drop.notMedia": {
       "en": "9b0d9d120f5c",
       "out": "c297e5faaca8"
@@ -29007,14 +29023,6 @@
     "drop.oneSong": {
       "en": "c43619330c43",
       "out": "0ecf63ff41cc"
-    },
-    "drop.oneVideo": {
-      "en": "66a97d058555",
-      "out": "52ad25839ad5"
-    },
-    "drop.videoNeedsTake": {
-      "en": "fe947ddf7ce2",
-      "out": "12549a42a0a8"
     },
     "drop.clipsOnly": {
       "en": "1000fdb2f101",

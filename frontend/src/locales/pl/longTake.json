@@ -115,7 +115,7 @@
     "label": "Model kluczowych klatek",
     "noLora": "Wybrany obsada nie posiada LoRA dla tego modelu",
     "nestNote": "Ten ruch kamery buduje kluczowe klatki na zewnątrz od jednego obrazu: {{model}} renderuje ten obraz, a {{painter}} maluje otoczenie na pozostałych.",
-    "standsIn": "{{wanted}} nie jest zainstalowane, więc obrazy są generowane za pomocą {{model}}."
+    "standsIn": "{{wanted}} nie jest zainstalowane, więc obrazy są generowane przy użyciu {{model}}."
   },
   "needsModel": {
     "install": "Zainstaluj {{model}}",
@@ -694,10 +694,12 @@
     "lastFrame": "Dodaj jego ostatnią klatkę jako następny obraz, aby klip po nim trwał bez cięcia",
     "go": "Dodaj",
     "mark": "Twoje wideo: {{name}}",
-    "detail": "Ten klip to Twój film {{name}}. Odtwarzany jest w oryginalnej formie; jego notacja nie jest używana."
+    "detail": "Ten klip to Twój film {{name}}. Odtwarzany jest w oryginalnej formie; jego notacja nie jest używana.",
+    "cutsToNext": "To wideo przechodzi bezpośrednio do następnego klipu. Nic nie zostanie wygenerowane, chyba że o to poprosisz.",
+    "cutsToEnd": "Ten ujęty materiał kończy sekwencję. Nic nie zostanie wygenerowane po nim, chyba że o to poprosisz.",
+    "clipAfter": "Wygeneruj klip po tym wideo"
   },
   "timeline": {
-    "title": "Oś czasu",
     "label": "Oś czasu",
     "plain": "Klip {{number}}: {{from}} do {{to}}",
     "sings": "Klip {{number}}: {{from}} do {{to}}, śpiewa",
@@ -710,7 +712,8 @@
     "zoomHelp": "Przytrzymaj Ctrl i użyj kółka myszy, aby przybliżyć klipy",
     "scrubHelp": "Kliknij lub przeciągnij tutaj, aby przesuwać się po nagraniu; odtwarzacz pokaże ten moment. Przytrzymaj Ctrl i użyj kółka myszy, aby przybliżyć.",
     "heightHelp": "Przeciągnij w górę lub w dół, aby skrócić lub wydłużyć klipy",
-    "zoomReset": "{{zoom}}x · Pokaż całe nagranie"
+    "zoomReset": "{{zoom}}x · Pokaż całe nagranie",
+    "title": "Oś czasu"
   },
   "directions": {
     "palette": "Kierunki",
@@ -748,16 +751,15 @@
     "bridgeConfirm": "Punkt przejścia z klipu {{before}} do klipu {{number}}: {{name}}. Model wideo otrzymuje tę informację wraz z notatkami klipów, do których się odnosi."
   },
   "drop": {
-    "hintNew": "Przeciągnij obrazy, aby rozpocząć ujęcie, oraz utwór, który mają zaśpiewać",
+    "hintNew": "Przeciągnij obrazy lub filmy, aby rozpocząć ujęcie, oraz utwór, który obrazy mają zaśpiewać",
     "hintBrief": "Przeciągnij obraz: pierwszy to miejsce rozpoczęcia ujęcia, drugi to miejsce jego zakończenia",
-    "hintEnd": "Przeciągnij obrazy, utwór lub wideo. Obrazy zostaną dodane na końcu osi czasu",
+    "hintEnd": "Przeciągnij zdjęcia, filmy lub utwór. Zdjęcia i filmy zostaną dodane na końcu osi czasu",
     "hintSmoothEnd": "Przeciągnij obrazy. Zostaną dodane na końcu osi czasu",
     "hintAt": "Przeciągnij, aby umieścić przed obrazem {{number}}",
     "uploading": "Importowanie Twoich plików…",
+    "fitting": "Dopasowywanie wideo do ujęcia…",
     "notMedia": "Pominięto, to nie jest plik obrazu, wideo ani dźwięku: {{names}}.",
     "oneSong": "Ujęcie ma jeden utwór, więc użyto {{name}}.",
-    "oneVideo": "Wideo dodaje się pojedynczo: {{name}} jest pierwsze. Przeciągnij pozostałe po nim.",
-    "videoNeedsTake": "Wideo trafia do ujęcia, które już zawiera obrazy. Stwórz ujęcie, a następnie przeciągnij wideo na jego wiersz.",
     "clipsOnly": "Utwór lub wideo trafia do ujęcia stworzonego z obrazów. Ten został opisany, więc został pominięty.",
     "briefPictures": "Opisane ujęcie ma dwa obrazy – początkowy i końcowy. Pozostałe zostały pominięte; usuń jeden, aby go zmienić.",
     "busy": "Ujęcie jest zajęte. Przeciągnij ponownie, gdy zostanie zakończone.",

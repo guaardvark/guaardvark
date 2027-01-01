@@ -15,6 +15,7 @@ overlay.
 """
 from __future__ import annotations
 
+import functools
 import json
 import logging
 import math
@@ -261,19 +262,43 @@ MAX_TEXTS = 50
 TEXT_OUTLINE = 0.05
 
 
-def _frame_size(path: Path) -> tuple[int, int]:
-    """Width and height of the picture as it is shown, a turned phone video included."""
+@functools.lru_cache(maxsize=512)
+def _probed(path: str, _mtime: float) -> dict:
+    out = subprocess.run(
+        ["ffprobe", "-v", "error", "-show_entries",
+         "stream=codec_type,width,height,avg_frame_rate,duration:stream_side_data=rotation:format=duration", "-of", "json", path],
+        capture_output=True, text=True, timeout=60)
+    return json.loads(out.stdout or "{}")
+
+
+def media_facts(path: Path) -> dict:
+    """{seconds, width, height, fps, audio} of a video or sound file; width, height and fps are None for
+    a sound. The size is the picture's as it is shown, a turned phone video included."""
     try:
-        out = subprocess.run(
-            ["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
-             "stream=width,height:stream_side_data=rotation", "-of", "json", str(path)],
-            capture_output=True, text=True, timeout=60)
-        stream = json.loads(out.stdout)["streams"][0]
-        w, h = int(stream["width"]), int(stream["height"])
+        said = _probed(str(path), path.stat().st_mtime)
+        streams = said.get("streams") or []
+        video = next((s for s in streams if s.get("codec_type") == "video" and s.get("width")), None)
+        # The picture's own length where the file says it: its sound may run on after it.
+        seconds = float((video or {}).get("duration") or (said.get("format") or {})["duration"])
+        facts = {"seconds": round(seconds, 4), "width": None, "height": None, "fps": None,
+                 "audio": any(s.get("codec_type") == "audio" for s in streams)}
+        if video:
+            turned = next((d["rotation"] for d in video.get("side_data_list") or [] if "rotation" in d), 0)
+            w, h = int(video["width"]), int(video["height"])
+            facts["width"], facts["height"] = (h, w) if round(float(turned)) % 180 else (w, h)
+            above, _, below = str(video.get("avg_frame_rate") or "0/1").partition("/")
+            facts["fps"] = round(float(above) / float(below or 1), 3) if float(below or 1) else None
+        return facts
     except (OSError, subprocess.SubprocessError, ValueError, LookupError, TypeError) as e:
-        raise VideoOverlayError(f"the size of {path.name} could not be read") from e
-    turned = next((d["rotation"] for d in stream.get("side_data_list") or [] if "rotation" in d), 0)
-    return (h, w) if int(float(turned)) % 180 else (w, h)
+        raise VideoOverlayError(f"{path.name} could not be read") from e
+
+
+def _frame_size(path: Path) -> tuple[int, int]:
+    """Width and height of the picture as it is shown."""
+    facts = media_facts(path)
+    if not facts["width"]:
+        raise VideoOverlayError(f"{path.name} has no picture")
+    return facts["width"], facts["height"]
 
 
 def _number(element: dict, key: str, default: float) -> float:

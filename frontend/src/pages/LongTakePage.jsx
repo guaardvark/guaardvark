@@ -65,10 +65,13 @@ import TakeTitleBar from "../components/longtake/TakeTitleBar";
 import ClipRow, { LengthField } from "../components/longtake/ClipRow";
 import TakeSong from "../components/longtake/TakeSong";
 import TakeTimeline, { clipTimes, edgeLimits } from "../components/longtake/TakeTimeline";
-import { canMakeClip, dropPlace, lengthText, makeCount, needsConfirm, reachLines, rendersClips, sizeText, songClipCount, songTime, sortDropped } from "../components/longtake/clips";
-import { uploadDroppedMedia } from "../components/videoeditor/useExternalDrop";
+import {
+  canMakeClip, dropPlace, droppedRow, lengthText, makeCount, needsConfirm, reachLines, rendersClips, rowDocuments, rowInserts, sizeText,
+  songClipCount, songTime, sortDropped,
+} from "../components/longtake/clips";
+import { kindForFile, uploadDroppedMedia } from "../components/videoeditor/useExternalDrop";
 import useEditorTools from "../components/videoeditor/useEditorTools";
-import { carriesLibraryItem, droppedLibraryItem } from "../components/videoeditor/LibraryCard";
+import { carriesLibraryItem, droppedLibraryItems } from "../components/videoeditor/LibraryCard";
 import ScheduleRequestButton from "../components/jobs/ScheduleRequestButton";
 import { orderAfterMove } from "../components/longtake/keyframeOrder";
 import VideoLoraPanel, { loraChoicePayload, offeredFor, useVideoModelRows } from "../components/videogen/VideoLoraPanel";
@@ -767,11 +770,18 @@ const LongTakePage = () => {
     }
   };
 
-  const handleCreateFromPictures = async () => {
+  // A take from a row of library documents (`kind` "video" for a video, a picture otherwise), with the
+  // form's settings. Videos make it a take that starts from media: it has the first file's shape when
+  // that is a video, and a song goes under it once it is made.
+  const createFromRow = async (row, song, title) => {
+    const videos = row.some((doc) => doc.kind === "video");
     const data = await apply(() => createLongTakeFromPictures({
-      title: newTitle.trim(), pictures: newPictures.map((doc) => String(doc.id)), style: look.trim(),
-      song: newSong ? String(newSong.id) : null,
-      speedProfile: newSpeed, aspectRatio: newRatio, size: formSize,
+      title, style: look.trim(),
+      ...(videos
+        ? { media: row.map((doc) => (doc.kind === "video" ? { video: String(doc.id) } : { image: String(doc.id) })) }
+        : { pictures: row.map((doc) => String(doc.id)) }),
+      song: song && !videos ? String(song.id) : null,
+      speedProfile: newSpeed, aspectRatio: row[0]?.kind === "video" ? undefined : newRatio, size: formSize,
       keyframeModel: newModel, subjectIds: newCast, pictureEditor: newEditor,
       loras: {
         ...loraChoicePayload(newLoras, offeredFor(videoModelRows, [segmentModel])),
@@ -787,7 +797,9 @@ const LongTakePage = () => {
       openTake(data.id);
       refreshList();
     }
+    return data;
   };
+  const handleCreateFromPictures = () => createFromRow(newPictures, newSong, newTitle.trim());
 
   // A whole number of minutes, as "68 min" or "5 h 46 min".
   const span = (seconds) => {
@@ -1118,38 +1130,46 @@ const LongTakePage = () => {
     { insert: { at, video, then_last_frame: thenLastFrame } },
     () => apply(() => insertLongTakeKeyframe(take.id, { at, video, thenLastFrame })));
 
-  // Picture, song and video files dropped on the page from the computer. They are stored in Files like
-  // a picked upload, then go where a picked one goes: pictures into the row at the card they were
-  // dropped on (the end of the row anywhere else), a song under the take, a video in as a clip.
+  // Pictures, songs and videos dropped on the page. Videos go on the timeline, with a song that came
+  // with them, unless they are dropped on the open take's own row: there they come in as clips of the
+  // take. Pictures go into the row at the card they were dropped on (the end of it anywhere else), a
+  // song alone under the take. With no take open, pictures and a song are picked for the new one.
   const [dropNote, setDropNote] = useState(null);
   const [dropHover, setDropHover] = useState(null);
+  const [overRow, setOverRow] = useState(false); // what is dragged is over the open take's own row
   const [droppedMedia, setDroppedMedia] = useState(null);
   // A row can grow at its end while its clips are being made; every other edit waits.
   const growsOnly = Boolean(take) && isClips && running;
-  const dropFiles = (files, event) => dropMedia(sortDropped(files), event);
+  const dropFiles = (files, event) => dropMedia({ ...sortDropped(files), ordered: Array.from(files || []) }, event);
   // Something dragged from the Library card: a file already in the library, so nothing is uploaded.
-  const dropLibraryItem = (item, event) => dropMedia(
-    { image: [], audio: [], video: [], other: [], [item.kind]: [{ id: item.id, kind: item.kind, filename: item.filename, name: item.filename }] },
-    event,
-  );
-  const dropMedia = async ({ image, audio, video, other }, event) => {
+  const dropLibraryItems = (items, event) => {
+    const of = (kind) => items.filter((item) => item.kind === kind).map((item) => ({ ...item, name: item.filename }));
+    return dropMedia({ image: of("image"), audio: of("audio"), video: of("video"), other: [] }, event);
+  };
+  const dropMedia = async ({ image, audio, video, other, ordered }, event) => {
     const place = dropPlace(event);
     setDropHover(null);
+    const onRow = Boolean(take) && isClips && Boolean(event?.target?.closest?.("[data-take-row]"));
+    if (video.length && !onRow) {
+      const cutting = [...video, ...audio];
+      const fromDisk = cutting[0] instanceof File;
+      if (fromDisk) editorTools.dropFiles(ordered.filter((file) => cutting.includes(file)));
+      else editorTools.dropItems(cutting);
+      video = [];
+      audio = [];
+      if (!image.length && !other.length) return;
+    }
     const notes = [];
     if (other.length) notes.push(t("longTake.drop.notMedia", { names: other.map((f) => f.name).join(", ") }));
     let pictures = image;
     let songs = audio.slice(0, 1);
-    let videos = video.slice(0, 1);
+    let videos = video;
     if (take ? !isClips : fromBrief) {
       if (songs.length || videos.length) notes.push(t("longTake.drop.clipsOnly"));
       songs = [];
       videos = [];
     } else {
       if (audio.length > 1) notes.push(t("longTake.drop.oneSong", { name: audio[0].name }));
-      if (!take && videos.length) {
-        notes.push(t("longTake.drop.videoNeedsTake"));
-        videos = [];
-      } else if (video.length > 1) notes.push(t("longTake.drop.oneVideo", { name: video[0].name }));
     }
     const end = keyframes.length;
     let at = place == null ? end : Math.min(place, end);
@@ -1171,9 +1191,8 @@ const LongTakePage = () => {
       pictures = pictures.slice(0, slots.length);
     }
 
-    const wanted = [...pictures, ...songs, ...videos];
-    const inLibrary = wanted.filter((entry) => !(entry instanceof File));
-    const fresh = wanted.filter((entry) => entry instanceof File);
+    const dropped = droppedRow({ image, video, ordered }, [...pictures, ...videos]);
+    const fresh = [...dropped, ...songs].filter((entry) => entry instanceof File);
     let docs = [];
     if (fresh.length) {
       setError(null);
@@ -1187,32 +1206,44 @@ const LongTakePage = () => {
         return;
       }
     }
-    docs = [...inLibrary, ...docs];
-    setDropNote(notes.length ? { text: notes.join(" "), severity: "warning" } : null);
-    const pics = docs.filter((d) => d.kind === "image");
-    const song = docs.find((d) => d.kind === "audio");
-    const clip = docs.find((d) => d.kind === "video");
+    const row = rowDocuments(dropped, docs, kindForFile);
+    const song = songs[0] instanceof File ? docs.find((d) => d.kind === "audio") : songs[0];
+    const said = notes.length ? { text: notes.join(" "), severity: "warning" } : null;
+    // A video is fitted to the take as it comes in, which takes a moment: the page says so until it is in.
+    const fitting = row.some((d) => d.kind === "video");
+    const sayFitting = () => { if (fitting) setDropNote({ text: t("longTake.drop.fitting"), severity: "info" }); };
+    setDropNote(said);
 
     if (!take) {
-      if (fromBrief) pics.forEach((doc, n) => slots[n](doc));
+      if (fromBrief) row.forEach((doc, n) => slots[n](doc));
       else {
-        if (pics.length) setNewPictures((rows) => [...rows, ...pics.filter((d) => !rows.some((row) => row.id === d.id))]);
+        setNewPictures((rows) => [...rows, ...row.filter((doc) => !rows.some((one) => one.id === doc.id))]);
         if (song) setNewSong(song);
       }
       return;
     }
-    if (song || clip) setDroppedMedia({ song, video: clip, at: place == null ? 0 : Math.min(place, end) });
-    if (!pics.length) return;
+    if (song) setDroppedMedia({ song });
+    if (!row.length) return;
     // One after the other from the place they were dropped at, in the order they came.
+    const inserts = rowInserts(row, at);
     const insertAll = async () => {
       let latest = null;
-      for (const [n, d] of pics.entries()) latest = await insertLongTakeKeyframe(take.id, { at: at + n, image: String(d.id) });
+      sayFitting();
+      try {
+        for (const insert of inserts) latest = await insertLongTakeKeyframe(take.id, insert);
+      } catch (e) {
+        // The ones that went in before the one that failed are shown; the error says which did not.
+        if (latest) showTake(latest);
+        throw e;
+      } finally {
+        if (fitting) setDropNote(said);
+      }
       return latest;
     };
     if (!isClips) await apply(insertAll);
     else if (at >= end) await addPicture(insertAll);
     // Between two pictures: the clip before now lands on the new picture, so a ready one is asked about.
-    else await editRow({ insert: { at, image: String(pics[0].id) } }, () => apply(insertAll));
+    else await editRow({ insert: inserts[0] }, () => apply(insertAll));
   };
   const fileDrop = useFileDropZone({ onFiles: dropFiles });
   // The landing place is forgotten when a drag ends anywhere, dropped or not.
@@ -1242,10 +1273,10 @@ const LongTakePage = () => {
   };
   const dropLibrary = (e) => {
     if (!carriesLibraryItem(e) || e.target?.closest?.("[data-library-card]")) return;
-    const item = droppedLibraryItem(e);
-    if (!item) return;
+    const items = droppedLibraryItems(e);
+    if (!items.length) return;
     e.preventDefault();
-    dropLibraryItem(item, e);
+    dropLibraryItems(items, e);
   };
   const dropProps = {
     onDragEnter: onPage(fileDrop.dropProps.onDragEnter),
@@ -1254,11 +1285,13 @@ const LongTakePage = () => {
       overLibraryItem(e);
       const taken = carriesLibraryItem(e) || Array.from(e.dataTransfer?.types || []).includes("Files");
       setDropHover(taken ? dropPlace(e) : null);
+      setOverRow(taken && Boolean(e.target?.closest?.("[data-take-row]")));
     }),
     onDrop: onPage(fileDrop.dropProps.onDrop, dropLibrary),
   };
   let dropHint;
   if (!take) dropHint = t(fromBrief ? "longTake.drop.hintBrief" : "longTake.drop.hintNew");
+  else if (isClips && !overRow) dropHint = t("longTake.drop.hintTimeline");
   else if (locked && !growsOnly) dropHint = t("longTake.drop.busy");
   else if (!growsOnly && dropHover != null && dropHover < keyframes.length) dropHint = t("longTake.drop.hintAt", { number: dropHover + 1 });
   // While clips are being made only pictures are taken, so a song or a video is not offered.
@@ -2699,7 +2732,17 @@ const LongTakePage = () => {
   const directionName = (kind, name) => (name ? t(`longTake.directions.${kind}.${name}`) : t("longTake.directions.none"));
   const setClipHeading = (index, name) => patchWide({ segments: [{ index, heading: name }] },
     t("longTake.directions.headingConfirm", { number: index + 1, name: directionName("heading", name) }));
-  const setClipBridge = (index, name) => patchWide({ segments: [{ index, bridge_point: name }] },
+  // A generated clip after a brought-in video, only when asked for: it opens on the video's last frame.
+  const clipAfterVideo = (position) => addPicture(() => insertLongTakeKeyframe(take.id, { at: position + 1, carry: true }));
+  // A bridge point dropped where two brought-in videos meet has no generated clip to direct, so one is put between them first.
+  const bridgeBetweenVideos = (index, name) => apply(async () => {
+    await insertLongTakeKeyframe(take.id, { at: index, carry: true });
+    return patchLongTakePlan(take.id, { segments: [{ index, bridge_point: name }] });
+  });
+  const setClipBridge = (index, name) => (name && segments[index - 1]?.own && segments[index]?.own
+    ? bridgeBetweenVideos(index, name)
+    : setPlainBridge(index, name));
+  const setPlainBridge = (index, name) => patchWide({ segments: [{ index, bridge_point: name }] },
     t("longTake.directions.bridgeConfirm", { before: index, number: index + 1, name: directionName("bridge", name) }));
 
   const clipRow = isClips && keyframes.length > 0 && (
@@ -2726,6 +2769,7 @@ const LongTakePage = () => {
       onLength={setClipLength}
       onHeading={setClipHeading}
       onBridge={setClipBridge}
+      onClipAfter={clipAfterVideo}
       onPick={(index, version) => {
         const run = () => apply(() => pickLongTakeClip(take.id, index, version));
         // A version made at another length moves the clips after it in time; said before it happens.
@@ -2760,7 +2804,7 @@ const LongTakePage = () => {
 
   // A clip-by-clip take's row, with its song, Undo/Redo, clips row, and timeline.
   const clipCard = clipRow && (
-    <Box sx={{ height: "100%", display: "flex", flexDirection: "column", overflow: "auto" }}>
+    <Box data-take-row sx={{ height: "100%", display: "flex", flexDirection: "column", overflow: "auto" }}>
       <Box sx={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 0.5, pr: 1 }}>
         <Box sx={{ flex: "1 1 auto", minWidth: 0 }}>
           <TakeSong take={take} locked={locked} running={running} run={(call) => apply(call, { flush: true })} onAddVideo={addVideo} onDraft={fork}
@@ -2833,9 +2877,12 @@ const LongTakePage = () => {
   // Space plays or pauses a video on the page: the one last played or clicked,
   // else the first one showing. Not while typing or with a control in focus.
   const pageRoot = useRef(null);
+  const playCut = useRef(() => {});
   useEffect(() => {
-    let last = null;
+    let last = null; // a video on the page, or CUT for the timeline and its preview
+    const CUT = "cut";
     const remember = (e) => {
+      if (e.target?.closest?.("[data-cut-player]")) { last = CUT; return; }
       const video = e.target instanceof HTMLVideoElement ? e.target : e.target?.closest?.("[data-space-video]")?.querySelector("video");
       if (video) last = video;
     };
@@ -2845,8 +2892,16 @@ const LongTakePage = () => {
       if (at?.closest?.("input, textarea, select, button, a, video, [contenteditable=true], [role=button], [role=switch], [role=tab], [role=slider], [role=menuitem], [role=option], [role=combobox], [role=dialog]")) return;
       const root = pageRoot.current;
       if (!root) return;
-      const video = last && root.contains(last) && last.offsetParent ? last : [...root.querySelectorAll("video")].find((v) => v.offsetParent && v.currentSrc);
-      if (!video) return;
+      const showing = (v) => v.offsetParent && v.currentSrc;
+      const video = last && last !== CUT && root.contains(last) && last.offsetParent ? last
+        : last !== CUT && [...root.querySelectorAll("video")].find((v) => showing(v) && !v.closest("[data-cut-player]"));
+      if (!video) {
+        const cut = [...root.querySelectorAll("[data-cut-player] video")].some(showing);
+        if (!cut) return;
+        e.preventDefault();
+        playCut.current();
+        return;
+      }
       e.preventDefault();
       last = video;
       if (video.paused) video.play()?.catch?.(() => {});
@@ -2885,6 +2940,27 @@ const LongTakePage = () => {
     },
   });
 
+  playCut.current = editorTools.togglePlay;
+
+  // The timeline is in front until a take is opened; "Make the video" on it brings the Cut card forward.
+  const openId = take?.id || null;
+  const [bring, setBring] = useState(null);
+  useEffect(() => {
+    setBring((was) => ({ ids: openId ? ["player", "filmstrip"] : ["preview", "timeline"], at: (was?.at || 0) + 1 }));
+  }, [openId]);
+  useEffect(() => {
+    if (editorTools.making) setBring((was) => ({ ids: ["cut"], at: (was?.at || 0) + 1, unhide: true }));
+  }, [editorTools.making]);
+  useEffect(() => {
+    if (editorTools.landed) setBring((was) => ({ ids: ["preview", "timeline"], at: (was?.at || 0) + 1 }));
+  }, [editorTools.landed]);
+  useEffect(() => {
+    if (editorTools.finished) setBring((was) => ({ ids: ["preview"], at: (was?.at || 0) + 1, unhide: true }));
+  }, [editorTools.finished]);
+  useEffect(() => {
+    if (editorTools.inLibrary) setBring((was) => ({ ids: ["library"], at: (was?.at || 0) + 1, unhide: true }));
+  }, [editorTools.inLibrary]);
+
   let pickerTitle;
   if (pickerFor === "add" || pickerFor === "new") pickerTitle = t("longTake.clips.newPick");
   else if (pickerFor === "start") pickerTitle = t("longTake.form.pickOpening");
@@ -2910,15 +2986,18 @@ const LongTakePage = () => {
         )}
         <CardWorkspace
           boardKey="long-take"
-          version={4}
+          version={5}
           minCardPx={320}
-          defaultTabGroups={{ library: ["cut", "captions"] }}
+          defaultTabGroups={{ library: ["cut", "captions"], preview: ["player"], timeline: ["filmstrip"] }}
+          bring={bring}
           cards={[
             { id: "take", title: t("longTake.cards.take"), layout: { x: 0, y: 0, w: 57, h: 42, minW: 45, minH: 24 }, body: takeCard },
             { id: "library", title: t("longTake.cards.library"), layout: { x: 57, y: 0, w: 50, h: 42, minW: 36, minH: 24 }, body: editorTools.libraryCard },
             { id: "cut", title: t("longTake.cards.cut"), layout: { x: 57, y: 0, w: 50, h: 42, minW: 36, minH: 24 }, body: editorTools.cutCard },
             { id: "captions", title: t("longTake.cards.captions"), layout: { x: 57, y: 0, w: 50, h: 42, minW: 36, minH: 24 }, body: editorTools.captionsCard },
+            { id: "preview", title: t("longTake.cards.preview"), layout: { x: 107, y: 0, w: 68, h: 42, minW: 45, minH: 24 }, body: editorTools.previewCard },
             { id: "player", title: t("longTake.cards.player"), layout: { x: 107, y: 0, w: 68, h: 42, minW: 45, minH: 24 }, body: playerCard },
+            { id: "timeline", title: t("longTake.cards.timeline"), layout: { x: 0, y: 42, w: 175, h: 46, minW: 60, minH: 28 }, body: editorTools.timelineCard },
             { id: "filmstrip", title: t(isClips || (!take && !fromBrief) ? "longTake.cards.pictures" : "longTake.cards.filmstrip"),
               layout: { x: 0, y: 42, w: 175, h: 46, minW: 60, minH: 28 }, body: stripCard },
           ]}

@@ -12,6 +12,7 @@ Sources:
     {"kind": "files", "files": [...], "song": FILE}    the same for listed files
     with "files", "ranges": [[FROM, TO] | null, ...]   the part of each file to use, in seconds; TO null is its end
     either without "song"                             the clips play whole, in the order given
+    with the option "song_use": "under"               the clips play in the order given and the song lies under them
     {"kind": "long_take", "id": "ls_...", "record": .../project.json}
     {"kind": "long_take", "id": "latest", "folder": DIR of takes}
 
@@ -30,7 +31,6 @@ import math
 import os
 import re
 import subprocess
-from collections import Counter
 from dataclasses import dataclass, field
 from fractions import Fraction
 from pathlib import Path
@@ -41,7 +41,7 @@ from . import bin as B
 from . import config as _config
 from .edit import EditError, prepare_edit
 from .style import Problem, load_style, style_files
-from .timeline import Timeline, resolve_export
+from .timeline import Timeline, resolve_export, shown_size
 
 Progress = Optional[Callable[[str, int, int], None]]   # (stage, done, total)
 
@@ -129,7 +129,7 @@ def probe(path, ffprobe: str = "ffprobe", *, count: bool = False) -> Dict[str, A
     `frames` is counted from the file's packets when `count` is set, else None."""
     cmd = [ffprobe, "-v", "error"] + (["-count_packets"] if count else []) + [
         "-show_entries", "stream=codec_type,width,height,avg_frame_rate,r_frame_rate,nb_read_packets,duration"
-        ":format=duration", "-of", "json", str(path)]
+        ":stream_side_data=rotation:format=duration", "-of", "json", str(path)]
     try:
         r = subprocess.run(cmd, capture_output=True, text=True)
     except OSError as e:
@@ -153,6 +153,7 @@ def probe(path, ffprobe: str = "ffprobe", *, count: bool = False) -> Dict[str, A
     fps = rate(video.get("avg_frame_rate")) or rate(video.get("r_frame_rate"))
     if fps is None:
         raise ValueError(f"{path} does not say how many frames a second it has")
+    shown = shown_size(video)
     frames = None
     if count:
         try:
@@ -170,7 +171,7 @@ def probe(path, ffprobe: str = "ffprobe", *, count: bool = False) -> Dict[str, A
         dur = float(frames / fps)
     if not dur or dur <= 0:
         raise ValueError(f"{path} has no length")
-    return {"w": int(video["width"]), "h": int(video["height"]), "rate": fps, "dur": dur, "frames": frames,
+    return {"w": shown[0], "h": shown[1], "rate": fps, "dur": dur, "frames": frames,
             "audio": any(s.get("codec_type") == "audio" for s in streams)}
 
 
@@ -268,6 +269,14 @@ def _options(options: Any) -> Dict[str, Any]:
     frame = o.get("frame", "source")
     if not isinstance(frame, str) or not frame:
         raise bad("frame", "\"source\" or the name of one of the style's frames")
+    song_use = o.get("song_use", "cut")
+    if song_use not in ("cut", "under"):
+        raise bad("song_use", "\"cut\" (cut on the song's bars) or \"under\" (keep the order given, the song under it)")
+    levels = {}
+    for key in ("clip_volume", "song_volume"):
+        levels[key] = o.get(key, 1.0)
+        if not _number(levels[key]) or not 0 <= levels[key] <= 2:
+            raise bad(key, "a number from 0 to 2")
     bars_per_cut = o.get("bars_per_cut", 2)
     if isinstance(bars_per_cut, bool) or not isinstance(bars_per_cut, int) or not 1 <= bars_per_cut <= MAX_BARS_PER_CUT:
         raise bad("bars_per_cut", f"a whole number from 1 to {MAX_BARS_PER_CUT} (the page offers 1, 2 and 4)")
@@ -291,7 +300,8 @@ def _options(options: Any) -> Dict[str, Any]:
                                   and all(_number(b) for b in heard["bars"]) and _number(heard.get("duration"))):
         raise bad("beats", "an object with the song's \"bars\" and \"duration\"")
     return {"frame": frame, "bars_per_cut": bars_per_cut, "beats_per_bar": beats_per_bar, "seed": seed,
-            "pins": {k: float(v) for k, v in pins.items()}, "overlays": overlays, "name": name, "beats": heard}
+            "pins": {k: float(v) for k, v in pins.items()}, "overlays": overlays, "name": name, "beats": heard,
+            "song_use": song_use, **{k: float(v) for k, v in levels.items()}}
 
 
 def _frame(style: Dict[str, Any], want: str, footage: Callable[[], Dict[str, Any]], ctx: _Ctx):
@@ -343,32 +353,36 @@ def _names(source: Dict[str, Any]) -> Dict[str, str]:
     return {str(Path(k).expanduser().resolve()): v for k, v in names.items()}
 
 
-def _ranges(source: Dict[str, Any], files: Sequence[Path]) -> Dict[str, Tuple[float, Optional[float]]]:
-    """The part of each listed file to use: {path: (from, to)}, `to` None for the file's end."""
+def _ranges(source: Dict[str, Any], files: Sequence[Path]) -> List[Optional[Tuple[float, Optional[float]]]]:
+    """The part of each listed file to use, by its place in the list: (from, to), `to` None for the
+    file's end, or None for the whole file. A file listed twice may be used in two parts."""
     ranges = source.get("ranges")
     if ranges is None:
-        return {}
+        return [None] * len(files)
     wrong = Refusal("source/ranges", "ranges must list, for every file, null or [from, to] in seconds with to after from",
                     "The trims of the clips could not be read. Set them again.")
     if not isinstance(ranges, list) or len(ranges) != len(files):
         raise wrong
-    out: Dict[str, Tuple[float, Optional[float]]] = {}
-    asked: Dict[str, Any] = {}
-    for path, r in zip(files, ranges):
+    out: List[Optional[Tuple[float, Optional[float]]]] = []
+    for r in ranges:
         if r is not None:
             if not isinstance(r, list) or len(r) != 2 or not _number(r[0]) or r[0] < 0 or not (r[1] is None or _number(r[1])):
                 raise wrong
             if r[1] is not None and r[1] <= r[0]:
                 raise wrong
             r = (float(r[0]), None if r[1] is None else float(r[1]))
-        # A trim belongs to its file, so a file listed twice cannot be cut to two different parts.
-        if asked.setdefault(str(path), r) != r:
-            raise Refusal("source/ranges", f"{path.name} is listed more than once with different ranges",
-                          "A clip is in the cut more than once with different trims. Give it the same trim each time, "
-                          "or take one of them out.")
-        if r is not None:
-            out[str(path)] = r
+        out.append(r)
     return out
+
+
+# A clip that would lose more than this part of its picture to fill the frame is shown whole instead.
+MOST_CROPPED = 0.06
+
+
+def _fits(w: int, h: int, frame: Dict[str, Any]) -> bool:
+    """Whether a w x h picture can fill the frame without losing more than MOST_CROPPED of itself."""
+    a, b = w / h, frame["w"] / frame["h"]
+    return 1 - min(a, b) / max(a, b) <= MOST_CROPPED
 
 
 def _from_bin(source: Dict[str, Any], style: Dict[str, Any], opts: Dict[str, Any], ctx: _Ctx) -> Dict[str, Any]:
@@ -390,8 +404,17 @@ def _from_bin(source: Dict[str, Any], style: Dict[str, Any], opts: Dict[str, Any
             raise Refusal("source/files", "files must be a list of paths", "Pick at least one clip.")
         given = [ctx.guard(Path(f), "source/files").resolve() for f in files]
         title = _count(len(given), "clip")
-    ranges = _ranges(source, given) if kind == "files" else {}
+    ranges = _ranges(source, given) if kind == "files" else []
     song = _song(source, ctx)
+    on_bars = song is not None and opts["song_use"] == "cut"
+    if on_bars:
+        # The bars place a file by its name, so there a file has one part.
+        asked_of: Dict[str, Any] = {}
+        for path, part in zip(given if kind == "files" else (), ranges):
+            if asked_of.setdefault(str(path), part) != part:
+                raise Refusal("source/ranges", f"{path.name} is listed more than once with different ranges",
+                              "A clip is in the cut more than once with different trims, which cannot be cut on the song's bars. "
+                              "Play the clips as arranged, with the song under them, or give the clip the same trim each time.")
     ctx.step("reading footage")
     try:
         takes = B.scan_takes(given, ctx.cfg.ffprobe)
@@ -418,35 +441,40 @@ def _from_bin(source: Dict[str, Any], style: Dict[str, Any], opts: Dict[str, Any
     shown = {t.name: called(t.path) for t in takes}
 
     # A trimmed clip is, to everything below, a shorter clip that starts later in its file.
-    starts: Dict[str, float] = {}
+    starts: Dict[str, float] = {}   # by file, for a cut on the bars
+    begins = [0.0] * len(takes)     # by place, for the order given
+    trimmed = set()
     for i, t in enumerate(takes):
-        if t.path not in ranges:
+        if i >= len(ranges) or ranges[i] is None:
             continue
-        start, end = ranges[t.path]
+        start, end = ranges[i]
         end = t.dur if end is None else min(end, t.dur)
         if end - start <= 0:
             raise Refusal("source/ranges", f"the part kept of {t.name} starts at {start:g} s, at or after its end ({t.dur:g} s)",
                           f"The part kept of {called(t.path)} starts after the clip ends ({_length(t.dur)}). Set its trim again.")
         if start > 0 or end < t.dur:
-            starts[t.path] = start
+            starts[t.path] = begins[i] = start
+            trimmed.add(i)
             takes[i] = B.Take(t.name, t.path, end - start)
 
     def footage() -> Dict[str, Any]:
-        """The size and rate most of the clips share; the first clip's on a tie."""
-        (w, h, rate), _ = Counter((i["w"], i["h"], i["rate"]) for i in seen).most_common(1)[0]
-        return {"w": w, "h": h, "rate": rate}
+        """The size of the largest clip, the first of equals, at the highest rate among them: no clip
+        loses detail or frames to another."""
+        largest = max(seen, key=lambda i: i["w"] * i["h"])
+        return {"w": largest["w"], "h": largest["h"], "rate": max(i["rate"] for i in seen)}
 
     export, frame = _frame(style, opts["frame"], footage, ctx)
     fps = frame["fps"]
     name = opts["name"] or _slug(title if kind == "folder" else "", "cut")
-    facts: Dict[str, Any] = {"how": "song" if song else "whole", "takes": len(takes)}
+    facts: Dict[str, Any] = {"how": "song" if on_bars else "whole", "takes": len(takes),
+                             "mixed": frame["from"] == "source" and len({(i["w"], i["h"], i["rate"]) for i in seen}) > 1}
     left_out: List[Dict[str, str]] = []
     provenance = {"from": "cane.arrange", "source": kind, "seed": opts["seed"], "bars_per_cut": opts["bars_per_cut"],
                   "pins": opts["pins"]}
 
     if kind == "folder":
         provenance["takes_dir"] = str(given)
-    if song:
+    if on_bars:
         heard = opts["beats"]
         if heard is None:
             ctx.step("listening to the song")
@@ -504,33 +532,46 @@ def _from_bin(source: Dict[str, Any], style: Dict[str, Any], opts: Dict[str, Any
             ctx.warn("options/pins", "pins need a song", "Pins place a clip at a moment of the song, and no song was "
                      "given, so they were ignored. Add a song or remove the pins.")
         shots, heard_in = [], []
-        for t, info in zip(takes, seen):
-            n = int(math.floor(t.dur * fps + 1e-6))
+        # Each cut falls on the frame nearest its moment, so clips of other rates do not add up to a shorter video.
+        asked_s, laid = 0.0, 0
+        for i, (t, info) in enumerate(zip(takes, seen)):
+            n = max(0, int(round((asked_s + t.dur) * fps)) - laid) if t.dur * fps >= 1 - 1e-6 else 0
             if n < 1:
                 left_out.append({"file": shown[t.name], "why": "is shorter than one frame"})
                 continue
-            shots.append({"src": t.path, "dur": round(n / fps, 6), **({"from": starts[t.path]} if starts.get(t.path) else {})})
-            heard_in.append(bool(info["audio"]))
+            asked_s, laid = asked_s + t.dur, laid + n
+            whole = frame["from"] == "source" and not _fits(info["w"], info["h"], frame)
+            shots.append({"src": t.path, "dur": round(n / fps, 6), **({"from": begins[i]} if begins[i] else {}),
+                          **({"fit": "whole"} if whole else {})})
+            heard_in.append(bool(info["audio"]) and opts["clip_volume"] > 0)
         if not shots:
             raise Refusal("source", "no clip is as long as one frame", "None of the clips has a picture to show. Pick other footage.")
         enc = resolve_export(style["gx_style"], export)[1]
         edit = {"schema": "gx.edit/1", "name": name, "style": style["gx_style"]["id"], "layout": [enc["w"], enc["h"]],
                 "export": export, "shots": shots, "provenance": provenance}
-        if any(heard_in):
-            ctx.step("gathering the clips' sound")
-            edit["audio"] = {"bed": {"path": str(_own_sound(shots, heard_in, ctx))}}
-            facts.update(sound="clips", quiet=heard_in.count(False))
+        song_heard = song is not None and opts["song_volume"] > 0
+        if any(heard_in) or song_heard:
+            ctx.step("gathering the sound")
+            edit["audio"] = {"bed": {"path": str(_own_sound(
+                shots, heard_in, ctx, volume=opts["clip_volume"], song=song if song_heard else None, song_volume=opts["song_volume"]))}}
+            facts.update(sound="clips" if not song_heard else "both" if any(heard_in) else "song",
+                         quiet=heard_in.count(False), **({"song": called(song)} if song_heard else {}))
         else:
             facts.update(sound="none")
         pinned = [False] * len(shots)
-    facts.update(trimmed=len({shot["src"] for shot in edit["shots"] if shot["src"] in starts}))   # those left out are not counted
+    # Those left out are not counted.
+    facts.update(trimmed=len({shot["src"] for shot in edit["shots"] if shot["src"] in starts}) if on_bars else len(trimmed),
+                 shown_whole=sum(shot.get("fit") == "whole" for shot in edit["shots"]))
     return {"edit": edit, "pinned": pinned, "left_out": left_out, "facts": facts, "frame": frame,
             "source": {"kind": kind, "title": title, "files": [t.path for t in takes]}}
 
 
-def _own_sound(shots: Sequence[Dict[str, Any]], heard_in: Sequence[bool], ctx: _Ctx) -> Path:
+def _own_sound(shots: Sequence[Dict[str, Any]], heard_in: Sequence[bool], ctx: _Ctx, *, volume: float = 1.0,
+               song: Optional[Path] = None, song_volume: float = 1.0) -> Path:
     """The clips' own sound as one file, each clip's sound exactly as long as its shot and
-    silence where a clip has none, so it plays under the cut as a song would."""
+    silence where a clip has none, so it plays under the cut as a song would. A sound that starts
+    after its picture, or has gaps, as phones record it, keeps its place. With a `song`,
+    the song is mixed in from its start and ends with the last clip."""
     out = ctx.out_dir / "own_sound.wav"
     cmd, parts, n = [ctx.cfg.ffmpeg, "-v", "error", "-y"], [], 0
     for i, (shot, heard) in enumerate(zip(shots, heard_in)):
@@ -538,12 +579,19 @@ def _own_sound(shots: Sequence[Dict[str, Any]], heard_in: Sequence[bool], ctx: _
         if heard:
             start = float(shot.get("from", 0.0))
             cmd += ["-i", shot["src"]]
-            parts.append(f"[{n}:a:0]aresample=48000,aformat=sample_fmts=s16:channel_layouts=stereo,apad,"
+            parts.append(f"[{n}:a:0]aresample=48000:async=1:first_pts=0,aformat=sample_fmts=s16:channel_layouts=stereo,apad,"
                          f"atrim={start:.6f}:{start + shot['dur']:.6f},asetpts=N/SR/TB[a{i}]")
             n += 1
         else:
             parts.append(f"anullsrc=r=48000:cl=stereo,aformat=sample_fmts=s16,atrim=0:{dur},asetpts=N/SR/TB[a{i}]")
-    parts.append("".join(f"[a{i}]" for i in range(len(shots))) + f"concat=n={len(shots)}:v=0:a=1[out]")
+    joined = "".join(f"[a{i}]" for i in range(len(shots))) + f"concat=n={len(shots)}:v=0:a=1,volume={volume:.3f}"
+    if song is None:
+        parts.append(f"{joined}[out]")
+    else:
+        cmd += ["-i", str(song)]
+        parts.append(f"{joined}[clips]")
+        parts.append(f"[{n}:a:0]aresample=48000,aformat=sample_fmts=s16:channel_layouts=stereo,volume={song_volume:.3f}[song]")
+        parts.append("[clips][song]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.97:level=false[out]")
     cmd += ["-filter_complex", ";".join(parts), "-map", "[out]", "-c:a", "pcm_s16le", str(out)]
     r = subprocess.run(cmd, capture_output=True, text=True)
     if r.returncode != 0 or not out.is_file():
@@ -851,10 +899,16 @@ def explain(facts: Dict[str, Any], frame: Dict[str, Any], cuts: Sequence[Dict[st
         out.append(f"{_count(facts['trimmed'], 'clip is', 'clips are')} trimmed to the part picked.")
     if frame:
         size = f"{frame['w']} x {frame['h']} at {frame['fps']} frames a second"
-        out.append(f"The video is {size}, the footage's own size and rate." if frame.get("from") == "source"
+        own = "the size of the largest clip and the highest rate among them" if facts.get("mixed") else "the footage's own size and rate"
+        out.append(f"The video is {size}, {own}." if frame.get("from") == "source"
                    else f"The video is {size}, the style's '{frame['export']}' frame.")
+    if facts.get("shown_whole"):
+        out.append(f"{_count(facts['shown_whole'], 'clip of another shape is', 'clips of another shape are')} shown whole, over a blurred copy of "
+                   f"{'itself' if facts['shown_whole'] == 1 else 'themselves'}.")
     sound = facts.get("sound")
-    if sound == "song":
+    if sound == "both":
+        out.append(f"The clips play with their own sound, and the song {facts.get('song') or ''} under it.".replace("  ", " "))
+    elif sound == "song":
         start = f" from {_clock(facts['song_from'])}" if facts.get("song_from") else ""
         out.append(f"The song {facts.get('song') or ''} plays under it{start}.".replace("  ", " "))
     elif facts.get("song_lost"):

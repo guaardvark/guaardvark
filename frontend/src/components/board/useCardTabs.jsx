@@ -35,10 +35,27 @@ export function useCardTabs(cardIds, titleOf, onChange) {
   groupsRef.current = groups;
   const idsKey = cardIds.join(",");
 
+  const brought = useRef([]);
+  const select = useCallback((cardId) => {
+    const host = hostOf(groupsRef.current, cardId);
+    setActive((prev) => (prev[host] === cardId ? prev : { ...prev, [host]: cardId }));
+  }, []);
+  /** Bring these cards' tabs forward; nothing to do for one that is not behind a tab. */
+  const bring = useCallback((cardIds) => {
+    brought.current = cardIds;
+    cardIds.forEach(select);
+  }, [select]);
+
   /** The groups a save held, checked against the cards the page has now. */
   const load = useCallback(
-    (saved) => setGroupsState(pruneGroups(saved, idsKey.split(","))),
-    [idsKey],
+    (saved) => {
+      const next = pruneGroups(saved, idsKey.split(","));
+      groupsRef.current = next;
+      setGroupsState(next);
+      // A card brought forward before its group was known is in front of it now.
+      brought.current.forEach(select);
+    },
+    [idsKey, select],
   );
 
   const change = useCallback(
@@ -98,5 +115,5 @@ export function useCardTabs(cardIds, titleOf, onChange) {
     };
   };
 
-  return { groups, tabbed, load, change, frameFor, hostOf: (id) => hostOf(groups, id) };
+  return { groups, tabbed, load, change, bring, frameFor, hostOf: (id) => hostOf(groups, id) };
 }

@@ -64,3 +64,17 @@ def test_quotes_percent_signs_and_lines_are_drawn_as_typed(tmp_path):
 def test_nothing_to_draw_is_refused(tmp_path):
     with pytest.raises(vto.VideoOverlayError, match="Empty text"):
         vto.burn_texts(_flat(tmp_path / "in.mp4"), tmp_path / "out.mp4", [{"text": "  "}])
+
+
+def test_a_files_facts_are_its_length_size_as_shown_rate_and_sound(tmp_path):
+    flat = _flat(tmp_path / "flat.mp4")
+    assert vto.media_facts(flat) == {"seconds": 3.0, "width": 640, "height": 360, "fps": 10.0, "audio": False}
+    turned = tmp_path / "turned.mp4"
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-display_rotation", "90", "-i", str(flat), "-c", "copy", str(turned)], check=True)
+    assert (vto.media_facts(turned)["width"], vto.media_facts(turned)["height"]) == (360, 640)
+    tone = tmp_path / "tone.wav"
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", "sine=duration=2", str(tone)], check=True)
+    assert vto.media_facts(tone) == {"seconds": 2.0, "width": None, "height": None, "fps": None, "audio": True}
+    (tmp_path / "notes.mp4").write_text("no video")
+    with pytest.raises(vto.VideoOverlayError):
+        vto.media_facts(tmp_path / "notes.mp4")

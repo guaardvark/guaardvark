@@ -118,8 +118,10 @@ export function standardPresets(defaults, columns, t, rows) {
  *   cards are stacked, and the least width of a stacked column, instead of the widths a form needs
  * @param {number} [narrowAtPx]  for a page with one narrow card (a tool strip) among wide ones: the
  *   width that card may shrink to before the cards are stacked; stacked columns keep their width
+ * @param {{ids: string[], at: *, unhide?: boolean}} [bring]  cards to bring forward from behind another
+ *   card's tab each time `at` changes; with `unhide`, a hidden or minimized one is opened as well
  */
-const CardWorkspace = ({ boardKey, version = 1, cards, presets, rows: minRows = 0, minCardPx, narrowAtPx, defaultTabGroups }) => {
+const CardWorkspace = ({ boardKey, version = 1, cards, presets, rows: minRows = 0, minCardPx, narrowAtPx, defaultTabGroups, bring }) => {
   const { t } = useUiTranslation();
   const { gridSettings } = useLayout();
   const cardInset = useTheme().board?.cardInset ?? 0;
@@ -387,6 +389,18 @@ const CardWorkspace = ({ boardKey, version = 1, cards, presets, rows: minRows = 
     save({ hidden: next });
   };
 
+  const bringNow = useRef(null);
+  bringNow.current = () => {
+    cardTabs.bring(bring.ids);
+    if (!bring.unhide) return;
+    const shut = [...new Set(bring.ids.flatMap((id) => [id, cardTabs.hostOf(id)]))];
+    if (shut.some((id) => hiddenRef.current[id])) showCards(shut);
+    shut.filter((id) => minimizedRef.current[id]).forEach(toggleMinimize);
+  };
+  useEffect(() => {
+    if (bring) bringNow.current();
+  }, [bring?.at]);
+
   const byId = new Map(cards.map((card) => [card.id, card]));
   const hiddenIds = cards.map((card) => card.id).filter((id) => hidden[id]);
 
@@ -515,6 +529,7 @@ CardWorkspace.propTypes = {
   minCardPx: PropTypes.number,
   narrowAtPx: PropTypes.number,
   defaultTabGroups: PropTypes.objectOf(PropTypes.arrayOf(PropTypes.string)),
+  bring: PropTypes.shape({ ids: PropTypes.arrayOf(PropTypes.string).isRequired, at: PropTypes.any, unhide: PropTypes.bool }),
   presets: PropTypes.arrayOf(
     PropTypes.shape({
       id: PropTypes.string.isRequired,

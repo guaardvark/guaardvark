@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cutKey, cutSource } from "./CutCard";
+import { cutKey, cutSource, madeFor, withSong } from "./CutCard";
 import { cutStateKey } from "./useEditorTools";
 import { trimFrom, trimTo } from "./ClipTrim";
 import { directedFor, directedKey, planRequest } from "./CutDirector";
@@ -31,6 +31,21 @@ describe("the cut that is asked for", () => {
     const trimmed = { ...cut, clips: [cut.clips[0], { ...cut.clips[1], trim: [0.5, null] }] };
     expect(cutSource(trimmed, null)).toEqual({ kind: "library", ids: [7, 9], ranges: [null, [0.5, null]] });
     expect(cutKey(trimmed, null)).not.toBe(cutKey(cut, null));
+  });
+
+  it("lets a first song lie under the clips, and keeps how one that is replaced was used", () => {
+    expect({ ...cut, ...withSong(cut, { id: 3, filename: "s.mp3" }) }).toMatchObject({ song: { id: 3, filename: "s.mp3" }, barsPerCut: 0 });
+    const on = { ...cut, song: { id: 3, filename: "s.mp3", volume: 0.4 } };
+    expect({ ...on, ...withSong(on, { id: 4, filename: "t.mp3" }) }).toMatchObject({ song: { id: 4, volume: 0.4 }, barsPerCut: 2 });
+  });
+
+  it("makes the video stale when a volume changes, and leaves one made before there were volumes alone", () => {
+    const under = { ...cut, barsPerCut: 0, song: { id: 3, filename: "s.mp3" } };
+    expect(cutKey({ ...under, clipVolume: 0.5 }, null)).not.toBe(cutKey(under, null));
+    expect(cutKey({ ...under, song: { ...under.song, volume: 0.5 } }, null)).not.toBe(cutKey(under, null));
+    const made = { key: JSON.stringify([{ kind: "library", ids: [7, 9] }, "walkthrough", "source", null]), doc: { id: 1 } };
+    expect(madeFor({ ...cut, made }, null)).toBe(made);
+    expect(madeFor({ ...cut, made, clipVolume: 0 }, null)).toBeNull();
   });
 
   it("keeps a start and an end that leave something to play", () => {

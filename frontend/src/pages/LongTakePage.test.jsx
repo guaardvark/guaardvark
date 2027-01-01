@@ -3,7 +3,7 @@ import { createEvent, fireEvent, render, screen, waitFor, within } from "@testin
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import LongTakePage from "./LongTakePage";
-import { getLongTake, insertLongTakeKeyframe, listLongTakes, patchLongTakePlan, previewLongTakePlan, previewLongTakeRow } from "../api/longTakeService";
+import { createLongTakeFromPictures, getLongTake, insertLongTakeKeyframe, listLongTakes, patchLongTakePlan, previewLongTakePlan, previewLongTakeRow } from "../api/longTakeService";
 import { uploadDroppedMedia } from "../components/videoeditor/useExternalDrop";
 
 vi.mock("../components/videoeditor/useExternalDrop", async (original) => ({ ...(await original()), uploadDroppedMedia: vi.fn() }));
@@ -127,5 +127,68 @@ describe("Files dropped on the page", () => {
     fireEvent(cards[1], drop);
     await waitFor(() => expect(insertLongTakeKeyframe).toHaveBeenCalledWith(take.id, { at: 1, image: "30" }));
     expect(previewLongTakeRow).toHaveBeenCalledWith(take.id, { insert: { at: 1, image: "30" } });
+  });
+
+  const stored = async (files) => files.map((file, n) => ({ id: 30 + n, filename: file.name, kind: /\.(mp4|mov)$/.test(file.name) ? "video" : "image" }));
+
+  it("lands several dropped videos and a picture as clips, in order from the end of the row", async () => {
+    const cards = await open();
+    uploadDroppedMedia.mockImplementation(stored);
+    fireEvent.drop(cards[0].parentElement, fileDrag(["pier.mp4", "gull.png", "tide.mov"]));
+    await waitFor(() => expect(insertLongTakeKeyframe).toHaveBeenCalledTimes(3));
+    expect(insertLongTakeKeyframe).toHaveBeenNthCalledWith(1, take.id, { at: 2, video: "30" });
+    expect(insertLongTakeKeyframe).toHaveBeenNthCalledWith(2, take.id, { at: 3, image: "31" });
+    expect(insertLongTakeKeyframe).toHaveBeenNthCalledWith(3, take.id, { at: 4, video: "32" });
+    expect(screen.queryByText(/one at a time/)).toBeNull();
+  });
+
+  it("puts a library video or a made cut dragged onto a card in as a clip at that place", async () => {
+    const cards = await open();
+    cards[1].getBoundingClientRect = () => ({ left: 100, width: 80 });
+    const item = JSON.stringify({ id: 7, kind: "video", filename: "harbor cut.mp4" });
+    const type = "application/x-guaardvark-library";
+    const drop = createEvent.drop(cards[1], { dataTransfer: { types: [type], files: [], getData: (asked) => (asked === type ? item : "") } });
+    Object.defineProperty(drop, "clientX", { value: 110 });
+    fireEvent(cards[1], drop);
+    await waitFor(() => expect(insertLongTakeKeyframe).toHaveBeenCalledWith(take.id, { at: 1, video: "7" }));
+    expect(previewLongTakeRow).toHaveBeenCalledWith(take.id, { insert: { at: 1, video: "7" } });
+    expect(uploadDroppedMedia).not.toHaveBeenCalled();
+  });
+
+  const openEmpty = async () => {
+    listLongTakes.mockResolvedValue({ takes: [], limits: { segment_s: 5, min_s: 5, max_s: 60, lengths: [] },
+      edit: { moves: ["follow", "static", "other"], installed: true, editors: [] } });
+    uploadDroppedMedia.mockImplementation(stored);
+    render(<MemoryRouter initialEntries={["/video-editor"]}><LongTakePage /></MemoryRouter>);
+    return screen.findByText("Start with your pictures");
+  };
+
+  it("puts dropped videos on the timeline with no take open, and starts no take", async () => {
+    const form = await openEmpty();
+    fireEvent.dragEnter(form, fileDrag([]));
+    expect(await screen.findByText("Drop videos to put them on the timeline, or pictures to make a take from")).toBeInTheDocument();
+    fireEvent.drop(form, fileDrag(["Harbor walk.mp4", "pier.mov"]));
+    await waitFor(() => expect(screen.getAllByTestId("cut-timeline-clip")).toHaveLength(2));
+    expect(screen.getAllByTestId("cut-timeline-clip").map((clip) => clip.getAttribute("aria-label"))).toEqual([
+      expect.stringContaining("Harbor walk.mp4"), expect.stringContaining("pier.mov")]);
+    expect(createLongTakeFromPictures).not.toHaveBeenCalled();
+  });
+
+  it("picks dropped pictures for the new take and waits for Start the take", async () => {
+    fireEvent.drop(await openEmpty(), fileDrag(["pier at dusk.jpg", "gull.png"]));
+    await waitFor(() => expect(uploadDroppedMedia).toHaveBeenCalledTimes(1));
+    const start = screen.getByRole("button", { name: "Start the take" });
+    await waitFor(() => expect(start).toBeEnabled());
+    expect(createLongTakeFromPictures).not.toHaveBeenCalled();
+    expect(screen.queryAllByTestId("cut-timeline-clip")).toHaveLength(0);
+  });
+
+  it("sends a video dropped beside the open take's row to the timeline, not into the take", async () => {
+    await open();
+    uploadDroppedMedia.mockImplementation(stored);
+    fireEvent.drop(screen.getByTestId("cut-card"), fileDrag([]));
+    fireEvent.drop(document.querySelector("[data-library-card]"), fileDrag(["pier.mp4"]));
+    await waitFor(() => expect(screen.getAllByTestId("cut-timeline-clip")).toHaveLength(1));
+    expect(insertLongTakeKeyframe).not.toHaveBeenCalled();
   });
 });

@@ -1,20 +1,22 @@
-// The cut's picture with its texts on it. "Text" is dragged onto the picture,
-// or clicked to put one in the middle; a text on it is dragged to its place,
-// and its words, size, color, turn and times are set below. The texts are
-// drawn into the video when it is made (api/videoOverlayService.js
+// What is on the timeline, played before it is rendered (useCutPlayer), with
+// the cut's texts on it. "Text" is dragged onto the picture, or clicked to put
+// one in the middle; a text on it is dragged to its place, and its words,
+// size, color, turn and times are set below. The texts are drawn into the video when it is made (api/videoOverlayService.js
 // drawCutTexts), in the font they are shown in here.
 import React, { useEffect, useRef, useState } from "react";
 import { Box, Button, IconButton, Slider, Stack, TextField, Tooltip, Typography } from "@mui/material";
 import CloseIcon from "@mui/icons-material/Close";
 import TitleIcon from "@mui/icons-material/Title";
 import OverlayLayer, { onPicture } from "./OverlayLayer";
+import { PlayButton, PlayTime } from "./PlayerControls";
 import { TEXT_SPACE } from "./cutProject";
+import { usePlayerNow, usePlayerState } from "./useCutPlayer";
 import { overlayFontUrl } from "../../api/videoOverlayService";
 import { useUiTranslation } from "../../i18n";
 
 const DRAG_TYPE = "application/x-guaardvark-text";
 const FONT = "GuaardvarkOverlay";
-const MAX_HEIGHT = 300;
+const API_BASE = import.meta.env.VITE_API_BASE_URL || "/api";
 const NAMED = { white: "#ffffff", black: "#000000", yellow: "#ffff00", red: "#ff0000", green: "#008000", blue: "#0000ff", orange: "#ffa500" };
 const hex = (color) => (/^#[0-9a-f]{6}$/i.test(color || "") ? color : NAMED[color] || "#ffffff");
 
@@ -31,21 +33,41 @@ const loadFont = () => {
 const seconds = (value) => (value === "" || !Number.isFinite(Number(value)) ? null : Math.max(0, Number(value)));
 
 /**
- * @param {string|null} src      the picture shown: the video made from the cut, else its first clip
- * @param {number} [from]        where that clip starts, in seconds
- * @param {boolean} timed        whether `src` runs in the cut's own time, so a text shows only between its times
- * @param {number} [aspect]      the cut's shape (width over height) when it is another than the picture's
+ * @param {object} player        useCutPlayer's, which owns the two videos shown here
+ * @param {string|null} songUrl  the song under the clips
+ * @param {object} fits          { [clip key]: whether it fills the frame; one that does not is shown whole }
+ * @param {object} pictureOf     { [clip key]: library id }, for the blurred copy behind a clip shown whole
+ * @param {number} aspect        the finished video's shape, width over height
+ * @param {function} [onShape]   told the shape of the video shown, where `aspect` is not known from elsewhere
+ * @param {string} [caption]     the finished video's size in words
+ * @param {boolean} [hidden]     kept in the page, out of sight, while the finished video is shown
+ * @param {function} [onWatch]   shows the finished video instead, where there is one
+ * @param {string} [note]        what differs between this and the finished video
  */
-const CutPreview = ({ src, from = 0, timed, aspect, texts, onChange }) => {
+const CutPreview = ({ player, songUrl, fits, pictureOf, aspect, onShape, texts, onChange, caption, note, empty, hidden = false, onWatch }) => {
   const { t } = useUiTranslation();
   const [selected, setSelected] = useState(null);
   const [frame, setFrame] = useState(null);
-  const [natural, setNatural] = useState(null);
-  const [now, setNow] = useState(0);
   const [font, setFont] = useState(false);
   const [box, setBox] = useState(null);
-  const video = useRef(null);
-  const shape = aspect || natural || 16 / 9;
+  const [room, setRoom] = useState(null); // the space the picture can take, in pixels
+  const roomRef = useRef(null);
+  const { shown: front, broken } = usePlayerState(player);
+  const now = usePlayerNow(player, texts.length > 0); // the texts come and go with it
+  const shape = aspect || 16 / 9;
+
+  useEffect(() => {
+    const el = roomRef.current;
+    if (!el) return undefined;
+    const measure = () => setRoom({ w: el.clientWidth, h: el.clientHeight });
+    measure();
+    if (typeof ResizeObserver === "undefined") return undefined;
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+  // As large as fits, in the finished video's shape.
+  const width = room ? Math.max(0, Math.floor(Math.min(room.w, room.h * shape))) : 0;
 
   useEffect(() => {
     let live = true;
@@ -82,45 +104,62 @@ const CutPreview = ({ src, from = 0, timed, aspect, texts, onChange }) => {
     const rect = box.getBoundingClientRect();
     add(((e.clientX - rect.left) / rect.width) * TEXT_SPACE.w, ((e.clientY - rect.top) / rect.height) * TEXT_SPACE.h);
   };
-  // A text out of its times is hidden while the video runs in the cut's own time, except the one being edited.
-  const shown = texts.filter((el) => el.id === selected || !timed
+  // A text out of its times is hidden, except the one being edited.
+  const shown = texts.filter((el) => el.id === selected
     || (now >= (el.startSeconds ?? 0) && (el.endSeconds == null || now < el.endSeconds)));
 
+  const filled = !empty;
   return (
-    <Box data-testid="cut-preview">
-      <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 0.5 }}>
-        <Typography variant="subtitle2" sx={{ flex: 1 }}>{t("videoEditor.cards.preview")}</Typography>
+    <Box data-testid="cut-preview" data-cut-area sx={{ height: "100%", display: hidden ? "none" : "flex", flexDirection: "column", p: 1, boxSizing: "border-box", gap: 0.75, overflow: "auto" }}>
+      <Box ref={roomRef} sx={{ flex: "1 1 0", minHeight: 140, display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden" }}>
+        <Box ref={setBox} data-testid="cut-preview-frame" data-cut-player onDrop={drop} onPointerDown={() => setSelected(null)}
+          onDragOver={(e) => { if (carriesText(e)) { e.preventDefault(); e.stopPropagation(); } }}
+          style={{ width, height: Math.round(width / shape) }}
+          sx={{ position: "relative", overflow: "hidden", bgcolor: "#000", borderRadius: 1, flexShrink: 0 }}>
+          {filled && front.key && fits[front.key] === false && (
+            <Box aria-hidden data-testid="cut-preview-blur" sx={{ position: "absolute", inset: "-8%", backgroundSize: "cover", backgroundPosition: "center",
+              filter: "blur(18px) brightness(0.55)", backgroundImage: `url("${API_BASE}/files/thumbnail?document_id=${pictureOf[front.key]}")` }} />
+          )}
+          {[0, 1].map((slot) => (
+            <video key={slot} ref={player.attach[slot]} data-testid={`cut-video-${slot}`} preload="auto" playsInline onError={() => player.onError(slot)}
+              onLoadedMetadata={(e) => { if (e.target.videoWidth) onShape?.(e.target.videoWidth / e.target.videoHeight); }}
+              style={{ position: "absolute", inset: 0, width: "100%", height: "100%", display: "block",
+                objectFit: front.slot === slot && front.key && fits[front.key] === false ? "contain" : "cover",
+                visibility: filled && front.slot === slot ? "visible" : "hidden" }} />
+          ))}
+          <audio ref={player.audio} src={songUrl || undefined} preload="auto" />
+          {!filled && (
+            <Typography variant="body2" sx={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", textAlign: "center", px: 2, color: "grey.500" }}>
+              {empty}
+            </Typography>
+          )}
+          {filled && broken && broken === front.key && (
+            <Typography variant="caption" data-testid="cut-preview-broken" sx={{ position: "absolute", left: 8, right: 8, bottom: 8, color: "#fff", bgcolor: "rgba(0,0,0,0.7)", px: 1, py: 0.5, borderRadius: 1 }}>
+              {t("videoEditor.timeline.cannotPreview")}
+            </Typography>
+          )}
+          {filled && frame?.w > 0 && (
+            <OverlayLayer textElements={shown} selectedTextId={selected} onSelectText={setSelected} frame={frame}
+              fontFamily={font ? FONT : undefined} onMoveText={(id, x, y) => patch(id, { x, y })} onDeleteText={remove} />
+          )}
+        </Box>
+      </Box>
+      <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexShrink: 0 }}>
+        <PlayButton player={player} disabled={!filled} />
+        <PlayTime player={player} testid="cut-preview-time" />
+        <Typography variant="caption" noWrap data-testid="cut-preview-size" sx={{ flex: 1, minWidth: 0, opacity: 0.7 }}>{caption}</Typography>
+        {onWatch && <Button size="small" onClick={onWatch} sx={{ textTransform: "none", whiteSpace: "nowrap" }}>{t("videoEditor.timeline.watch")}</Button>}
         <Tooltip title={t("videoEditor.tools.cut.addTextHelp")}>
-          <Button size="small" variant="outlined" startIcon={<TitleIcon fontSize="small" />} draggable data-testid="cut-add-text"
-            onDragStart={(e) => { e.dataTransfer.setData(DRAG_TYPE, "1"); e.dataTransfer.effectAllowed = "copy"; }}
-            onClick={() => add(TEXT_SPACE.w * 0.36, TEXT_SPACE.h * 0.45)} sx={{ textTransform: "none", cursor: "grab" }}>
-            {t("videoEditor.options.text")}
-          </Button>
+          <span>
+            <Button size="small" variant="outlined" startIcon={<TitleIcon fontSize="small" />} draggable={filled} disabled={!filled} data-testid="cut-add-text"
+              onDragStart={(e) => { e.dataTransfer.setData(DRAG_TYPE, "1"); e.dataTransfer.effectAllowed = "copy"; }}
+              onClick={() => add(TEXT_SPACE.w * 0.36, TEXT_SPACE.h * 0.45)} sx={{ textTransform: "none", cursor: "grab" }}>
+              {t("videoEditor.options.text")}
+            </Button>
+          </span>
         </Tooltip>
       </Box>
-      <Box ref={setBox} data-testid="cut-preview-frame" onDrop={drop} onPointerDown={() => setSelected(null)}
-        onDragOver={(e) => { if (carriesText(e)) { e.preventDefault(); e.stopPropagation(); } }}
-        style={{ width: `min(100%, ${Math.round(MAX_HEIGHT * shape)}px)`, aspectRatio: String(shape) }}
-        sx={{ position: "relative", mx: "auto", overflow: "hidden", bgcolor: "#000", borderRadius: 1 }}>
-        {src && (
-          <video key={src} ref={video} src={src} preload="metadata" playsInline
-            onLoadedMetadata={(e) => {
-              const el = e.currentTarget;
-              if (el.videoWidth && el.videoHeight) setNatural(el.videoWidth / el.videoHeight);
-              el.currentTime = from || Math.min(0.05, el.duration || 0);
-            }}
-            onTimeUpdate={(e) => setNow(e.currentTarget.currentTime)}
-            style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
-        )}
-        {frame?.w > 0 && (
-          <OverlayLayer textElements={shown} selectedTextId={selected} onSelectText={setSelected} frame={frame}
-            fontFamily={font ? FONT : undefined} onMoveText={(id, x, y) => patch(id, { x, y })} onDeleteText={remove} />
-        )}
-      </Box>
-      {src && timed && (
-        <Slider size="small" aria-label={t("videoEditor.tools.cut.previewAt")} value={Math.min(now, video.current?.duration || now)} min={0} step={0.05}
-          max={video.current?.duration || 1} onChange={(_e, at) => { if (video.current) video.current.currentTime = at; setNow(at); }} sx={{ display: "block", py: 1 }} />
-      )}
+      {note && <Typography variant="caption" sx={{ opacity: 0.8 }}>{note}</Typography>}
       {text && (
         <Stack spacing={1} data-testid="cut-text-options" sx={{ mt: 1, p: 1, border: 1, borderColor: "divider", borderRadius: 1 }}>
           <Box sx={{ display: "flex", alignItems: "flex-start", gap: 0.5 }}>

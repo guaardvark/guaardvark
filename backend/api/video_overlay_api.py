@@ -32,7 +32,7 @@ from flask import Blueprint, request, send_file
 from backend.config import OUTPUT_DIR
 from backend.models import Document as DBDocument, db
 from backend.services.output_registration import register_file
-from backend.services.video_text_overlay import MAX_TEXTS, VideoOverlayError, add_text_to_video, burn_texts, resolve_font_path
+from backend.services.video_text_overlay import MAX_TEXTS, VideoOverlayError, add_text_to_video, burn_texts, media_facts, resolve_font_path
 from backend.utils.response_utils import error_response, success_response
 from backend.celery_app import celery
 from backend.celery_dispatch import TaskNotStarted, mark_progress_not_started
@@ -173,6 +173,25 @@ def _library_page(kind: str, key: str, default_limit: int):
 def list_videos():
     """The library's videos, a page at a time (see _library_page)."""
     return _library_page("video", "videos", 100)
+
+
+@video_overlay_bp.route("/facts", methods=["GET"])
+def video_facts():
+    """What the timeline needs to know of library files ``ids`` (1,2,3): {"files": {id: {seconds, width,
+    height, fps, audio}}}, sizes as shown (a phone video upright). A file that cannot be read has ``error``."""
+    ids = [int(x) for x in (request.args.get("ids") or "").split(",") if x.strip().isdigit()][:200]
+    found = {}
+    for doc_id in dict.fromkeys(ids):
+        doc = db.session.get(DBDocument, doc_id)
+        path = _resolve_video_path(doc) if doc is not None else None
+        if path is None:
+            found[doc_id] = {"error": "missing"}
+            continue
+        try:
+            found[doc_id] = media_facts(path)
+        except VideoOverlayError as e:
+            found[doc_id] = {"error": str(e)}
+    return success_response({"files": found})
 
 
 @video_overlay_bp.route("/audio-library", methods=["GET"])

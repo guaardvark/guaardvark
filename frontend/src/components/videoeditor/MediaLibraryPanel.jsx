@@ -67,6 +67,9 @@ const MediaLibraryPanel = ({
   loading = false,
   onItemClick,
   onItemDragStart,
+  selectedIds,
+  showKind,
+  flat = false,
   totals,
   toolbar,
   footer,
@@ -77,6 +80,12 @@ const MediaLibraryPanel = ({
   const [viewMode, setViewMode] = useState(_readPersistedView);
   // currentFolderId is per-tab; switching tabs resets the drill-in.
   const [currentFolderId, setCurrentFolderId] = useState(null);
+
+  useEffect(() => {
+    if (!showKind) return;
+    setTabIndex(Math.max(0, ["video", "audio", "image"].indexOf(showKind.kind)));
+    setCurrentFolderId(null);
+  }, [showKind?.at]);
 
   useEffect(() => {
     _persistView(viewMode);
@@ -101,6 +110,8 @@ const MediaLibraryPanel = ({
   // When drilled in, restrict the grouping to the items in that folder
   // so subfolders inside it (if any) become tiles at the same level.
   const grouping = useMemo(() => {
+    // What a search found is shown itself, not the folders it lies in.
+    if (flat) return { folders: [], ungrouped: activeList };
     if (currentFolderId == null) {
       return groupByFolder(activeList);
     }
@@ -108,7 +119,7 @@ const MediaLibraryPanel = ({
     // The 2-deep sub-folder flatten is deferred; it needs folder.parent_id in the
     // serialization first.
     return { folders: [], ungrouped: inFolder };
-  }, [activeList, currentFolderId]);
+  }, [activeList, currentFolderId, flat]);
 
   // Auto-drill-out guard: if the drilled-into folder no longer has any
   // items in the active list (deleted upstream, list refreshed), pop
@@ -229,6 +240,7 @@ const MediaLibraryPanel = ({
             kind={activeKind}
             onItemClick={onItemClick}
             onItemDragStart={onItemDragStart}
+            selectedIds={selectedIds}
             onFolderOpen={handleFolderOpen}
           />
         )}
@@ -238,6 +250,7 @@ const MediaLibraryPanel = ({
             kind={activeKind}
             onItemClick={onItemClick}
             onItemDragStart={onItemDragStart}
+            selectedIds={selectedIds}
             onFolderOpen={handleFolderOpen}
           />
         )}

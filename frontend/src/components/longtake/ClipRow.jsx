@@ -29,6 +29,7 @@ import MovieIcon from "@mui/icons-material/Movie";
 import MusicNoteIcon from "@mui/icons-material/MusicNote";
 import RadioButtonUncheckedIcon from "@mui/icons-material/RadioButtonUnchecked";
 import UpdateIcon from "@mui/icons-material/Update";
+import { startTakeClipDrag } from "./takeClipDrag";
 import { useUiTranslation } from "../../i18n";
 import { DirectionFields } from "./directions";
 import { longTakeFileUrl } from "../../api/longTakeService";
@@ -193,7 +194,7 @@ export const LengthField = ({ length, limits, disabled, onSet }) => {
 const ClipRow = ({
   take, locked, selected, noteTools, suggestions,
   onSelect, onNote, onAddPicture, onReplacePicture, onDelete, onMove, onRedo, onMakeOne, onPick, onDeleteVersion, onBetween, onCarryOn,
-  onSettleBetween, onMenu, onFromPrevious, onDraw, onRestyle, onSing, onLength, onHeading, onBridge,
+  onSettleBetween, onMenu, onFromPrevious, onDraw, onRestyle, onSing, onLength, onHeading, onBridge, onClipAfter,
 }) => {
   const { t } = useUiTranslation();
   const [addAnchor, setAddAnchor] = useState(null);
@@ -269,6 +270,8 @@ const ClipRow = ({
                 aria-label={t("longTake.clips.openPicture", { number: position + 1 })}
                 onClick={() => setDetail(position)}
                 onContextMenu={(e) => { if (onMenu) onMenu(e, k.index); }}
+                draggable={Boolean(seg.url) && seg.state === "ready"}
+                onDragStart={(e) => { e.dataTransfer.effectAllowed = "copy"; if (!startTakeClipDrag(e, take?.id, seg)) e.preventDefault(); }}
                 sx={{ display: "block", width: "100%", textAlign: "left", borderRadius: 1.5, position: "relative",
                   outline: selected === position ? "2px solid" : "none", outlineColor: "primary.main" }}
               >
@@ -586,7 +589,17 @@ const ClipRow = ({
           onDraft={(draft) => setNote((current) => (current ? { ...current, draft } : current))}
           disabled={locked}
           tools={noteTools ? noteTools(openNote.position, openNote.draft) : null}
-          warning={!openLast && (!openSings || segments[openNote.position].travels) && segments[openNote.position].shares_little && (
+          warning={segments[openNote.position].own ? onClipAfter && (
+            <Box sx={{ mt: 1 }}>
+              <Typography variant="caption" sx={{ display: "block", opacity: 0.8 }}>
+                {t(openLast ? "longTake.video.cutsToEnd" : "longTake.video.cutsToNext")}
+              </Typography>
+              <Button size="small" data-testid="clip-after-video" disabled={locked} sx={{ textTransform: "none", px: 0.75 }}
+                onClick={() => { const at = openNote.position; setNote(null); onClipAfter(at); }}>
+                {t("longTake.video.clipAfter")}
+              </Button>
+            </Box>
+          ) : !openLast && (!openSings || segments[openNote.position].travels) && segments[openNote.position].shares_little && (
             <Box sx={{ mt: 1 }}>
               <Typography variant="caption" color="warning.main" sx={{ display: "block" }}>{t("longTake.clips.sharesLittle")}</Typography>
               <Button size="small" disabled={locked} sx={{ textTransform: "none", px: 0.75 }}

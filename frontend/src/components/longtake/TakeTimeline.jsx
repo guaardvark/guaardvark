@@ -27,6 +27,7 @@ import UpdateIcon from "@mui/icons-material/Update";
 import { useUiTranslation } from "../../i18n";
 import { longTakeFileUrl } from "../../api/longTakeService";
 import { orderAfterDrop } from "./keyframeOrder";
+import { startTakeClipDrag } from "./takeClipDrag";
 import { clipLabelKey, nextText, songTime } from "./clips";
 import { BridgeSymbol, HeadingSymbol, bridgeVerdict, headingVerdict } from "./directions";
 
@@ -55,7 +56,7 @@ export const zoomAfterWheel = (zoom, pixels, most = ZOOM_MAX) => {
 export const tickStep = (pxPerS) => TICK_STEPS.find((step) => step * pxPerS >= TICK_GAP_PX) || 300;
 
 // A mark on the ruler: m:ss, with the part of a second when the marks are closer than one.
-const tickLabel = (seconds) => {
+export const tickLabel = (seconds) => {
   const whole = Math.floor(seconds);
   const part = Math.round((seconds - whole) * 100) / 100;
   return `${songTime(whole)}${part ? String(part).slice(1) : ""}`;
@@ -112,7 +113,7 @@ export const clipTimes = (take, lengths = null) => {
 };
 
 // The peaks of an audio file, loudest sample per bucket, 0..1. Empty where the browser cannot decode.
-const usePeaks = (url) => {
+export const usePeaks = (url) => {
   const [peaks, setPeaks] = useState(null);
   useEffect(() => {
     setPeaks(null);
@@ -151,7 +152,7 @@ const usePeaks = (url) => {
   return peaks;
 };
 
-const Wave = ({ peaks, offset, total, color, drawn }) => {
+export const Wave = ({ peaks, offset, total, color, drawn }) => {
   const ref = useRef(null);
   useEffect(() => {
     const canvas = ref.current;
@@ -465,7 +466,12 @@ const TakeTimeline = ({ take, locked, onMove, onSpan, onSelect, onMenu, onHeadin
                 open={dragged ? true : undefined} placement="top">
                 <Box role="listitem" aria-label={label} data-testid="timeline-clip" data-kind={kind} data-state={seg.state} data-drop-at={i}
                   draggable={!locked && !edge}
-                  onDragStart={(e) => { setMoving(i); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", String(i)); }}
+                  onDragStart={(e) => {
+                    setMoving(i);
+                    e.dataTransfer.setData("text/plain", String(i));
+                    // A ready clip can also be taken to the editor's timeline, which gets a copy of it.
+                    e.dataTransfer.effectAllowed = startTakeClipDrag(e, take?.id, seg) ? "copyMove" : "move";
+                  }}
                   onDragEnd={() => { setMoving(null); setSlot(null); }}
                   onDragOver={(e) => {
                     if (placing) {

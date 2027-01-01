@@ -23,7 +23,7 @@ import skia
 
 from .moves import lettering, motion
 from .style import ASSETS_DIR, load_catalog
-from .timeline import Export, Timeline
+from .timeline import Export, Timeline, shown_size
 
 FFMPEG = os.environ.get("CANE_FFMPEG", "ffmpeg")
 FFPROBE = os.environ.get("CANE_FFPROBE", "ffprobe")
@@ -52,10 +52,10 @@ def run(cmd: List[str], **kw) -> subprocess.CompletedProcess:
 
 
 def probe_size(path: str) -> Tuple[int, int]:
-    js = json.loads(run([FFPROBE, "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height",
-                         "-of", "json", str(path)]).stdout)
-    s = js["streams"][0]
-    return s["width"], s["height"]
+    """The picture's size as ffmpeg hands it out: a phone video stored on its side comes turned upright."""
+    js = json.loads(run([FFPROBE, "-v", "error", "-select_streams", "v:0", "-show_entries",
+                         "stream=width,height:stream_side_data=rotation", "-of", "json", str(path)]).stdout)
+    return shown_size(js["streams"][0])
 
 
 def probe_duration(path) -> float:
@@ -163,6 +163,9 @@ class Plan:
                 box = tl.box(shot, i, sw, sh)
                 draws = [ff_draw] if ff_draw and tl.fast_forward(shot, i) else []
                 draws += self.overlay_draws(t)
+                if shot.whole:
+                    yield (("single", [picture], [0.5], 1.0), draws, self.flash(t), dim)
+                    continue
                 sharpen = (box[2] - box[0]) < self.W * SHARPEN["below_fill"]
                 yield (("crop", picture, box, sharpen), draws, self.flash(t), dim)
             self.log.append({"src": Path(spec["src"]).name, **span, "from": shot.src_from, "speed": shot.speed})
@@ -183,6 +186,15 @@ class Plan:
         return self._sizes[key]
 
 
+def _as_shown(path: str, h: int) -> str:
+    """The filter that turns a source into RGB as a player does: by its own color tags, and where it
+    has none as HD (BT.709) from 720 lines up. ffmpeg alone reads an untagged HD file as SD."""
+    js = json.loads(run([FFPROBE, "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=color_space,pix_fmt",
+                         "-of", "json", str(path)]).stdout)["streams"][0]
+    untagged = js.get("color_space") in (None, "", "unknown") and str(js.get("pix_fmt", "")).startswith("yuv")
+    return ",scale=in_color_matrix=bt709" if untagged and h >= 720 else ""
+
+
 def decode_shot(shot: Dict[str, Any], n: int, fps: int) -> Tuple[Iterator[np.ndarray], int, int]:
     """Up to n frames of a shot's source at the output rate, speed applied, as RGBA arrays, with
     its width and height. A still (kind "still") decodes to one frame.
@@ -193,7 +205,7 @@ def decode_shot(shot: Dict[str, Any], n: int, fps: int) -> Tuple[Iterator[np.nda
         cmd = [FFMPEG, "-v", "error", "-i", str(shot["src"]), "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "rgba", "-"]
     else:
         speed = shot.get("speed", 1.0)
-        vf = f"setpts=PTS/{speed},fps={fps}" if speed != 1.0 else f"fps={fps}"
+        vf = (f"setpts=PTS/{speed},fps={fps}" if speed != 1.0 else f"fps={fps}") + _as_shown(shot["src"], h)
         # Six decimals: a join at frame 3 of a 32 fps take is 0.09375 s, and four would round the seek
         # past that frame and start the shot one frame late.
         cmd = [FFMPEG, "-v", "error", "-ss", f"{shot.get('from', 0):.6f}", "-i", str(shot["src"]), "-vf", vf,
@@ -301,7 +313,7 @@ def _image(a: np.ndarray) -> skia.Image:
 
 def _draw_panels(c: skia.Canvas, kind: str, srcs, cys, z: float) -> None:
     """Triptych: three 9:16 clips side by side with thin black gaps. Single: one clip centered
-    over a blurred, darkened fill of itself."""
+    over a blurred, darkened fill of itself, as large as fits."""
     W, H, S = _W["W"], _W["H"], _W["S"]
     c.clear(skia.ColorBLACK)
     strict = skia.Canvas.kStrict_SrcRectConstraint
@@ -325,8 +337,8 @@ def _draw_panels(c: skia.Canvas, kind: str, srcs, cys, z: float) -> None:
     c.drawImageRect(blurred.makeImageSnapshot(), skia.Rect.MakeWH(W, H),
                     skia.SamplingOptions(skia.FilterMode.kLinear))
     c.drawColor(skia.Color4f(0, 0, 0, 0.45))
-    pw1 = int(H * iw / ih)
-    c.drawImageRect(img, cover_box(iw, ih, pw1, H, 0.5, z), skia.Rect.MakeXYWH((W - pw1) // 2, 0, pw1, H),
+    pw1, ph1 = (int(H * iw / ih), H) if iw * H <= W * ih else (W, int(W * ih / iw))
+    c.drawImageRect(img, cover_box(iw, ih, pw1, ph1, 0.5, z), skia.Rect.MakeXYWH((W - pw1) // 2, (H - ph1) // 2, pw1, ph1),
                     _CUBIC, None, strict)
 
 
@@ -413,7 +425,10 @@ def render_video(plan: Plan, out_mp4: Path, *, workers: Optional[int] = None, pr
     e = plan.enc
     enc = subprocess.Popen(
         [FFMPEG, "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgba", "-s", f"{plan.W}x{plan.H}",
-         "-r", str(plan.fps), "-i", "-", "-c:v", e.get("codec", "libx264"), "-preset", e.get("preset", "slow"),
+         "-r", str(plan.fps), "-i", "-", "-vf", "scale=out_color_matrix=bt709:out_range=tv",
+         # Said in the file, so every player shows the colors that were drawn.
+         "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv",
+         "-c:v", e.get("codec", "libx264"), "-preset", e.get("preset", "slow"),
          "-crf", str(e.get("crf", 16)), "-pix_fmt", e.get("pix_fmt", "yuv420p"), "-profile:v", "high",
          "-movflags", "+faststart", str(out_mp4)], stdin=subprocess.PIPE)
     workers = workers or max(2, (os.cpu_count() or 4) // 2)

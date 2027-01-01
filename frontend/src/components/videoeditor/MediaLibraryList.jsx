@@ -11,7 +11,7 @@ import FolderTile from "./FolderTile";
 import MediaTile from "./MediaTile";
 import { useUiTranslation } from "../../i18n";
 
-const MediaLibraryList = ({ grouping, kind, onItemClick, onItemDragStart, onFolderOpen }) => {
+const MediaLibraryList = ({ grouping, kind, onItemClick, onItemDragStart, onFolderOpen, selectedIds = [] }) => {
   const { t } = useUiTranslation();
   const { folders, ungrouped } = grouping;
 
@@ -30,6 +30,8 @@ const MediaLibraryList = ({ grouping, kind, onItemClick, onItemDragStart, onFold
     (b.updated_at || b.uploaded_at || "").localeCompare(a.updated_at || a.uploaded_at || ""),
   );
 
+  const order = sortedItems.map((it) => it.id);
+
   return (
     <Stack spacing={0.5}>
       {sortedFolders.map((g) => (
@@ -46,7 +48,8 @@ const MediaLibraryList = ({ grouping, kind, onItemClick, onItemDragStart, onFold
           item={it}
           kind={kind}
           variant="list"
-          onClick={onItemClick}
+          selected={selectedIds.includes(it.id)}
+          onClick={(item, itemKind, e) => onItemClick?.(item, itemKind, e, order)}
           onDragStart={onItemDragStart}
         />
       ))}

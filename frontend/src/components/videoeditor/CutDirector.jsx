@@ -37,6 +37,7 @@ import {
   rescanClip,
 } from "../../api/videoEditorService";
 import { offerNetworkAccess } from "../../api/networkAccess";
+import { clipKeys } from "./cutClips";
 import { useUiTranslation } from "../../i18n";
 
 const RECIPE = "Default";
@@ -55,14 +56,14 @@ export const directedFor = (cut) =>
   (cut.source !== "take" && cut.directed?.result && cut.directed.key === directedKey(cut) ? cut.directed : null);
 
 /** What the Art Director is asked: the listed clips with their trims, the song, and the notes so far. */
-export const planRequest = (cut, seed = Math.floor(Math.random() * 1_000_000)) => ({
-  bin_clips: cut.clips.map((clip) => ({ clip_id: String(clip.id), document_id: clip.id, name: clip.filename })),
+export const planRequest = (cut, seed = Math.floor(Math.random() * 1_000_000), keys = clipKeys(cut.clips)) => ({
+  bin_clips: cut.clips.map((clip, i) => ({ clip_id: keys[i], document_id: clip.id, name: clip.filename })),
   song_document_id: cut.song.id,
   scan_mode: cut.scanMode || SCAN,
   style_recipe_name: cut.recipe || RECIPE,
   seed,
   clip_overrides: cut.notes || {},
-  clip_limits: Object.fromEntries(cut.clips.filter((clip) => clip.trim).map((clip) => [String(clip.id), clip.trim])),
+  clip_limits: Object.fromEntries(cut.clips.map((clip, i) => [keys[i], clip.trim]).filter(([, trim]) => trim)),
 });
 
 const notesKey = (cut) => JSON.stringify(cut.notes || {});
@@ -148,7 +149,7 @@ const CutDirector = ({ cut, change, director, disabled, onQuickRender }) => {
   const { t } = useUiTranslation();
   const { gpuBlocked, blockReason, blockDetail } = useJobsGate();
   const [recipes, setRecipes] = useState([]);
-  const [open, setOpen] = useState(null); // the id of the clip whose notes are open
+  const [open, setOpen] = useState(null); // the clip whose notes are open: { key, id }
   const [hashes, setHashes] = useState({});
   const [rescanning, setRescanning] = useState(null);
   const [noteError, setNoteError] = useState(null);
@@ -162,26 +163,27 @@ const CutDirector = ({ cut, change, director, disabled, onQuickRender }) => {
   }, [directed?.job]);
 
   useEffect(() => {
-    if (open == null || hashes[open] !== undefined) return;
-    getClipHash({ document_id: open })
-      .then((hash) => setHashes((prev) => ({ ...prev, [open]: hash || null })))
-      .catch(() => setHashes((prev) => ({ ...prev, [open]: null })));
+    const id = open?.id;
+    if (id == null || hashes[id] !== undefined) return;
+    getClipHash({ document_id: id })
+      .then((hash) => setHashes((prev) => ({ ...prev, [id]: hash || null })))
+      .catch(() => setHashes((prev) => ({ ...prev, [id]: null })));
   }, [open, hashes]);
 
   const recipe = cut.recipe || RECIPE;
   const recipeNames = [...new Set([...recipes.map((entry) => entry.name), recipe, RECIPE])];
   const working = director.starting || director.planning;
   const ready = cut.clips.length > 0 && Boolean(cut.song);
-  const names = Object.fromEntries(cut.clips.map((clip) => [String(clip.id), clip.filename]));
+  const keys = clipKeys(cut.clips);
+  const names = Object.fromEntries(cut.clips.map((clip, i) => [keys[i], clip.filename]));
   const analyses = directed?.result?.clip_analyses || [];
   const used = new Set((directed?.result?.arrangement?.clips || []).map((placed) => placed.clip_id));
-  const unused = cut.clips.filter((clip) => !used.has(String(clip.id)));
+  const unused = cut.clips.filter((_clip, i) => !used.has(keys[i]));
 
   const override = (clipId, patch) => change({ notes: { ...(cut.notes || {}), [clipId]: { ...(cut.notes?.[clipId] || {}), ...patch } } });
 
   // A fresh reading of one clip replaces the stored one and the notes written over it.
-  const reanalyze = async (clip) => {
-    const clipId = String(clip.id);
+  const reanalyze = async (clip, clipId) => {
     setRescanning(clipId);
     setNoteError(null);
     try {
@@ -281,26 +283,26 @@ const CutDirector = ({ cut, change, director, disabled, onQuickRender }) => {
 
           <Typography variant="subtitle2" sx={{ mt: 1 }}>{t("videoEditor.notes.title")}</Typography>
           {noteError && <Alert severity="error" onClose={() => setNoteError(null)} sx={{ my: 0.5, py: 0 }}>{noteError}</Alert>}
-          {cut.clips.map((clip) => {
-            const clipId = String(clip.id);
+          {cut.clips.map((clip, i) => {
+            const clipId = keys[i];
             const base = analyses.find((analysis) => analysis.clip_id === clipId);
             if (!base) return null;
             const read = { ...base, ...(cut.notes?.[clipId] || {}) };
             return (
-              <React.Fragment key={clip.id}>
+              <React.Fragment key={clipId}>
                 <Box sx={{ display: "flex", alignItems: "center", gap: 0.5, py: 0.25 }}>
                   <Typography variant="body2" noWrap title={clip.filename} sx={{ flex: 1, minWidth: 0 }}>{clip.filename}</Typography>
                   <Typography variant="caption" noWrap sx={{ opacity: 0.7 }}>
                     {base.watched === false ? t("videoEditor.tools.cut.notWatchedShort") : `${read.subject}, ${read.energy}, ${read.mood}`}
                   </Typography>
                   <Tooltip title={t("videoEditor.tools.cut.notesFor")}>
-                    <IconButton size="small" aria-label={t("videoEditor.tools.cut.notesFor")} aria-expanded={open === clip.id}
-                      color={open === clip.id ? "primary" : "default"} onClick={() => setOpen(open === clip.id ? null : clip.id)}>
+                    <IconButton size="small" aria-label={t("videoEditor.tools.cut.notesFor")} aria-expanded={open?.key === clipId}
+                      color={open?.key === clipId ? "primary" : "default"} onClick={() => setOpen(open?.key === clipId ? null : { key: clipId, id: clip.id })}>
                       <EditNoteIcon fontSize="inherit" />
                     </IconButton>
                   </Tooltip>
                 </Box>
-                {open === clip.id && (
+                {open?.key === clipId && (
                   <Box sx={{ border: 1, borderColor: "divider", borderRadius: 1, mb: 0.5 }}>
                     {base.watched === false && (
                       <Alert severity="warning" sx={{ m: 1, py: 0 }}>{t("videoEditor.tools.cut.notWatched", { why: base.problem })}</Alert>
@@ -308,7 +310,7 @@ const CutDirector = ({ cut, change, director, disabled, onQuickRender }) => {
                     <DirectorsNotesPanel
                       clipAnalysis={read}
                       onOverride={(patch) => override(clipId, patch)}
-                      onReanalyze={() => reanalyze(clip)}
+                      onReanalyze={() => reanalyze(clip, clipId)}
                       rescanning={rescanning === clipId}
                       clipHash={hashes[clip.id] || undefined}
                       hint={t("videoEditor.tools.cut.notesHint")}

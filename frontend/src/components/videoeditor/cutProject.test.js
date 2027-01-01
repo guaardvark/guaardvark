@@ -72,4 +72,14 @@ describe("a cut and its project file", () => {
     expect(textsKey([{ id: "a", text: "Hi", x: 1 }])).toBe(textsKey([{ id: "b", text: "Hi", x: 1 }]));
     expect(directedKey({ clips: [], song: null })).toBeTruthy();
   });
+
+  it("keeps a file that is on the timeline twice as two places, each with its trim and the arrangement's parts", () => {
+    const clips = [{ uid: "c1", id: 7, filename: "a.mp4", trim: [0, 2] }, { uid: "c2", id: 9, filename: "b.mp4" }, { uid: "c3", id: 7, filename: "a.mp4", trim: [2, null] }];
+    const saved = projectFromCut({ source: "clips", clips, song: null, texts: [], clipVolume: 0.5 });
+    expect(saved.timeline.bin.map((item) => item.clipId)).toEqual(["doc7", "doc9", "doc7~c3"]);
+    const opened = cutFromProject(saved);
+    expect(opened.clips.map((clip) => [clip.id, clip.trim])).toEqual([[7, [0, 2]], [9, undefined], [7, [2, null]]]);
+    expect(opened.clips[2].uid).toBe("c3");
+    expect(opened.clipVolume).toBe(0.5);
+  });
 });

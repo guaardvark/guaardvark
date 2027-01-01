@@ -684,10 +684,12 @@
     "lastFrame": "Voeg het laatste frame toe als de volgende afbeelding, zodat de clip daarna direct doorloopt zonder harde knip.",
     "go": "Importeren",
     "mark": "Jouw video: {{name}}",
-    "detail": "Deze clip is jouw video {{name}}. Het wordt afgespeeld zoals het is; de noot wordt niet gebruikt."
+    "detail": "Deze clip is jouw video {{name}}. Het wordt afgespeeld zoals het is; de noot wordt niet gebruikt.",
+    "cutsToNext": "Deze video springt direct naar het volgende clip. Er wordt hier niets gegenereerd tenzij je daarom vraagt.",
+    "cutsToEnd": "De opname eindigt met deze video. Er wordt daarna niets gegenereerd tenzij je daarom vraagt.",
+    "clipAfter": "Genereer een clip na deze video"
   },
   "timeline": {
-    "title": "Tijdlijn",
     "label": "Tijdlijn",
     "plain": "Clip {{number}}: {{from}} tot {{to}}",
     "sings": "Clip {{number}}: {{from}} tot {{to}}, zingt",
@@ -700,7 +702,8 @@
     "zoomHelp": "Houd Ctrl ingedrukt en draai het muiswiel om in te zoomen op de clips",
     "scrubHelp": "Klik of sleep hier om door de take te bewegen; de speler toont dat moment. Houd Ctrl ingedrukt en draai het muiswiel om in te zoomen.",
     "heightHelp": "Sleep omhoog of omlaag om de clips korter of hoger te maken",
-    "zoomReset": "{{zoom}}x · Toon de hele take"
+    "zoomReset": "{{zoom}}x · Toon de hele take",
+    "title": "Tijdlijn"
   },
   "directions": {
     "palette": "Richting",
@@ -738,16 +741,15 @@
     "bridgeConfirm": "Overgangspunt van clip {{before}} naar clip {{number}}: {{name}}. Het videomodel krijgt dit verteld met de notities van de clips die het aanstuurt."
   },
   "drop": {
-    "hintNew": "Sleep afbeeldingen naar binnen om een take te starten, en een liedje om te zingen",
+    "hintNew": "Sleep afbeeldingen of video's naar binnen om een take te starten, en een liedje voor de afbeeldingen om te zingen",
     "hintBrief": "Sleep een afbeelding: de eerste is waar de take begint, de tweede waar hij eindigt",
-    "hintEnd": "Sleep afbeeldingen, een lied of een video. Afbeeldingen komen aan het einde van de tijdlijn.",
+    "hintEnd": "Sleep afbeeldingen, video's of een liedje naar binnen. Afbeeldingen en video's gaan aan het einde van de tijdlijn",
     "hintSmoothEnd": "Sleep afbeeldingen. Ze komen aan het einde van de tijdlijn.",
     "hintAt": "Sleep om het voor afbeelding {{number}} te plaatsen",
     "uploading": "Je Bestanden worden binnengehaald…",
+    "fitting": "Video wordt aangepast aan de take…",
     "notMedia": "Overgeslagen, geen afbeelding, video of geluidsbestand: {{names}}.",
     "oneSong": "Een take heeft één liedje, dus werd {{name}} gebruikt.",
-    "oneVideo": "Video's komen één voor één: {{name}} is eerst. Sleep de rest daarna naar binnen.",
-    "videoNeedsTake": "Een video gaat in een take die al afbeeldingen bevat. Maak eerst de take, en sleep de video dan naar de juiste rij.",
     "clipsOnly": "Een lied of video gaat in een take die uit afbeeldingen bestaat. Deze is beschreven, dus zijn ze overgeslagen.",
     "briefPictures": "Een beschreven take heeft twee afbeeldingen, waar het begint en waar het eindigt. De rest is overgeslagen; verwijder er één om het te wijzigen.",
     "busy": "De take is bezet. Sleep het opnieuw zodra het klaar is.",

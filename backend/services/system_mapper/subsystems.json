@@ -432,7 +432,7 @@
   },
   {
    "name": "video editor",
-   "description": "Timeline video editing, text overlays and the video editor plugin's render service. Also the registry that speaks for every video-project kind (video_project_registry: Film Crew and Music Video rows, crash resume) and the project template file: one format for saving a Music Video, Long Take or Film Crew project as a file and starting a new one from it (check_template, build_template, template_private_data; the Save as template and Load template buttons in ProjectTemplateButtons.jsx).",
+   "description": "Timeline video editing, text overlays and the video editor plugin's render service. On the Video Editor page the cut is one list of clips held by useEditorTools.jsx: CutTimeline.jsx arranges it (drops, order, trims, split, song), useCutPlayer.js plays it in CutPreview.jsx before anything is rendered, CutCard.jsx makes the video from it through the cut engine (extensions/citizen_cane, cane/arrange.py), cutClips.js is the arithmetic and /api/video-overlay/facts gives each file's length, size and rate. Also the registry that speaks for every video-project kind (video_project_registry: Film Crew and Music Video rows, crash resume) and the project template file: one format for saving a Music Video, Long Take or Film Crew project as a file and starting a new one from it (check_template, build_template, template_private_data; the Save as template and Load template buttons in ProjectTemplateButtons.jsx).",
    "globs": [
     "backend/services/video_editor_projects.py",
     "backend/services/video_timeline_render.py",
