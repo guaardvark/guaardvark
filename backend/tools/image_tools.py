@@ -3789,14 +3789,19 @@ class OutpaintImageTool(BaseTool):
             done = ("Canvas extended (qwen)." if backend == "qwen" else
                     "Kontext widened the view inside the original frame; the canvas size is "
                     "unchanged. Install Qwen-Image-Edit to add canvas.")
+            # Codes the Image Edit page words itself (imageEdit.result.joinNotes), with the sentence other callers read.
             join = getattr(gen, "last_join", None)
-            missed = (["The new area may not line up with the photo at the edge. Run it again for another take."]
-                      if join is not None and join > OUTPAINT_MISSED_JOIN else [])
+            notes = {}
+            if getattr(gen, "last_words_left_out", False):
+                notes["words_left_out"] = ("What you described could not be fitted to this photo, so the new area "
+                                           "continues the photo without it.")
+            if join is not None and join > OUTPAINT_MISSED_JOIN:
+                notes["may_not_line_up"] = "The new area may not line up with the photo at the edge. Run it again for another take."
             return ToolResult(
                 success=True,
-                output="\n".join([done, *missed, f"Image URL: {image_url}", *_steps_lines(gen)]),
+                output="\n".join([done, *notes.values(), f"Image URL: {image_url}", *_steps_lines(gen)]),
                 metadata={"image_url": image_url, "filename": filename, "backend": backend,
-                          "pad": pad if backend == "qwen" else None, "seed": extras.get("seed"),
+                          "join_notes": list(notes) or None, "pad": pad if backend == "qwen" else None, "seed": extras.get("seed"),
                           "loras": len(loras or []), **_steps_metadata(gen)},
             )
         except Exception as e:

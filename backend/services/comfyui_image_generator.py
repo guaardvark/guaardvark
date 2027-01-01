@@ -2312,6 +2312,11 @@ class ComfyUIImageGenerator:
         (outpaint_join.mismatch) until one meets it; the best is then finished at
         the model's working size, and the photo's own pixels are laid back. The
         numbers are the registry entry's ``outpaint``.
+
+        ``instruction`` can ask for what the photo leaves no room for: boots under
+        a close portrait came out as a shrunken body behind the face on every
+        seed. When every draft with it misses, the photo is continued without it
+        and ``last_words_left_out`` is True.
         """
         import tempfile
         from PIL import Image, ImageOps
@@ -2320,9 +2325,10 @@ class ComfyUIImageGenerator:
         with Image.open(image_path) as opened:
             photo = ImageOps.exif_transpose(opened).convert("RGB")
         canvas = outpaint_join.Canvas.around(photo, pad)
-        # As a sentence of its own: behind "The new area shows:" every margin got
-        # all of it, and a man asked for in boots had a boot on either side.
-        text = f"{QWEN_OUTPAINT_INSTRUCTION} {(instruction or '').strip()}".strip()
+        # The words are a sentence of their own: behind "The new area shows:" every margin got all of it.
+        words = (instruction or "").strip()
+        if words:
+            words = words[0].upper() + words[1:] + ("" if words[-1] in ".!?" else ".")
         should_stop = self._job_stop()
         with tempfile.TemporaryDirectory(prefix="outpaint_") as folder, \
                 self._edit_graphs_session("chat_qwen_outpaint", _registry_vram("qwen-image-edit"), gpu_wait):
@@ -2339,30 +2345,36 @@ class ComfyUIImageGenerator:
             shown.thumbnail((1024, 1024), Image.LANCZOS)
             shown = send(shown)
 
-            def paint(on, size, name, **sampling):
+            def paint(on, size, name, said, **sampling):
                 workflow = self._build_qwen_outpaint_workflow(
                     canvas=send(on), mask=send(outpaint_join.mask(canvas, size)), photo=shown,
                     reference=send(outpaint_join.reference(photo, canvas, size)),
-                    instruction=text, cfg=cfg, lora_stack=lora_stack, **sampling)
+                    instruction=f"{QWEN_OUTPAINT_INSTRUCTION} {said}".strip(), cfg=cfg, lora_stack=lora_stack, **sampling)
                 path = self._render_edit_graph(workflow, os.path.join(folder, f"{name}.png"), timeout=600, should_stop=should_stop)
                 with Image.open(path) as made:
                     return made.convert("RGB")
 
             size = canvas.sampled(tune["draft_megapixels"], QWEN_EDIT_WORK_GRID)
             best = None
-            for i in range(int(tune["drafts"])):
-                draft = paint(outpaint_join.start(photo, canvas, size), size, f"draft{i}",
-                              steps=round(steps * 0.6), seed=seed + i)
+            attempts = [(words, seed + i) for i in range(int(tune["drafts"]))]
+            if words:
+                attempts += [("", seed), ("", seed + 1)]
+            for i, (said, at_seed) in enumerate(attempts):
+                if words and not said and best[0] <= OUTPAINT_MISSED_JOIN:
+                    break
+                draft = paint(outpaint_join.start(photo, canvas, size), size, f"draft{i}", said,
+                              steps=round(steps * 0.6), seed=at_seed)
                 missed = outpaint_join.mismatch(draft, photo, canvas)
-                logger.info("Outpaint draft %s, seed %s: mismatch %.2f", i + 1, seed + i, missed)
+                logger.info("Outpaint draft %s, seed %s: mismatch %.2f", i + 1, at_seed, missed)
                 if best is None or missed < best[0]:
-                    best = (missed, seed + i, draft)
+                    best = (missed, at_seed, draft, said)
                 if missed <= tune["good_join"]:
                     break
+            self.last_words_left_out = bool(words) and not best[3]
             self.last_join = best[0]
             size = canvas.sampled(QWEN_EDIT_WORK_MEGAPIXELS, QWEN_EDIT_WORK_GRID)
             first = outpaint_join.lay_back(best[2], photo, canvas, grain=False)
-            finished = paint(first.resize(size, Image.LANCZOS), size, "finished",
+            finished = paint(first.resize(size, Image.LANCZOS), size, "finished", best[3],
                              steps=round(steps * 0.8), seed=best[1], denoise=tune["finish_denoise"])
         Path(output_path).parent.mkdir(parents=True, exist_ok=True)
         outpaint_join.lay_back(finished, photo, canvas).save(output_path)

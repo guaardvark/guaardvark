@@ -30,7 +30,7 @@ ACTIVE = ("queued", "running")
 MAX_ACTIVE = 24
 # What the page keeps of a finished tool result.
 RESULT_KEYS = ("image_url", "filename", "seed", "steps", "steps_notice", "likeness", "stage", "faces",
-               "width", "height", "background", "backend")
+               "width", "height", "background", "backend", "join_notes")
 INTERRUPTED = "Guaardvark restarted before this edit finished. Retry it."
 
 _lock = threading.RLock()
