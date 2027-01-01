@@ -223,7 +223,7 @@
   },
   "status": {
     "planner": "Planificador",
-    "plannerHelp": "El modelo de chat que escribe el plan. Cámbialo en Ajustes.",
+    "plannerHelp": "El modelo que escribe el plan: el propio del Director si está instalado; si no, tu modelo de chat.",
     "noModel": "Sin modelo de chat",
     "voice": "Voz",
     "noVoice": "Ninguna disponible",

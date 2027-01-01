@@ -223,7 +223,7 @@
   },
   "status": {
     "planner": "Planificateur",
-    "plannerHelp": "Le modèle de chat qui écrit le plan. Changez-le dans les Paramètres.",
+    "plannerHelp": "Le modèle qui écrit le plan : celui du Réalisateur s'il est installé, sinon votre modèle de chat.",
     "noModel": "Aucun modèle de chat",
     "voice": "Voix",
     "noVoice": "Aucune disponible",

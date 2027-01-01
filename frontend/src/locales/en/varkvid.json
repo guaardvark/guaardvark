@@ -223,7 +223,7 @@
   },
   "status": {
     "planner": "Planner",
-    "plannerHelp": "The chat model that writes the plan. Change it in Settings.",
+    "plannerHelp": "The model that writes the plan: the Director's own where it is installed, else your chat model.",
     "noModel": "No chat model",
     "voice": "Voice",
     "noVoice": "None available",

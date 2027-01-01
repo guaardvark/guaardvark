@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Long Takes keep the same person in the same clothes.** The plan of a take now describes everyone in it once, and every picture is written from those words; before, a coat or a face was named in one picture and left out of the next. The framing follows the camera, and a plan no longer fails because the model wrote one stretch too many.
+- **Videos have their own planner.** Long Take, VarkVid and Citizen Cane's shot writer plan on gemma4:12b, or qwen3.5:4b on a smaller card, where it is installed, whatever you chat with.
 - **Cancel works while storyboards are drawn.** On the Music Video page the button was grayed out for as long as pictures were being made. It now reads Stop storyboards and ends the picture in progress and the ones after it. Finished pictures stay, and Generate Storyboards draws the rest.
 - **Storyboards give their memory back.** With Z-Image Turbo, a music video's storyboards left the picture model in main memory after the last picture, about 30 GB of it, until the worker closed. It is unloaded as soon as they end or are stopped.
 - **Change a music video after you made it.** The song, cast, photos and LoRAs of any music video can be changed from the video itself. Before anything happens you see which pictures and clips the change makes out of date; only those are made again, and the video as it was is saved under Versions. A new mix of the same song keeps every cut that lands on the same beats.
