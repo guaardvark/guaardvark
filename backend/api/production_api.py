@@ -363,6 +363,7 @@ def get_production(prod_id):
         "settings_json": p.settings_json,
         "error_blob": p.error_blob,
         "gpu_wait": _gpu_wait(p),
+        "can_cancel": ProductionService.can_cancel(p),
         "final_video": _final_video(p),
         "shots": shots,
     })
@@ -522,15 +523,37 @@ def delete_production(prod_id):
     if p is None:
         return jsonify({"error": "not_found"}), 404
     name = p.name
+    # Its picture or clip would otherwise go on rendering for a row that is gone.
+    ProductionService(db.session).cancel(prod_id)
     db.session.delete(p)
     db.session.commit()
     log.info("Deleted production %s (%s)", prod_id, name)
     return jsonify({"deleted": prod_id, "name": name})
 
 
+@bp.post("/<int:prod_id>/cancel")
+def cancel_production(prod_id):
+    """Stop what the production is doing (ProductionService.cancel). ``cancelled``
+    in the reply is the stage it stopped at; Retry goes on from there."""
+    p = db.session.get(Production, prod_id)
+    if p is None:
+        return jsonify({"error": "not_found"}), 404
+    stage = ProductionService(db.session).cancel(prod_id)
+    if stage is None:
+        if (p.status or "").startswith("cancelled"):
+            why = "this production is already cancelled"
+        elif (p.status or "").startswith("failed") or p.current_stage == "complete":
+            why = "this production has ended"
+        else:
+            why = "nothing is running: this production waits for you"
+        return jsonify({"error": why}), 409
+    reply = get_production(prod_id)
+    return jsonify({**reply.get_json(), "cancelled": stage})
+
+
 @bp.post("/<int:prod_id>/retry")
 def retry_production(prod_id):
-    """Clear failed_* status and re-dispatch the agent for current_stage.
+    """Clear a failed or cancelled status and re-dispatch the agent for current_stage.
 
     User-gated stages (casting, awaiting_approval) only clear the failed flag.
     Non-failed idle stages (e.g. stuck screenwriting) also re-dispatch.

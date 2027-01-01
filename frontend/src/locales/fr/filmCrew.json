@@ -13,13 +13,15 @@
     "castLibraryTab": "Bibliothèque de casting",
     "newProduction": "Nouvelle production",
     "productionCard": "Production",
-    "reviseFailed": "Impossible de rouvrir la production."
+    "reviseFailed": "Impossible de rouvrir la production.",
+    "cancelFailed": "Impossible d'annuler la production."
   },
   "list": {
     "failedAt": "échec : {{stage}}",
     "title": "Productions",
     "empty": "Aucune production pour le moment. Créez-en une pour commencer !",
-    "waitingForGpu": "En attente du GPU"
+    "waitingForGpu": "En attente du GPU",
+    "cancelledAt": "annulé : {{stage}}"
   },
   "detail": {
     "selectProduction": "Sélectionnez une production pour voir les détails.",
@@ -41,7 +43,11 @@
     "waitingForGpu": "En attente du GPU : {{reason}}. Cette étape démarre d'elle-même quand le GPU est libre.",
     "revise": "Réviser",
     "revising": "Réouverture…",
-    "reviseTooltip": "Rouvrir au storyboard. Une nouvelle approbation ne traite que les plans modifiés ; les autres clips sont conservés."
+    "reviseTooltip": "Rouvrir au storyboard. Une nouvelle approbation ne traite que les plans modifiés ; les autres clips sont conservés.",
+    "cancel": "Annuler",
+    "cancelling": "Annulation...",
+    "cancelTooltip": "Arrêter ce que fait cette production. Les images et clips terminés sont conservés, et l'étape Réessayer reprend à partir de là.",
+    "cancelled": "Annulé. Les images et clips terminés sont conservés ; l'étape Réessayer reprend à partir d'ici."
   },
   "create": {
     "required": "Le nom et le texte du script sont requis.",
@@ -76,7 +82,8 @@
     "unknownError": "Erreur inconnue",
     "failed": "Échoué",
     "actionNeeded": "Action requise",
-    "waitingForGpu": "En attente du GPU"
+    "waitingForGpu": "En attente du GPU",
+    "cancelled": "Annulé"
   },
   "voiceFallback": {
     "title_one": "La ligne {{count}} n'a pas été prononcée avec la voix demandée",

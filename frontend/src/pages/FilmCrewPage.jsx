@@ -23,6 +23,7 @@ import {
   approveStoryboard,
   regenerateShot,
   deleteProduction,
+  cancelProduction,
   retryProduction,
   reviseProduction,
 } from '../api/productionService';
@@ -46,6 +47,7 @@ const FilmCrewPage = () => {
   const [retrying, setRetrying] = useState(false);
   const [revising, setRevising] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
   const [error, setError] = useState(null);
   // A step the backend saved but could not queue ({dispatched: false,
   // warning}); shown on the production it belongs to.
@@ -105,7 +107,7 @@ const FilmCrewPage = () => {
 
   // Polling for active productions
   useEffect(() => {
-    const isFailed = productionDetail?.status?.startsWith('failed');
+    const isFailed = /^(failed|cancelled)/.test(productionDetail?.status || '');
     const terminal = ['complete', 'failed'].includes(productionDetail?.status) || isFailed;
     const active = productionDetail && !terminal &&
                    productionDetail.current_stage !== 'casting' &&
@@ -199,6 +201,21 @@ const FilmCrewPage = () => {
       setError(formatUiError(err?.response?.data?.error) || t('filmCrew.page.retryFailed'));
     } finally {
       setRetrying(false);
+    }
+  };
+
+  const handleCancel = async (id) => {
+    setCancelling(true);
+    setError(null);
+    try {
+      setProductionDetail(await cancelProduction(id));
+      await fetchProductions();
+    } catch (err) {
+      // It may have ended between the last look and the press: show it as it is.
+      await fetchDetail(id, { quiet: true });
+      setError(formatUiError(err?.response?.data?.error) || t('filmCrew.page.cancelFailed'));
+    } finally {
+      setCancelling(false);
     }
   };
 
@@ -302,6 +319,8 @@ const FilmCrewPage = () => {
                 onApproveStoryboard={handleApprove}
                 onRetry={handleRetry}
                 onDelete={handleDelete}
+                onCancel={handleCancel}
+                cancelling={cancelling}
                 onRevise={handleRevise}
                 onProductionChanged={setProductionDetail}
                 revising={revising}

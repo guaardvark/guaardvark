@@ -12,13 +12,15 @@
     "castLibraryTab": "キャストライブラリ",
     "newProduction": "新規制作",
     "productionCard": "制作",
-    "reviseFailed": "制作を再開できませんでした。"
+    "reviseFailed": "制作を再開できませんでした。",
+    "cancelFailed": "生成をキャンセルできませんでした。"
   },
   "list": {
     "failedAt": "失敗: {{stage}}",
     "title": "制作物",
     "empty": "まだ制作物がありません。作成して開始しましょう！",
-    "waitingForGpu": "GPUの空きを待機中"
+    "waitingForGpu": "GPUの空きを待機中",
+    "cancelledAt": "キャンセル済み: {{stage}}"
   },
   "detail": {
     "selectProduction": "詳細を表示する制作物を選択してください。",
@@ -40,7 +42,11 @@
     "waitingForGpu": "GPUの空きを待機中：{{reason}}。GPUが空くと、このステージは自動的に開始されます。",
     "revise": "再開",
     "revising": "再開中…",
-    "reviseTooltip": "ストーリーボードで再開します。再度承認すると、変更されたショットのみが再レンダリングされ、他のクリップは保持されます。"
+    "reviseTooltip": "ストーリーボードで再開します。再度承認すると、変更されたショットのみが再レンダリングされ、他のクリップは保持されます。",
+    "cancel": "キャンセル",
+    "cancelling": "キャンセル中…",
+    "cancelTooltip": "この生成処理を停止します。完了した画像とクリップは保持され、再試行ステージはその時点から続行されます。",
+    "cancelled": "キャンセルされました。完了した画像とクリップは保持され、再試行ステージはここから続行されます。"
   },
   "create": {
     "required": "名前とスクリプトテキストを入力してください。",
@@ -75,7 +81,8 @@
     "unknownError": "不明なエラー",
     "failed": "失敗",
     "actionNeeded": "操作が必要",
-    "waitingForGpu": "GPUの空きを待機中"
+    "waitingForGpu": "GPUの空きを待機中",
+    "cancelled": "キャンセル済み"
   },
   "voiceFallback": {
     "title_other": "要求された音声で{{count}}行が読み上げられませんでした",

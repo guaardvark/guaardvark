@@ -73,7 +73,9 @@ code {
 /* --- End Custom Scrollbar Styles --- */
 
 /* --- Resize handles on react-grid-layout pages ---
-   Thin strips on the edges, small squares in the corners. The top strip and
+   Thin strips on the edges, small squares in the corners. The strips reach 6px
+   past the card into the gap between cards: people press on the edge line
+   itself, and half of those presses land just outside it. The top strip and
    the top corners stay clear of card headers, so the title, buttons and colour
    dot take the click and the header drags; the side strips start below the
    header. react-grid-layout's own sheet rotates and centres each handle with
@@ -107,31 +109,31 @@ code {
 }
 
 .react-grid-layout > .react-grid-item > .react-resizable-handle.react-resizable-handle-n {
-  top: 0;
+  top: -6px;
   right: 16px;
   bottom: auto;
   left: 16px;
   width: auto;
-  height: 4px;
+  height: 10px;
   cursor: ns-resize;
 }
 
 .react-grid-layout > .react-grid-item > .react-resizable-handle.react-resizable-handle-s {
   top: auto;
   right: 16px;
-  bottom: 0;
+  bottom: -6px;
   left: 16px;
   width: auto;
-  height: 8px;
+  height: 14px;
   cursor: ns-resize;
 }
 
 .react-grid-layout > .react-grid-item > .react-resizable-handle.react-resizable-handle-e {
   top: 48px;
-  right: 0;
+  right: -6px;
   bottom: 16px;
   left: auto;
-  width: 8px;
+  width: 14px;
   height: auto;
   cursor: ew-resize;
 }
@@ -140,8 +142,8 @@ code {
   top: 48px;
   right: auto;
   bottom: 16px;
-  left: 0;
-  width: 8px;
+  left: -6px;
+  width: 14px;
   height: auto;
   cursor: ew-resize;
 }

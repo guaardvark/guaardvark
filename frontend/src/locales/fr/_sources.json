@@ -17388,6 +17388,10 @@
       "en": "e9a56de02a05",
       "out": "ab5ee8b5e034"
     },
+    "page.cancelFailed": {
+      "en": "3fcf2ffb662c",
+      "out": "942f7eecc744"
+    },
     "list.failedAt": {
       "en": "9418f9b0413b",
       "out": "77084d823b3b"
@@ -17403,6 +17407,10 @@
     "list.waitingForGpu": {
       "en": "70f95642b354",
       "out": "b8a30b88f5e9"
+    },
+    "list.cancelledAt": {
+      "en": "570f03b43952",
+      "out": "f2c9b359bd75"
     },
     "detail.selectProduction": {
       "en": "674f9707de98",
@@ -17483,6 +17491,22 @@
     "detail.reviseTooltip": {
       "en": "f60d3455b9a4",
       "out": "4cc043b9b154"
+    },
+    "detail.cancel": {
+      "en": "77dfd2135f4d",
+      "out": "49ba3292420c"
+    },
+    "detail.cancelling": {
+      "en": "cee18487b5d3",
+      "out": "83478290c0fa"
+    },
+    "detail.cancelTooltip": {
+      "en": "7c1aa179543c",
+      "out": "34122d7a9f98"
+    },
+    "detail.cancelled": {
+      "en": "f65db9955634",
+      "out": "f3f8a9f23ab5"
     },
     "create.required": {
       "en": "1e0fb64e5e22",
@@ -17607,6 +17631,10 @@
     "stages.waitingForGpu": {
       "en": "70f95642b354",
       "out": "b8a30b88f5e9"
+    },
+    "stages.cancelled": {
+      "en": "a1bf92eff40d",
+      "out": "34cd87cc9eca"
     },
     "voiceFallback.title_one": {
       "en": "7346161e2970",
