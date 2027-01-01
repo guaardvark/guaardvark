@@ -4,7 +4,8 @@
     "edit": "Modifier la photo",
     "expand": "Agrandir",
     "background": "Supprimer l'arrière-plan",
-    "crop": "Recadrer"
+    "crop": "Recadrer",
+    "turn": "Pivoter ou retourner"
   },
   "modeHelp": {
     "identity": "Conserve le visage de vos photos et place la personne dans une scène que vous décrivez.",
@@ -265,5 +266,32 @@
     "area": "La zone à conserver",
     "handle": "Redimensionner depuis {{side}}",
     "failed": "La photo n'a pas pu être recadrée : {{message}}"
+  },
+  "tools": {
+    "title": "Outils",
+    "make": "Créer",
+    "change": "Changer",
+    "turn": "Pivoter et retourner",
+    "turns": {
+      "left": "Pivoter à gauche",
+      "right": "Pivoter à droite (R)",
+      "mirror": "Retourner de gauche à droite",
+      "flip": "Retourner de haut en bas"
+    },
+    "turnFailed": "L'image n'a pas pu être pivotée : {{message}}"
+  },
+  "picture": {
+    "title": "Image",
+    "undo": "Annuler : retour à l'image précédente (Ctrl+Z)",
+    "redo": "Rétablir (Ctrl+Y)",
+    "compare": "Comparer avec l'image d'origine",
+    "change": "Ouvrir une autre image",
+    "saveBack": "Enregistrer dans la Bibliothèque",
+    "savedBack": "Enregistré dans votre Bibliothèque sous le nom {{name}}."
+  },
+  "made": {
+    "title": "Créé ici",
+    "empty": "Les images que vous créez s'affichent ici. Choisissez-en une pour la replacer au centre.",
+    "ready": "Une nouvelle image est prête. Elle possède une bordure verte sous Créé ici."
   }
 }

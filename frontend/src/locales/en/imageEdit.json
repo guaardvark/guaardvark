@@ -4,7 +4,8 @@
     "edit": "Edit the photo",
     "expand": "Expand",
     "background": "Remove background",
-    "crop": "Crop"
+    "crop": "Crop",
+    "turn": "Rotate or flip"
   },
   "modeHelp": {
     "identity": "Keeps the face from your photos and puts the person in a scene you describe.",
@@ -265,5 +266,32 @@
     "area": "The area to keep",
     "handle": "Resize from {{side}}",
     "failed": "The photo could not be cropped: {{message}}"
+  },
+  "tools": {
+    "title": "Tools",
+    "make": "Make",
+    "change": "Change",
+    "turn": "Rotate and flip",
+    "turns": {
+      "left": "Rotate left",
+      "right": "Rotate right (R)",
+      "mirror": "Flip left to right",
+      "flip": "Flip top to bottom"
+    },
+    "turnFailed": "The picture could not be turned: {{message}}"
+  },
+  "picture": {
+    "title": "Picture",
+    "undo": "Undo: back to the picture before (Ctrl+Z)",
+    "redo": "Redo (Ctrl+Y)",
+    "compare": "Compare with the picture it was made from",
+    "change": "Open another picture",
+    "saveBack": "Save to library",
+    "savedBack": "Saved in your library as {{name}}."
+  },
+  "made": {
+    "title": "Made here",
+    "empty": "The pictures you make show here. Choose one to put it in the middle again.",
+    "ready": "A new picture is ready. It has a green edge under Made here."
   }
 }

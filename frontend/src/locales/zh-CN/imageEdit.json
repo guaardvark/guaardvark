@@ -4,7 +4,8 @@
     "edit": "编辑照片",
     "expand": "扩图",
     "background": "移除背景",
-    "crop": "裁剪"
+    "crop": "裁剪",
+    "turn": "旋转或翻转"
   },
   "modeHelp": {
     "identity": "保留您照片中的面孔，并将此人置于您描述的场景中。",
@@ -262,5 +263,32 @@
     "area": "保留区域",
     "handle": "从 {{side}} 调整大小",
     "failed": "无法裁剪照片：{{message}}"
+  },
+  "tools": {
+    "title": "工具",
+    "make": "制作",
+    "change": "更改",
+    "turn": "旋转与翻转",
+    "turns": {
+      "left": "向左旋转",
+      "right": "向右旋转 (R)",
+      "mirror": "左右翻转",
+      "flip": "上下翻转"
+    },
+    "turnFailed": "无法旋转图片：{{message}}"
+  },
+  "picture": {
+    "title": "图片",
+    "undo": "撤销：回到之前的图片 (Ctrl+Z)",
+    "redo": "重做 (Ctrl+Y)",
+    "compare": "与生成源图片对比",
+    "change": "打开另一张图片",
+    "saveBack": "保存到库",
+    "savedBack": "已保存到您的库，名称为 {{name}}。"
+  },
+  "made": {
+    "title": "制作结果",
+    "empty": "您制作的图片将显示在这里。选择一张图片将其重新置于中间。",
+    "ready": "新图片已就绪。在“制作结果”下方显示绿色边框。"
   }
 }

@@ -4,7 +4,8 @@
     "edit": "Modifica la foto",
     "expand": "Espandi",
     "background": "Rimuovi sfondo",
-    "crop": "Ritaglio"
+    "crop": "Ritaglio",
+    "turn": "Ruota o ribalta"
   },
   "modeHelp": {
     "identity": "Mantiene il volto delle tue foto e inserisce la persona in una scena che descrivi.",
@@ -265,5 +266,32 @@
     "area": "Area da mantenere",
     "handle": "Ridimensiona da {{side}}",
     "failed": "Impossibile tagliare la foto: {{message}}"
+  },
+  "tools": {
+    "title": "Strumenti",
+    "make": "Crea",
+    "change": "Cambia",
+    "turn": "Ruota e ribalta",
+    "turns": {
+      "left": "Ruota a sinistra",
+      "right": "Ruota a destra (R)",
+      "mirror": "Ribalta da sinistra a destra",
+      "flip": "Ribalta dall'alto verso il basso"
+    },
+    "turnFailed": "L'immagine non è stata ruotata: {{message}}"
+  },
+  "picture": {
+    "title": "Immagine",
+    "undo": "Annulla: torna all'immagine precedente (Ctrl+Z)",
+    "redo": "Ripristina (Ctrl+Y)",
+    "compare": "Confronta con l'immagine di partenza",
+    "change": "Apri un'altra immagine",
+    "saveBack": "Salva in Libreria",
+    "savedBack": "Salvato nella tua Libreria come {{name}}."
+  },
+  "made": {
+    "title": "Creati qui",
+    "empty": "Le immagini che crei appaiono qui. Scegline una per metterla di nuovo al centro.",
+    "ready": "Una nuova immagine è pronta. Ha un bordo verde sotto Creati qui."
   }
 }

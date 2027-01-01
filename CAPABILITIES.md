@@ -326,6 +326,8 @@ Guaardvark speaks Model Context Protocol — both as a server (exposing its tool
 - **Edit the photo** — changes by instruction and keeps the rest (Qwen-Image-Edit, FLUX.1 Kontext, MOSS-Image Edit LoRA)
 - **Expand** — extends the picture past its edges, by pixels or by percent per side, and fills the new area so lines and bodies carry on past the photo, whose own pixels are kept; the new size shows before it runs
 - **Crop** — free, in a common shape or at an exact pixel size, cut from the full-size photo with no model
+- **Rotate and flip** — from the full-size photo, with no model
+- **One picture through every tool** — each result becomes the picture in the middle; undo and redo, compare with what it was made from, and save back over a library file or beside it
 - **Remove background** — BiRefNet or u2net, with a transparent result
 - **Seeds** — photo edits take a seed, so a result can be repeated
 

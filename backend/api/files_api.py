@@ -1985,6 +1985,8 @@ def edit_image():
         {"type": "crop", "x": 0, "y": 0, "width": 100, "height": 100, "unit": "px"|"%"}
         {"type": "resize", "width": 800, "height": 600}  - resize (aspect preserved if one is 0)
         {"type": "flip", "direction": "horizontal"|"vertical"}
+      picture:      a picture of the Image Edit page to save in the document's place
+                    or beside it, instead of the document's own pixels
       save_mode:    "overwrite" | "copy" (default "copy")
       format:       "png" | "jpeg" | "webp" | null (keep original)
       quality:      int 1-100 (for jpeg/webp, default 90)
@@ -2013,8 +2015,15 @@ def edit_image():
         out_format = data.get("format")  # None = keep original
         quality = min(max(data.get("quality", 90), 1), 100)
 
+        source_path = physical_path
+        if data.get("picture"):
+            from backend.api.image_edit_api import full_size_picture
+            source_path = full_size_picture(data["picture"])
+            if not source_path:
+                return error_response("That picture is not one the Image Edit page made.", 404, "PICTURE_NOT_FOUND")
+
         # Open image
-        img = PILImage.open(str(physical_path))
+        img = PILImage.open(str(source_path))
         img = ImageOps.exif_transpose(img)  # Fix orientation from EXIF
 
         # Apply operations in order

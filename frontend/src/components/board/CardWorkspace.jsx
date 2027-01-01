@@ -116,8 +116,10 @@ export function standardPresets(defaults, columns, t, rows) {
  *   once saved under this `version`, is used instead.
  * @param {number} [minCardPx]  for a page of small cards: the narrowest a card may get before the
  *   cards are stacked, and the least width of a stacked column, instead of the widths a form needs
+ * @param {number} [narrowAtPx]  for a page with one narrow card (a tool strip) among wide ones: the
+ *   width that card may shrink to before the cards are stacked; stacked columns keep their width
  */
-const CardWorkspace = ({ boardKey, version = 1, cards, presets, rows: minRows = 0, minCardPx, defaultTabGroups }) => {
+const CardWorkspace = ({ boardKey, version = 1, cards, presets, rows: minRows = 0, minCardPx, narrowAtPx, defaultTabGroups }) => {
   const { t } = useUiTranslation();
   const { gridSettings } = useLayout();
   const cardInset = useTheme().board?.cardInset ?? 0;
@@ -235,7 +237,7 @@ const CardWorkspace = ({ boardKey, version = 1, cards, presets, rows: minRows = 
   // shrinking; that view is derived and nothing done in it is kept.
   const narrowest = Math.min(...defaults.map((item) => item.w));
   const reflow = {
-    isNarrow: narrowReflow(gridSettings, width, narrowest, minCardPx || NARROW_CARD_PX).isNarrow,
+    isNarrow: narrowReflow(gridSettings, width, narrowest, narrowAtPx || minCardPx || NARROW_CARD_PX).isNarrow,
     cardsPerRow: narrowReflow(gridSettings, width, narrowest, minCardPx || STACKED_CARD_PX).cardsPerRow,
   };
   const margin = CARD_MARGIN_PX * SPACING.marginScale;
@@ -511,6 +513,7 @@ CardWorkspace.propTypes = {
   ).isRequired,
   rows: PropTypes.number,
   minCardPx: PropTypes.number,
+  narrowAtPx: PropTypes.number,
   defaultTabGroups: PropTypes.objectOf(PropTypes.arrayOf(PropTypes.string)),
   presets: PropTypes.arrayOf(
     PropTypes.shape({
