@@ -190,7 +190,11 @@
     "jumpsNone": "Znaczniki pokazują połączenia kluczowych klatek i najtrudniejsze skoki zmierzone w tym take'u. Żaden nie przekracza {{ratio}}×.",
     "jumpsSome_one": "Znaczniki pokazują połączenia kluczowych klatek i najtrudniejsze skoki zmierzone w tym take'u. {{count}} przekracza {{ratio}}×.",
     "jumpsSome_few": "Znaczniki pokazują połączenia kluczowych klatek i najtrudniejsze skoki zmierzone w tym take'u. {{count}} przekracza {{ratio}}×.",
-    "jumpsSome_many": "Znaczniki pokazują połączenia kluczowych klatek i najtrudniejsze skoki zmierzone w tym take'u. {{count}} przekracza {{ratio}}×."
+    "jumpsSome_many": "Znaczniki pokazują połączenia kluczowych klatek i najtrudniejsze skoki zmierzone w tym take'u. {{count}} przekracza {{ratio}}×.",
+    "cut": "Przejdź do następnego ujęcia w czasie {{time}}",
+    "cuts_one": "Linia przerywana to cięcie między dwoma ujęciami.",
+    "cuts_few": "{{count}} linii przerywanych to cięcia między ujęciami.",
+    "cuts_many": "{{count}} linii przerywanych to cięcia między ujęciami."
   },
   "strip": {
     "empty": "Twoje zdjęcia pojawią się tutaj.",
@@ -599,7 +603,9 @@
     "restyleUse": "Użyj w tym miejscu",
     "restyleConfirm": "Zastąpić obraz {{number}} przerysowanym? Obecny obraz zostanie usunięty z ujęcia.",
     "earlierJoined": "Wcześniej połączone filmy",
-    "restoreJoined": "Przywróć tę wersję (obrazy, notatki i połączony film)"
+    "restoreJoined": "Przywróć tę wersję (obrazy, notatki i połączony film)",
+    "cutOn": "Przejdź do tego obrazu",
+    "cutOff": "Przejdź do tego obrazu bez cięcia"
   },
   "settings": {
     "open": "Otwórz ustawienia ujęcia",
@@ -757,5 +763,16 @@
     "busy": "Ujęcie jest zajęte. Przeciągnij ponownie, gdy zostanie zakończone.",
     "busySongVideo": "Trwa tworzenie klipów, więc utwór lub wideo został pominięty. Przeciągnij go ponownie, gdy zakończą się procesy.",
     "busyEnd": "Trwa tworzenie klipów, więc obrazy zostały przesunięte na koniec rzędu. Przeciągnij je na właściwe miejsce po zakończeniu procesu."
+  },
+  "describe": {
+    "title": "Opisz wideo",
+    "label": "Co dzieje się na wideo?",
+    "help": "Powiedz, kto w nim jest, gdzie się znajduje i co się dzieje. Otrzymasz rząd ujęć do zmiany przed narysowaniem czegokolwiek.",
+    "length": "Długość",
+    "shots_one": "1 ujęcie, {{seconds}} sekund",
+    "shots_few": "{{count}} ujęć, {{seconds}} sekund",
+    "shots_many": "{{count}} ujęć, {{seconds}} sekund",
+    "write": "Napisz ujęcia",
+    "smallPlanner": "Napisane przez {{model}}, planista dla komputerów bez dużej karty graficznej."
   }
 }

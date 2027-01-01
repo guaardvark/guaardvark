@@ -154,11 +154,14 @@ const JumpTimeline = ({ seams, videoRef, duration }) => {
   const frames = Number(seams?.frames) || 0;
   if (!frames) return null;
   const jumps = seams.hardest_jumps || [];
+  const cuts = seams.cuts || [];
   const flagRatio = Number(seams.flag_ratio);
-  const isFlagged = (row) => (typeof row.flagged === "boolean" ? row.flagged : Number(row.ratio) > flagRatio);
+  const isFlagged = (row) => row.kind !== "cut" && (typeof row.flagged === "boolean" ? row.flagged : Number(row.ratio) > flagRatio);
   const marks = [
     ...(seams.rows || []).filter((row) => row.ratio != null).map((row) => ({ ...row, kind: "join" })),
     ...jumps.map((row) => ({ ...row, kind: "jump" })),
+    // Where the video is meant to cut: shown, never judged.
+    ...cuts.map((frame) => ({ frame, kind: "cut" })),
   ];
   // duration is the loaded file's length in seconds; null until its metadata is read.
   const timeOf = (frame) => (duration ? (frame / frames) * duration : null);
@@ -204,7 +207,9 @@ const JumpTimeline = ({ seams, videoRef, duration }) => {
                     top: mark.kind === "join" ? 6 : 0,
                     bottom: 0,
                     borderRadius: 1,
-                    bgcolor: hot ? "warning.main" : mark.kind === "join" ? "text.disabled" : "text.secondary",
+                    ...(mark.kind === "cut"
+                      ? { color: "text.primary", background: "repeating-linear-gradient(to bottom, currentColor 0 3px, transparent 3px 6px)" }
+                      : { bgcolor: hot ? "warning.main" : mark.kind === "join" ? "text.disabled" : "text.secondary" }),
                   },
                 }}
               />
@@ -216,6 +221,7 @@ const JumpTimeline = ({ seams, videoRef, duration }) => {
         {flagged
           ? t("longTake.player.jumpsSome", { count: flagged, ratio: flagRatio })
           : t("longTake.player.jumpsNone", { ratio: flagRatio })}
+        {cuts.length > 0 && ` ${t("longTake.player.cuts", { count: cuts.length })}`}
       </Typography>
     </Box>
   );

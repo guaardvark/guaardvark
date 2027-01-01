@@ -188,7 +188,10 @@
     "join": "Keyframe join at {{time}}: {{ratio}}× the motion around it",
     "jumpsNone": "Marks show keyframe joins and the hardest jumps measured in this take. None is above {{ratio}}×.",
     "jumpsSome_one": "Marks show keyframe joins and the hardest jumps measured in this take. {{count}} is above {{ratio}}×.",
-    "jumpsSome_other": "Marks show keyframe joins and the hardest jumps measured in this take. {{count}} are above {{ratio}}×."
+    "jumpsSome_other": "Marks show keyframe joins and the hardest jumps measured in this take. {{count}} are above {{ratio}}×.",
+    "cut": "Cut to the next shot at {{time}}",
+    "cuts_one": "The dashed mark is a cut between two shots.",
+    "cuts_other": "The {{count}} dashed marks are cuts between shots."
   },
   "strip": {
     "empty": "Your pictures appear here.",

@@ -188,7 +188,10 @@
     "join": "União de keyframe em {{time}}: {{ratio}}× o movimento ao redor",
     "jumpsNone": "As marcas mostram uniões de keyframe e os saltos mais difíceis medidos nesta tomada. Nenhum está acima de {{ratio}}×.",
     "jumpsSome_one": "As marcas mostram uniões de keyframe e os saltos mais difíceis medidos nesta tomada. {{count}} está acima de {{ratio}}×.",
-    "jumpsSome_other": "As marcas mostram uniões de keyframe e os saltos mais difíceis medidos nesta tomada. {{count}} estão acima de {{ratio}}×."
+    "jumpsSome_other": "As marcas mostram uniões de keyframe e os saltos mais difíceis medidos nesta tomada. {{count}} estão acima de {{ratio}}×.",
+    "cut": "Corte para a próxima cena em {{time}}",
+    "cuts_one": "A marca tracejada é um corte entre duas cenas.",
+    "cuts_other": "As {{count}} marcas tracejadas são cortes entre cenas."
   },
   "strip": {
     "empty": "Suas imagens aparecem aqui.",
@@ -591,7 +594,9 @@
     "restyleUse": "Usar no lugar",
     "restyleConfirm": "Substituir a imagem {{number}} pela redesenhada? A imagem que você tem agora sai da cena.",
     "earlierJoined": "Vídeos unidos anteriormente",
-    "restoreJoined": "Restaurar esta versão (imagens, Notas e vídeo unido)"
+    "restoreJoined": "Restaurar esta versão (imagens, Notas e vídeo unido)",
+    "cutOn": "Cortar para esta imagem",
+    "cutOff": "Mover para esta imagem sem corte"
   },
   "settings": {
     "open": "Configurações da cena",
@@ -748,5 +753,15 @@
     "busy": "O take está ocupado. Solte novamente quando estiver pronto.",
     "busySongVideo": "Clipes estão sendo criados, então a música ou vídeo foi deixado de fora. Solte novamente quando terminarem.",
     "busyEnd": "Clipes estão sendo criados, então as imagens foram para o fim da linha. Arraste-as para o lugar quando terminar."
+  },
+  "describe": {
+    "title": "Descreva o vídeo",
+    "label": "O que acontece no vídeo?",
+    "help": "Diga quem está nele, onde é e o que acontece. Você recebe uma linha de cenas para alterar antes que qualquer coisa seja desenhada.",
+    "length": "Duração",
+    "shots_one": "{{count}} cena, {{seconds}} segundos",
+    "shots_other": "{{count}} cenas, {{seconds}} segundos",
+    "write": "Escrever as cenas",
+    "smallPlanner": "Escrito por {{model}}, o planejador para computadores sem uma placa de vídeo grande."
   }
 }

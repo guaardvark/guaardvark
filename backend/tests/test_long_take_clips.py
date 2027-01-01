@@ -2452,3 +2452,33 @@ def test_a_smoothed_cut_keeps_no_frame_of_both_shots(tmp_path):
     light = [round(float(f.mean())) for f in np.frombuffer(raw, np.uint8).reshape(-1, 64, 64)]
     assert len(light) == 32 and all(x < 40 for x in light[:16]) and all(x > 200 for x in light[16:])
 
+
+def test_a_wanted_cut_is_not_measured_as_a_jump(tmp_path):
+    if not shutil.which("ffmpeg"):
+        pytest.skip("ffmpeg is not installed")
+    for i in range(60):  # three shots of 20 frames, each a bar moving over its own gray
+        frame = Image.new("RGB", (320, 180), (40 + 80 * (i // 20),) * 3)
+        frame.paste((250, 250, 250), (20 + i * 3, 40, 60 + i * 3, 140))
+        frame.save(tmp_path / f"c{i:02d}.png")
+    video = str(tmp_path / "cuts.mp4")
+    subprocess.run(["ffmpeg", "-v", "error", "-framerate", "16", "-i", str(tmp_path / "c%02d.png"), "-c:v", "libx264", "-crf", "10",
+                    "-pix_fmt", "yuv420p", video], check=True)
+    told = long_shot.continuity_report(video, [20, 40], still_floor=True)
+    assert all(row["flagged"] for row in told["rows"]) and "cuts" not in told
+    one = long_shot.continuity_report(video, [20, 40], still_floor=True, extended=True, cuts=[20])
+    assert one["cuts"] == [20] and [(row["seam"], row["frame"]) for row in one["rows"]] == [(1, 40)]
+    assert 20 not in [row["frame"] for row in one["hardest_jumps"]] and [row["frame"] for row in one["extended"]["rows"]] == [40]
+    both = long_shot.continuity_report(video, [20, 40], still_floor=True, extended=True, cuts=[20, 40])
+    assert both["rows"] == [] and not any(row["flagged"] for row in both["hardest_jumps"])
+
+
+def test_the_clip_after_a_cut_has_no_join_to_judge(take3):
+    for i in range(3):
+        made(take3, i)
+    p = long_shot.load(take3["id"])
+    segs = p["plan"]["segments"]
+    segs[1]["join"] = {"paths": [segs[0]["path"], segs[1]["path"]], "ratio": 9.4, "flagged": True}
+    assert long_shot.join_mark(p, 1)["flagged"]
+    p["plan"]["keyframes"][1]["cut"] = True
+    assert long_shot.join_mark(p, 1) is None and long_shot.direction_view(p, 1)["join"] is None
+

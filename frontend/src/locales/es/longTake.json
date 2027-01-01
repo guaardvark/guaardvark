@@ -188,7 +188,10 @@
     "join": "Unión de fotogramas clave en {{time}}: {{ratio}}× el movimiento a su alrededor",
     "jumpsNone": "Las marcas muestran las uniones de fotogramas clave y los saltos más fuertes medidos en esta toma. Ninguno supera {{ratio}}×.",
     "jumpsSome_one": "Las marcas muestran las uniones de fotogramas clave y los saltos más fuertes medidos en esta toma. {{count}} supera {{ratio}}×.",
-    "jumpsSome_other": "Las marcas muestran las uniones de fotogramas clave y los saltos más fuertes medidos en esta toma. {{count}} superan {{ratio}}×."
+    "jumpsSome_other": "Las marcas muestran las uniones de fotogramas clave y los saltos más fuertes medidos en esta toma. {{count}} superan {{ratio}}×.",
+    "cut": "Corte al siguiente plano en {{time}}",
+    "cuts_one": "La marca discontinua es un corte entre dos planos.",
+    "cuts_other": "Las {{count}} marcas discontinuas son cortes entre planos."
   },
   "strip": {
     "empty": "Tus imágenes aparecerán aquí.",
@@ -591,7 +594,9 @@
     "restyleUse": "Usar en su lugar",
     "restyleConfirm": "¿Reemplazar la imagen {{number}} por la redibujada? La imagen que tienes ahora saldrá de la toma.",
     "earlierJoined": "Videos unidos anteriormente",
-    "restoreJoined": "Restaurar esta versión (imágenes, Notas y video unido)"
+    "restoreJoined": "Restaurar esta versión (imágenes, Notas y video unido)",
+    "cutOn": "Cortar a esta imagen",
+    "cutOff": "Pasar a esta imagen sin corte"
   },
   "settings": {
     "open": "Ajustes de la toma",
@@ -748,5 +753,15 @@
     "busy": "El take está ocupado. Suéltalo de nuevo cuando termine.",
     "busySongVideo": "Se están creando clips, así que la canción o el video se dejaron fuera. Suéltalo de nuevo cuando terminen.",
     "busyEnd": "Se están creando clips, así que las imágenes fueron al final de la fila. Arrástralas a su lugar cuando termine."
+  },
+  "describe": {
+    "title": "Describe el video",
+    "label": "¿Qué sucede en el video?",
+    "help": "Di quién aparece, dónde está y qué sucede. Obtendrás una fila de planos para cambiar antes de que se dibuje nada.",
+    "length": "Duración",
+    "shots_one": "1 plano, {{seconds}} segundos",
+    "shots_other": "{{count}} planos, {{seconds}} segundos",
+    "write": "Escribir los planos",
+    "smallPlanner": "Escrito por {{model}}, el planificador para computadoras sin una GPU grande."
   }
 }
