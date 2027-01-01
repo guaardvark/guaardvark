@@ -12680,6 +12680,82 @@
       "en": "fa2984b367b8",
       "out": "d7e62b7cddba"
     },
+    "fileProperties.usage.title": {
+      "en": "9306945cdd18",
+      "out": "927c38aa4019"
+    },
+    "fileProperties.usage.none": {
+      "en": "a37d5dfcc9a9",
+      "out": "5451fde55ab5"
+    },
+    "fileProperties.usage.notIndexed": {
+      "en": "09c07086663f",
+      "out": "362767df9dc0"
+    },
+    "fileProperties.usage.summary_one": {
+      "en": "209cb6295b9f",
+      "out": "811738248ea8"
+    },
+    "fileProperties.usage.summary_few": {
+      "en": "71205849ee2e",
+      "out": "6c3a78ab2b02"
+    },
+    "fileProperties.usage.summary_many": {
+      "en": "71205849ee2e",
+      "out": "1a347242d657"
+    },
+    "fileProperties.usage.passages_one": {
+      "en": "120e224cd8ce",
+      "out": "6395ff500e9c"
+    },
+    "fileProperties.usage.passages_few": {
+      "en": "dd0b7e6a222b",
+      "out": "3c0274683cba"
+    },
+    "fileProperties.usage.passages_many": {
+      "en": "dd0b7e6a222b",
+      "out": "b02c61250e49"
+    },
+    "fileProperties.usage.noQuestion": {
+      "en": "293febee8d1d",
+      "out": "cb45c59c16fd"
+    },
+    "fileProperties.usage.open": {
+      "en": "1b32dcbcc482",
+      "out": "25edb1724c1a"
+    },
+    "fileProperties.usage.latest": {
+      "en": "e68d4da0a3ae",
+      "out": "530f83183a6a"
+    },
+    "fileProperties.usage.byName_one": {
+      "en": "7eaf564d98a1",
+      "out": "569bbad47dd6"
+    },
+    "fileProperties.usage.byName_few": {
+      "en": "880b91ccb670",
+      "out": "cecf3c494d32"
+    },
+    "fileProperties.usage.byName_many": {
+      "en": "880b91ccb670",
+      "out": "ae0e33382974"
+    },
+    "fileProperties.usage.unclear_one": {
+      "en": "2d260d7cbad6",
+      "out": "d72b3dff0457"
+    },
+    "fileProperties.usage.unclear_few": {
+      "en": "14feb394b100",
+      "out": "8151b8ead8db"
+    },
+    "fileProperties.usage.unclear_many": {
+      "en": "14feb394b100",
+      "out": "0fe8be4657df"
+    },
+    "fileProperties.usage.failed": {
+      "en": "5f65b35ba899",
+      "out": "9ef0b8c42072"
+    },
     "firstRunProfile.creatorTitle": {
       "en": "817b79b0af2d",
       "out": "00a31c0165a5"

@@ -2290,6 +2290,30 @@ _stats_locks: Dict[str, threading.Lock] = {}
 _stats_guard = threading.Lock()
 
 
+def files_given(results) -> List[Dict[str, Any]]:
+    """The files a set of search results came from, best first as found:
+    ``[{"document_id", "source", "passages", "relevance"}]``.
+
+    ``results`` are search_with_llamaindex's. A passage that belongs to no file
+    (a corpus summary) is left out; ``relevance`` is the reranker's best score
+    for the file, absent when it did not run.
+    """
+    files: Dict[int, Dict[str, Any]] = {}
+    for result in results or []:
+        meta = result.get("metadata") or {}
+        stored = re.fullmatch(r"(?:doc_)?(\d+)(?:_.*)?", str(meta.get("document_id") or ""))
+        if not stored:
+            continue
+        doc_id = int(stored.group(1))
+        entry = files.setdefault(doc_id, {
+            "document_id": doc_id, "source": str(meta.get("source_filename") or ""), "passages": 0})
+        entry["passages"] += 1
+        score = result.get("rerank_score")
+        if isinstance(score, (int, float)):
+            entry["relevance"] = max(round(float(score), 3), entry.get("relevance", 0.0))
+    return list(files.values())
+
+
 def document_vector_stats(document_id, project_id=None, profile: Optional[str] = None) -> Optional[Dict[str, Any]]:
     """{"chunks", "avg_chars"} for one document, counted in the vector table, or
     None when that cannot be read (not pgvector, no table, an error)."""

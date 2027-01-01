@@ -3,7 +3,7 @@ import time
 from typing import Any, Dict, List
 
 from backend.services.agent_tools import BaseTool, ToolParameter, ToolResult
-from backend.services.indexing_service import search_with_llamaindex
+from backend.services.indexing_service import files_given, search_with_llamaindex
 from backend.utils.backend_http import is_mcp_caller, is_mcp_transport, run_tool_in_backend
 from backend.utils.page_ocr import OCR_NOTE
 
@@ -218,7 +218,7 @@ class KnowledgeSearchTool(BaseTool):
             return ToolResult(
                 success=True,
                 output=_render(query, results, trace),
-                metadata={"retrieval": trace, "results": results},
+                metadata={"retrieval": trace, "results": results, "given_from": files_given(results)},
             )
         except Exception as e:
             logger.error(f"Error in KnowledgeSearchTool: {e}", exc_info=True)

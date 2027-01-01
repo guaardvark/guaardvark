@@ -318,7 +318,20 @@
     "reindexing": "재색인 중...",
     "reindex": "재색인",
     "deleting": "삭제 중...",
-    "saveChanges": "변경 사항 저장"
+    "saveChanges": "변경 사항 저장",
+    "usage": {
+      "title": "채팅 답변에 사용됨",
+      "none": "이 파일의 텍스트를 받은 저장된 채팅 답변이 아직 없습니다.",
+      "notIndexed": "색인이 완료되면 채팅에서 이 파일을 검색할 수 있습니다.",
+      "summary_other": "저장된 답변 {{count}}개가 이 파일의 텍스트를 받았습니다(최근: {{date}}).",
+      "passages_other": "{{count}}개 구절",
+      "noQuestion": "(저장된 질문 없음)",
+      "open": "채팅에서 이 답변 열기",
+      "latest": "최근 {{shown}}개를 표시합니다.",
+      "byName_other": "이전 답변 {{count}}개는 파일 이름으로 찾았습니다.",
+      "unclear_other": "이전 답변 {{count}}개에 이 이름의 파일이 있지만, 같은 이름의 파일이 여러 개여서 세지 않았습니다.",
+      "failed": "답변을 불러오지 못했습니다. 이 창을 닫았다가 다시 열어 주세요."
+    }
   },
   "firstRunProfile": {
     "creatorTitle": "크리에이터",

@@ -2,6 +2,8 @@
 // File properties and entity linking modal for FileManager
 
 import React, { useState, useEffect } from 'react';
+import PropTypes from 'prop-types';
+import { useNavigate } from 'react-router-dom';
 import {
   Dialog,
   DialogTitle,
@@ -16,6 +18,9 @@ import {
   Autocomplete,
   IconButton,
   CircularProgress,
+  List,
+  ListItemButton,
+  ListItemText,
 } from '@mui/material';
 import {
   Close as CloseIcon,
@@ -23,10 +28,95 @@ import {
 } from '@mui/icons-material';
 import axios from 'axios';
 import * as apiService from '../../api';
+import { getDocumentUsage } from '../../api/documentService';
+import { pageOffered } from '../../config/profile';
+import { useAppStore } from '../../stores/useAppStore';
 import { uiLocale, useUiTranslation, Trans } from '../../i18n';
 
 // API base URL for files endpoint
 const API_BASE = '/api/files';
+
+/** The saved chat replies that were given text from this file; each opens in the chat it is in. */
+const UsedInReplies = ({ documentId, indexed, onOpen }) => {
+  const { t } = useUiTranslation();
+  const navigate = useNavigate();
+  const chatOffered = useAppStore((state) => pageOffered(state.profile, '/chat'));
+  const [usage, setUsage] = useState(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    let current = true;
+    setUsage(null);
+    setFailed(false);
+    getDocumentUsage(documentId)
+      .then((data) => { if (current) setUsage(data); })
+      .catch(() => { if (current) setFailed(true); });
+    return () => { current = false; };
+  }, [documentId]);
+
+  const when = (value) => new Date(value).toLocaleString(uiLocale(), { dateStyle: 'medium', timeStyle: 'short' });
+  const open = (reply) => {
+    const page = reply.project_id ? `/chat/${reply.project_id}` : '/chat';
+    onOpen();
+    navigate(`${page}?${new URLSearchParams({ session: reply.session_id, message: reply.message_id })}`);
+  };
+
+  const replies = usage?.replies || [];
+  const notes = usage ? [
+    usage.reply_count > replies.length && t('dialogs.fileProperties.usage.latest', { shown: replies.length }),
+    usage.matched_by_name > 0 && t('dialogs.fileProperties.usage.byName', { count: usage.matched_by_name }),
+    usage.unclear > 0 && t('dialogs.fileProperties.usage.unclear', { count: usage.unclear }),
+  ].filter(Boolean) : [];
+
+  return (
+    <Box data-testid="used-in-replies">
+      <Typography variant="subtitle2" gutterBottom sx={{ color: 'text.secondary' }}>
+        {t('dialogs.fileProperties.usage.title')}
+      </Typography>
+      {failed && <Typography variant="body2">{t('dialogs.fileProperties.usage.failed')}</Typography>}
+      {!failed && !usage && <CircularProgress size={18} />}
+      {usage && (
+        <Typography variant="body2">
+          {usage.reply_count > 0
+            ? t('dialogs.fileProperties.usage.summary', { count: usage.reply_count, date: when(usage.last_used) })
+            : t(indexed ? 'dialogs.fileProperties.usage.none' : 'dialogs.fileProperties.usage.notIndexed')}
+        </Typography>
+      )}
+      {replies.length > 0 && (
+        <List dense disablePadding sx={{ maxHeight: 220, overflowY: 'auto', mt: 0.5 }}>
+          {replies.map((reply) => {
+            const facts = [
+              when(reply.answered_at),
+              reply.passages && t('dialogs.fileProperties.usage.passages', { count: reply.passages }),
+              reply.relevance != null && t('chat.contextUsed.passages.relevance', { score: reply.relevance.toFixed(2) }),
+            ].filter(Boolean).join(' · ');
+            const text = (
+              <ListItemText
+                primary={reply.question || t('dialogs.fileProperties.usage.noQuestion')}
+                secondary={facts}
+                slotProps={{ primary: { noWrap: true, variant: 'body2' }, secondary: { variant: 'caption' } }}
+              />
+            );
+            return chatOffered ? (
+              <ListItemButton key={reply.message_id} onClick={() => open(reply)} title={t('dialogs.fileProperties.usage.open')} sx={{ px: 1 }}>
+                {text}
+              </ListItemButton>
+            ) : <Box key={reply.message_id} sx={{ px: 1 }}>{text}</Box>;
+          })}
+        </List>
+      )}
+      {notes.map((note) => (
+        <Typography key={note} variant="caption" sx={{ color: 'text.secondary', display: 'block' }}>{note}</Typography>
+      ))}
+    </Box>
+  );
+};
+
+UsedInReplies.propTypes = {
+  documentId: PropTypes.number.isRequired,
+  indexed: PropTypes.bool.isRequired,
+  onOpen: PropTypes.func.isRequired,
+};
 
 const FilePropertiesModal = ({
   open,
@@ -211,6 +301,13 @@ const FilePropertiesModal = ({
         </Box>
 
         <Divider sx={{ my: 2 }} />
+
+        {Number.isInteger(fileData.id) && (
+          <>
+            <UsedInReplies documentId={fileData.id} indexed={fileData.index_status === 'INDEXED'} onOpen={onClose} />
+            <Divider sx={{ my: 2 }} />
+          </>
+        )}
 
         {/* Entity Links */}
         <Box sx={{ mb: 2 }}>

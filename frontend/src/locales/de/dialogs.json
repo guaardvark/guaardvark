@@ -329,7 +329,24 @@
     "reindexing": "Neu indizieren...",
     "reindex": "Neu indizieren",
     "deleting": "Löschen...",
-    "saveChanges": "Änderungen speichern"
+    "saveChanges": "Änderungen speichern",
+    "usage": {
+      "title": "In Chat-Antworten verwendet",
+      "none": "Noch keine gespeicherte Chat-Antwort hat Text aus dieser Datei erhalten.",
+      "notIndexed": "Der Chat kann diese Datei durchsuchen, sobald sie indiziert ist.",
+      "summary_one": "{{count}} gespeicherte Antwort hat Text aus dieser Datei erhalten, am {{date}}.",
+      "summary_other": "{{count}} gespeicherte Antworten haben Text aus dieser Datei erhalten, zuletzt am {{date}}.",
+      "passages_one": "{{count}} Passage",
+      "passages_other": "{{count}} Passagen",
+      "noQuestion": "(keine Frage gespeichert)",
+      "open": "Diese Antwort im Chat öffnen",
+      "latest": "Die neuesten {{shown}} werden angezeigt.",
+      "byName_one": "{{count}} ältere Antwort ist über den Dateinamen zugeordnet.",
+      "byName_other": "{{count}} ältere Antworten sind über den Dateinamen zugeordnet.",
+      "unclear_one": "{{count}} ältere Antwort nennt eine Datei mit diesem Namen, aber mehrere Dateien heißen so; sie wird daher nicht mitgezählt.",
+      "unclear_other": "{{count}} ältere Antworten nennen eine Datei mit diesem Namen, aber mehrere Dateien heißen so; sie werden daher nicht mitgezählt.",
+      "failed": "Die Antworten konnten nicht geladen werden. Schließe dieses Fenster und öffne es erneut, um es noch einmal zu versuchen."
+    }
   },
   "firstRunProfile": {
     "creatorTitle": "Ersteller",

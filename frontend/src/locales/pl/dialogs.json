@@ -340,7 +340,28 @@
     "reindexing": "Reindeksowanie...",
     "reindex": "Reindeksuj",
     "deleting": "Usuwanie...",
-    "saveChanges": "Zapisz zmiany"
+    "saveChanges": "Zapisz zmiany",
+    "usage": {
+      "title": "Użyto w odpowiedziach czatu",
+      "none": "Żadna zapisana odpowiedź czatu nie otrzymała tekstu z tego pliku.",
+      "notIndexed": "Czat będzie mógł przeszukiwać ten plik po jego zindeksowaniu.",
+      "summary_one": "{{count}} zapisana odpowiedź otrzymała tekst z tego pliku, {{date}}.",
+      "summary_few": "{{count}} zapisane odpowiedzi otrzymały tekst z tego pliku, ostatnio {{date}}.",
+      "summary_many": "{{count}} zapisanych odpowiedzi otrzymało tekst z tego pliku, ostatnio {{date}}.",
+      "passages_one": "{{count}} fragment",
+      "passages_few": "{{count}} fragmenty",
+      "passages_many": "{{count}} fragmentów",
+      "noQuestion": "(brak zapisanego pytania)",
+      "open": "Otwórz tę odpowiedź w czacie",
+      "latest": "Liczba pokazanych najnowszych odpowiedzi: {{shown}}.",
+      "byName_one": "{{count}} starszą odpowiedź dopasowano po nazwie pliku.",
+      "byName_few": "{{count}} starsze odpowiedzi dopasowano po nazwie pliku.",
+      "byName_many": "{{count}} starszych odpowiedzi dopasowano po nazwie pliku.",
+      "unclear_one": "{{count}} starsza odpowiedź wymienia plik o tej nazwie, ale nosi ją kilka plików, więc nie jest liczona.",
+      "unclear_few": "{{count}} starsze odpowiedzi wymieniają plik o tej nazwie, ale nosi ją kilka plików, więc nie są liczone.",
+      "unclear_many": "{{count}} starszych odpowiedzi wymienia plik o tej nazwie, ale nosi ją kilka plików, więc nie są liczone.",
+      "failed": "Nie udało się wczytać odpowiedzi. Zamknij to okno i otwórz je ponownie, aby spróbować jeszcze raz."
+    }
   },
   "firstRunProfile": {
     "creatorTitle": "Twórca",

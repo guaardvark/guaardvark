@@ -329,7 +329,24 @@
     "reindexing": "Reindexing...",
     "reindex": "Reindex",
     "deleting": "Deleting...",
-    "saveChanges": "Save Changes"
+    "saveChanges": "Save Changes",
+    "usage": {
+      "title": "Used in Chat Replies",
+      "none": "No saved chat reply has been given text from this file.",
+      "notIndexed": "Chat can search this file once it is indexed.",
+      "summary_one": "{{count}} saved reply was given text from this file, on {{date}}.",
+      "summary_other": "{{count}} saved replies were given text from this file, most recently on {{date}}.",
+      "passages_one": "{{count}} passage",
+      "passages_other": "{{count}} passages",
+      "noQuestion": "(no question saved)",
+      "open": "Open this reply in chat",
+      "latest": "Showing the latest {{shown}}.",
+      "byName_one": "{{count}} older reply is matched by file name.",
+      "byName_other": "{{count}} older replies are matched by file name.",
+      "unclear_one": "{{count}} older reply names a file called this, but several files share the name, so it is not counted.",
+      "unclear_other": "{{count}} older replies name a file called this, but several files share the name, so they are not counted.",
+      "failed": "The replies could not be loaded. Close this window and open it again to retry."
+    }
   },
   "firstRunProfile": {
     "creatorTitle": "Creator",

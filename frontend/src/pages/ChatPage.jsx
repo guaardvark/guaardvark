@@ -12,7 +12,7 @@ import { BASE_URL, handleResponse } from "../api/apiClient";
 import ChatSessionDrawer from "../components/chat/ChatSessionDrawer";
 // AgentScreenViewer is now global in Sidebar — available on all pages
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useParams, useNavigate } from "react-router-dom";
+import { useParams, useNavigate, useSearchParams } from "react-router-dom";
 import { getChatHistory, sendChatMessage } from "../api";
 import { generateFileFromChat } from "../api/filegenService";
 import { getAlwaysApprovedTools, updateAlwaysApprovedTools } from "../api/settingsService";
@@ -179,9 +179,17 @@ const ChatPage = () => {
   const lastTurnRef = useRef(null);
   const [uploadModalOpen, setUploadModalOpen] = useState(false);
   const [previousChatsOpen, setPreviousChatsOpen] = useState(false);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [focusMessageId, setFocusMessageId] = useState(() => Number(searchParams.get("message")) || null);
   const [sessionId, _setSessionId] = useState(() => {
     // Per-project session IDs: each project gets its own chat session
     const storageKey = `guaardvark_chat_session_id_${projectId || 'global'}`;
+
+    const linkedSessionId = searchParams.get("session");
+    if (linkedSessionId) {
+      localStorage.setItem(storageKey, linkedSessionId);
+      return linkedSessionId;
+    }
 
     // One-time migration: copy old global key to new per-project key if needed
     const oldGlobalKey = "guaardvark_chat_session_id";
@@ -772,6 +780,38 @@ const ChatPage = () => {
   // This leans on the architecture (AgentBrain tiers + memory/lessons/STA + session mode flags) instead of local regex arrays.
   // Legacy patterns removed; router + toDetectionFormat provides the shape. If router low-conf or disabled, minimal fallback.
   // See approved plan + useAgentRouter.js + slashCommandHandlers (mode drives agent_screen_active).
+
+  /** Show a saved chat in place of the one on screen. */
+  const openSession = (selectedSessionId) => {
+    const storageKey = `guaardvark_chat_session_id_${projectId || 'global'}`;
+    localStorage.setItem(storageKey, selectedSessionId);
+    // A turn still running belongs to the chat being left; its reply is saved
+    // there. Without this the chat being opened shows Stop and a spinner.
+    // Picking the chat already open leaves its running turn on screen.
+    if (selectedSessionId !== sessionId) {
+      setIsSending(false);
+      setIsStreamingMessage(false);
+      setAgentWorking(false);
+      streamingServiceRef.current = null;
+    }
+    setMessages([]);
+    historyLoadedRef.current = false;
+    historyLoadingRef.current = false;
+    sessionStorage.removeItem(`recent_messages_${selectedSessionId}`);
+    _setSessionId(selectedSessionId);
+  };
+
+  // A link to a saved reply (/chat?session=<id>&message=<id>): the chat it is
+  // in, opened at it. The address is cleaned so a reload keeps the chat the
+  // person moved on to.
+  useEffect(() => {
+    const linked = searchParams.get("session");
+    if (!linked) return;
+    setFocusMessageId(Number(searchParams.get("message")) || null);
+    if (linked !== sessionId) openSession(linked);
+    setSearchParams({}, { replace: true });
+  }, [searchParams]);
+
   // detectFileGeneration (legacy neutral stub) removed — file-gen detection is fully
   // delegated to detectFileGenerationWithAgent / the agentRouter. See send logic below.
 
@@ -807,7 +847,7 @@ const ChatPage = () => {
 
       historyLoadingRef.current = currentKey;
       try {
-        const history = await getChatHistory(sessionId, null, 100);
+        const history = await getChatHistory(sessionId, null, focusMessageId ? 1000 : 100);
         // Another chat or project was opened while this one loaded: its messages
         // must not be merged into the chat now on screen.
         if (historyWantedRef.current !== currentKey) return;
@@ -2728,6 +2768,8 @@ const ChatPage = () => {
           messages={messages}
           sessionId={sessionId}
           onOrchestratorUpdate={handleOrchestratorUpdate}
+          focusMessageId={focusMessageId}
+          onFocused={() => setFocusMessageId(null)}
         />
       </PlanActionsContext.Provider>
 
@@ -2954,22 +2996,7 @@ const ChatPage = () => {
             handleNewChat();
             return;
           }
-          const storageKey = `guaardvark_chat_session_id_${projectId || 'global'}`;
-          localStorage.setItem(storageKey, selectedSessionId);
-          // A turn still running belongs to the chat being left; its reply is saved
-          // there. Without this the chat being opened shows Stop and a spinner.
-          // Picking the chat already open leaves its running turn on screen.
-          if (selectedSessionId !== sessionId) {
-            setIsSending(false);
-            setIsStreamingMessage(false);
-            setAgentWorking(false);
-            streamingServiceRef.current = null;
-          }
-          setMessages([]);
-          historyLoadedRef.current = false;
-          historyLoadingRef.current = false;
-          sessionStorage.removeItem(`recent_messages_${selectedSessionId}`);
-          _setSessionId(selectedSessionId);
+          openSession(selectedSessionId);
         }}
       />
     </Paper>

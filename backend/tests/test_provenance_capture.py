@@ -204,3 +204,27 @@ def test_feedback_keeps_the_scores_and_leaves_the_text_on_the_message():
                                                      "rag_passages": [{"source": "a.pdf", "text": "long"}]}})
     assert _provenance_of(row) == {"rag_sources": ["a.pdf"], "rag_scores": [0.9]}
     assert "rag_passages" in row.extra_data["provenance"], "the message keeps them"
+
+
+def test_a_reply_names_the_files_its_passages_came_from(app):
+    eng = _engine(app)
+    found = _passages()
+    found["passages"][0]["document_id"] = "doc_12_ab3f"
+    found["passages"].append({"label": "lease.pdf", "source": "lease.pdf", "text": "Late fee is $40.",
+                              "score": 0.5, "document_id": "12"})
+    eng._format_passages(found)
+    new_id = eng._save_message("s1", "assistant", "On the first.")
+    prov = db.session.get(LLMMessage, new_id).extra_data["provenance"]
+    assert prov["given_from"] == [{"document_id": 12, "source": "lease.pdf", "passages": 2, "relevance": 0.912}]
+
+
+def test_a_document_tool_call_keeps_only_the_files_the_model_read():
+    from backend.services.agent_tools import ToolResult
+    from backend.services.unified_chat_engine import _given_from
+    from backend.utils.agent_output_parser import format_tool_result_for_llm
+    files = [{"document_id": 3, "source": "a & b.md", "passages": 1}, {"document_id": 4, "source": "cut.md", "passages": 1}]
+    result = ToolResult(success=True, output="[1] a & b.md\nRent is due.", metadata={"given_from": files})
+    shown = format_tool_result_for_llm("search_knowledge_base", result, format="xml")
+    assert _given_from(result, shown) == {"given_from": files[:1]}
+    assert "given_from" not in shown and "cut.md" not in shown, "the record is for the page, not the prompt"
+    assert _given_from(ToolResult(success=False, error="x", metadata={"given_from": files}), shown) == {}
