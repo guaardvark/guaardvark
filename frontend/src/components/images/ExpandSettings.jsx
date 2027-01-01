@@ -1,11 +1,11 @@
 // frontend/src/components/images/ExpandSettings.jsx
 // How far the Image Edit page's Expand goes past each side, in pixels or in
-// percent of the photo, and the size the picture ends at. The numbers come from
+// percent of the photo, and the size the picture ends at (its outline is drawn on
+// the picture itself, ImageStage). The numbers come from
 // expandPlan, which follows the rule the server renders with.
 
 import React from "react";
 import { Box, Chip, Stack, TextField, ToggleButton, ToggleButtonGroup, Tooltip, Typography } from "@mui/material";
-import { guardedMediaSrc } from "../../utils/assetGuard";
 import { fitSides } from "../../utils/imageEditOps";
 
 const SIDES = ["left", "right", "top", "bottom"];
@@ -21,20 +21,6 @@ const PRESETS = {
     presetTaller: { left: 0, right: 0, top: 25, bottom: 25 },
   },
 };
-const PREVIEW_SIDE = 180;
-
-/** The photo where it will sit on the larger canvas. */
-const CanvasPreview = ({ photo, plan }) => {
-  const scale = PREVIEW_SIDE / Math.max(plan.width, plan.height);
-  return (
-    <Box sx={{ position: "relative", width: plan.width * scale, height: plan.height * scale, flexShrink: 0,
-      border: "1px dashed", borderColor: "text.secondary", bgcolor: "action.hover" }}>
-      <Box component="img" src={guardedMediaSrc(photo.url)} alt="" sx={{ position: "absolute", display: "block",
-        left: plan.added.left * scale, top: plan.added.top * scale, width: photo.width * scale, height: photo.height * scale }} />
-    </Box>
-  );
-};
-
 const ExpandSettings = ({ photo, unit, onUnit, sides, onSides, plan, problem, limits, t }) => {
   const suffix = unit === "percent" ? "%" : "px";
   const same = SIDES.every((side) => String(sides[side]) === String(sides.left)) ? sides.left : "";
@@ -85,17 +71,14 @@ const ExpandSettings = ({ photo, unit, onUnit, sides, onSides, plan, problem, li
         <Typography variant="caption" sx={{ color: "text.secondary" }}>{t("imageEdit.settings.percentHelp")}</Typography>
       )}
       {plan && limits.addsCanvas && (
-        <Stack direction="row" spacing={2} sx={{ alignItems: "center" }}>
-          <CanvasPreview photo={photo} plan={plan} />
-          <Box>
-            <Typography variant="body2" sx={{ color: plan.problem ? "error.main" : "text.primary" }}>
-              {t("imageEdit.settings.newSize", { width: plan.width, height: plan.height })}
-            </Typography>
-            <Typography variant="caption" sx={{ color: "text.secondary", display: "block" }}>
-              {t(photo.full_width > photo.width ? "imageEdit.settings.photoSizeScaled" : "imageEdit.settings.photoSize", { width: photo.width, height: photo.height })}
-            </Typography>
-          </Box>
-        </Stack>
+        <Box>
+          <Typography variant="body2" sx={{ color: plan.problem ? "error.main" : "text.primary" }}>
+            {t("imageEdit.settings.newSize", { width: plan.width, height: plan.height })}
+          </Typography>
+          <Typography variant="caption" sx={{ color: "text.secondary", display: "block" }}>
+            {t(photo.full_width > photo.width ? "imageEdit.settings.photoSizeScaled" : "imageEdit.settings.photoSize", { width: photo.width, height: photo.height })}
+          </Typography>
+        </Box>
       )}
       {problem && <Typography variant="body2" sx={{ color: "error.main" }}>{problem}</Typography>}
     </>

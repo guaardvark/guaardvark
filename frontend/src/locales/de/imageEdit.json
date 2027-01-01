@@ -4,7 +4,8 @@
     "edit": "Foto bearbeiten",
     "expand": "Erweitern",
     "background": "Hintergrund entfernen",
-    "crop": "Zuschneiden"
+    "crop": "Zuschneiden",
+    "turn": "Drehen oder Spiegeln"
   },
   "modeHelp": {
     "identity": "Behält das Gesicht aus deinen Fotos bei und setzt die Person in eine von dir beschriebene Szene.",
@@ -265,5 +266,32 @@
     "area": "Bereich zum Behalten",
     "handle": "Größe von {{side}} anpassen",
     "failed": "Das Foto konnte nicht beschnitten werden: {{message}}"
+  },
+  "tools": {
+    "title": "Tools",
+    "make": "Erstellen",
+    "change": "Ändern",
+    "turn": "Drehen und Spiegeln",
+    "turns": {
+      "left": "Nach links drehen",
+      "right": "Nach rechts drehen (R)",
+      "mirror": "Von links nach rechts spiegeln",
+      "flip": "Von oben nach unten spiegeln"
+    },
+    "turnFailed": "Das Bild konnte nicht gedreht werden: {{message}}"
+  },
+  "picture": {
+    "title": "Bild",
+    "undo": "Rückgängig: zum vorherigen Bild zurück (Strg+Z)",
+    "redo": "Wiederholen (Strg+Y)",
+    "compare": "Mit dem Ursprungsbild vergleichen",
+    "change": "Anderes Bild Öffnen",
+    "saveBack": "In Bibliothek speichern",
+    "savedBack": "In deiner Bibliothek als {{name}} gespeichert."
+  },
+  "made": {
+    "title": "Hier erstellt",
+    "empty": "Die von dir erstellten Bilder werden hier angezeigt. Wähle eines aus, um es wieder in die Mitte zu setzen.",
+    "ready": "Ein neues Bild ist bereit. Es hat einen grünen Rand unter „Hier erstellt“."
   }
 }

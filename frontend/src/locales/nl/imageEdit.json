@@ -4,7 +4,8 @@
     "edit": "Bewerk de foto",
     "expand": "Uitbreiden",
     "background": "Achtergrond verwijderen",
-    "crop": "Bijsnijden"
+    "crop": "Bijsnijden",
+    "turn": "Draaien of spiegelen"
   },
   "modeHelp": {
     "identity": "Behoudt het gezicht uit je foto's en plaatst de persoon in een scène die je beschrijft.",
@@ -265,5 +266,32 @@
     "area": "Het gebied om te behouden",
     "handle": "Vergroot/verklein vanaf {{side}}",
     "failed": "De foto kon niet worden uitgesneden: {{message}}"
+  },
+  "tools": {
+    "title": "Tools",
+    "make": "Maken",
+    "change": "Wijzigen",
+    "turn": "Draaien en spiegelen",
+    "turns": {
+      "left": "Links draaien",
+      "right": "Rechts draaien (R)",
+      "mirror": "Horizontaal spiegelen",
+      "flip": "Verticaal spiegelen"
+    },
+    "turnFailed": "De afbeelding kon niet worden gedraaid: {{message}}"
+  },
+  "picture": {
+    "title": "Afbeelding",
+    "undo": "Ongedaan maken: terug naar de vorige afbeelding (Ctrl+Z)",
+    "redo": "Opnieuw doen (Ctrl+Y)",
+    "compare": "Vergelijken met de afbeelding waaruit deze is gemaakt",
+    "change": "Een andere afbeelding Openen",
+    "saveBack": "Opslaan in Bibliotheek",
+    "savedBack": "Opgeslagen in je Bibliotheek als {{name}}."
+  },
+  "made": {
+    "title": "Hier gemaakt",
+    "empty": "De afbeeldingen die je maakt, staan hier. Kies er een om deze weer in het midden te plaatsen.",
+    "ready": "Een nieuwe afbeelding is klaar. Deze heeft een groene rand onder 'Hier gemaakt'."
   }
 }

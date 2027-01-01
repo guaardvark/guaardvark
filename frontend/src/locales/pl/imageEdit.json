@@ -4,7 +4,8 @@
     "edit": "Edytuj zdjęcie",
     "expand": "Rozszerz",
     "background": "Usuń tło",
-    "crop": "Kadruj"
+    "crop": "Kadruj",
+    "turn": "Obróć lub odwróć"
   },
   "modeHelp": {
     "identity": "Zachowuje twarz z Twoich zdjęć i umieszcza tę osobę w opisanej przez Ciebie scenie.",
@@ -268,5 +269,32 @@
     "area": "Obszar do zachowania",
     "handle": "Zmień rozmiar od {{side}}",
     "failed": "Nie udało się wyciąć zdjęcia: {{message}}"
+  },
+  "tools": {
+    "title": "Narzędzia",
+    "make": "Utwórz",
+    "change": "Zmień",
+    "turn": "Obrót i odbicie",
+    "turns": {
+      "left": "Obróć w lewo",
+      "right": "Obróć w prawo (R)",
+      "mirror": "Odbij lewo-prawo",
+      "flip": "Odbij góra-dół"
+    },
+    "turnFailed": "Nie można obrócić obrazu: {{message}}"
+  },
+  "picture": {
+    "title": "Obraz",
+    "undo": "Cofnij: do poprzedniego obrazu (Ctrl+Z)",
+    "redo": "Powtórz (Ctrl+Y)",
+    "compare": "Porównaj z obrazem źródłowym",
+    "change": "Otwórz inny obraz",
+    "saveBack": "Zapisz do Biblioteki",
+    "savedBack": "Zapisano w Twojej Bibliotece jako {{name}}."
+  },
+  "made": {
+    "title": "Utworzone tutaj",
+    "empty": "Tutaj wyświetlają się Twoje obrazy. Wybierz jeden, aby ponownie umieścić go na środku.",
+    "ready": "Nowy obraz jest gotowy. Ma zieloną obwódkę pod sekcją Utworzone tutaj."
   }
 }

@@ -18446,6 +18446,10 @@
       "en": "c5db3d91c4cb",
       "out": "841b6d224930"
     },
+    "modes.turn": {
+      "en": "ba63c688dd68",
+      "out": "d44112943213"
+    },
     "modeHelp.identity": {
       "en": "c0bd83ef6eab",
       "out": "9f9cfec5d580"
@@ -19291,6 +19295,82 @@
     "crop.failed": {
       "en": "e7634ab3f692",
       "out": "7dca00a48156"
+    },
+    "tools.title": {
+      "en": "4fa8cc860c52",
+      "out": "bdcc29159ec2"
+    },
+    "tools.make": {
+      "en": "a94431ee22f0",
+      "out": "e7c107d0df04"
+    },
+    "tools.change": {
+      "en": "64fbd995d3b6",
+      "out": "68f742ab09db"
+    },
+    "tools.turn": {
+      "en": "285bf4a247e0",
+      "out": "97a7afe0fc85"
+    },
+    "tools.turns.left": {
+      "en": "6f72f3cd1255",
+      "out": "50306280a079"
+    },
+    "tools.turns.right": {
+      "en": "b6d31ab022d6",
+      "out": "65af3c77eae3"
+    },
+    "tools.turns.mirror": {
+      "en": "170ddd3c8014",
+      "out": "98dc5185b262"
+    },
+    "tools.turns.flip": {
+      "en": "1752b0cc5d53",
+      "out": "099d13708ba6"
+    },
+    "tools.turnFailed": {
+      "en": "2fef13a83e17",
+      "out": "b6bb76066327"
+    },
+    "picture.title": {
+      "en": "61852524b8f8",
+      "out": "79a0b0906855"
+    },
+    "picture.undo": {
+      "en": "6cf381a56dfc",
+      "out": "13b374ce8e25"
+    },
+    "picture.redo": {
+      "en": "2280ef91f62a",
+      "out": "88cb9c16ce5f"
+    },
+    "picture.compare": {
+      "en": "3a5022613da5",
+      "out": "0c0af8d51f38"
+    },
+    "picture.change": {
+      "en": "8896cbd1ff82",
+      "out": "cafc29689fc0"
+    },
+    "picture.saveBack": {
+      "en": "396649bf04e1",
+      "out": "30dc1bcf1a43"
+    },
+    "picture.savedBack": {
+      "en": "e880bdbd4d97",
+      "out": "70a1a48da4ab"
+    },
+    "made.title": {
+      "en": "cba81f984b01",
+      "out": "95ec5af45e1f"
+    },
+    "made.empty": {
+      "en": "f323417db566",
+      "out": "75d5e748a0c5"
+    },
+    "made.ready": {
+      "en": "da0a45f15309",
+      "out": "c4d752319304"
     }
   },
   "imageTo3d": {

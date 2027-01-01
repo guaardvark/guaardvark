@@ -4,7 +4,8 @@
     "edit": "Editar a foto",
     "expand": "Expandir",
     "background": "Remover fundo",
-    "crop": "Recortar"
+    "crop": "Recortar",
+    "turn": "Girar ou inverter"
   },
   "modeHelp": {
     "identity": "Mantém o rosto das suas fotos e coloca a pessoa em uma cena descrita por você.",
@@ -265,5 +266,32 @@
     "area": "Área a manter",
     "handle": "Redimensionar por {{side}}",
     "failed": "A foto não pôde ser cortada: {{message}}"
+  },
+  "tools": {
+    "title": "Ferramentas",
+    "make": "Criar",
+    "change": "Alterar",
+    "turn": "Girar e inverter",
+    "turns": {
+      "left": "Girar à esquerda",
+      "right": "Girar à direita (R)",
+      "mirror": "Inverter esquerda para direita",
+      "flip": "Inverter topo para baixo"
+    },
+    "turnFailed": "A imagem não pôde ser girada: {{message}}"
+  },
+  "picture": {
+    "title": "Imagem",
+    "undo": "Desfazer: voltar para a imagem anterior (Ctrl+Z)",
+    "redo": "Refazer (Ctrl+Y)",
+    "compare": "Comparar com a imagem original",
+    "change": "Abrir outra imagem",
+    "saveBack": "Salvar na Biblioteca",
+    "savedBack": "Salvo na sua Biblioteca como {{name}}."
+  },
+  "made": {
+    "title": "Criado aqui",
+    "empty": "As imagens que você criar aparecerão aqui. Escolha uma para colocá-la no centro novamente.",
+    "ready": "Uma nova imagem está pronta. Ela tem uma borda verde abaixo de Criado aqui."
   }
 }
