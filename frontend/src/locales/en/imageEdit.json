@@ -161,7 +161,11 @@
     "seed": "Seed {{seed}}",
     "loras": "LoRAs: {{names}}",
     "masked": "painted area only",
-    "size": "{{width}} × {{height}} pixels"
+    "size": "{{width}} × {{height}} pixels",
+    "joinNotes": {
+      "words_left_out": "What you described could not be fitted to this photo, so the new area continues the photo without it.",
+      "may_not_line_up": "The new area may not line up with the photo at the edge. Run it again for another take."
+    }
   },
   "likeness": {
     "strong": "Likeness {{score}}: strong",

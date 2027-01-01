@@ -68,12 +68,13 @@ def outpaint(monkeypatch, tmp_path):
     asked = []
     gen = ComfyUIImageGenerator
 
-    def run(meets, **kwargs):
+    def run(meets, meets_without_words=(), **kwargs):
         def render(self, workflow, output_path, *, timeout, should_stop=None):
             sampler = workflow["sampler"]["inputs"]
             asked.append({**sampler, "text": workflow["pos"]["inputs"]["prompt"]})
             painted = sent[workflow["canvas"]["inputs"]["image"]].copy()
-            if sampler["seed"] not in meets:
+            plain = workflow["pos"]["inputs"]["prompt"].endswith("unchanged.")
+            if sampler["seed"] not in meets and not (plain and sampler["seed"] in meets_without_words):
                 y = round(painted.height * 300 / 500)
                 moved = painted.crop((0, y, painted.width, painted.height))
                 painted.paste((210, 205, 200), (0, y, painted.width, painted.height))
@@ -119,10 +120,18 @@ def test_an_outpaint_keeps_the_best_draft_when_none_meets_the_photo(outpaint):
     assert asked[-1]["seed"] in (5, 6, 7, 8)
 
 
+def test_words_the_photo_leaves_no_room_for_are_left_out_and_reported(outpaint):
+    made, _picture, asked, _photo = outpaint(meets=set(), meets_without_words={6}, instruction="brown boots")
+    assert [("Brown boots." in a["text"]) for a in asked] == [True] * 4 + [False] * 3
+    assert [a["seed"] for a in asked] == [5, 6, 7, 8, 5, 6, 6]
+    assert made.last_words_left_out and made.last_join < 1.5
+
+
 def test_an_outpaint_ignores_a_painted_area_and_adds_the_persons_words(outpaint):
     _made, _picture, asked, _photo = outpaint(meets={5}, instruction="tall grass", mask={"noise": "n.png", "blend": "b.png"})
     assert len(asked) == 2
-    assert asked[0]["text"].startswith("Expand the image") and asked[0]["text"].endswith("The new area shows: tall grass")
+    assert asked[0]["text"].startswith("Expand the image") and asked[0]["text"].endswith("unchanged. Tall grass.")
+    assert not _made.last_words_left_out
 
 
 def test_qwen_edit_workflow_samples_the_whole_image():

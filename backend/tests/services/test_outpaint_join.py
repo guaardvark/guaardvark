@@ -57,6 +57,15 @@ def test_a_step_at_the_join_is_told_from_lines_that_go_on():
     assert join.mismatch(stepped, Image.fromarray(photo), canvas) > 3
 
 
+def test_a_plain_area_in_another_shade_is_toned_and_not_counted_as_a_miss():
+    sky = Image.new("RGB", (600, 400), (120, 125, 130))
+    canvas = join.Canvas.around(sky, {"top": 200, "left": 100})
+    painted = Image.new("RGB", canvas.size, (155, 160, 165))
+    assert join.mismatch(painted, sky, canvas) < 1
+    out = np.asarray(join.lay_back(painted, sky, canvas)).astype(int)
+    assert np.abs(out[150:250, 150:600] - (120, 125, 130)).max() <= 4
+
+
 def test_the_photo_keeps_its_own_pixels_and_the_margin_takes_its_tone():
     rng = np.random.default_rng(1)
     photo = Image.fromarray((120 + rng.normal(0, 6, (400, 600, 3))).clip(0, 255).astype(np.uint8))

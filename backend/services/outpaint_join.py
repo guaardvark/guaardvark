@@ -131,12 +131,46 @@ def _turned(pixels, side: str):
     return pixels[::-1] if side in ("right", "bottom") else pixels
 
 
+def _blur(x, sigma: float):
+    import cv2
+    return cv2.GaussianBlur(x, (0, 0), sigma, borderType=cv2.BORDER_REPLICATE)
+
+
+def _toned(painted, photo, canvas: Canvas):
+    """``painted`` with its margins in the photo's tone, at its own size, as 8-bit pixels.
+
+    The tone is measured where both exist, in the strip of the photo the model
+    painted over, and carried outward from there. A place counts when the model
+    painted the same thing there, or when both are plain: a smooth sky a shade
+    lighter is a difference of tone, a leg in another place is not.
+    """
+    from PIL import Image
+    x0, y0, x1, y1 = canvas.photo_box(painted.size)
+    made = np.asarray(painted.convert("RGB")).astype(np.float32)
+    own = made.copy()
+    own[y0:y1, x0:x1] = np.asarray(photo.resize((x1 - x0, y1 - y0), Image.LANCZOS))[:made.shape[0] - y0, :made.shape[1] - x0]
+    depth = _depth(canvas, painted.size)
+    strip = ((depth > 0) & (depth < REACH)).astype(np.float32)
+    difference = own - made
+    apart = np.linalg.norm(_blur(difference * strip[..., None], 2), axis=-1) / 3 ** 0.5
+    rough = sum(np.sqrt(np.maximum(_blur(x ** 2, 4) - _blur(x, 4) ** 2, 0)) for x in (own.mean(-1), made.mean(-1)))
+    strip *= np.maximum(np.exp(-(apart / 9) ** 2), np.exp(-(rough / 12) ** 2) * np.exp(-(apart / 45) ** 4))
+    weighted = difference * strip[..., None]
+    total, weight = np.zeros_like(made), np.zeros(made.shape[:2] + (1,), np.float32)
+    for sigma, share in ((REACH * 2, 1.0), (REACH * 8, 0.05)):
+        total += share * _blur(weighted, sigma)
+        weight += share * _blur(strip, sigma)[..., None]
+    mean = weighted.sum((0, 1)) / max(float(strip.sum()), 1e-6)
+    return np.clip(made + (total + 1e-4 * mean) / (weight + 1e-4), 0, 255).round().astype(np.uint8)
+
+
 def mismatch(painted, photo, canvas: Canvas) -> float:
     """How far ``painted`` (the model's canvas) is from meeting the photo at its worst side.
 
     On each extended side the first pixels past the join are held against the
     photo's last ones, and the worst tenth of the places is measured against
-    what the photo itself changes over the same distance. About 1 is a picture
+    what the photo itself changes over the same distance. Tone is matched first, as
+    lay_back does, so a step that can be taken out does not count. About 1 is a picture
     that goes on. Measured on renders of four photos: 0.8 to 1.7 where lines and
     limbs met, 3 to 13 where they stepped sideways.
     """
@@ -144,7 +178,7 @@ def mismatch(painted, photo, canvas: Canvas) -> float:
     from PIL import Image
     x0, y0, x1, y1 = canvas.photo_box(painted.size)
     own = _lab(np.asarray(photo.resize((x1 - x0, y1 - y0), Image.LANCZOS)))
-    made = _lab(np.asarray(painted.convert("RGB")))
+    made = _lab(_toned(painted, photo, canvas))
     n, gap = 6, 2
     worst = 0.0
     outside = {"left": made[y0:y1, :x0], "right": made[y0:y1, x1:], "top": made[:y0, x0:x1], "bottom": made[y1:, x0:x1]}
@@ -167,29 +201,6 @@ def mismatch(painted, photo, canvas: Canvas) -> float:
     return worst
 
 
-def _blur(x, sigma: float):
-    import cv2
-    return cv2.GaussianBlur(x, (0, 0), sigma, borderType=cv2.BORDER_REPLICATE)
-
-
-def _tone(made, own, depth):
-    """What to add to ``made`` so its margins have the photo's tone.
-
-    Measured where both exist, in the strip of the photo the model painted over,
-    and only where it painted the same thing; carried outward from there.
-    """
-    strip = ((depth > 0) & (depth < REACH)).astype(np.float32)
-    difference = own - made
-    strip *= np.exp(-(np.linalg.norm(_blur(difference * strip[..., None], 2), axis=-1) / 16) ** 2)
-    weighted = difference * strip[..., None]
-    total, weight = np.zeros_like(made), np.zeros(made.shape[:2] + (1,), np.float32)
-    for sigma, share in ((REACH * 2, 1.0), (REACH * 8, 0.05)):
-        total += share * _blur(weighted, sigma)
-        weight += share * _blur(strip, sigma)[..., None]
-    mean = weighted.sum((0, 1)) / max(float(strip.sum()), 1e-6)
-    return (total + 1e-4 * mean) / (weight + 1e-4)
-
-
 def lay_back(painted, photo, canvas: Canvas, *, grain: bool = True):
     """``painted`` at the canvas's full size with the photo's own pixels over it.
 
@@ -198,12 +209,7 @@ def lay_back(painted, photo, canvas: Canvas, *, grain: bool = True):
     texture, which the smaller canvas the model paints on cannot hold.
     """
     from PIL import Image
-    x0, y0, x1, y1 = canvas.photo_box(painted.size)
-    made = np.asarray(painted.convert("RGB")).astype(np.float32)
-    own = made.copy()
-    own[y0:y1, x0:x1] = np.asarray(photo.resize((x1 - x0, y1 - y0), Image.LANCZOS))[:made.shape[0] - y0, :made.shape[1] - x0]
-    toned = np.clip(made + _tone(made, own, _depth(canvas, painted.size)), 0, 255).round().astype(np.uint8)
-    out = np.array(Image.fromarray(toned).resize(canvas.size, Image.LANCZOS))
+    out = np.array(Image.fromarray(_toned(painted, photo, canvas)).resize(canvas.size, Image.LANCZOS))
 
     fade = 0.75 * REACH * canvas.size[0] / painted.size[0]
     columns, rows = _depths(canvas, canvas.size)
