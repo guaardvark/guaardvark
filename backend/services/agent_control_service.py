@@ -1496,6 +1496,9 @@ class AgentControlService:
                 # Decided before the thinking line goes out, so a step that is
                 # not sent is one entry in the trail, not two with the same number.
                 refusal = ""
+                if self._done_repeat_to_enter(decision, training_mode=training_mode):
+                    logger.info(f"[AGENT][STEP {iteration+1}][DONE] repeated done before Enter "
+                                f"sent as Enter")
                 if not decision.task_complete and not decision.stuck:
                     if self._address_bar_repeat_to_focus(decision.action, training_mode=training_mode):
                         logger.info(f"[AGENT][STEP {iteration+1}][FOCUS] repeated type into the "
@@ -1574,6 +1577,28 @@ class AgentControlService:
                                                target_description=proof_now[:120] or "(no proof)"),
                             result={"success": False, "reason": "done_from_history",
                                     "error": "a done says what the screen shows now"},
+                            failed=True,
+                        ))
+                        continue
+                    if (not on_note and not training_mode
+                            and self._address_bar_text_unsent()
+                            and not self._done_refused_since_type()):
+                        # Typed into the address bar and never sent (#716): the
+                        # page has not opened, whatever the model sees in the
+                        # bar's suggestions. Asked once; a done after that is
+                        # sent as Enter (_done_repeat_to_enter).
+                        logger.info("[AGENT][DONE] refused: address bar text not sent")
+                        self._emit_thinking(
+                            iteration=iteration + 1, kind="followup", label="done — press Enter first",
+                            reasoning="The address was typed but not sent. Pressing Enter is the next step.",
+                        )
+                        self._action_history.append(ActionStep(
+                            iteration=iteration, scene_description=scene_desc or "no scene",
+                            action=AgentAction(action_type="done",
+                                               target_description=(decision.action.success_proof or "")[:120]
+                                               or "(no proof)"),
+                            result={"success": False, "reason": "done_before_enter",
+                                    "error": self._DONE_BEFORE_ENTER},
                             failed=True,
                         ))
                         continue
@@ -6886,6 +6911,81 @@ Reply ONLY with JSON:
             "Sent ctrl+l instead: the same type into the address bar was refused one step ago; "
             "type the text on the next step")
         action.text = ""
+        return True
+
+    # Hotkeys that put the focus in the browser's address bar.
+    _ADDRESS_BAR_HOTKEYS = {("ctrl", "l"), ("alt", "d"), ("f6",)}
+    _DONE_BEFORE_ENTER = (
+        "the text typed into the browser's address bar was not sent, so the page has not "
+        "opened; press the hotkey Enter (keys [\"Return\"]) first, then check the page")
+
+    def _unsent_address_bar_type(self) -> Optional[int]:
+        """Where in the history the text typed into the address bar is that no Enter has sent yet.
+
+        A type whose text ends in a line break presses Return itself. A type
+        counts as aimed at the bar when its target names it, or when the step
+        before it was a hotkey that focuses the bar (ctrl+l, alt+d, F6).
+        Waits, dones and refused steps are skipped, and so is a focus hotkey
+        after the type: it selects the typed text and sends nothing
+        (2027-01-01 container run: ctrl+l, then done, on an unsent address).
+        """
+        acted = [(i, st) for i, st in enumerate(self._action_history)
+                 if st.action.action_type not in ("wait", "done")
+                 and not (st.result or {}).get("refused")]
+
+        def bar_hotkey(a) -> bool:
+            return (a.action_type == "hotkey"
+                    and tuple(str(k).lower() for k in (a.keys or [])) in self._ADDRESS_BAR_HOTKEYS)
+
+        n = len(acted)
+        while n and bar_hotkey(acted[n - 1][1].action):
+            n -= 1
+        if not n:
+            return None
+        at, last = acted[n - 1]
+        a = last.action
+        if a.action_type != "type" or last.failed or (a.text or "").endswith("\n"):
+            return None
+        if self._ADDRESS_BAR_WORDS.search(a.target_description or ""):
+            return at
+        if n >= 2 and bar_hotkey(acted[n - 2][1].action):
+            return at
+        return None
+
+    def _address_bar_text_unsent(self) -> bool:
+        """The last thing sent was text typed into the address bar, with no Enter after it."""
+        return self._unsent_address_bar_type() is not None
+
+    def _done_refused_since_type(self) -> bool:
+        """A done was already refused for the unsent address typed last."""
+        at = self._unsent_address_bar_type()
+        return at is not None and any(
+            (st.result or {}).get("reason") == "done_before_enter"
+            for st in self._action_history[at + 1:])
+
+    def _done_repeat_to_enter(self, decision: "AgentDecision", training_mode: bool = False) -> bool:
+        """Send Enter in place of a done that follows the refused one (#716).
+
+        The refusal names Enter, but in the container runs of 2027-01-01 the
+        model said done again, once right away and once after a ctrl+l, and
+        the page never loaded. A done after the refusal becomes the key, so
+        the next look sees the page the address opens.
+        A done the person's note stands behind is left alone.
+        """
+        if training_mode or not decision.task_complete:
+            return False
+        if not self._done_refused_since_type() or self._done_on_note(decision):
+            return False
+        decision.task_complete = False
+        decision.status = "IN_PROGRESS"
+        a = decision.action
+        a.action_type = "hotkey"
+        a.keys = ["Return"]
+        a.coordinates = None
+        a.text = ""
+        a.reasoning = ((a.reasoning + "\n\n") if a.reasoning else "") + (
+            "Sent Enter instead: the address typed into the bar was not sent, and done "
+            "was refused one step ago for that; look at the page on the next step")
         return True
 
     def _refusal_for(self, action: AgentAction, training_mode: bool = False) -> str:
