@@ -50,6 +50,9 @@
 - **Click a thumbnail, see the picture.** The whole tile in Generated Images opens it; the small eye button is gone.
 - **The picture viewer goes back as well as forward.** After stepping on from a batch that was still rendering or had been stopped, there was no way back into it. The arrows now go through the same batches in both directions.
 - **NumPy 2 and OpenCV 5.1.** The libraries behind pictures, video and audio move to their current versions. The first start after the update downloads about 160 MB more and takes a few minutes longer. With Network Access off, Guaardvark keeps the versions it has until downloads are allowed.
+- **Save your cut as a project.** The Cut card has a File menu: save the cut under a name, open it later, save a copy, rename or delete it, and Ctrl+S saves as you go. Projects from earlier versions open with their clips, song, texts, notes and arrangement.
+- **Put text on the picture.** Drag Text onto the Cut card's preview, drag it to its place, and set its words, size, color, turn and when it shows. Make the video draws it exactly there; moving it afterwards redraws only the text.
+- **More on the Cut card.** Each clip has a thumbnail and shows the part the Art Director kept, and an arranged cut has its song volume back.
 
 ## 3.12.3 — Approving a tool from another device needs the key
 

@@ -117,7 +117,10 @@ const CutCard = ({ cut, setCut, styles, stylesError, take, onAddTakeClips, takeC
   const [note, setNote] = useState(null);
   const [trimming, setTrimming] = useState(null); // the id of the clip whose trim is open
   const alive = useRef(true);
-  useEffect(() => () => { alive.current = false; }, []);
+  useEffect(() => {
+    alive.current = true; // React mounts a component twice in development
+    return () => { alive.current = false; };
+  }, []);
   // The list can be edited while a video is being made; what is written afterwards starts from the newest.
   const cutNow = useRef(cut);
   cutNow.current = cut;

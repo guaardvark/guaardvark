@@ -59,6 +59,14 @@ describe("a cut and its project file", () => {
     expect(projectMark({ ...cut, song: { ...cut.song, volume: 1 } })).not.toBe(mark);
   });
 
+  it("knows a cut again after its keys come back in another order", () => {
+    const turned = (value) => (Array.isArray(value) ? value.map(turned) : value && typeof value === "object"
+      ? Object.fromEntries(Object.keys(value).reverse().map((key) => [key, turned(value[key])])) : value);
+    const cut = cutFromProject(saved);
+    expect(projectMark(turned(cut))).toBe(projectMark(cut));
+    expect(textsKey(turned(cut.texts))).toBe(textsKey(cut.texts));
+  });
+
   it("draws only texts with words", () => {
     expect(textsKey([{ id: "a", text: "  " }])).toBe("");
     expect(textsKey([{ id: "a", text: "Hi", x: 1 }])).toBe(textsKey([{ id: "b", text: "Hi", x: 1 }]));

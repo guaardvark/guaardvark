@@ -13,10 +13,14 @@ export const TEXT_SPACE = { w: 1920, h: 1080 };
 
 const clipIdOf = (id) => `doc${id}`;
 
+// The same words for the same content: the page-state store hands objects back with their keys in another order.
+const steady = (value) => JSON.stringify(value, (_key, held) => (held && typeof held === "object" && !Array.isArray(held)
+  ? Object.fromEntries(Object.keys(held).sort().map((key) => [key, held[key]])) : held));
+
 /** What decides how the texts come out on the video; "" when there is none to draw. */
 export const textsKey = (texts) => {
   const drawn = (texts || []).filter((el) => (el.text || "").trim()).map(({ id: _id, ...el }) => el);
-  return drawn.length ? JSON.stringify(drawn) : "";
+  return drawn.length ? steady(drawn) : "";
 };
 
 /** A plan's result with every clip id passed through `rename`. */
@@ -94,7 +98,7 @@ export const projectFromCut = (cut, takeId = null) => {
 /** A short mark of what a save would write, to tell a changed cut from a saved one. */
 export const projectMark = (cut) => {
   const { plan, ...rest } = projectFromCut(cut);
-  const text = JSON.stringify([rest, plan ? cut.directed.job : null]);
+  const text = steady([rest, plan ? cut.directed.job : null]);
   let hash = 5381;
   for (let i = 0; i < text.length; i += 1) hash = ((hash * 33) ^ text.charCodeAt(i)) >>> 0;
   return `${text.length}-${hash}`;
