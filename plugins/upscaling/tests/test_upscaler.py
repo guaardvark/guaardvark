@@ -71,6 +71,35 @@ def test_without_a_target_the_scale_decides():
     assert _upscale(img, outscale=2.0).shape == (54, 96, 3)
 
 
+class _Uneven(_NearestX4):
+    """Values between and outside the 256 steps, so rounding and clamping both count."""
+
+    def __call__(self, tensor):
+        return super().__call__(tensor) * 1.0371 - 0.0113
+
+
+@pytest.mark.parametrize("two_pass", [False, True])
+@pytest.mark.parametrize("outscale", [None, 3.0])
+def test_a_large_result_has_the_pixels_a_small_one_has(monkeypatch, two_pass, outscale):
+    """Put together in main memory a tile at a time, or whole on the GPU: the same picture."""
+    from service import upscaler
+    img = np.random.default_rng(7).integers(0, 255, (37, 53, 3), dtype=np.uint8)
+    ask = {"device": "cpu", "precision": "bf16", "tile_size": 16, "sharpen": 0.3, "two_pass": two_pass, "outscale": outscale}
+    whole = upscale_image(img, _Uneven(), 4, **ask)
+    for most in (0, 37 * 53 * 16):
+        monkeypatch.setattr(upscaler, "GPU_OUTPUT_PIXELS", most)
+        assert np.array_equal(upscale_image(img, _Uneven(), 4, **ask), whole)
+
+
+def test_a_large_result_that_is_no_picture_is_refused(monkeypatch):
+    from service import upscaler
+    monkeypatch.setattr(upscaler, "GPU_OUTPUT_PIXELS", 0)
+    grey = np.full((40, 40, 3), 120, dtype=np.uint8)
+    for factor in (float("nan"), 0.0):
+        with pytest.raises(upscaler.UnusableOutputError):
+            upscale_image(grey, _Scaled(factor), 4, tile_size=16, device="cpu", precision="fp32")
+
+
 class _Scaled(torch.nn.Module):
     """A 4x "model" whose output is its nearest-neighbour upscale times ``factor``."""
 
