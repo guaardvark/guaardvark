@@ -306,3 +306,28 @@ def test_the_models_are_listed_while_the_service_is_stopped(monkeypatch, tmp_pat
     listing, _up = m.models_listing()
     assert {(r["name"], r["scale"]) for r in listing["downloaded"]} == {("realesr-general-x4v3", 4), ("my-own", None)}
     assert listing["request_default"] == "realesr-general-x4v3" and m.missing_for({}, listing) == []
+
+
+@pytest.mark.parametrize("reason, says", [
+    ("GPU held by video_render:upscale:up_1", "an upscale is under way"),
+    ("GPU cooling down — try again in 5.0s", "it is being cleared after the last job"),
+    ("Not enough free VRAM for upscale:single_1: need ~2431MB (est 800 + 1631)", "something else is using its memory"),
+])
+def test_what_a_picture_waits_for_is_said_in_words(monkeypatch, reason, says):
+    from backend.services import gpu_resource_policy, upscale_supervisor
+
+    @contextlib.contextmanager
+    def waits_once(kind, op_id, *, on_wait, **_kw):
+        on_wait(reason)
+        yield True
+
+    monkeypatch.setattr(gpu_resource_policy, "gpu_session_when_free", waits_once)
+    monkeypatch.setattr(upscale_supervisor.UpscaleSupervisor, "_restore", lambda self: None)
+    supervisor, heard = upscale_supervisor.UpscaleSupervisor(), []
+    monkeypatch.setattr(supervisor, "resolve", lambda model: ("x", 800, None))
+    with supervisor.single_gpu_turn("x", wait_s=60, on_wait=heard.append):
+        assert heard == [says]
+    # Without a listener the turn is taken as before.
+    monkeypatch.setattr(gpu_resource_policy, "gpu_session_when_free", lambda *a, on_wait, **k: contextlib.nullcontext(heard.append(on_wait)))
+    with supervisor.single_gpu_turn("x"):
+        assert heard[-1] is None

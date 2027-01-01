@@ -421,8 +421,12 @@ class UpscaleSupervisor:
             holder = self.running_now() or gpu_holder_label(GpuBusyError(reason))
             if holder:
                 on_wait(f"{holder} is under way")
+            elif "cooling down" in reason:
+                on_wait("it is being cleared after the last job")
+            elif "free VRAM" in reason:
+                on_wait("something else is using its memory")
             else:
-                on_wait("it is being cleared after the last job" if "cooling down" in reason else reason)
+                on_wait(reason)
 
         try:
             stack.enter_context(gpu_session_when_free(

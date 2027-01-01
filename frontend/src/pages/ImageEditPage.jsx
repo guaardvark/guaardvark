@@ -475,8 +475,12 @@ const ImageEditPage = () => {
   };
   const upscaled = primary?.full_width
     ? upscaledSize({ width: primary.full_width, height: primary.full_height }, upscaling, upscaler?.scale, upscaleCaps?.max_pixels) : null;
-  const upscaleProblem = mode === "upscale" && upscaled?.tooLarge
-    ? t(upscaling.twoPass ? "imageEdit.upscale.tooLargeTwoPass" : "imageEdit.upscale.tooLarge") : null;
+  const facesTooLarge = upscaling.faceEnhance && upscaled?.size
+    && Math.max(upscaled.size.width, upscaled.size.height) > upscaleCaps.faces_max_side;
+  const upscaleProblem = mode !== "upscale" ? null
+    : upscaled?.tooLarge && current.photo.upscaled ? t("imageEdit.upscale.already")
+      : upscaled?.tooLarge ? t(upscaling.twoPass ? "imageEdit.upscale.tooLargeTwoPass" : "imageEdit.upscale.tooLarge")
+      : facesTooLarge ? t("imageEdit.upscale.facesTooLarge", { max: upscaleCaps.faces_max_side }) : null;
   const upscalerOff = Boolean(upscaleCaps) && !upscaleCaps.service.running && !upscaleCaps.service.starts_on_job;
   const upscaleRequest = (photo) => ({
     mode: "upscale",
@@ -766,7 +770,7 @@ const ImageEditPage = () => {
   // A run's picture in the middle. What is made of a library file keeps its document.
   const showRun = useCallback(async (r) => {
     const res = await photoInfo(r.result.image_url);
-    const photo = { ...res.data, ...(r.request?.name ? { title: r.request.name } : {}) };
+    const photo = { ...res.data, upscaled: r.mode === "upscale", ...(r.request?.name ? { title: r.request.name } : {}) };
     const from = pictures.list.find((entry) => entry.runId !== r.id && entry.photo?.url === r.request?.image);
     showPicture(photo, { runId: r.id, documentId: from?.documentId || null });
     setFresh((cur) => (cur.has(r.id) ? new Set([...cur].filter((id) => id !== r.id)) : cur));
@@ -779,6 +783,8 @@ const ImageEditPage = () => {
     runs.forEach((r) => {
       if (!watchedRef.current.has(r.id) || ACTIVE_RUN.includes(r.status)) return;
       watchedRef.current.delete(r.id);
+      // It may have started the service and installed a model.
+      if (r.mode === "upscale") loadCaps();
       if (r.status === "failed") {
         setError(r.error || t("imageEdit.result.failed"));
       } else if (r.status === "done" && r.result?.stage === "scene") {
@@ -797,7 +803,7 @@ const ImageEditPage = () => {
         }
       }
     });
-  }, [runs, t]);
+  }, [runs, t, loadCaps]);
 
   const openScene = (r) => {
     const faces = r.result?.faces || [];
@@ -1545,7 +1551,8 @@ const ImageEditPage = () => {
 
       {mode === "upscale" && (
         <Paper variant="outlined" sx={{ p: 2, display: "flex", flexDirection: "column", gap: 2 }}>
-          <UpscaleSettings photo={primary} caps={upscaleCaps} settings={upscaling} size={upscaled?.size || null} problem={upscaleProblem}
+          <UpscaleSettings photo={primary} caps={upscaleCaps} settings={upscaling} size={upscaled?.size || null} tooLarge={Boolean(upscaled?.tooLarge)}
+            problem={upscaleProblem} already={Boolean(upscaled?.tooLarge && primary.upscaled)}
             onChange={(patch) => setUpscale((cur) => ({ ...cur, ...patch }))} starting={startingUpscaler} onStart={startUpscaler} t={t} />
         </Paper>
       )}

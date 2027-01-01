@@ -223,6 +223,15 @@ async def _outside_write_scope(_request: Request, exc: OutsideWriteScope):
     return JSONResponse(status_code=400, content={"detail": str(exc)})
 
 
+@app.exception_handler(torch.cuda.OutOfMemoryError)
+def _out_of_video_memory(request: Request, exc: torch.cuda.OutOfMemoryError):
+    logger.error(f"Out of video memory: {exc}")
+    torch.cuda.empty_cache()
+    return JSONResponse(status_code=507, content={
+        "detail": "The graphics card ran out of memory on this picture, so nothing was saved. Close other apps that use "
+                  "the card, turn off Two-Pass Mode and Face Enhancement, or crop the picture first."})
+
+
 @app.exception_handler(UnusableOutputError)
 def _unusable_output(request: Request, exc: UnusableOutputError):
     """A still whose model output is not a picture: the caller gets the reason."""

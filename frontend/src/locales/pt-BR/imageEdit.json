@@ -5,14 +5,16 @@
     "expand": "Expandir",
     "background": "Remover fundo",
     "crop": "Recortar",
-    "turn": "Girar ou inverter"
+    "turn": "Girar ou inverter",
+    "upscale": "Upscale"
   },
   "modeHelp": {
     "identity": "Mantém o rosto das suas fotos e coloca a pessoa em uma cena descrita por você.",
     "edit": "Altera algo na foto e mantém o resto: mesma imagem, mesma pose.",
     "expand": "Estende a imagem além de suas bordas e preenche a nova área para combinar.",
     "background": "Recorta o assunto, em um fundo transparente ou em uma cor que você escolher.",
-    "crop": "Mantém a parte que você escolher, cortada da foto em seu tamanho total. Não precisa de modelo e não entra na fila."
+    "crop": "Mantém a parte que você escolher, cortada da foto em seu tamanho total. Não precisa de modelo e não entra na fila.",
+    "upscale": "Torna a imagem maior e mais nítida, a partir do seu tamanho total. Abra várias imagens de uma vez e cada uma será ampliada com estas configurações."
   },
   "unavailable": "Não instalado",
   "install": "Instalar",
@@ -32,7 +34,8 @@
     "uploading": "Enviando…",
     "remove": "Remover foto",
     "uploadFailed": "A foto não pôde ser adicionada: {{message}}",
-    "notAnImage": "Esse arquivo não é uma imagem."
+    "notAnImage": "Esse arquivo não é uma imagem.",
+    "several": "Adicione uma foto, ou várias para redimensionar de uma vez"
   },
   "people": {
     "only": "Apenas esta pessoa",
@@ -142,7 +145,8 @@
     "sideTooFar": "{{side}} pode crescer no máximo {{max}} pixels.",
     "sideTooFarPercent": "{{side}} pode crescer no máximo {{max}}% desta foto.",
     "tooWide": "{{width}} × {{height}} é muito largo para o modelo de edição. Estenda menos os lados, ou o topo e o fundo também.",
-    "tooTall": "{{width}} × {{height}} é muito alto para o modelo de edição. Estenda menos o topo e o fundo, ou os lados também."
+    "tooTall": "{{width}} × {{height}} é muito alto para o modelo de edição. Estenda menos o topo e o fundo, ou os lados também.",
+    "upscale": "Upscale"
   },
   "job": {
     "running": "Trabalho… {{seconds}} s"
@@ -238,7 +242,15 @@
     "dismiss": "Remover da lista",
     "clear": "Limpar falhas e cancelados",
     "listFailed": "A lista de edições não pôde ser lida: {{message}}",
-    "cancelFailed": "Não foi possível cancelar: {{message}}"
+    "cancelFailed": "Não foi possível cancelar: {{message}}",
+    "stopAfter": "Parar. O upscaler termina a imagem que começou, e ela não é mantida.",
+    "stoppingAfter": "Finalizando a imagem que começou, que não será mantida",
+    "stages": {
+      "starting": "Iniciando o serviço de upscale…",
+      "downloading": "Baixando o que precisa, {{percent}}%",
+      "installing": "Instalando o que precisa…",
+      "upscaling": "Redimensionando…"
+    }
   },
   "history": {
     "title": "Edições anteriores",
@@ -293,5 +305,22 @@
     "title": "Criado aqui",
     "empty": "As imagens que você criar aparecerão aqui. Escolha uma para colocá-la no centro novamente.",
     "ready": "Uma nova imagem está pronta. Ela tem uma borda verde abaixo de Criado aqui."
+  },
+  "upscale": {
+    "newSize": "Novo tamanho: {{width}} × {{height}} pixels",
+    "modelsOwn": "Novo tamanho: o próprio do modelo",
+    "from": "Esta imagem tem {{width}} × {{height}} pixels.",
+    "toDownload": "{{size}} MB para baixar",
+    "fetchedFirst": "{{name}} ainda não está nesta máquina. O Upscale o baixa primeiro ({{size}} MB).",
+    "packagesFirst": "Os pacotes Python do Face Enhancement também são instalados primeiro, o que pode levar alguns minutos.",
+    "startsFirst": "O serviço de upscale está parado. O Upscale o inicia, o que leva alguns segundos.",
+    "tooLarge": "Esta imagem é muito grande para o upscaler. Corte-a primeiro.",
+    "tooLargeTwoPass": "Duas passagens tornam esta imagem maior do que o upscaler suporta. Desative o Modo Two-Pass ou corte a imagem primeiro.",
+    "adding": "Adicionando {{current}} de {{total}}…",
+    "added_one": "{{count}} imagem está na fila. Ela aparecerá em 'Feito aqui' quando estiver pronta.",
+    "added_other": "{{count}} imagens estão na fila. Cada uma aparecerá em 'Feito aqui' quando estiver pronta.",
+    "notAdded": "Não adicionado: {{details}}",
+    "facesTooLarge": "O Aperfeiçoamento de Rosto funciona em imagens de até {{max}} pixels em um lado. Desative-o ou escolha um tamanho menor.",
+    "already": "Esta imagem já foi ampliada e é grande demais para ser ampliada de novo."
   }
 }

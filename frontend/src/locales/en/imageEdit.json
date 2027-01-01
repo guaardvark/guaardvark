@@ -319,6 +319,8 @@
     "adding": "Adding {{current}} of {{total}}…",
     "added_one": "{{count}} picture is in line. It shows under Made here when it is done.",
     "added_other": "{{count}} pictures are in line. Each shows under Made here when it is done.",
-    "notAdded": "Not added: {{details}}"
+    "notAdded": "Not added: {{details}}",
+    "facesTooLarge": "Face Enhancement works on pictures up to {{max}} pixels on a side. Turn it off, or choose a smaller size.",
+    "already": "This picture is already upscaled, and too large to upscale again."
   }
 }

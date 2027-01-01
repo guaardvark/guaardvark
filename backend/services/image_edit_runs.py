@@ -29,7 +29,7 @@ ACTIVE = ("queued", "running")
 # minutes on a 16 GB card, so this is most of an hour of work already in line.
 MAX_ACTIVE = 24
 # Most pictures waiting to be upscaled at once, counted apart from the edits:
-# each takes seconds (4x_foolhardy_Remacri, 1024x1024), and a folder of them is
+# a 900x514 drawing at 4x took 4 s on a 16 GB card (2027-01-01), and a folder of them is
 # opened in one go.
 MAX_ACTIVE_UPSCALES = 200
 # What the page keeps of a finished tool result.

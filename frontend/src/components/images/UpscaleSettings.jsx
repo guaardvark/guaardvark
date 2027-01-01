@@ -36,10 +36,12 @@ const Choice = ({ label, help, checked, disabled, onChange }) => (
  * @param {object} caps  capabilities' modes.upscale; null until they are read
  * @param {object} settings  UPSCALE_DEFAULTS' fields, `model` the one that will run
  * @param {object} size  the size that comes out, null when only the model knows
+ * @param {boolean} tooLarge  that size is more than the upscaler holds, so it is not promised
  * @param {string} problem  why this picture cannot be upscaled with these settings
+ * @param {boolean} already  the picture is an upscaled one, so that is no fault of the person's
  * @param {boolean} starting  the service is being switched on
  */
-const UpscaleSettings = ({ photo, caps, settings, onChange, size, problem, starting, onStart, t }) => {
+const UpscaleSettings = ({ photo, caps, settings, onChange, size, tooLarge, problem, already, starting, onStart, t }) => {
   if (!caps) return null;
   const { models, face_enhance: face, service } = caps;
   const model = models.find((m) => m.name === settings.model);
@@ -52,15 +54,17 @@ const UpscaleSettings = ({ photo, caps, settings, onChange, size, problem, start
     <>
       {photo && (
         <Box>
-          <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
-            {size ? t("imageEdit.upscale.newSize", size) : t("imageEdit.upscale.modelsOwn")}
-          </Typography>
+          {!tooLarge && (
+            <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
+              {size ? t("imageEdit.upscale.newSize", size) : t("imageEdit.upscale.modelsOwn")}
+            </Typography>
+          )}
           <Typography variant="caption" sx={{ color: "text.secondary" }}>
             {t("imageEdit.upscale.from", { width: photo.full_width, height: photo.full_height })}
           </Typography>
         </Box>
       )}
-      {problem && <Alert severity="warning">{problem}</Alert>}
+      {problem && <Alert severity={already ? "info" : "warning"}>{problem}</Alert>}
       {off && (
         <Alert severity="warning" action={(
           <Button color="inherit" size="small" onClick={onStart} disabled={starting} sx={{ whiteSpace: "nowrap" }}>

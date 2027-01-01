@@ -109,7 +109,7 @@ export const EditQueue = ({ runs, onCancel, onRetry, onAdjust, onDelete, onClear
         </Typography>
         <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
           {rows.length > active && (
-            <Button size="small" color="inherit" onClick={onClear} sx={{ textTransform: "none", py: 0 }}>
+            <Button size="small" color="inherit" onClick={onClear} sx={{ textTransform: "none", letterSpacing: 0, whiteSpace: "nowrap", py: 0 }}>
               {t("imageEdit.queue.clear")}
             </Button>
           )}

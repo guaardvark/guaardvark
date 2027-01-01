@@ -167,3 +167,42 @@ def test_gfpgan_import_gets_the_torchvision_name_basicsr_expects(monkeypatch):
 
     assert upscaler._gfpganer_class() is object
     assert "torchvision.transforms.functional_tensor" in sys.modules
+
+
+def test_a_face_in_a_large_picture_is_laid_back_where_it_was(monkeypatch):
+    """The pixels facexlib's own way gives, found in a smaller copy and laid back in the face's surroundings."""
+    from service import upscaler
+
+    class Helper:
+        """facexlib's FaceRestoreHelper, as far as a picture passes through it."""
+        seen = None
+
+        def get_face_landmarks_5(self, resize=None, **_kw):
+            Helper.seen = resize
+
+        def paste_faces_to_input_image(self, save_path=None, upsample_img=None):
+            import cv2
+            out = self.input_img.astype(np.float64)
+            for face, place in zip(self.restored_faces, self.inverse_affine_matrices):
+                size = (self.input_img.shape[1], self.input_img.shape[0])
+                mask = cv2.warpAffine(np.ones(face.shape[:2]), place, size)[:, :, None]
+                out = mask * cv2.warpAffine(face, place, size) + (1 - mask) * out
+            return out.astype(np.uint8)
+
+    rng = np.random.default_rng(3)
+    helper = upscaler._helper_for_large_pictures(Helper)()
+    picture = rng.integers(0, 255, (300, 400, 3), dtype=np.uint8)
+    faces = [rng.integers(0, 255, (64, 64, 3), dtype=np.uint8) for _ in range(2)]
+    # One turned a little in the middle, one half out of the picture.
+    places = [np.array([[0.9, -0.2, 150.0], [0.2, 0.9, 90.0]]), np.array([[1.0, 0.0, -30.0], [0.0, 1.0, 270.0]])]
+    results = []
+    monkeypatch.setattr(upscaler, "FACE_SEARCH_PIXELS", 30000)
+    for most in (10**9, 30000):
+        monkeypatch.setattr(upscaler, "GPU_OUTPUT_PIXELS", most)
+        helper.input_img, helper.restored_faces, helper.inverse_affine_matrices = picture.copy(), faces, [p.copy() for p in places]
+        helper.get_face_landmarks_5(eye_dist_threshold=5)
+        results.append((Helper.seen, helper.paste_faces_to_input_image().astype(int)))
+    (whole_size, whole), (small_size, near) = results
+    assert whole_size is None and small_size == 150
+    # OpenCV places a pixel to 1/32, which on noise is up to 8 of 255.
+    assert np.abs(whole - near).max() <= 8 and (whole != picture).any()

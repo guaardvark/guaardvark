@@ -5,14 +5,16 @@
     "expand": "Agrandir",
     "background": "Supprimer l'arrière-plan",
     "crop": "Recadrer",
-    "turn": "Pivoter ou retourner"
+    "turn": "Pivoter ou retourner",
+    "upscale": "Upscale"
   },
   "modeHelp": {
     "identity": "Conserve le visage de vos photos et place la personne dans une scène que vous décrivez.",
     "edit": "Modifie un élément de la photo tout en gardant le reste : même image, même pose.",
     "expand": "Étend l'image au-delà de ses bords et remplit la nouvelle zone pour correspondre.",
     "background": "Détoure le sujet sur un fond transparent ou sur une couleur de votre choix.",
-    "crop": "Conserve la partie choisie, coupée de la photo à sa taille réelle. Cela ne nécessite aucun modèle et n'attend pas dans la file d'attente."
+    "crop": "Conserve la partie choisie, coupée de la photo à sa taille réelle. Cela ne nécessite aucun modèle et n'attend pas dans la file d'attente.",
+    "upscale": "Agrandit l'image et améliore sa netteté à partir de sa taille réelle. Ouvrez plusieurs images à la fois et chacune est agrandie avec ces paramètres."
   },
   "unavailable": "Non installé",
   "install": "Installer",
@@ -32,7 +34,8 @@
     "uploading": "Téléchargement…",
     "remove": "Supprimer la photo",
     "uploadFailed": "La photo n'a pas pu être ajoutée : {{message}}",
-    "notAnImage": "Ce fichier n'est pas une image."
+    "notAnImage": "Ce fichier n'est pas une image.",
+    "several": "Ajoutez une photo, ou plusieurs à mettre à l'échelle en même temps"
   },
   "people": {
     "only": "Uniquement cette personne",
@@ -142,7 +145,8 @@
     "sideTooFar": "{{side}} peut s'étendre au maximum de {{max}} pixels.",
     "sideTooFarPercent": "{{side}} peut s'étendre au maximum de {{max}}% de cette photo.",
     "tooWide": "{{width}} × {{height}} est trop large pour le modèle d'édition. Étendez moins les côtés, ou le haut et le bas aussi.",
-    "tooTall": "{{width}} × {{height}} est trop haut pour le modèle d'édition. Étendez moins le haut et le bas, ou les côtés aussi."
+    "tooTall": "{{width}} × {{height}} est trop haut pour le modèle d'édition. Étendez moins le haut et le bas, ou les côtés aussi.",
+    "upscale": "Upscale"
   },
   "job": {
     "running": "Travail en cours… {{seconds}} s"
@@ -238,7 +242,15 @@
     "dismiss": "Retirer de la liste",
     "clear": "Effacer les échecs et annulations",
     "listFailed": "La liste des éditions n'a pas pu être lue : {{message}}",
-    "cancelFailed": "Impossible d'annuler : {{message}}"
+    "cancelFailed": "Impossible d'annuler : {{message}}",
+    "stopAfter": "Arrêter. L'upscaler termine l'image en cours, mais elle n'est pas conservée.",
+    "stoppingAfter": "Termine l'image en cours, qui n'est pas conservée",
+    "stages": {
+      "starting": "Démarrage du service d'upscaling…",
+      "downloading": "Téléchargement des éléments nécessaires, {{percent}}%",
+      "installing": "Installation des éléments nécessaires…",
+      "upscaling": "Mise à l'échelle…"
+    }
   },
   "history": {
     "title": "Éditions précédentes",
@@ -293,5 +305,22 @@
     "title": "Créé ici",
     "empty": "Les images que vous créez s'affichent ici. Choisissez-en une pour la replacer au centre.",
     "ready": "Une nouvelle image est prête. Elle possède une bordure verte sous Créé ici."
+  },
+  "upscale": {
+    "newSize": "Nouvelle taille : {{width}} × {{height}} pixels",
+    "modelsOwn": "Nouvelle taille : celle du modèle",
+    "from": "Cette image fait {{width}} × {{height}} pixels.",
+    "toDownload": "{{size}} MB à télécharger",
+    "fetchedFirst": "{{name}} n'est pas encore sur cette machine. L'upscale le télécharge d'abord ({{size}} MB).",
+    "packagesFirst": "Les packages Python de Face Enhancement sont également installés en premier, ce qui peut prendre quelques minutes.",
+    "startsFirst": "Le service d'upscaling est arrêté. L'upscale le démarre, ce qui prend quelques secondes.",
+    "tooLarge": "Cette image est trop grande pour l'upscaler. Recadrez-la d'abord.",
+    "tooLargeTwoPass": "Le mode à deux passages rend cette image plus grande que ce que l'upscaler peut supporter. Désactivez le mode à deux passages ou recadrez l'image d'abord.",
+    "adding": "Ajout de {{current}} sur {{total}}…",
+    "added_one": "{{count}} image est en file d'attente. Elle apparaîtra sous « Créé ici » une fois terminée.",
+    "added_other": "{{count}} images sont en file d'attente. Chacune apparaîtra sous « Créé ici » une fois terminée.",
+    "notAdded": "Non ajouté : {{details}}",
+    "facesTooLarge": "L'amélioration des visages fonctionne sur des images allant jusqu'à {{max}} pixels de côté. Désactivez-la ou choisissez une taille plus petite.",
+    "already": "Cette image est déjà agrandie, et trop grande pour l'être à nouveau."
   }
 }

@@ -104,6 +104,8 @@ UPSCALE_SCALES = (2, 3, 4)
 # for: OpenCV, which the upscaler and the next tool read pictures with, opens
 # no more (CV_IO_MAX_IMAGE_PIXELS).
 UPSCALE_MAX_PIXELS = 2 ** 30
+# The longest side Face Enhancement works on: OpenCV lifts a face out of no longer picture (SHRT_MAX).
+UPSCALE_FACES_MAX_SIDE = 32766
 # What the upscaler decodes as it is; a photo in another format is handed over as a PNG.
 _UPSCALER_READS = frozenset({"PNG", "JPEG", "MPO", "WEBP", "BMP", "TIFF"})
 # What the page's rotate and flip buttons ask for.
@@ -193,11 +195,19 @@ def _open_picture(path: str):
         return Image.open(path)
 
 
+def _orientation(image) -> int:
+    """The EXIF orientation of an opened picture. A PNG that names none ahead of
+    its pixels has none: getexif would decode all of it to look behind them."""
+    if image.format == "PNG" and "exif" not in image.info:
+        return 1
+    return image.getexif().get(0x0112, 1)
+
+
 def _upright_size(path: str) -> tuple:
     """Width and height of a picture as it is seen, its EXIF orientation applied."""
     with _open_picture(path) as image:
         width, height = image.size
-        turned = image.getexif().get(0x0112, 1) in (5, 6, 7, 8)
+        turned = _orientation(image) in (5, 6, 7, 8)
     return (height, width) if turned else (width, height)
 
 
@@ -1006,6 +1016,7 @@ def _upscale_capabilities() -> Dict[str, Any]:
         "service": {"running": up, **upscaling_api.start_policy()},
         "scales": list(UPSCALE_SCALES),
         "max_pixels": UPSCALE_MAX_PIXELS,
+        "faces_max_side": UPSCALE_FACES_MAX_SIDE,
     }
 
 
@@ -1033,7 +1044,7 @@ def _finish_upscale(source: str, made: str) -> tuple:
              5: Image.Transpose.TRANSPOSE, 6: Image.Transpose.ROTATE_270, 7: Image.Transpose.TRANSVERSE,
              8: Image.Transpose.ROTATE_90}
     with _open_picture(source) as photo:
-        turn = turns.get(photo.getexif().get(0x0112, 1))
+        turn = turns.get(_orientation(photo))
         alpha = None
         if "A" in photo.getbands() or "transparency" in photo.info:
             alpha = photo.convert("RGBA").getchannel("A")
@@ -1069,6 +1080,10 @@ def _upscale_problem(source: str, options: Dict[str, Any], listing: Dict[str, An
     if pixels > UPSCALE_MAX_PIXELS:
         return (f"The model would make {width * times:.0f} × {height * times:.0f} pixels of this picture, more than "
                 f"the upscaler can hold. {way_out}")
+    final = options.get("scale") or own ** passes
+    if options.get("face_enhance") and max(width, height) * final > UPSCALE_FACES_MAX_SIDE:
+        return (f"Face Enhancement works on pictures up to {UPSCALE_FACES_MAX_SIDE} pixels on a side, and this one becomes "
+                f"{max(width, height) * final:.0f}. Turn it off, or choose a smaller size.")
     # Three bytes a pixel, held about two and a half times over while it is sharpened and saved.
     need, free = pixels * 3 * 2.5, psutil.virtual_memory().available
     if need > free:

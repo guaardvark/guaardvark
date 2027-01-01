@@ -86,6 +86,47 @@ def face_enhance_unavailable_message() -> Optional[str]:
     return missing_face_enhance_message()
 
 
+def _helper_for_large_pictures(helper_cls):
+    """``helper_cls`` (facexlib's FaceRestoreHelper) for pictures over
+    GPU_OUTPUT_PIXELS too. It looks for faces in the whole picture on the GPU,
+    where a 192 megapixel one ran out of memory, and lays each face back with
+    the whole picture in 64-bit floats. Here faces are looked for in a smaller
+    copy and laid back in their own surroundings."""
+
+    class LargePictures(helper_cls):
+        def get_face_landmarks_5(self, *args, **kwargs):
+            height, width = self.input_img.shape[:2]
+            if height * width > GPU_OUTPUT_PIXELS:
+                kwargs["resize"] = int(min(height, width) * math.sqrt(FACE_SEARCH_PIXELS / (height * width)))
+            return super().get_face_landmarks_5(*args, **kwargs)
+
+        def paste_faces_to_input_image(self, save_path=None, upsample_img=None):
+            picture = self.input_img
+            height, width = picture.shape[:2]
+            if height * width <= GPU_OUTPUT_PIXELS:
+                return super().paste_faces_to_input_image(save_path, upsample_img)
+            picture = picture.copy()
+            faces, places = self.restored_faces, self.inverse_affine_matrices
+            try:
+                for face, place in zip(faces, places):
+                    side_y, side_x = face.shape[:2]
+                    corners = np.array([[0, 0, 1], [side_x, 0, 1], [0, side_y, 1], [side_x, side_y, 1]]) @ place.T
+                    left, top = np.clip(np.floor(corners.min(0)).astype(int) - 2, 0, [width, height])
+                    right, bottom = np.clip(np.ceil(corners.max(0)).astype(int) + 2, 0, [width, height])
+                    if right <= left or bottom <= top:
+                        continue
+                    moved = place.copy()
+                    moved[:, 2] -= [left, top]
+                    self.input_img = picture[top:bottom, left:right]
+                    self.restored_faces, self.inverse_affine_matrices = [face], [moved]
+                    picture[top:bottom, left:right] = super().paste_faces_to_input_image()
+            finally:
+                self.restored_faces, self.inverse_affine_matrices = faces, places
+            return picture
+
+    return LargePictures
+
+
 def _gfpganer_reading_helper_from(helper_dir: Path, **kwargs):
     """GFPGANer whose face detector and parser load from ``helper_dir``.
 
@@ -103,7 +144,7 @@ def _gfpganer_reading_helper_from(helper_dir: Path, **kwargs):
 
         def helper(*args, **helper_kwargs):
             helper_kwargs["model_rootpath"] = str(helper_dir)
-            return helper_cls(*args, **helper_kwargs)
+            return _helper_for_large_pictures(helper_cls)(*args, **helper_kwargs)
 
         gfpgan_utils.FaceRestoreHelper = helper
         try:
@@ -193,10 +234,14 @@ def _post_process(tensor: torch.Tensor) -> np.ndarray:
 
 
 # A result of more pixels than this is put together in main memory, tile by
-# tile. On the GPU it takes about 30 bytes a pixel while it is turned into a
-# picture, so a 12 megapixel photo at 4x needed 5.8 GB there beside the model.
-# An 8K video frame (33 million) stays on the GPU.
+# tile. Measured on a 12 megapixel photo at 4x (4x_foolhardy_Remacri, fp16,
+# 2027-01-01): 10.3 GiB reserved on the GPU when it was held there whole, 3.7
+# this way, the same pixels. An 8K video frame (33 million) stays on the GPU.
 GPU_OUTPUT_PIXELS = 40_000_000
+# The size a larger result is brought to for finding its faces, which takes
+# about 200 bytes a pixel on the GPU: 3.2 GiB at 12.6 million pixels, 9.0 at 40
+# million (the same day and card, 16 GB).
+FACE_SEARCH_PIXELS = 12_000_000
 
 
 def _tiles(

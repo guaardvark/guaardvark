@@ -128,7 +128,11 @@ def _proxy_post(path: str, json_data: dict, timeout: int = UPSCALING_TIMEOUT):
             headers=_auth_headers(),
             timeout=timeout,
         )
-        return resp.json(), resp.status_code
+        try:
+            return resp.json(), resp.status_code
+        except ValueError:
+            # A crash in the service is answered as plain text.
+            return {"error": f"The upscaling service failed ({resp.text.strip()[:200] or resp.reason}). Its log says why."}, resp.status_code
     except requests.ConnectionError:
         return {"error": "Upscaling service not running"}, 503
     except Exception as e:

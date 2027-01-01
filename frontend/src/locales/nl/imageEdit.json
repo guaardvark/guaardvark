@@ -5,14 +5,16 @@
     "expand": "Uitbreiden",
     "background": "Achtergrond verwijderen",
     "crop": "Bijsnijden",
-    "turn": "Draaien of spiegelen"
+    "turn": "Draaien of spiegelen",
+    "upscale": "Upscale"
   },
   "modeHelp": {
     "identity": "Behoudt het gezicht uit je foto's en plaatst de persoon in een scène die je beschrijft.",
     "edit": "Verandert iets in de foto en behoudt de rest: dezelfde afbeelding, dezelfde houding.",
     "expand": "Breidt de afbeelding voorbij de randen uit en vult het nieuwe gebied aan.",
     "background": "Snijdt het onderwerp uit, op een transparante achtergrond of op een kleur naar keuze.",
-    "crop": "Houdt het deel dat je kiest over, uitgesneden uit de foto op volledige grootte. Het heeft geen model nodig en hoeft niet in de wachtrij te staan."
+    "crop": "Houdt het deel dat je kiest over, uitgesneden uit de foto op volledige grootte. Het heeft geen model nodig en hoeft niet in de wachtrij te staan.",
+    "upscale": "Maakt de afbeelding groter en scherper, vanaf de volledige grootte. Open meerdere afbeeldingen tegelijk en elke afbeelding wordt met deze instellingen geupscaled."
   },
   "unavailable": "Niet geïnstalleerd",
   "install": "Installeren",
@@ -32,7 +34,8 @@
     "uploading": "Uploaden…",
     "remove": "Foto verwijderen",
     "uploadFailed": "De foto kon niet worden toegevoegd: {{message}}",
-    "notAnImage": "Dat bestand is geen afbeelding."
+    "notAnImage": "Dat bestand is geen afbeelding.",
+    "several": "Voeg een foto of meerdere foto's toe om tegelijk te upscalen"
   },
   "people": {
     "only": "Alleen deze persoon",
@@ -142,7 +145,8 @@
     "sideTooFar": "{{side}} kan maximaal {{max}} pixels groeien.",
     "sideTooFarPercent": "{{side}} kan maximaal {{max}}% van deze foto groeien.",
     "tooWide": "{{width}} × {{height}} is te breed voor het bewerkingsmodel. Verleng de zijden minder, of de boven- en onderkant ook.",
-    "tooTall": "{{width}} × {{height}} is te hoog voor het bewerkingsmodel. Verleng de boven- en onderkant minder, of de zijden ook."
+    "tooTall": "{{width}} × {{height}} is te hoog voor het bewerkingsmodel. Verleng de boven- en onderkant minder, of de zijden ook.",
+    "upscale": "Upscale"
   },
   "job": {
     "running": "Bezig... {{seconds}} s"
@@ -238,7 +242,15 @@
     "dismiss": "Verwijderen uit de lijst",
     "clear": "Wis mislukte en geannuleerde",
     "listFailed": "De lijst met bewerkingen kon niet worden gelezen: {{message}}",
-    "cancelFailed": "Kon niet annuleren: {{message}}"
+    "cancelFailed": "Kon niet annuleren: {{message}}",
+    "stopAfter": "Stoppen. De upscaler maakt de afbeelding die hij is begonnen af, en deze wordt niet bewaard.",
+    "stoppingAfter": "Maakt de afbeelding die hij is begonnen af, die niet wordt bewaard",
+    "stages": {
+      "starting": "Starten van de upscaling-service…",
+      "downloading": "Downloaden van benodigdheden, {{percent}}%",
+      "installing": "Installeren van benodigdheden…",
+      "upscaling": "Upscalen…"
+    }
   },
   "history": {
     "title": "Vorige bewerkingen",
@@ -293,5 +305,22 @@
     "title": "Hier gemaakt",
     "empty": "De afbeeldingen die je maakt, staan hier. Kies er een om deze weer in het midden te plaatsen.",
     "ready": "Een nieuwe afbeelding is klaar. Deze heeft een groene rand onder 'Hier gemaakt'."
+  },
+  "upscale": {
+    "newSize": "Nieuwe grootte: {{width}} × {{height}} pixels",
+    "modelsOwn": "Nieuwe grootte: die van het model zelf",
+    "from": "Deze afbeelding is {{width}} × {{height}} pixels.",
+    "toDownload": "{{size}} MB downloaden",
+    "fetchedFirst": "{{name}} staat nog niet op deze machine. Upscale downloadt deze eerst ({{size}} MB).",
+    "packagesFirst": "De Python-pakketten van Face Enhancement worden ook eerst geïnstalleerd, wat een paar minuten kan duren.",
+    "startsFirst": "De upscaling-service is gestopt. Upscale start deze, wat een paar seconden duurt.",
+    "tooLarge": "Deze afbeelding is te groot voor de upscaler. Snijd deze eerst bij.",
+    "tooLargeTwoPass": "Twee passes maken deze afbeelding groter dan de upscaler aankan. Zet de Two-Pass Mode uit of snijd de afbeelding eerst bij.",
+    "adding": "Toevoegen van {{current}} van {{total}}…",
+    "added_one": "{{count}} afbeelding staat in de wachtrij. Deze verschijnt onder 'Hier gemaakt' zodra hij klaar is.",
+    "added_other": "{{count}} afbeeldingen staan in de wachtrij. Elke afbeelding verschijnt onder 'Hier gemaakt' zodra hij klaar is.",
+    "notAdded": "Niet toegevoegd: {{details}}",
+    "facesTooLarge": "Gezichtsverbetering werkt op afbeeldingen tot {{max}} pixels aan een zijde. Zet het uit of kies een kleinere grootte.",
+    "already": "Deze afbeelding is al geüpscaled en te groot om nog eens te upscalen."
   }
 }
