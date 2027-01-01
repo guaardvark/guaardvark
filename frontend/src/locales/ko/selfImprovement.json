@@ -52,7 +52,9 @@
     "reviewFixes": "수정 사항 검토",
     "unlockedChip": "코드베이스 잠금 해제됨",
     "lock": "잠금",
-    "unlock": "잠금 해제"
+    "unlock": "잠금 해제",
+    "mapFindingsChip": "시스템 맵 결과 작업",
+    "mapFindingsTooltip": "정기적인 자가 점검이 완료된 후, 시스템 맵 결과 중 하나를 조사하여 필요한 경우 수정안을 제안합니다. 몇 분 동안 채팅 모델과 GPU를 사용합니다. 심각한 결과는 어떤 경우에도 조사됩니다."
   },
   "runStatus": {
     "running": "실행 중",

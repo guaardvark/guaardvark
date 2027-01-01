@@ -54,7 +54,9 @@
     "reviewFixes": "Przejrzyj poprawki",
     "unlockedChip": "Kod źródłowy odblokowany",
     "lock": "Zablokuj",
-    "unlock": "Odblokuj"
+    "unlock": "Odblokuj",
+    "mapFindingsChip": "Praca nad znaleziskami Mapy systemu",
+    "mapFindingsTooltip": "Po zaplanowanym czyszczącym samodoswiadzie, przeanalizuj jedno znalezisko Mapy systemu i zaproponuj poprawkę, jeśli jest potrzebna. Wykorzystuje Twój model czatu i kartę graficzną przez kilka minut. Poważne znaleziska są sprawdzane w każdym przypadku."
   },
   "runStatus": {
     "running": "w trakcie",

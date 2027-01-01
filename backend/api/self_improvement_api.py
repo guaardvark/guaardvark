@@ -29,6 +29,7 @@ def _close_stale_runs():
 def get_status():
     """Get self-improvement system status."""
     from backend.models import db, SystemSetting, SelfImprovementRun
+    from backend.services.self_improvement_service import map_findings_enabled
 
     _close_stale_runs()
     enabled_setting = db.session.query(SystemSetting).filter_by(key="self_improvement_enabled").first()
@@ -56,6 +57,7 @@ def get_status():
         "last_run": last_run.to_dict() if last_run else None,
         "successful_runs": successful_runs,
         "fixes_applied": fixes_applied,
+        "map_findings": map_findings_enabled(),
     })
 
 
@@ -94,6 +96,24 @@ def toggle_self_improvement():
 
     logger.info(f"Self-improvement {'enabled' if enabled else 'disabled'} by user")
     return success_response(data={"enabled": enabled})
+
+
+@self_improvement_bp.route("/map-findings", methods=["POST"])
+def toggle_map_findings():
+    """Whether a clean self-check goes on to work on a System Map finding. Body: {"enabled": bool}."""
+    from backend.models import db, SystemSetting
+    from backend.services.self_improvement_service import MAP_FINDINGS_SETTING
+    data = request.get_json(silent=True) or {}
+    if not isinstance(data.get("enabled"), bool):
+        return error_response("enabled must be true or false", 400)
+    value = str(data["enabled"]).lower()
+    setting = db.session.query(SystemSetting).filter_by(key=MAP_FINDINGS_SETTING).first()
+    if setting:
+        setting.value = value
+    else:
+        db.session.add(SystemSetting(key=MAP_FINDINGS_SETTING, value=value))
+    db.session.commit()
+    return success_response(data={"enabled": data["enabled"]})
 
 
 @self_improvement_bp.route("/lock-codebase", methods=["POST"])
@@ -186,7 +206,11 @@ def submit_task():
         return error_response("Task description is required", 400)
     try:
         from backend.celery_app import celery
-        task = celery.send_task("self_improvement.run_directed_async", args=[description])
+        files = data.get("target_files") or []
+        if not isinstance(files, list) or not all(isinstance(f, str) for f in files):
+            return error_response("target_files must be a list of paths", 400)
+        task = celery.send_task("self_improvement.run_directed_async", args=[description], kwargs={
+            "target_files": files or None, "priority": str(data.get("priority") or "medium")})
         return success_response(data={"task_id": task.id, "status": "dispatched"},
                                 message="Directed task dispatched")
     except Exception as e:
@@ -258,8 +282,9 @@ def list_pending_fixes():
     from backend.services import inbound_guard_service
 
     inbound = inbound_guard_service.verdicts_for_fixes([f.id for f in fixes])
+    checked = review.checks(fixes)
     return success_response(data=[
-        {**f.to_dict(), "inbound": inbound.get(f.id),
+        {**f.to_dict(), "inbound": inbound.get(f.id), "checks": checked[f.id],
          "freshness": review.freshness(f) if f.status in WAITING_FIX_STATUSES else None}
         for f in fixes
     ])
@@ -303,6 +328,11 @@ def approve_fix(fix_id):
         return error_response("Fix not found", 404)
     if fix.status not in ("proposed", "triaged"):
         return error_response(f"Cannot approve fix in status: {fix.status}", 400)
+    from backend.services import pending_fix_review as review
+    checked = review.checks([fix])[fix.id]
+    if checked["state"] == "failed":
+        return error_response(f"Fix #{fix.id} failed its checks, so it cannot be approved: {checked['reason']}. "
+                              "Reject it.", 409, error_code="FIX_FAILED_CHECKS")
     data = request.get_json() or {}
     fix.status = "approved"
     fix.reviewed_by = data.get("reviewer", "user")

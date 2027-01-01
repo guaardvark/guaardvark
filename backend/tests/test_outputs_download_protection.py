@@ -99,3 +99,22 @@ def test_the_address_a_chat_file_card_links_to_serves_it_under_the_same_rule(cli
     assert saved.status_code == 200 and "attachment" in saved.headers["Content-Disposition"]
     assert shown.status_code == 200 and "attachment" not in shown.headers.get("Content-Disposition", "")
     assert get(REMOTE).status_code == 403
+
+
+def test_a_file_directly_in_the_output_folder_opens_from_its_card_too(client, monkeypatch, tmp_path):
+    """output_api's one-segment rule is tried first and hands the file on."""
+    from backend.api import output_api
+    client.application.register_blueprint(output_api.output_bp)
+    monkeypatch.setattr(output_api, "TRACKING_DIR", str(tmp_path / "tracking"))
+    (tmp_path / "tracking").mkdir()
+    (tmp_path / "tracking" / "job.json").write_text('{"rows": 3}')
+    (tmp_path / "outputs" / "report.csv").write_bytes(b"a,b")
+    (tmp_path / "outputs" / "notes.json").write_bytes(b"{}")
+
+    def get(name, addr=LOCAL):
+        return client.get(f"/api/outputs/{name}", environ_base={"REMOTE_ADDR": addr})
+    assert get("report.csv").data == b"a,b"
+    assert get("notes.json").data == b"{}"
+    assert get("job.json").get_json()["data"] == {"rows": 3}
+    assert get("missing.csv").status_code == 404
+    assert get("report.csv", REMOTE).status_code == 403

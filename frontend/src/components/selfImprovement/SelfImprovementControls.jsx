@@ -41,6 +41,15 @@ export default function SelfImprovementControls() {
     }
   };
 
+  const handleToggleMapFindings = async () => {
+    try {
+      await selfImprovementService.setMapFindings(!siStatus?.map_findings);
+      fetchStatus();
+    } catch (err) {
+      console.error("Failed to switch work on System Map findings:", err);
+    }
+  };
+
   const handleToggleCodebaseLock = async () => {
     try {
       await selfImprovementService.lockCodebase(!siStatus?.codebase_locked);
@@ -89,6 +98,13 @@ export default function SelfImprovementControls() {
             onToggle={handleToggleSelfImprovement}
             disabled={!siStatus}
             tooltip={t("selfImprovement.controls.enabledTooltip")}
+          />
+          <SettingChip
+            label={t("selfImprovement.controls.mapFindingsChip")}
+            on={!!siStatus?.map_findings}
+            onToggle={handleToggleMapFindings}
+            disabled={!siStatus?.enabled}
+            tooltip={t("selfImprovement.controls.mapFindingsTooltip")}
           />
           <SettingChip
             label={siStatus?.codebase_locked ? t("selfImprovement.controls.lockedChip") : t("selfImprovement.controls.unlockedChip")}

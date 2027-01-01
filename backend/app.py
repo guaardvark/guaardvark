@@ -2622,6 +2622,11 @@ def handle_internal_server_error(e):
         exc_type, exc_value, exc_tb = sys.exc_info()
         if exc_tb:
             tb_frames = _tb.extract_tb(exc_tb)
+            # The deepest frame in Guaardvark's own code: an error raised inside
+            # a library is fixed where that library is called, if at all.
+            own = os.path.join(os.path.realpath(project_root), "")
+            tb_frames = [f for f in tb_frames if os.path.realpath(f.filename).startswith(own)
+                         and not {"site-packages", "node_modules"} & set(f.filename.split(os.sep))]
             if tb_frames:
                 last_frame = tb_frames[-1]
                 cooldown_key = f"{last_frame.filename}:{last_frame.lineno}"

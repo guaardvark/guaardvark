@@ -248,7 +248,9 @@
     "rejectOutOfDateTitle_one": "Rifiuta {{count}} correzione non aggiornata",
     "applySkips_one": "{{count}} correzione approvata è esclusa perché il Codice è cambiato dopo la sua scrittura. Aprilo per applicarla singolarmente, oppure rifiutala.",
     "bulkNotShown": "{{count}} di queste sono più vecchie delle ultime 100 correzioni mostrate in questa lista e sono incluse comunque.",
-    "bulkNotShown_one": "{{count}} di queste è più vecchia delle ultime 100 correzioni mostrate in questa lista ed è inclusa comunque."
+    "bulkNotShown_one": "{{count}} di queste è più vecchia delle ultime 100 correzioni mostrate in questa lista ed è inclusa comunque.",
+    "checksFailedChip": "ha fallito i controlli",
+    "checksFailed": "Questa correzione è stata testata in una copia di prova e ha fallito: {{reason}}. Non può essere approvata; rifiutala."
   },
   "inboundGuard": {
     "modes": {

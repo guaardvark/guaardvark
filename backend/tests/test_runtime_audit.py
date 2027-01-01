@@ -240,8 +240,10 @@ def test_a_later_rebuild_keeps_the_liveness_findings(monkeypatch, tmp_path):
     assert merged["stats"]["liveness"]["runtime_zombies"] == 1
 
 
-def test_reconcile_does_not_redispatch_prior_findings(app, monkeypatch, tmp_path):
-    """A HIGH dispatchable finding already in the PRIOR snapshot is not re-dispatched."""
+@pytest.mark.parametrize("looked_into", [False, True])
+def test_reconcile_sends_a_finding_until_a_run_has_looked_into_it(app, monkeypatch, tmp_path, looked_into):
+    """A HIGH finding an earlier rebuild already stored is still sent; one a
+    run finished with is not, while its files are unchanged."""
     import json
     from backend.tasks import runtime_audit_tasks as rat
     from backend.services.system_mapper import store
@@ -254,6 +256,10 @@ def test_reconcile_does_not_redispatch_prior_findings(app, monkeypatch, tmp_path
                           "summary": "Backup artifact x.BACK", "paths": ["x.BACK"],
                           "id": "newhigh01"}],
         })
+
+        if looked_into:
+            from backend.services.system_mapper import actions
+            actions.record_outcome(tmp_path, {"id": "newhigh01", "paths": ["x.BACK"]}, actions.NO_CHANGE, "kept on purpose")
 
         fake_map = {
             "findings": [{"kind": "backup-artifact", "severity": "high",
@@ -273,7 +279,7 @@ def test_reconcile_does_not_redispatch_prior_findings(app, monkeypatch, tmp_path
 
         result = rat._reconcile_and_emit_impl()
         assert result["status"] == "ok"
-        assert dispatched == []  # already-seen finding is not re-dispatched
+        assert dispatched == ([] if looked_into else ["newhigh01"])
 
 
 # ============================================================================

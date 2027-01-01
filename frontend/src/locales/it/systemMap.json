@@ -68,7 +68,13 @@
     "dispatch": "Invia all'agente di Auto-miglioramento per proporre una correzione",
     "dismiss": "Ignora — conferma e smetti di mostrare questo risultato",
     "planFix": "Pianifica una correzione: apre la chat in modalità piano con questo risultato; nulla cambia finché non approvi il piano",
-    "planFixPrompt": "Pianifica una correzione per questo risultato della Mappa di Sistema: {{summary}} ({{kind}}; file: {{files}}). Controlla prima nel Codice che il risultato sia reale; se non lo è, segnalalo invece di pianificare."
+    "planFixPrompt": "Pianifica una correzione per questo risultato della Mappa di Sistema: {{summary}} ({{kind}}; file: {{files}}). Controlla prima nel Codice che il risultato sia reale; se non lo è, segnalalo invece di pianificare.",
+    "lastRun": {
+      "staged": "L'esecuzione #{{id}} ha proposto una correzione.",
+      "no_change": "L'esecuzione #{{id}} l'ha esaminata e non ha proposto modifiche.",
+      "not_solved": "L'esecuzione #{{id}} non ha trovato alcuna correzione che superi i controlli.",
+      "changed": "Il Codice è cambiato da allora."
+    }
   },
   "activity": {
     "title": "Attività in tempo reale",

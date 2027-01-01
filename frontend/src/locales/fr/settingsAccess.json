@@ -248,7 +248,9 @@
     "rejectOutOfDateTitle_one": "Rejeter {{count}} correction obsolète",
     "applySkips_one": "{{count}} correction approuvée est exclue car le code a changé après sa rédaction. Ouvrez-la pour l'appliquer seule, ou rejetez-la.",
     "bulkNotShown": "{{count}} de ceux-ci sont plus anciens que les 100 derniers correctifs affichés dans cette liste, et sont également inclus.",
-    "bulkNotShown_one": "{{count}} de ceux-ci est plus ancien que les 100 derniers correctifs affichés dans cette liste, et est également inclus."
+    "bulkNotShown_one": "{{count}} de ceux-ci est plus ancien que les 100 derniers correctifs affichés dans cette liste, et est également inclus.",
+    "checksFailedChip": "a échoué aux tests",
+    "checksFailed": "Ce correctif a été testé dans une copie temporaire et a échoué : {{reason}}. Il ne peut pas être approuvé ; rejetez-le."
   },
   "inboundGuard": {
     "modes": {

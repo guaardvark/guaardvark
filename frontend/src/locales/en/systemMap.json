@@ -68,7 +68,13 @@
     "dispatch": "Send to the self-improvement agent to propose a fix",
     "dismiss": "Dismiss — acknowledge and stop showing this finding",
     "planFix": "Plan a fix: opens the chat in plan mode with this finding; nothing changes until you approve the plan",
-    "planFixPrompt": "Plan a fix for this System Map finding: {{summary}} ({{kind}}; files: {{files}}). First check in the code that the finding is real; if it is not, say so instead of planning."
+    "planFixPrompt": "Plan a fix for this System Map finding: {{summary}} ({{kind}}; files: {{files}}). First check in the code that the finding is real; if it is not, say so instead of planning.",
+    "lastRun": {
+      "staged": "Run #{{id}} proposed a fix.",
+      "no_change": "Run #{{id}} looked into it and proposed no change.",
+      "not_solved": "Run #{{id}} found no fix that passes its checks.",
+      "changed": "The code has changed since."
+    }
   },
   "activity": {
     "title": "Live activity",

@@ -68,7 +68,13 @@
     "dispatch": "Enviar al agente de Auto-mejora para proponer una corrección",
     "dismiss": "Descartar — reconocer y dejar de mostrar este hallazgo",
     "planFix": "Planificar una solución: abre el chat en modo de planificación con este hallazgo; nada cambia hasta que apruebes el plan",
-    "planFixPrompt": "Planifica una solución para este hallazgo del Mapa del sistema: {{summary}} ({{kind}}; Archivos: {{files}}). Primero verifica en el Código que el hallazgo sea real; si no lo es, dilo en lugar de planificar."
+    "planFixPrompt": "Planifica una solución para este hallazgo del Mapa del sistema: {{summary}} ({{kind}}; Archivos: {{files}}). Primero verifica en el Código que el hallazgo sea real; si no lo es, dilo en lugar de planificar.",
+    "lastRun": {
+      "staged": "La ejecución #{{id}} propuso una corrección.",
+      "no_change": "La ejecución #{{id}} lo revisó y no propuso cambios.",
+      "not_solved": "La ejecución #{{id}} no encontró ninguna corrección que supere sus comprobaciones.",
+      "changed": "El Código ha cambiado desde entonces."
+    }
   },
   "activity": {
     "title": "Actividad en vivo",

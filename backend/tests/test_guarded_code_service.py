@@ -232,3 +232,11 @@ def test_read_repo_file_rejects_too_large_file(tmp_path, monkeypatch):
         read_repo_file("big.txt", max_bytes=3)
 
     assert exc.value.code == "FILE_TOO_LARGE"
+
+
+def test_a_repeated_text_is_refused_with_each_place_and_how_to_pick_one():
+    from backend.services.guarded_code_service import _occurrences
+    content = "def one(x):\n    if x:\n        stop()\n\n\ndef two(x):\n    if x:\n        stop()\n"
+    said = _occurrences(content, "    if x:\n        stop()\n")
+    assert "line 2 under `def one(x):`" in said and "line 7 under `def two(x):`" in said
+    assert "begin both old_text and new_text at the line named there" in said

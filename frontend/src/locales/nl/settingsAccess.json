@@ -248,7 +248,9 @@
     "rejectOutOfDateTitle_one": "{{count}} verouderde fix weigeren",
     "applySkips_one": "{{count}} goedgekeurde fix wordt overgeslagen omdat de code is gewijzigd nadat deze is geschreven. Openen om deze apart toe te passen, of weiger deze.",
     "bulkNotShown": "{{count}} van deze zijn ouder dan de nieuwste 100 fixes die deze lijst toont, en zijn ook meegenomen.",
-    "bulkNotShown_one": "{{count}} van deze is ouder dan de nieuwste 100 fixes die deze lijst toont, en is ook meegenomen."
+    "bulkNotShown_one": "{{count}} van deze is ouder dan de nieuwste 100 fixes die deze lijst toont, en is ook meegenomen.",
+    "checksFailedChip": "checks mislukt",
+    "checksFailed": "Deze fix is getest in een tijdelijke kopie en is mislukt: {{reason}}. Het kan niet worden goedgekeurd; wees het af."
   },
   "inboundGuard": {
     "modes": {

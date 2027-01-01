@@ -535,3 +535,18 @@ class TestJSONToolCallParsing:
         formatted = format_tool_result_for_llm("tool", result, format='xml')
         assert "<observation tool='tool'>" in formatted
         assert "data here" in formatted
+
+
+def test_the_facts_carried_in_every_prompt_stay_within_their_share():
+    from backend.services.agent_executor import ExtractedFact, FactsRegistry
+    registry = FactsRegistry()
+    import inspect
+    fields = inspect.signature(ExtractedFact).parameters
+    for n in range(60):
+        given = {"fact_id": n, "content": f"fact number {n}", "source_tool": "read_code", "iteration": n,
+                 "confidence": 0.5, "raw_evidence": "x" * 300, "timestamp": ""}
+        registry.facts.append(ExtractedFact(**{k: v for k, v in given.items() if k in fields}))
+    text = registry.format_facts_for_prompt()
+    assert len(text) < FactsRegistry.FACTS_PROMPT_CHARS + 200
+    assert "fact number 59" in text and "fact number 3\n" not in text
+    assert "earlier facts left out" in text.splitlines()[0]
