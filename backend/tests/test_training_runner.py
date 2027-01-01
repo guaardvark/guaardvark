@@ -35,6 +35,7 @@ event("env", token=os.environ.get("HF_TOKEN"), hub_token=os.environ.get("HUGGING
 if mode == "ok":
     event("progress", step=1, total=2, loss=1.5)
     print(prefix + "not json", flush=True)
+    print("\\r 50%|#####     | 1/2 [00:01<00:01]", end="", flush=True)  # a progress bar's open line
     event("progress", step=2, total=2, loss=1.2)
     event("done", model_dir=os.getcwd())
 elif mode == "crash":
@@ -124,6 +125,7 @@ def test_a_run_delivers_events_in_order_and_logs_the_rest(script, tmp_path, monk
     assert len(started) == 1 and started[0] > 0
     log = (workdir / tr.LOG_NAME).read_text()
     assert "loading the model" in log and "not json" in log
+    assert " 50%|#####     | 1/2 [00:01<00:01]\n" in log
     assert EVENT_PREFIX + "{" not in log
     assert json.loads((workdir / "run_spec.json").read_text()) == {"mode": "ok"}
 

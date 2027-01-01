@@ -570,7 +570,7 @@
     "frontend/src/pages/TrainingPage.jsx",
     "frontend/src/api/trainingService.js",
     "scripts/training_director/*",
-    "scripts/verify_training_outputs.py"
+    "scripts/verify_training_outputs.py", "scripts/check_training_libraries.py"
    ]
   },
   {
