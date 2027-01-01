@@ -57,6 +57,7 @@ def test_the_picker_says_whether_a_comfyui_choice_is_installed(monkeypatch, inst
     rows = {p["id"]: p for p in (mmr._with_installed(p) for p in mmr.list_profiles(role="stills_t2i"))}
     for model_id in NEW + ("ideogram4",):
         assert rows[model_id]["installed"] is installed
+        assert rows[model_id]["install_id"] == model_id
     assert "installed" not in rows["zimage-turbo"]
 
 

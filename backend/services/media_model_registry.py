@@ -1371,7 +1371,8 @@ def _with_installed(profile: dict) -> dict:
         tag = profile.get("comfy_model_tag") or profile["id"]
         if tag not in VIDEO_MODEL_REGISTRY:
             return profile
-        return {**profile, "installed": bool(is_plan_installed(tag))}
+        # install_id: what the video downloader takes to install it.
+        return {**profile, "installed": bool(is_plan_installed(tag)), "install_id": tag}
     except Exception as e:  # noqa: BLE001 - the picker lists the model without it
         logger.debug("Stills install check failed for %s: %s", profile.get("id"), e)
         return profile
