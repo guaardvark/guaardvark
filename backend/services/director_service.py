@@ -867,14 +867,11 @@ def _scene_problems(data: Any, shots: int, brief: DirectorBrief, form: SceneForm
         if unknown:
             problems.append(f"shot {i + 1} shows {', '.join(sorted(unknown))}, who is not in \"people\"")
     spots = {x.get("id") for x in data.get("places") or [] if isinstance(x, dict)}
-    if _goes_elsewhere(data) and len(data["shots"]) > 1:
-        opens, closes = data["opens_at"], data["closes_at"]
-        if len(spots) < 2:
-            problems.append(f"the film opens at {opens} and closes at {closes}, and \"places\" has only one: add the other, and "
-                            "set the last shot there")
-        elif data["shots"][0].get("where") == data["shots"][-1].get("where"):
-            problems.append(f"the film closes at {closes}, and its last shot is still where the first one is: tell the brief to "
-                            "its end")
+    # A plan with a single place is left alone: what differs between "the trail" and "the ground under the shoot" is the
+    # wording, and sending such plans back only invented a second place.
+    if len(spots) > 1 and _goes_elsewhere(data) and data["shots"][0].get("where") == data["shots"][-1].get("where"):
+        problems.append(f"the film closes at {data['closes_at']}, and its last shot is still where the first one is: tell the "
+                        "brief to its end")
     lost = [i + 1 for i, s in enumerate(data["shots"]) if s.get("where") and s["where"] not in spots]
     if lost:
         problems.append(f"shot {', '.join(map(str, lost))} is in a place that is not in \"places\"")

@@ -129,7 +129,7 @@ def test_a_film_that_moves_writes_each_shot_in_its_own_place(replies):
 
 
 @pytest.mark.parametrize("opens, closes, where, says", [
-    ("the workshop", "the farm", ("L1", "L1"), "only one"),
+    ("the burned trail", "the ground under the shoot", ("L1", "L1"), None),
     ("the workshop", "the farm", ("L1", "L2", "L1"), "tell the brief to its end"),
     ("the workshop", "the farm", ("L1", "L2"), None),
     ("the diner booth", "the diner door", ("L1", "L1"), None),
