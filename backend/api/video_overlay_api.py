@@ -27,12 +27,12 @@ import logging
 import uuid
 from pathlib import Path
 
-from flask import Blueprint, request
+from flask import Blueprint, request, send_file
 
 from backend.config import OUTPUT_DIR
 from backend.models import Document as DBDocument, db
 from backend.services.output_registration import register_file
-from backend.services.video_text_overlay import VideoOverlayError, add_text_to_video
+from backend.services.video_text_overlay import MAX_TEXTS, VideoOverlayError, add_text_to_video, burn_texts, resolve_font_path
 from backend.utils.response_utils import error_response, success_response
 from backend.celery_app import celery
 from backend.celery_dispatch import TaskNotStarted, mark_progress_not_started
@@ -300,10 +300,62 @@ def render_status(job_id):
     })
 
 
+@video_overlay_bp.route("/font", methods=["GET"])
+def overlay_font():
+    """The font the texts are drawn with, so the page can show them as they will come out."""
+    try:
+        return send_file(resolve_font_path(), max_age=3600)
+    except VideoOverlayError as e:
+        return error_response(str(e), 404, "NO_FONT")
+
+
+def _overlay_placed_texts(payload: dict):
+    """``text_elements`` drawn onto the video ``document_id``; answers the new library file."""
+    document_id, elements = payload.get("document_id"), payload.get("text_elements")
+    if not isinstance(document_id, int):
+        return error_response("document_id (int) is required", 400, "MISSING_FIELDS")
+    if not isinstance(elements, list) or not all(isinstance(el, dict) for el in elements):
+        return error_response("text_elements must be a list of texts", 400, "INVALID_TEXT_ELEMENTS")
+    elements = [el for el in elements if str(el.get("text") or "").strip()]
+    if not elements:
+        return error_response("text is required and cannot be empty", 400, "MISSING_FIELDS")
+    if len(elements) > MAX_TEXTS or any(len(str(el["text"])) > _MAX_TEXT_LEN for el in elements):
+        return error_response(f"At most {MAX_TEXTS} texts of {_MAX_TEXT_LEN} characters each", 400, "TEXT_TOO_LONG")
+    doc = db.session.get(DBDocument, document_id)
+    if not doc:
+        return error_response("Document not found", 404, "DOCUMENT_NOT_FOUND")
+    input_path = _resolve_video_path(doc)
+    if input_path is None:
+        return error_response(f"Document file not on disk: {doc.path}", 404, "FILE_NOT_FOUND")
+    stem = Path(doc.filename).stem
+    output_path = (_overlay_dir() / f"{stem}_{uuid.uuid4().hex[:8]}.mp4").resolve()
+    try:
+        burn_texts(input_path, output_path, elements)
+    except VideoOverlayError as e:
+        logger.warning("placed texts failed: %s", e)
+        return error_response(str(e), 500, "OVERLAY_FAILED")
+    name = Path(str(payload.get("name") or "")).name.strip() or f"{stem}-text"
+    new_doc = register_file(
+        physical_path=str(output_path), folder_name="Videos", subfolder_name="Text Overlay",
+        filename=name if name.lower().endswith(".mp4") else f"{name}.mp4", file_type=".mp4",
+        file_metadata={"source_document_id": doc.id, "source_filename": doc.filename, "text_element_count": len(elements)},
+    )
+    if new_doc is None:
+        return error_response("The text was drawn, but the video could not be added to the library.", 500, "REGISTRATION_ERROR")
+    return success_response(data=new_doc.to_dict(), message="Text overlay rendered", status_code=201)
+
+
 @video_overlay_bp.route("/text", methods=["POST"])
 def overlay_text():
-    """Render a single text element onto an existing video and register the result."""
+    """Draw text onto a copy of an existing video and register the result.
+
+    One text at a named position ({document_id, text, position, font_size,
+    ...}), or ``text_elements``: the texts of a Video Editor cut, each where it
+    was placed (video_text_overlay.burn_texts), with ``name`` for the result.
+    """
     payload = request.get_json(silent=True) or {}
+    if "text_elements" in payload:
+        return _overlay_placed_texts(payload)
 
     document_id = payload.get("document_id")
     text = (payload.get("text") or "").strip()
