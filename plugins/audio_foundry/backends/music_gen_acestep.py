@@ -25,7 +25,7 @@ import uuid
 from pathlib import Path
 from typing import Any
 
-from backends.base import AudioBackend, GenerationResult, chosen_seed
+from backends.base import AudioBackend, GenerationCancelled, GenerationResult, chosen_seed, raise_if_cancelled
 from backends.hub_weights import require_hub_files
 
 logger = logging.getLogger(__name__)
@@ -42,6 +42,8 @@ _REQUIRED_FILES = _PLUGIN_ROOT / "backends" / "acestep_files.json"
 _LOAD_TIMEOUT_S = 900
 # Per-generate timeout — covers a 4-minute song at production step count.
 _GENERATE_TIMEOUT_S = 600
+# How often a waiting command looks for a cancel or an overrun.
+_WATCH_POLL_S = 0.25
 
 
 class ACEStepBackend(AudioBackend):
@@ -79,6 +81,8 @@ class ACEStepBackend(AudioBackend):
         self._guidance_scale = float(guidance_scale)
         self._proc: subprocess.Popen | None = None
         self._stderr_thread: threading.Thread | None = None
+        # Set while generate() runs for a job that can be cancelled.
+        self._cancel_event: Any = None
 
     @property
     def is_loaded(self) -> bool:
@@ -135,6 +139,15 @@ class ACEStepBackend(AudioBackend):
         logger.info("%s daemon stopped", self.daemon_label)
 
     def generate(self, **params: Any) -> GenerationResult:
+        """Render one piece. A cancel ends the daemon, which answers nothing
+        until the piece is finished; the next job starts it again."""
+        self._cancel_event = params.get("cancel_event")
+        try:
+            return self._render(**params)
+        finally:
+            self._cancel_event = None
+
+    def _render(self, **params: Any) -> GenerationResult:
         if not self.is_loaded:
             raise RuntimeError("ACE-Step not loaded; dispatcher should call load() first")
 
@@ -256,10 +269,15 @@ class ACEStepBackend(AudioBackend):
             raise RuntimeError(f"{self.daemon_label} daemon ping failed: {pong}")
 
     def _send(self, command: dict[str, Any], timeout_s: float = 30) -> dict[str, Any]:
-        """Send one JSON command, read one JSON response. Synchronous."""
+        """Send one JSON command, read one JSON response. Synchronous.
+
+        Raises GenerationCancelled, with the daemon ended and the command's
+        output file removed, when the running job is cancelled meanwhile."""
         if self._proc is None or self._proc.stdin is None or self._proc.stdout is None:
             raise RuntimeError(f"{self.daemon_label} daemon not running")
 
+        cancel_event = None if command.get("op") == "shutdown" else self._cancel_event
+        raise_if_cancelled(cancel_event, f"before {command.get('op')}")
         line = json.dumps(command) + "\n"
         try:
             self._proc.stdin.write(line)
@@ -269,22 +287,37 @@ class ACEStepBackend(AudioBackend):
 
         # Read one line back, with a timeout to avoid hangs if the daemon
         # silently dies. readline() doesn't accept a timeout on its own, so
-        # we use a watchdog thread that kills the process on overrun — the
-        # readline then returns "" and we surface a clean error.
-        result_holder: dict[str, Any] = {}
+        # we use a watchdog thread that kills the process on overrun or on a
+        # cancel — the readline then returns "" and we surface a clean error.
+        answered = threading.Event()
+        cancelled = threading.Event()
+        deadline = time.monotonic() + timeout_s
 
         def _watchdog() -> None:
-            time.sleep(timeout_s)
-            if not result_holder:
-                logger.error("%s daemon timed out after %ss; killing", self.daemon_label, timeout_s)
+            while not answered.wait(_WATCH_POLL_S):
+                if cancel_event is not None and cancel_event.is_set():
+                    logger.info("%s job cancelled; ending the daemon", self.daemon_label)
+                    cancelled.set()
+                elif time.monotonic() < deadline:
+                    continue
+                else:
+                    logger.error("%s daemon timed out after %ss; killing", self.daemon_label, timeout_s)
                 self._kill_proc()
+                return
 
         wd = threading.Thread(target=_watchdog, daemon=True)
         wd.start()
 
         response_line = self._proc.stdout.readline()
-        result_holder["done"] = True
+        answered.set()
+        # A kill in progress has to be reaped before is_loaded can be trusted.
+        wd.join()
 
+        if cancelled.is_set():
+            out_path = (command.get("params") or {}).get("out_path")
+            if out_path:
+                Path(out_path).unlink(missing_ok=True)
+            raise GenerationCancelled(f"cancelled during {command.get('op')}")
         if not response_line:
             raise RuntimeError(f"{self.daemon_label} daemon closed stdout (likely crashed or timed out)")
 

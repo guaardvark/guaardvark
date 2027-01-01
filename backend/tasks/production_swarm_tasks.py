@@ -619,6 +619,14 @@ def _shot_loras_and_prompt(shot) -> tuple[list[str], str]:
     """
     from backend.services.cast_lock import subjects_to_lock
     subjects = [pss.subject for pss in shot.shot_subjects if pss.subject]
+    if len(subjects) > 1:
+        # Together they render on a base they all hold a LoRA for, which need
+        # not be the first one's default.
+        from backend.services.cast_lora_selection import select_cast_loras
+        try:
+            subjects = select_cast_loras(subjects).subjects
+        except Exception as e:  # noqa: BLE001 - the render raises a refusal again, with its message
+            logging.getLogger(__name__).info("shot %s: cast LoRA selection: %s", getattr(shot, "id", None), e)
     lora_paths, _lock = subjects_to_lock(subjects, include_bible=False)
     base = (
         getattr(shot, "image_prompt", None)

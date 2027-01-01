@@ -321,7 +321,8 @@ Guaardvark speaks Model Context Protocol — both as a server (exposing its tool
 - **New scene, same face** — keeps the face from up to three photos and puts the person in a scene you describe (PuLID-FLUX, with a FLUX.1 Kontext restage as an option); each photo gets a face check and a consent step, and the result gets a measured likeness score
 - **One face in a group** — renders the scene, numbers its faces, and puts the person on the one you pick
 - **Edit the photo** — changes by instruction and keeps the rest (Qwen-Image-Edit, FLUX.1 Kontext, MOSS-Image Edit LoRA)
-- **Expand** — extends the picture past its edges and fills the new area to match
+- **Expand** — extends the picture past its edges, by pixels or by percent per side, and fills the new area to match; the new size shows before it runs
+- **Crop** — free, in a common shape or at an exact pixel size, cut from the full-size photo with no model
 - **Remove background** — BiRefNet or u2net, with a transparent result
 - **Seeds** — photo edits take a seed, so a result can be repeated
 

@@ -582,6 +582,9 @@ IMAGE_MODEL_LIMITS: dict[str, dict[str, Any]] = {
     # measured floor above; out-of-range values are warned about, not clamped.
     "zimage-turbo": {"family": "zimage", "steps_range": (2, 30), "cfg_range": (0.0, 2.0),
                      "min_dimensions": (512, 512), "hard_clamp": False},
+    # 8 steps, the family's default, against the 9 an unset request used to take from
+    # Z-Image: four prompts on the same seeds at 1024x1024 (2026-12-31) were equal in
+    # faces, hands, lettering and fine metalwork.
     "krea2-turbo": {"family": "krea2", "steps_range": (4, 20), "cfg_range": (0.0, 1.0),
                     "min_dimensions": (512, 512), "hard_clamp": False},
     # Krea 2 Raw: the base checkpoint, ~52 steps / CFG 3.5.
@@ -619,6 +622,10 @@ IMAGE_MODEL_LIMITS: dict[str, dict[str, Any]] = {
     "minimax-h3-t2i": {"family": "minimax-h3-t2i", "steps_range": (30, 50), "cfg_range": (0.0, 0.0),
                        "min_dimensions": (768, 768), "hard_clamp": False, "force_max_workers": 1},
     # SDXL: guidance above 9 renders black images, so its range is enforced.
+    # 7.0, the family's default, against the 6.0 an unset request used to be corrected
+    # to: twelve prompts on the same seeds, 25 steps at 1024x1024 (2026-12-31), came
+    # out even. Two were better at 7 (a sign's lettering, a bow), two at 6 (a held
+    # clipboard, a crowded figure), eight equal.
     "sd-xl": {"family": "sdxl", "steps_range": (20, 40), "cfg_range": (4.0, 9.0),
               "min_dimensions": (768, 768)},
     # distilled: adversarially distilled for its own Euler Ancestral (trailing)

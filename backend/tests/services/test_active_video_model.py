@@ -4,6 +4,13 @@ import pytest
 from backend.services import video_model_registry as vmr
 
 
+@pytest.fixture(autouse=True)
+def _a_machine_with_a_card(monkeypatch):
+    """These models are asked for on a machine that has a graphics card, whatever runs the tests."""
+    from backend.services import video_model_registry
+    monkeypatch.setattr(video_model_registry, "_no_gpu_hardware", lambda: False)
+
+
 def _always_ready(monkeypatch):
     monkeypatch.setattr(vmr, "preflight_video_model", lambda m: (True, ""))
 

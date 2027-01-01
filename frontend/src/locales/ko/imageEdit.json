@@ -3,13 +3,15 @@
     "identity": "새로운 장면, 동일한 얼굴",
     "edit": "사진 편집",
     "expand": "확장",
-    "background": "배경 제거"
+    "background": "배경 제거",
+    "crop": "자르기"
   },
   "modeHelp": {
     "identity": "사진 속 얼굴을 유지한 채, 설명한 장면에 그 사람을 배치합니다.",
     "edit": "사진의 특정 부분만 변경하고 나머지는 유지합니다. 동일한 사진, 동일한 포즈.",
     "expand": "사진의 경계 너머를 확장하고 새로운 영역을 주변과 어울리게 채웁니다.",
-    "background": "피사체를 잘라내어 투명 배경이나 선택한 색상 배경으로 설정합니다."
+    "background": "피사체를 잘라내어 투명 배경이나 선택한 색상 배경으로 설정합니다.",
+    "crop": "선택한 부분을 사진의 원래 크기 그대로 유지하며 자릅니다. 모델이 필요하지 않으며 대기열에서 기다릴 필요가 없습니다."
   },
   "unavailable": "설치되지 않음",
   "install": "설치",
@@ -102,7 +104,7 @@
     "engineAuto": "자동 (설치된 최적 모델)",
     "steps": "단계",
     "stepsHelp": "모델 고유의 횟수를 사용하려면 비워 두세요.",
-    "sides": "추가할 픽셀",
+    "sides": "각 측면에 추가",
     "left": "왼쪽",
     "right": "오른쪽",
     "top": "위쪽",
@@ -113,7 +115,15 @@
     "insideFrame": "FLUX.1 Kontext만 설치된 경우, 이미지 크기는 유지되고 내부 뷰가 넓어집니다. Qwen-Image-Edit은 실제 캔버스를 추가합니다.",
     "takes": "생성 횟수",
     "takesHelp": "한 번 실행 시 큐에 쌓이는 버전 수입니다. 첫 번째 이후의 각 버전은 새로운 시드를 할당받습니다.",
-    "takesTwoStep": "다른 인물이 포함된 경우 한 번에 한 장면씩 생성합니다."
+    "takesTwoStep": "다른 인물이 포함된 경우 한 번에 한 장면씩 생성합니다.",
+    "unitPixels": "픽셀",
+    "unitPercent": "퍼센트",
+    "everySide": "모든 측면",
+    "percentHelp": "왼쪽과 오른쪽은 사진 너비의 비율이며, 위쪽과 아래쪽은 높이의 비율입니다.",
+    "newSize": "{{width}} × {{height}} 픽셀이 됩니다",
+    "photoSize": "사진 크기는 {{width}} × {{height}}입니다",
+    "photoSizeScaled": "사진은 {{width}} × {{height}}로 편집됩니다",
+    "presetNoRoom": "이 사진은 이미 편집 모델이 채울 수 있는 최대 길이에 도달했습니다."
   },
   "run": {
     "identity": "생성",
@@ -126,7 +136,12 @@
     "needPrompt": "원하는 내용을 설명해 주세요.",
     "needSides": "최소 한 쪽을 확장할 범위를 선택해 주세요.",
     "startFailed": "시작 실패: {{message}}",
-    "identityScene": "장면 생성"
+    "identityScene": "장면 생성",
+    "crop": "자르기",
+    "sideTooFar": "{{side}}는 최대 {{max}} 픽셀까지만 확장할 수 있습니다.",
+    "sideTooFarPercent": "{{side}}는 이 사진의 최대 {{max}}%까지만 확장할 수 있습니다.",
+    "tooWide": "{{width}} × {{height}}는 편집 모델에 너무 넓습니다. 측면이나 위아래 확장 폭을 줄여주세요.",
+    "tooTall": "{{width}} × {{height}}는 편집 모델에 너무 높습니다. 위아래나 측면 확장 폭을 줄여주세요."
   },
   "job": {
     "running": "작업 중… {{seconds}}초"
@@ -145,7 +160,8 @@
     "reuseSeed": "시드 {{seed}} 유지",
     "seed": "시드 {{seed}}",
     "loras": "LoRAs: {{names}}",
-    "masked": "칠해진 영역만"
+    "masked": "칠해진 영역만",
+    "size": "{{width}} × {{height}} 픽셀"
   },
   "likeness": {
     "strong": "닮은 정도 {{score}}: 높음",
@@ -226,5 +242,21 @@
     "scene": "장면",
     "loaded": "해당 편집의 사진, 텍스트 및 설정이 양식에 다시 불러와졌습니다. 원하는 부분을 수정한 후 실행하세요.",
     "loadFailed": "해당 편집을 불러올 수 없습니다: {{message}}"
+  },
+  "crop": {
+    "help": "가장자리나 모서리를 드래그하거나, 영역을 드래그하여 이동하세요.",
+    "shape": "모양",
+    "shapes": {
+      "free": "자유형",
+      "original": "사진과 동일"
+    },
+    "size": "픽셀 크기",
+    "width": "너비",
+    "height": "높이",
+    "fromFull": "전체 사진에서 자르기, {{width}} × {{height}} 픽셀. 원본 사진은 유지됩니다.",
+    "wholePhoto": "영역이 전체 사진을 차지합니다. 더 작은 영역을 선택해 주세요.",
+    "area": "유지할 영역",
+    "handle": "{{side}}에서 크기 조정",
+    "failed": "사진을 자를 수 없습니다: {{message}}"
   }
 }

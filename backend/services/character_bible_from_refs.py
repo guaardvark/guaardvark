@@ -495,6 +495,10 @@ def persist_bible_on_subject(subject, result: dict, *, refresh_captions: bool = 
             tags=list(result.get("tags") or []),
             bible=result.get("bible") or "",
         )
+    if cfg.get("class_token_own"):
+        # The person's own class stays; the scan's is what clearing it returns to.
+        cfg["class_token_read"] = cls
+        cls = sanitize_class_token(cfg.get("class_token"))
     cfg["class_token"] = cls
     cfg["bible_vision_method"] = result.get("method") or "open_consensus"
     subject.training_settings_json = cfg

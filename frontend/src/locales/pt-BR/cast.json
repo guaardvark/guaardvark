@@ -15,7 +15,8 @@
     "rank": "Rank do LoRA",
     "alpha": "Alpha do LoRA",
     "learningRate": "Taxa de aprendizado",
-    "steps": "Passos"
+    "steps": "Passos",
+    "classToken": "O que é (classe)"
   },
   "trainStatus": {
     "trained": "treinado",
@@ -59,7 +60,10 @@
     "bibleNotSynced": "Ainda não sincronizado das fotos",
     "save": "Salvar alterações",
     "scanning": "Escaneando fotos…",
-    "sync": "Sincronizar identidade das fotos"
+    "sync": "Sincronizar identidade das fotos",
+    "bibleCount": "{{chars}} de {{limit}} caracteres.",
+    "bibleOver": "O texto inteiro fica salvo, mas uma imagem feita com o LoRA treinado lê só os primeiros {{limit}}, até “… {{words}}”. Coloque o mais importante no começo ou encurte o texto.",
+    "bibleFullBody": "Uma imagem de corpo inteiro lê no máximo {{limit}} deles."
   },
   "generate": {
     "replanConfirm_one": "O replanejamento descartará a planilha atual, incluindo sua {{count}} amostra aprovada. Para ADICIONAR mais sem perder estas, use \"Gerar adicional\" em vez disso.\n\nReplanejar do zero mesmo?",
@@ -204,7 +208,13 @@
     "sheetFlux": "FLUX.1 Dev (rosto das fotos com PuLID)",
     "sheetSdxl": "SDXL Legacy",
     "trainTooltip": "Treina em suas {{images}} + {{samples}}. Precisa de pelo menos 4 imagens; cenas de três quartos e corpo inteiro ajudam.",
-    "sheetOptional": "A folha de referência é opcional: quando suas fotos já cobrem os ângulos e distâncias (frente, três quartos, perfil, corpo inteiro), você pode fazer o Treinamento apenas com elas."
+    "sheetOptional": "A folha de referência é opcional: quando suas fotos já cobrem os ângulos e distâncias (frente, três quartos, perfil, corpo inteiro), você pode fazer o Treinamento apenas com elas.",
+    "classOwn": "Definido por você; limpe o campo para voltar ao que foi lido.",
+    "classPhotos": "Lido das fotos.",
+    "classText": "Lido da descrição.",
+    "classUnknown": "Nada diz o que é, então o treino trata como pessoa. Se estiver errado, escreva em inglês o que é antes de treinar: woman, man, white wolf, red sports car.",
+    "classHelp": "As legendas e os prompts começam com “a photo of {{trigger}}, {{classToken}}”.",
+    "classRetrain": "Treine de novo depois de uma mudança: o LoRA atual aprendeu a palavra antiga."
   },
   "page": {
     "backToStudio": "Voltar para o estúdio",

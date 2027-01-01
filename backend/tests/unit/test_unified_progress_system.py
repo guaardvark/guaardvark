@@ -503,3 +503,38 @@ class TestGlobalInstance:
         # Should return the same instance
         assert instance1 is instance2
         assert isinstance(instance1, UnifiedProgressSystem) 
+
+
+class TestFileCheckLimit:
+    """The check over the progress files gives a job the time its own timer does."""
+
+    @staticmethod
+    def _metadata(system, job_id):
+        import json
+        from pathlib import Path
+        return json.loads((Path(system._output_dir) / ".progress_jobs" / job_id / "metadata.json").read_text())
+
+    def test_a_queued_job_may_wait_as_long_as_the_footer_lets_it(self, tmp_path):
+        from backend.utils.unified_progress_system import QUEUED_CEILING_S, file_idle_limit_s
+        system = UnifiedProgressSystem()
+        system.initialize(output_dir=str(tmp_path))
+        job_id = system.create_process(ProcessType.INDEXING, "Indexing document 7")
+        assert 2400 < file_idle_limit_s(self._metadata(system, job_id)) == 2700
+
+        system.mark_queued(job_id)
+        assert file_idle_limit_s(self._metadata(system, job_id)) >= QUEUED_CEILING_S
+
+        # The worker writes the file from its own process; the wait is over.
+        worker = UnifiedProgressSystem()
+        worker.initialize(output_dir=str(tmp_path))
+        worker.update_process(job_id, 5, "Reading")
+        assert file_idle_limit_s(self._metadata(system, job_id)) == 2700
+        # A late mark does not call a job queued that a worker already runs.
+        system.mark_queued(job_id)
+        assert "queued" not in self._metadata(system, job_id)
+
+    def test_every_type_gets_its_own_limit_and_a_little_more(self):
+        from backend.utils.unified_progress_system import _idle_limit_s, file_idle_limit_s
+        for process_type in ProcessType:
+            assert file_idle_limit_s({"process_type": process_type.value}) > _idle_limit_s(process_type)
+        assert file_idle_limit_s({"process_type": "no such type"}) == 2700

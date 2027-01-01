@@ -112,7 +112,7 @@
       "musicVideo": "此机器没有 GPU，而音乐视频需要 GPU：每一帧都由图像模型和视频模型渲染。",
       "filmCrew": "此机器没有 GPU，而 Film Crew 需要 GPU 来渲染其分镜和镜头。",
       "upscaling": "此机器没有 GPU，而超分辨率需要 GPU：超分辨率服务在显卡上运行其模型。",
-      "works": "对话、文档搜索、语音和代码 Swarm 无需 GPU 即可运行（查看 docs/HARDWARE.md）。"
+      "works": "对话、文档搜索、语音、代码 Swarm 以及较小图像模型的图片生成无需 GPU 即可运行（查看 docs/HARDWARE.md）。"
     }
   },
   "shortcuts": {

@@ -15,7 +15,8 @@
     "rank": "LoRA rank",
     "alpha": "LoRA alpha",
     "learningRate": "Learning rate",
-    "steps": "Steps"
+    "steps": "Steps",
+    "classToken": "What it is (class)"
   },
   "trainStatus": {
     "trained": "trained",
@@ -59,7 +60,10 @@
     "bibleNotSynced": "Not yet synced from photos",
     "save": "Save changes",
     "scanning": "Scanning photos…",
-    "sync": "Sync identity from photos"
+    "sync": "Sync identity from photos",
+    "bibleCount": "{{chars}} of {{limit}} characters.",
+    "bibleOver": "The whole text is kept, but a picture drawn with the trained LoRA reads only the first {{limit}}, up to “… {{words}}”. Put what matters most first, or shorten it.",
+    "bibleFullBody": "A head-to-toe picture reads up to {{limit}} of them."
   },
   "generate": {
     "replanConfirm_one": "Re-plan will discard the current sheet, including your {{count}} approved sample. To ADD more without losing these, use \"Generate additional\" instead.\n\nRe-plan from scratch anyway?",
@@ -204,7 +208,13 @@
     "sheetFlux": "FLUX.1 Dev (face from photos with PuLID)",
     "sheetSdxl": "SDXL Legacy",
     "trainTooltip": "Trains on your {{images}} + {{samples}}. Needs at least 4 images; three-quarter and full-body shots help.",
-    "sheetOptional": "The reference sheet is optional: when your photos already cover the angles and distances (front, three-quarter, profile, full body), you can train from them alone."
+    "sheetOptional": "The reference sheet is optional: when your photos already cover the angles and distances (front, three-quarter, profile, full body), you can train from them alone.",
+    "classOwn": "Set by you; clear the field to go back to what was read.",
+    "classPhotos": "Read from the photos.",
+    "classText": "Read from the description.",
+    "classUnknown": "Nothing says what this is, so it trains as a person. If that is wrong, write what it is before training: woman, man, white wolf, red sports car.",
+    "classHelp": "Captions and prompts start with “a photo of {{trigger}}, {{classToken}}”.",
+    "classRetrain": "Train again after a change: the current LoRA learned the old word."
   },
   "page": {
     "backToStudio": "Back to studio",

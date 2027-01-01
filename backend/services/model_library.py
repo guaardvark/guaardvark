@@ -115,9 +115,14 @@ def _row(kind: str, model_id: str, name: str, *, installed: bool, download_gb: A
         # What the machine's memory says about running it; None when nobody measured it.
         "ram_gb": source.get("ram_gb") or source.get("min_system_ram_gb"),
         "fits_ram": not source["short_on_ram"] if "short_on_ram" in source else source.get("fits_ram"),
-        # The graphics card a render of it is refused below, and whether this machine's is.
+        # The memory= (GB) in .wslconfig it would start under; None outside WSL or when it fits.
+        "wsl_memory_gb": source.get("wsl_memory_gb"),
+        # What the Windows app's memory menu can give; None without that menu.
+        "app_memory_gb": source.get("app_memory_gb"),
+        # The graphics card a render of it is refused below, and whether this machine's is
+        # (or it has none and the model needs one).
         "min_vram_gb": source.get("min_vram_gb"),
-        "below_card_floor": bool(source.get("below_card_floor")),
+        "below_card_floor": bool(source.get("below_card_floor") or source.get("needs_missing_card")),
         **{key: value for key, value in source.items() if key.startswith("commercial_")},
         "license_info": source.get("license_info"),
         "missing_files": list(source.get("missing_files") or []),
@@ -564,7 +569,8 @@ def library() -> Dict[str, Any]:
             row.pop(key)
     from backend.api.batch_video_generation_api import _detected_total_vram_mb
     from backend.services.local_weights import hf_repo_cache_dir
-    from backend.services.system_load_gate import running_under_wsl, total_ram_gb
+    from backend.services.gpu_resource_coordinator import no_gpu_hardware
+    from backend.services.system_load_gate import APP_RAM_GB, app_memory_gb, running_under_wsl, total_ram_gb
     total_ram = total_ram_gb()
     folders = [_registry().comfyui_models_dir(), REPO_ROOT / "data" / "models", UPSCALING_MODELS_DIR,
                hf_repo_cache_dir("x/x").parent]
@@ -574,7 +580,8 @@ def library() -> Dict[str, Any]:
         "installed_bytes": sum(seen.values()) + ollama_bytes,
         "disks": _disks(folders),
         "machine": {"wsl": running_under_wsl(), "ram_gb": round(total_ram, 1) if total_ram else None,
-                    "vram_mb": _detected_total_vram_mb()},
+                    "vram_mb": _detected_total_vram_mb(), "no_gpu": no_gpu_hardware(), "app_ram_gb": APP_RAM_GB,
+                    "app_memory_gb": app_memory_gb()},
         "problems": problems,
     }
 

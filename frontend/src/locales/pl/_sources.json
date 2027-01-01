@@ -18616,6 +18616,10 @@
       "en": "e1946387893c",
       "out": "27a7753fe472"
     },
+    "modes.crop": {
+      "en": "c5db3d91c4cb",
+      "out": "33f33bc3ba5c"
+    },
     "modeHelp.identity": {
       "en": "c0bd83ef6eab",
       "out": "60b0ed95c3e4"
@@ -18631,6 +18635,10 @@
     "modeHelp.background": {
       "en": "111b8d032afb",
       "out": "71f7075dce56"
+    },
+    "modeHelp.crop": {
+      "en": "b9d49cc7604d",
+      "out": "1cf19d75db57"
     },
     "unavailable": {
       "en": "1aab9f182430",
@@ -18929,8 +18937,8 @@
       "out": "722091aed17c"
     },
     "settings.sides": {
-      "en": "3c0113e3f482",
-      "out": "e14677be66d9"
+      "en": "63adc45c726d",
+      "out": "58b8fdf6c731"
     },
     "settings.left": {
       "en": "8ae1c34bd37f",
@@ -18976,6 +18984,38 @@
       "en": "8c83c38fe8ce",
       "out": "6249e69f2e0d"
     },
+    "settings.unitPixels": {
+      "en": "82d8ad586c40",
+      "out": "49fa27fd1d22"
+    },
+    "settings.unitPercent": {
+      "en": "ac556cf5938d",
+      "out": "c58655350340"
+    },
+    "settings.everySide": {
+      "en": "0eab8ab5e8fa",
+      "out": "0c95e8159f33"
+    },
+    "settings.percentHelp": {
+      "en": "423e32524eb8",
+      "out": "2424f739d0f5"
+    },
+    "settings.newSize": {
+      "en": "2f5800a7f74b",
+      "out": "f1d5881b1b94"
+    },
+    "settings.photoSize": {
+      "en": "91d9d4f4d66d",
+      "out": "a6d21eb1cb7e"
+    },
+    "settings.photoSizeScaled": {
+      "en": "08c94fec36fa",
+      "out": "47ebac9a88f7"
+    },
+    "settings.presetNoRoom": {
+      "en": "8acffb04f03a",
+      "out": "a917393580b1"
+    },
     "run.identity": {
       "en": "fc45f9b7a9a6",
       "out": "665effef476b"
@@ -19019,6 +19059,26 @@
     "run.identityScene": {
       "en": "a33c5ab3252c",
       "out": "216373131d98"
+    },
+    "run.crop": {
+      "en": "c5db3d91c4cb",
+      "out": "33f33bc3ba5c"
+    },
+    "run.sideTooFar": {
+      "en": "c5264334d05f",
+      "out": "c41218d4bab4"
+    },
+    "run.sideTooFarPercent": {
+      "en": "6343a5c8ece9",
+      "out": "4be4ca04cf34"
+    },
+    "run.tooWide": {
+      "en": "ddc80004ae0e",
+      "out": "210898d95ac8"
+    },
+    "run.tooTall": {
+      "en": "309dd785eabb",
+      "out": "d95803292a8f"
     },
     "job.running": {
       "en": "9ee667471d9d",
@@ -19079,6 +19139,10 @@
     "result.masked": {
       "en": "aaec89a93d59",
       "out": "05b304686b1c"
+    },
+    "result.size": {
+      "en": "455f68a06660",
+      "out": "70f1821e17bf"
     },
     "likeness.strong": {
       "en": "97fe192cd1a5"
@@ -19357,6 +19421,54 @@
     "history.loadFailed": {
       "en": "ab25342f6c57",
       "out": "78e2b99f1fe6"
+    },
+    "crop.help": {
+      "en": "fca347e08ba1",
+      "out": "445aab34194e"
+    },
+    "crop.shape": {
+      "en": "ea5c1a20b7cf",
+      "out": "9f67f77985d3"
+    },
+    "crop.shapes.free": {
+      "en": "75f527181b57",
+      "out": "d1df81776bee"
+    },
+    "crop.shapes.original": {
+      "en": "13e8f42ffce8",
+      "out": "92ba34162fcb"
+    },
+    "crop.size": {
+      "en": "dac5a99d82a7",
+      "out": "cb7faa7d6456"
+    },
+    "crop.width": {
+      "en": "a58ddf50c5ea",
+      "out": "3b8127ea71d9"
+    },
+    "crop.height": {
+      "en": "3f608b4935ea",
+      "out": "0120e988a0fb"
+    },
+    "crop.fromFull": {
+      "en": "e197f45c8454",
+      "out": "b118cfb2ed0e"
+    },
+    "crop.wholePhoto": {
+      "en": "207b78c6996d",
+      "out": "9e38bccd27d4"
+    },
+    "crop.area": {
+      "en": "c789e9ec657b",
+      "out": "d06b3d522439"
+    },
+    "crop.handle": {
+      "en": "9172f522a30d",
+      "out": "0f6bed1d45bb"
+    },
+    "crop.failed": {
+      "en": "e7634ab3f692",
+      "out": "e2c352c8180d"
     }
   },
   "imageTo3d": {

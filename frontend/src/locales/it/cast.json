@@ -15,7 +15,8 @@
     "rank": "Rank LoRA",
     "alpha": "Alpha LoRA",
     "learningRate": "Velocità di apprendimento",
-    "steps": "Passaggi"
+    "steps": "Passaggi",
+    "classToken": "Che cos'è (classe)"
   },
   "trainStatus": {
     "trained": "addestrato",
@@ -59,7 +60,10 @@
     "bibleNotSynced": "Non ancora sincronizzato dalle foto",
     "save": "Salva modifiche",
     "scanning": "Scansione foto in corso…",
-    "sync": "Sincronizza identità dalle foto"
+    "sync": "Sincronizza identità dalle foto",
+    "bibleCount": "{{chars}} di {{limit}} caratteri.",
+    "bibleOver": "Il testo intero resta salvato, ma un'immagine fatta con il LoRA addestrato legge solo i primi {{limit}}, fino a «… {{words}}». Metti prima ciò che conta di più o accorcialo.",
+    "bibleFullBody": "Un'immagine a figura intera ne legge al massimo {{limit}}."
   },
   "generate": {
     "replanConfirm_one": "La riprogrammazione scarterà il foglio attuale, incluso il tuo {{count}} campione approvato. Per aggiungerne altri senza perdere questi, usa \"Genera aggiuntivi\" invece.\n\nRiprogrammare comunque da zero?",
@@ -204,7 +208,13 @@
     "sheetFlux": "FLUX.1 Dev (viso dalle foto con PuLID)",
     "sheetSdxl": "SDXL Legacy",
     "trainTooltip": "Addestra su le tue {{images}} + {{samples}}. Necessita di almeno 4 immagini; inquadrature a tre quarti e a figura intera aiutano.",
-    "sheetOptional": "Il foglio di riferimento è opzionale: quando le tue foto coprono già gli angoli e le distanze (fronte, tre quarti, profilo, corpo intero), puoi fare l'Addestramento solo con quelle."
+    "sheetOptional": "Il foglio di riferimento è opzionale: quando le tue foto coprono già gli angoli e le distanze (fronte, tre quarti, profilo, corpo intero), puoi fare l'Addestramento solo con quelle.",
+    "classOwn": "Impostato da te; svuota il campo per tornare a ciò che è stato letto.",
+    "classPhotos": "Letto dalle foto.",
+    "classText": "Letto dalla descrizione.",
+    "classUnknown": "Niente dice che cos'è, quindi viene addestrato come persona. Se è sbagliato, scrivi in inglese che cos'è prima dell'addestramento: woman, man, white wolf, red sports car.",
+    "classHelp": "Le didascalie e i prompt iniziano con «a photo of {{trigger}}, {{classToken}}».",
+    "classRetrain": "Ripeti l'addestramento dopo una modifica: il LoRA attuale ha imparato la vecchia parola."
   },
   "page": {
     "backToStudio": "Torna allo studio",
