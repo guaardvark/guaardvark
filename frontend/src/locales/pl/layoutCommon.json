@@ -116,7 +116,7 @@
       "musicVideo": "Ten komputer nie posiada GPU, a klipy muzyczne wymagają karty: każdy kadr jest renderowany przez model obrazu i model wideo.",
       "filmCrew": "Ten komputer nie posiada GPU, a Film Crew wymaga karty do renderowania storyboardów i ujęć.",
       "upscaling": "Ten komputer nie posiada GPU, a upscaling wymaga karty: usługa upscalingu uruchamia swoje modele na karcie graficznej.",
-      "works": "Czat, wyszukiwanie dokumentów, Głos i kodujący Swarm działają bez GPU (docs/HARDWARE.md)."
+      "works": "Czat, wyszukiwanie dokumentów, Głos, kodujący Swarm i obrazy z mniejszych modeli działają bez GPU (docs/HARDWARE.md)."
     }
   },
   "shortcuts": {

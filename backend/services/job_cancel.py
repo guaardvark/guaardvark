@@ -229,46 +229,20 @@ def _cancel_batch_csv(native_id: str) -> bool:
 
 
 def _cancel_music_video(native_id: str) -> bool:
-    """Cancel a music-video pipeline run (mirrors music_video_api.cancel)."""
+    """Cancel what a music video is doing, as its page does: storyboards being
+    drawn, else the video itself."""
     try:
         from backend.models import MusicVideo, db
+        from backend.services.music_video_service import MusicVideoService
     except ImportError:
         return False
 
     mv = db.session.get(MusicVideo, int(native_id))
     if mv is None:
         return False
-
-    cancellable = ("generating", "assembling", "awaiting_approval")
-    if mv.current_stage not in cancellable:
-        return mv.current_stage in ("complete", "cancelled", "failed")
-
-    was_generating = mv.current_stage == "generating"
-    mv.status = "cancelled"
-    mv.current_stage = "cancelled"
-
-    import copy
-    clips = copy.deepcopy(mv.clips or [])
-    for c in clips:
-        if c.get("status") == "pending":
-            c["status"] = "cancelled"
-    mv.clips = clips
-
-    try:
-        db.session.commit()
-    except Exception:
-        db.session.rollback()
-        return False
-
-    if was_generating:
-        try:
-            from backend.services.comfyui_prompt_owner import job_owner
-            from backend.services.video_generation_router import get_video_router
-            get_video_router().interrupt(owner=job_owner("music_video", native_id))
-        except Exception as e:
-            logger.warning("cancel_music_video: interrupt failed for %s (%s)", native_id, e)
-
-    return True
+    if MusicVideoService(db.session).cancel(int(native_id)):
+        return True
+    return mv.current_stage in ("complete", "cancelled", "failed")
 
 
 def _cancel_lora_train(native_id: str) -> bool:

@@ -66,6 +66,21 @@ def configured_auto_model() -> str | None:
         return None
 
 
+def auto_render_model(prompt: str = "") -> str | None:
+    """The catalog key an Auto still of ``prompt`` renders with on this machine:
+    the Settings choice when it can run, else the offline router's pick. None
+    when nothing is installed or the generator cannot say."""
+    preferred = configured_auto_model()
+    if preferred:
+        return preferred
+    try:
+        from backend.services.offline_image_generator import get_image_generator
+        return get_image_generator()._auto_select_model(prompt or "") or None
+    except Exception as e:  # noqa: BLE001
+        logger.debug("Auto's model not known before the render: %s", e)
+        return None
+
+
 @dataclass
 class StillResult:
     success: bool
@@ -181,7 +196,7 @@ def run_stills_pipeline(
     skipped, and each of those results has ``metadata["stopped"]`` set.
     """
     from backend.services.image_prompt_sanitize import sanitize_image_prompt
-    from backend.services.stills_defaults import resolve_stills_defaults
+    from backend.services.stills_defaults import fit_auto_canvas, resolve_stills_defaults
     from backend.services.stills_policy import (
         apply_enhance_to_prompts,
         auto_enhance_flag,
@@ -212,16 +227,34 @@ def run_stills_pipeline(
         return [StillResult(success=False, error=refused, prompt_used=p,
                             metadata={"error_kind": "model_not_installed"}) for p in cleaned]
 
-    # Auto honours the Stills model chosen in Settings > Generation, resolved here
-    # so the family defaults below and the engine dispatch in _generate_one agree
-    # with the model that renders (a FLUX default routes to ComfyUI like an
-    # explicit flux-dev pick). With no choice made, "auto" reaches the offline
-    # router unchanged.
+    # Auto is resolved here, so the settings, the RAM price and the engine below are
+    # those of the model that renders. The router picks per prompt; prompts it sends
+    # to different models are rendered as separate calls.
     if (model or "").strip().lower() in ("", "auto"):
-        preferred = configured_auto_model()
-        if preferred:
-            logger.info("stills_pipeline: Auto renders with the Stills default %r (%s)", preferred, source)
-            model = preferred
+        picks = [auto_render_model(p) for p in cleaned]
+        if len(set(picks)) > 1:
+            made: list[StillResult] = []
+            for text, pick in zip(cleaned, picks):
+                w, h = fit_auto_canvas(pick, width, height) if pick else (width, height)
+                made += run_stills_pipeline(
+                    [text], model=pick or "auto", width=w, height=h, steps=steps,
+                    steps_explicit=steps_explicit, guidance=guidance, style=style,
+                    negative_prompt=negative_prompt, seed=seed, source=source, enhance=enhance,
+                    director=director, auto_enhance=auto_enhance, verbatim=verbatim, loras=loras,
+                    lora_scale=lora_scale, lora_scales=lora_scales, keep_pipeline=keep_pipeline,
+                    output=output, output_dir=output_dir, content_preset=content_preset,
+                    enhance_anatomy=enhance_anatomy, enhance_faces=enhance_faces,
+                    enhance_hands=enhance_hands, restore_faces=restore_faces,
+                    face_restoration_weight=face_restoration_weight,
+                    remove_background=remove_background, extra_guidance=extra_guidance,
+                    hold_gpu=hold_gpu, replace_legacy_sd_markers=replace_legacy_sd_markers,
+                    allow_model_download=allow_model_download, should_stop=should_stop,
+                )
+            return made
+        if picks[0]:
+            logger.info("stills_pipeline: Auto renders with %r (%s)", picks[0], source)
+            model = picks[0]
+            width, height = fit_auto_canvas(model, width, height)
 
     # "comfyui" / "comfy" is a generic selector: the actual engine (Z-Image,
     # FLUX-dev, FLUX-schnell) is chosen from the live ComfyUI. Resolve it once

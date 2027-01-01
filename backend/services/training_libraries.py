@@ -38,78 +38,87 @@ from backend.utils import network_access as na
 
 logger = logging.getLogger(__name__)
 
-# Versions, requirements and wheel sizes read from PyPI on 2026-10-06 (CPython
+# Versions, requirements and wheel sizes read from PyPI on 2026-12-31 (CPython
 # 3.12, Linux x86_64) against the stack backend/requirements.txt installs.
 # download_mb counts the library and the new packages it brings (download_includes).
+# requires: what the pinned release declares of packages Guaardvark installs.
+# scripts/check_training_libraries.py resolves the set against a fresh install.
 LIBRARIES = (
     {
         "id": "unsloth",
         "name": "Unsloth",
-        "version": "2026.10.1",
-        "pinned_because": ("The first release whose transformers cap (<=5.17.0) admits the "
-                           "transformers 5.16 Guaardvark installs; 2026.9.14 stops at 5.5.0."),
+        "version": "2026.12.19",
+        "pinned_because": ("Accepts transformers up to 5.27.1, which a new install gets; "
+                           "releases before 2026.12.17 stop at 5.18.0."),
         "role": "Loads the base model in 4-bit and trains the LoRA adapter on the GPU, for text and vision jobs.",
-        "download_mb": 78,
-        "download_includes": "unsloth_zoo, bitsandbytes (43 MB), hf_transfer and five small packages",
-        "companions": {"unsloth-zoo": "2026.10.1"},
+        "download_mb": 101,
+        "download_includes": "unsloth_zoo, bitsandbytes (50 MB) and four small packages",
+        "companions": {"unsloth-zoo": "2026.12.16"},
+        "requires": (),
     },
     {
         "id": "trl",
         "name": "TRL",
-        "version": "1.13.0",
-        "pinned_because": "The newest release Unsloth 2026.10.1 accepts (trl<=1.13.0).",
+        "version": "1.20.0",
+        "pinned_because": "The newest release Unsloth 2026.12.19 accepts (trl<=1.20.0).",
         "role": "The supervised fine-tuning loop (SFTTrainer) the trainer runs.",
         "download_mb": 1.4,
         "download_includes": "accelerate",
         "companions": {},
+        "requires": ("accelerate>=1.12.0", "transformers>=4.56.2,!=5.25.0", "torch>=2.6.0",
+                     "huggingface_hub>=0.34.0", "numpy>=1.26.0", "pandas>=2.1.1", "pyyaml>=6.0.1",
+                     "psutil>=5.9.4"),
     },
     {
         "id": "datasets",
         "name": "Datasets",
-        "version": "4.8.5",
-        "pinned_because": "The newest release under Unsloth's <5.0.0 cap; TRL 1.13.0 needs 4.7.0 or newer.",
+        "version": "5.2.0",
+        "pinned_because": "The newest release Unsloth 2026.12.19 accepts; 5.1.0 is the first to take huggingface_hub 2.",
         "role": "Reads a job's JSONL rows into training batches.",
         "download_mb": 51,
-        "download_includes": "pyarrow (50 MB), xxhash, fsspec",
+        "download_includes": "pyarrow (50 MB) and xxhash",
         "companions": {},
+        "requires": ("huggingface_hub>=1.31.0,<3.0", "fsspec>=2023.1.0,<=2026.9.0", "tqdm>=4.66.3",
+                     "pyarrow>=24.0.0", "dill>=0.3.0,<0.4.2", "multiprocess<0.70.20"),
     },
 )
 
-# unsloth and unsloth_zoo 2026.10.1's Linux requirements as published, less the
-# pins above and LEFT_OUT. pip has no way to skip one declared dependency, so
-# these install first and the Unsloth packages follow with --no-deps.
+# unsloth 2026.12.19's and unsloth_zoo 2026.12.16's Linux requirements as
+# published, less the pins above and LEFT_OUT. pip has no way to skip one
+# declared dependency, so these install first and the Unsloth packages follow
+# with --no-deps.
 UNSLOTH_REQUIREMENTS = (
-    "torch>=2.4.0,<2.15.0",
+    "torch>=2.4.0,<2.17.0",
     "torchvision",
     "triton>=3.0.0; sys_platform == 'linux'",
-    "transformers>=4.52.4,<=5.17.0,!=4.53.0,!=4.54.0,!=4.55.0,!=4.55.1,!=4.57.0,!=4.57.4,!=4.57.5,!=5.0.0,!=5.1.0",
+    "transformers>=4.52.4,<=5.27.1,!=4.53.0,!=4.54.0,!=4.55.0,!=4.55.1,!=4.57.0,!=4.57.4,!=4.57.5,!=5.0.0,!=5.1.0",
     "peft>=0.18.0,!=0.11.0",
     "accelerate>=0.34.1",
     "bitsandbytes>=0.45.5,!=0.46.0,!=0.48.0",
     "huggingface_hub>=0.34.0",
-    "hf_transfer",
     "diffusers",
     "sentencepiece>=0.2.0",
     "protobuf",
     "numpy",
     "tqdm",
     "psutil",
-    "tyro",
     "wheel>=0.42.0",
     "packaging>=24.1",
-    "typer>=0.19.0",
+    "typer>=0.19.0,<0.29",
     "rich",
     "pydantic",
     "pyyaml",
+    "json5>=0.9.25",
     "nest-asyncio",
     "structlog>=24.1.0",
     "click>=8.0",
+    "certifi>=2026.10.19",
     "cut_cross_entropy",
-    "msgspec",
+    "einops",
     "regex",
     "pillow",
     "filelock",
-    "requests",
+    "requests>=2.32.4",
     "typing_extensions",
 )
 
@@ -122,14 +131,20 @@ LEFT_OUT = {
                 "image LoRAs included."),
 }
 
-# The only installed packages an install may move; every other one is held at
-# its version, so pip either adds packages or refuses. Remove puts these back.
+# The only installed packages an install may move, and only when the version
+# here is outside the range; every other one is held at its version, so pip
+# either adds packages or refuses. Remove puts these back.
 # backend/requirements*.txt must accept the version an install moves one to:
 # start-up runs `pip install -r` on them, which reinstalls anything outside.
+# transformers is here because Guaardvark takes any 5.x from 5.2 and Unsloth
+# caps it: a release newer than the cap would otherwise block every install.
 MAY_CHANGE = {
-    "accelerate": (">=1.4.0", "trl 1.13.0 needs 1.4.0 or newer (requirements.txt accepts any 1.x from 1.2.1)"),
-    "fsspec": ("<=2026.2.0", "datasets 4.8.5 needs 2026.2.0 or older"),
-    "typeguard": (">=4.0.0", "tyro, which Unsloth uses, needs 4.0 or newer"),
+    "accelerate": (">=1.12.0", "trl 1.20.0 needs 1.12.0 or newer"),
+    "certifi": (">=2026.10.19", "Unsloth 2026.12.19 needs 2026.10.19 or newer"),
+    "fsspec": ("<=2026.9.0", "datasets 5.2.0 needs 2026.9.0 or older"),
+    "transformers": (">=5.2.0,<=5.27.1,!=5.25.0",
+                     "Unsloth 2026.12.19 takes 5.27.1 at the newest, and trl 1.20.0 not 5.25.0"),
+    "typer": (">=0.19.0,<0.29", "Unsloth 2026.12.19 needs a version below 0.29"),
 }
 
 NEEDS_CLICK = ("Training libraries install and uninstall only from the buttons in "
@@ -226,6 +241,27 @@ def unmet_requirements(versions: dict[str, str]) -> list[str]:
                 problems.append(f"{dist_name} {have_dist} needs {req.name}, which is not installed")
             elif req.specifier and not req.specifier.contains(have, prereleases=True):
                 problems.append(f"{dist_name} {have_dist} needs {req.name}{req.specifier} ({have} installed)")
+    return problems
+
+
+def will_not_fit(versions: dict[str, str]) -> list[str]:
+    """Installed packages an install must hold that the pinned set refuses, in
+    words: "torch 2.18.0 (Unsloth 2026.12.19 needs <2.17.0,>=2.4.0)". Empty when
+    the set can go in. Reads only the pins above, so it answers without a
+    network; pip still resolves what the new packages need of each other."""
+    declared = [(f"{lib['name']} {lib['version']}", raw)
+                for lib in LIBRARIES
+                for raw in (UNSLOTH_REQUIREMENTS if lib["id"] == "unsloth" else lib["requires"])]
+    free = set(_dist_names()) | set(MAY_CHANGE)
+    problems = []
+    for library, raw in declared:
+        req = Requirement(raw)
+        name = canonicalize_name(req.name)
+        have = versions.get(name)
+        if have is None or name in free or (req.marker is not None and not req.marker.evaluate()):
+            continue
+        if not req.specifier.contains(have, prereleases=True):
+            problems.append(f"{req.name} {have} ({library} needs {req.specifier})")
     return problems
 
 
@@ -401,6 +437,8 @@ def status(*, with_plan_token: bool = False) -> dict[str, Any]:
         "download_mb": round(sum(lib["download_mb"] for lib in missing), 1),
         "unmet": unmet,
         "changes": changes,
+        # Why Install would be refused here (start_install); empty when it fits.
+        "will_not_fit": will_not_fit(versions),
         "left_out": [{"name": name, "why": why} for name, why in LEFT_OUT.items()],
         "hardware": hardware_fit(),
         "removal": removal_plan(versions),
@@ -439,6 +477,11 @@ def start_install(token: Any, *, anyway: bool = False) -> dict[str, Any]:
                       f"Nothing was installed. Choose Install anyway to install regardless.",
                       409, "NOT_PRACTICAL")
     versions = installed_versions()
+    blockers = will_not_fit(versions)
+    if blockers:
+        raise Refused(f"The training libraries this version of Guaardvark installs do not work with "
+                      f"{'; '.join(blockers)}. Nothing was downloaded. If Settings > Updates offers a newer "
+                      f"Guaardvark, install it and try again.", 409, "WILL_NOT_FIT")
     expected = sum(lib["download_mb"] for lib in LIBRARIES if lib["id"] not in versions)
     _claim("install", expected)
     _spawn(_install, bool(anyway), name="training-libraries-install")
@@ -581,7 +624,8 @@ def _trainer_check() -> dict[str, Any]:
 
 
 def _hold_lines(versions: dict[str, str]) -> list[str]:
-    """name==version for every installed package the install may not move."""
+    """pip constraints for the install: name==version for every installed
+    package it may not move, and the range of each one it may."""
     free = set(_dist_names()) | set(MAY_CHANGE)
     lines = []
     for name, version in sorted(versions.items()):
@@ -592,6 +636,9 @@ def _hold_lines(versions: dict[str, str]) -> list[str]:
         except InvalidVersion:
             continue
         lines.append(f"{name}=={version}")
+    # A package that may move stays inside its range, which never reaches below
+    # what Guaardvark itself needs.
+    lines.extend(f"{name}{spec}" for name, (spec, _why) in sorted(MAY_CHANGE.items()))
     return lines
 
 

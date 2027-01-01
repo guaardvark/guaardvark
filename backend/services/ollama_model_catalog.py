@@ -281,7 +281,7 @@ def needs_newer_ollama(requires: Optional[str], have: Optional[str]) -> bool:
 def machine_info() -> Dict[str, Any]:
     """RAM and VRAM this machine has, for the fit chips."""
     from backend.services.system_load_gate import (
-        effective_ram_hard_min_gb, running_under_wsl, total_ram_gb,
+        app_memory_gb, effective_ram_hard_min_gb, running_under_wsl, total_ram_gb,
     )
     from backend.utils.ollama_resource_manager import GPU_RESERVE_MB
     total_ram = total_ram_gb()
@@ -296,6 +296,7 @@ def machine_info() -> Dict[str, Any]:
         "total_vram_mb": total_vram_mb,
         "gpu_reserve_mb": GPU_RESERVE_MB if total_vram_mb else 0,
         "wsl": running_under_wsl(),
+        "app_memory_gb": app_memory_gb(),
     }
 
 

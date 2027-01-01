@@ -46,6 +46,8 @@ DELETE /api/long-shot/<id>/keyframes/<i>  remove a keyframe and its picture file
 POST  /api/long-shot/<id>/replan          ask the choreographer again
 POST  /api/long-shot/<id>/keyframes       {only?: [i]} make keyframes (GPU)
 POST  /api/long-shot/<id>/segments        {only?: [i], join?: true} render segments (GPU), then join
+POST  /api/long-shot/<id>/library-clips   {clip?: row id} the ready clips as library files, or that one: {clips: [{id, filename}]}
+GET   /api/long-shot/<id>/library-clips   ?ids=1,2 which of those library files are clips of the take: {clips: [{id, clip, current}]}
 POST  /api/long-shot/<id>/join            {blend_frames?} join the rendered segments (CPU)
 POST  /api/long-shot/<id>/finish          stitch the clips of a clip-by-clip take that are ready, in order up to the first
                                           that is not; 202 with the take. Its finish is {status, clips, of, seconds, at,
@@ -214,7 +216,7 @@ def _view(p: Dict[str, Any]) -> Dict[str, Any]:
              "face_held": long_shot.held_face(k)}
             for i, k in enumerate(plan["keyframes"])
         ]
-        line = long_shot.song_timeline(p) if clips and long_shot._timed(p) else None
+        line = long_shot.clip_line(p) if clips else None
         if clips:
             # state: ready, out_of_date, not_made, making, failed, waiting_picture or waiting_clip (clip_state).
             # versions: earlier clips kept for this row, newest first.
@@ -232,7 +234,7 @@ def _view(p: Dict[str, Any]) -> Dict[str, Any]:
                  **({"length_set": True} if long_shot._row_length(s) and not (line and line[i]["sing"]) else {}),
                  # travels: a singing clip that ends by going to the next picture, so no cut follows it.
                  **({"travels": True} if line and line[i]["travel"] else {}),
-                 "state": long_shot.clip_state(p, i),
+                 "state": long_shot.clip_state(p, i, line),
                  "face_held": long_shot.held_face(s),
                  # face_second (on the row): the clip there is the second try, made because the first changed the face.
                  # True when this clip's two pictures show different places (long_shot.SHARE_MIN_INLIERS).
@@ -244,7 +246,10 @@ def _view(p: Dict[str, Any]) -> Dict[str, Any]:
                  # heading_read, heading_kept, bridge_kept: what the clip as made did against them; a change of
                  # pace a bridge point asks for comes as join.pace.planned and is not flagged.
                  "moves": long_shot.motion_mark(s),
-                 **long_shot.direction_view(p, i),
+                 # made: the seed and length_s of the clip there now. next: what making it would do, when it is not
+                 # ready: the seed, length_s, and by: render, version or cut (long_shot.next_make).
+                 "made": long_shot.made_view(p, s), "next": long_shot.next_make(p, i, line),
+                 **long_shot.direction_view(p, i, line),
                  "versions": [{"id": v["id"], "url": _url(pid, v.get("path")), "seed": v.get("seed"),
                                "made_at": v.get("made_at"), "render_s": v.get("render_s"),
                                "face_held": long_shot.held_face(v),
@@ -834,9 +839,20 @@ def settle_between(pid, prop_id):
 
 @bp.post("/<pid>/library-clips")
 def library_clips(pid):
-    """The take's ready clips as library files, so they can be cut with other footage."""
+    """The take's ready clips as library files, so they can be cut with other footage; ``clip``, a clip row's id, asks for one."""
+    clip = (request.get_json(silent=True) or {}).get("clip")
     try:
-        return jsonify({"clips": long_shot.library_clips(pid)})
+        return jsonify({"clips": long_shot.library_clips(pid, clip=str(clip) if clip else None)})
+    except long_shot.LongShotError as e:
+        return _error(e, 404 if str(e) == "unknown long shot" else 400)
+
+
+@bp.get("/<pid>/library-clips")
+def clips_among(pid):
+    """Which of the library files ``ids`` (1,2,3) are clips of this take: {"clips": [{id, clip, current}]}."""
+    ids = [int(x) for x in (request.args.get("ids") or "").split(",") if x.strip().isdigit()]
+    try:
+        return jsonify({"clips": long_shot.clips_among(pid, ids[:500])})
     except long_shot.LongShotError as e:
         return _error(e, 404 if str(e) == "unknown long shot" else 400)
 

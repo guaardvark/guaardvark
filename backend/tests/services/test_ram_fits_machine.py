@@ -49,6 +49,33 @@ def test_a_need_fits_when_it_and_the_floor_are_within_total_ram():
     assert slg.ram_fits_machine(None, 15.0) is None
 
 
+def test_a_model_is_offered_only_where_it_starts_beside_the_app():
+    # What Ubuntu gets by default on a 16 GB PC: the smallest picture model passed the
+    # check against all the RAM, and admission then refused it at 5.4 GB free (2026-12-30).
+    assert slg.ram_fits_machine(6.0, 7.75) is True
+    assert slg.ram_fits_beside_app(6.0, 7.75) is False
+    assert slg.ram_fits_beside_app(6.0, 7.75, available_gb=5.4) is False
+    # RAM that is really free now decides over the estimate.
+    assert slg.ram_fits_beside_app(6.0, 7.75, available_gb=7.0) is True
+    # A job too big for all the RAM is not rescued by any reading.
+    assert slg.ram_fits_beside_app(21.0, 15.0, available_gb=40.0) is False
+    assert slg.ram_fits_beside_app(None, 15.0) is None
+
+
+@pytest.mark.parametrize("total", [30.8, 31.0, 46.8, 59.2, 62.0, 125.5])
+def test_bigger_machines_keep_their_recommended_model(total):
+    # 30.8 GB is the least a 32 GB machine reports. Z-Image is what they are offered.
+    assert slg.ram_fits_beside_app(21.0, total) is True
+
+
+def test_the_size_advised_for_wslconfig_is_one_the_job_starts_under():
+    for need in (6.0, 10.0, 16.0, 21.0, 27.0):
+        size = slg.wsl_memory_for_gb(need)
+        assert slg.ram_fits_beside_app(need, size * slg.WSL_SEEN_SHARE) is True
+        assert slg.ram_fits_beside_app(need, (size - 1) * slg.WSL_SEEN_SHARE) is False
+    assert slg.wsl_memory_for_gb(6.0) == 11
+
+
 def test_unreadable_ram_never_refuses(monkeypatch):
     monkeypatch.setattr(slg, "total_ram_gb", lambda: None)
     assert slg.ram_fits_machine(500.0) is None
@@ -68,7 +95,8 @@ def test_the_refusal_names_system_ram_and_the_numbers():
 def test_under_wsl_the_advice_is_the_wslconfig_memory_line(monkeypatch):
     monkeypatch.setattr(slg, "running_under_wsl", lambda: True)
     text = slg.ram_capacity_refusal(21.0, 15.0)
-    assert "Ubuntu sees 15.0 GB" in text
+    assert "15.0 GB in all" in text and "give Ubuntu more RAM" in text
+    assert f"memory={slg.wsl_memory_for_gb(21.0)}GB" in text
     assert "memory=" in text and "[wsl2]" in text and ".wslconfig" in text
     assert "wsl --shutdown" in text
     # The transient refusal carries the same advice.
@@ -150,6 +178,31 @@ def test_a_job_that_fits_is_not_refused_by_the_capacity_check(monkeypatch):
     grp._raise_if_ram_can_never_fit(6.0)  # must not raise
 
 
+def _refused_admission(monkeypatch, *, total, free):
+    monkeypatch.setattr(slg, "total_ram_gb", lambda: total)
+    monkeypatch.setattr(slg, "available_ram_gb", lambda: free)
+    gate = slg.GlobalLoadGate()
+    monkeypatch.setattr(gate, "read", lambda: slg.LoadReading(free, 0.0, 0.0, None))
+    monkeypatch.setattr(slg, "get_load_gate", lambda: gate)
+    with pytest.raises(SystemLoadBusyError) as caught:
+        grp._load_admit_or_busy("stills:test", ram_gb=6.0)
+    return caught.value
+
+
+def test_a_ram_refusal_that_waiting_cannot_change_is_final_and_says_so(monkeypatch):
+    err = _refused_admission(monkeypatch, total=7.75, free=5.4)
+    assert isinstance(err, SystemRamCapacityError)
+    text = str(err)
+    assert "6.0 GB of free system RAM (not VRAM)" in text and "5.4 GB of them are free" in text
+    assert "waiting will not help" in text and "add system RAM" in text
+
+
+def test_a_ram_refusal_on_a_machine_that_can_hold_the_job_stays_a_wait(monkeypatch):
+    err = _refused_admission(monkeypatch, total=15.0, free=5.4)
+    assert not isinstance(err, SystemRamCapacityError)
+    assert err.detail.startswith("system RAM too low")
+
+
 # --- the image batch's final text --------------------------------------------
 
 def _batch(monkeypatch, tmp_path, refusal):
@@ -222,6 +275,7 @@ def _gen(monkeypatch, *, downloaded, total_ram):
     monkeypatch.setattr(gen, "detect_content_type", lambda prompt: {})
     monkeypatch.setattr(mmr, "configured_stills_default", lambda: None)
     monkeypatch.setattr(slg, "total_ram_gb", lambda: total_ram)
+    monkeypatch.setattr(slg, "available_ram_gb", lambda: None)
     return gen
 
 
@@ -237,10 +291,28 @@ def test_auto_is_unchanged_where_the_ram_is_there(monkeypatch):
     assert gen._auto_select_model("a portrait of a woman") == "zimage-turbo"
 
 
+def test_auto_skips_an_installed_model_that_needs_a_missing_card(monkeypatch):
+    from backend.services import gpu_resource_coordinator as coord
+    monkeypatch.setattr(coord, "no_gpu_hardware", lambda: True)
+    gen = _gen(monkeypatch, downloaded={"zimage-turbo", "realistic-vision"}, total_ram=64.0)
+    assert gen.model_needs_missing_card("zimage-turbo") is True
+    assert gen.model_needs_missing_card("realistic-vision") is False
+    assert gen._auto_select_model("a portrait of a woman") == "realistic-vision"
+
+
 def test_auto_keeps_the_first_installed_when_nothing_fits(monkeypatch):
     # The refusal then says why, instead of Auto reporting nothing installed.
     gen = _gen(monkeypatch, downloaded={"zimage-turbo", "krea2-turbo"}, total_ram=15.0)
     assert gen._auto_select_model("a lighthouse") == "zimage-turbo"
+
+
+def test_zimage_sent_to_comfyui_keeps_the_answer_it_had(monkeypatch):
+    # Admitted there at comfyui_ram_gb, 11 GB, not at the 21 GB the row lists.
+    gen = _gen(monkeypatch, downloaded={"zimage-turbo", "realistic-vision"}, total_ram=24.0)
+    monkeypatch.setenv("GUAARDVARK_ZIMAGE_USE_COMFYUI", "1")
+    assert gen.model_fits_ram("zimage-turbo", 24.0) is True
+    monkeypatch.delenv("GUAARDVARK_ZIMAGE_USE_COMFYUI")
+    assert gen.model_fits_ram("zimage-turbo", 24.0) is False
 
 
 def test_the_router_row_has_no_ram_figure(monkeypatch):
@@ -259,3 +331,34 @@ def test_router_row_says_whether_comfyui_is_down_or_has_no_engine(monkeypatch, o
     monkeypatch.setattr(cig.ComfyUIImageGenerator, "_object_info",
                         lambda self, fresh=False: object_info)
     assert OfflineImageGenerator._comfyui_router_availability() == availability
+
+
+def test_in_the_windows_app_the_advice_is_its_memory_menu(monkeypatch):
+    monkeypatch.setattr(slg, "running_under_wsl", lambda: True)
+    monkeypatch.setenv("GUAARDVARK_APP_MEMORY_GB", "11")
+
+    offered = slg.ram_advice(7.75, 6.0)
+    assert "press Alt" in offered and "Memory for Guaardvark" in offered and "11 GB" in offered
+
+    already_on = slg.ram_advice(10.7)
+    assert "press Alt" not in already_on and "already has the 11 GB" in already_on
+
+    too_big = slg.ram_advice(7.75, 16.0)
+    assert "pick a lighter model" in too_big and "22 GB" in too_big and "11 GB" in too_big
+
+    for text in (offered, already_on, too_big, slg.ram_capacity_refusal(21.0, 7.75)):
+        assert "wslconfig" not in text
+
+
+@pytest.mark.parametrize("value", ["", "0", "x"])
+def test_without_that_menu_the_hand_edit_stays(monkeypatch, value):
+    monkeypatch.setattr(slg, "running_under_wsl", lambda: True)
+    monkeypatch.setenv("GUAARDVARK_APP_MEMORY_GB", value)
+    assert slg.app_memory_gb() is None
+    assert ".wslconfig" in slg.ram_advice(7.75, 6.0)
+
+
+def test_the_menu_figure_counts_under_wsl_only(monkeypatch):
+    monkeypatch.setattr(slg, "running_under_wsl", lambda: False)
+    monkeypatch.setenv("GUAARDVARK_APP_MEMORY_GB", "11")
+    assert slg.app_memory_gb() is None

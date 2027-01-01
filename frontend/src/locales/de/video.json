@@ -102,6 +102,7 @@
       "waiting": "Wartet auf dich",
       "failed": "Fehlgeschlagen",
       "cancelled": "Abgebrochen",
+      "stopped": "Angehalten",
       "pending": "Nicht gestartet",
       "skipped": "Übersprungen"
     },

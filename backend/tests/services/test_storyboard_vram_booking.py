@@ -82,7 +82,7 @@ def test_film_crew_books_the_heaviest_keyframe_model_up_to_its_ceiling(monkeypat
     ceiling = pst._STORYBOARD_VRAM_CEILING_MB
     assert pst._storyboard_vram_mb(["sdxl"]) == IMAGE_FAMILY_SPECS["sdxl"]["vram_mb_offload"]
     assert pst._storyboard_vram_mb(["sdxl", "moss-image"]) == IMAGE_FAMILY_SPECS["moss-image"]["vram_mb"]
-    assert pst._storyboard_vram_mb(["sdxl", "zimage-turbo"]) == min(IMAGE_FAMILY_SPECS["zimage"]["vram_mb"], ceiling)
+    assert pst._storyboard_vram_mb(["sdxl", "zimage-turbo"]) == IMAGE_FAMILY_SPECS["zimage"]["vram_mb_group"]
     assert pst._storyboard_vram_mb(["flux-dev"]) == ceiling
     assert pst._storyboard_vram_mb(["sdxl", None]) == ceiling
     assert pst._storyboard_vram_mb([]) == ceiling
@@ -110,7 +110,7 @@ def test_film_crew_shot_model_follows_its_cast_loras(monkeypatch):
 # ── Music Video ──────────────────────────────────────────────────────────────
 
 @pytest.mark.parametrize("model, card, expected", [
-    ("zimage-turbo", CARD_16, 10000),
+    ("zimage-turbo", CARD_16, 6400),
     ("flux-schnell", CARD_16, 10000),
     ("sdxl", CARD_8, 5700),
     ("sdxl", CARD_16, 8000),

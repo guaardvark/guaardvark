@@ -1,6 +1,6 @@
 import React from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, cleanup } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 
 // The page lays its cards out on the shared board, which reads the grid from the layout context.
@@ -100,5 +100,25 @@ describe("Image Gen model install", () => {
     const body = JSON.parse(call[1].body);
     expect(body.prompts).toEqual(["a red fox in snow"]);
     expect(body).not.toHaveProperty("allow_model_download");
+  });
+
+  it("says what to change before an install that could not run here", async () => {
+    const [model] = MODELS.data.models;
+    const saved = { ...model };
+    Object.assign(model, { id: "realistic-vision", label: "Realistic Vision", name: "Realistic Vision", size_gb: 4, ram_gb: 6, fits_ram: false, wsl_memory_gb: 10 });
+    try {
+      await renderPage();
+      expect(screen.getByText(/Ubuntu has too little RAM. Realistic Vision needs the least. Write memory=10GB/)).toBeInTheDocument();
+      expect(screen.queryByText("No image model is installed yet.")).not.toBeInTheDocument();
+
+      cleanup();
+      model.app_memory_gb = 11;
+      await renderPage();
+      expect(screen.getByText(/press Alt, open the Guaardvark menu, choose Memory for Guaardvark/)).toBeInTheDocument();
+      expect(screen.queryByText(/wslconfig/)).not.toBeInTheDocument();
+    } finally {
+      ["ram_gb", "fits_ram", "wsl_memory_gb", "app_memory_gb"].forEach((key) => delete model[key]);
+      Object.assign(model, saved);
+    }
   });
 });

@@ -488,7 +488,7 @@ def adapt_music_video(mv) -> Job:
             _local(getattr(mv, "created_at", None)),
             _local(getattr(mv, "updated_at", None)) if status.is_terminal else None,
         ),
-        cancellable=mv.current_stage in ("generating", "assembling", "awaiting_approval"),
+        cancellable=mv.current_stage in ("analyzing", "generating", "assembling", "awaiting_approval"),
         error_message=(mv.error_blob or {}).get("message") if isinstance(mv.error_blob, dict) else None,
         metadata={
             "music_video_id": mv.id,

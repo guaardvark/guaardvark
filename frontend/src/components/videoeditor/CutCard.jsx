@@ -8,6 +8,9 @@
 // (`cut.making`), so a video that finished while the page was away is still
 // added. With a song on the cut, the Art Director can arrange the clips
 // instead (CutDirector); "Make the video" then renders its arrangement.
+// A right-click on a listed clip opens its menu. One that is a clip of the
+// open take (`links`) can be made again from there, by itself, and the new
+// clip takes its place in the cut.
 import React, { useEffect, useRef, useState } from "react";
 import axios from "axios";
 import { useNavigate } from "react-router-dom";
@@ -42,6 +45,9 @@ import ShareExportButton from "../share/ShareExportButton";
 import { uploadDroppedMedia } from "./useExternalDrop";
 import { carriesLibraryItem, droppedLibraryItem, startLibraryDrag } from "./LibraryCard";
 import { cancelCutJob, CutNotInstalled, cutError, cutFileUrl, cutToLibrary, followCutJob, installCutEngine, isCutServiceDown, libraryFileUrl, openCutInShotcut, submitCutJob } from "../../api/cutService";
+import EntityContextMenu from "../common/EntityContextMenu";
+import useContextMenu from "../../hooks/useContextMenu";
+import { clipLabelKey, nextText } from "../longtake/clips";
 import { useUiTranslation } from "../../i18n";
 
 const BARS = [1, 2, 4];
@@ -126,7 +132,7 @@ const SavedProjects = ({ onOpen, disabled }) => {
   );
 };
 
-const CutCard = ({ cut, setCut, styles, stylesError, take, onAddTakeClips, takeClipsBusy, onLibraryChanged, onUndo, canUndo }) => {
+const CutCard = ({ cut, setCut, styles, stylesError, take, onAddTakeClips, takeClipsBusy, takeClips = null, links = {}, onMakeClip, onTakeNewest, onLibraryChanged, onUndo, canUndo }) => {
   const { t } = useUiTranslation();
   const navigate = useNavigate();
   // { key, arrange, render, stage, error }: the jobs made for the cut with that key.
@@ -240,6 +246,47 @@ const CutCard = ({ cut, setCut, styles, stylesError, take, onAddTakeClips, takeC
     const [clip] = clips.splice(index, 1);
     clips.splice(index + by, 0, clip);
     change({ clips });
+  };
+
+  // The take's clip a listed file is, as it stands: { position, seg, current, waiting }; null for any other video.
+  const segments = take?.plan?.segments || [];
+  const takeClipOf = (clip) => {
+    const link = takeClips && links[clip.id];
+    const position = link ? segments.findIndex((seg) => seg.id === link.clip) : -1;
+    return position < 0 ? null
+      : { position, seg: segments[position], current: link.current, waiting: Boolean(cut.remaking?.[clip.id]) };
+  };
+  const clipSays = (of) => {
+    const number = of.position + 1;
+    if (of.waiting) return t("videoEditor.tools.cut.clipRemaking", { number });
+    if (of.seg.state !== "ready") {
+      return nextText(t, number, of.seg.next, Boolean(of.seg.url)) || `${t("longTake.clips.clipNumber", { number })}: ${t(clipLabelKey(of.seg.state))}`;
+    }
+    return of.current ? null : t("videoEditor.tools.cut.clipOlder", { number });
+  };
+  const menu = useContextMenu();
+  const clipActions = (id) => {
+    const index = cut.clips.findIndex((clip) => clip.id === id);
+    const clip = cut.clips[index];
+    if (!clip) return [];
+    const of = takeClipOf(clip);
+    const make = (run) => () => onMakeClip(clip.id, of.seg.id, of.seg.url, run);
+    const held = Boolean(takeClips?.locked);
+    return [
+      of && !of.current && of.seg.state === "ready" && {
+        label: t("videoEditor.tools.cut.useNewer"), onClick: () => onTakeNewest(clip.id, of.seg.id, Number(of.seg.length_s) || null),
+      },
+      of && takeClips.canMake(of.position) && { label: t("longTake.clips.makeOne"), disabled: held, onClick: make(() => takeClips.make(of.position)) },
+      of && takeClips.canRemake(of.position) && { label: t("longTake.clips.redoClip"), disabled: held, onClick: make(() => takeClips.remake(of.position)) },
+      of && takeClips.canSetLength(of.position) && { label: t("longTake.clips.changeLength"), disabled: held, onClick: () => takeClips.setLength(of.position) },
+      { label: t("videoEditor.tools.cut.trim"), dividerBefore: Boolean(of), onClick: () => setTrimming(clip.id) },
+      { label: t("videoEditor.tools.cut.moveUp"), disabled: index === 0, onClick: () => move(index, -1) },
+      { label: t("videoEditor.tools.cut.moveDown"), disabled: index === cut.clips.length - 1, onClick: () => move(index, 1) },
+      {
+        label: t("videoEditor.tools.cut.removeClip"), icon: <CloseIcon fontSize="small" />, dividerBefore: true,
+        onClick: () => change({ clips: cut.clips.filter((_c, i) => i !== index) }),
+      },
+    ];
   };
 
   const arrange = async () => {
@@ -540,9 +587,12 @@ const CutCard = ({ cut, setCut, styles, stylesError, take, onAddTakeClips, takeC
             {cut.clips.length === 0 && (
               <Typography variant="body2" sx={{ opacity: 0.7 }}>{t("videoEditor.tools.cut.empty")}</Typography>
             )}
-            {cut.clips.map((clip, index) => (
+            {cut.clips.map((clip, index) => {
+              const of = takeClipOf(clip);
+              const says = of && clipSays(of);
+              return (
               <React.Fragment key={clip.id}>
-              <Box sx={{ display: "flex", alignItems: "center", gap: 0.5, py: 0.25 }}>
+              <Box data-testid="cut-clip" onContextMenu={(e) => menu.open(e, clip.id)} sx={{ display: "flex", alignItems: "center", gap: 0.5, py: 0.25 }}>
                 <Typography variant="caption" sx={{ width: 20, opacity: 0.6 }}>{index + 1}</Typography>
                 <Typography variant="body2" noWrap title={clip.filename} sx={{ flex: 1, minWidth: 0 }}>{clip.filename}</Typography>
                 {clip.trim && (
@@ -580,12 +630,20 @@ const CutCard = ({ cut, setCut, styles, stylesError, take, onAddTakeClips, takeC
                   </IconButton>
                 </Tooltip>
               </Box>
+              {says && (
+                <Typography variant="caption" data-testid="cut-clip-state" color={of.waiting ? "text.secondary" : "warning.main"} sx={{ display: "block", pl: 3 }}>
+                  {says}
+                </Typography>
+              )}
               {trimming === clip.id && (
                 <ClipTrim src={libraryFileUrl(clip.id)} trim={clip.trim || null}
                   onChange={(trim) => change({ clips: cut.clips.map((c) => (c.id === clip.id ? { ...c, trim: trim || undefined } : c)) })} />
               )}
               </React.Fragment>
-            ))}
+              );
+            })}
+            <EntityContextMenu anchorPosition={menu.anchorPosition} onClose={menu.close}
+              actions={menu.payload != null ? clipActions(menu.payload) : []} />
             {takeHasClips && (
               <Button size="small" variant="outlined" disabled={takeClipsBusy} onClick={onAddTakeClips} sx={{ textTransform: "none", mt: 0.75 }}>
                 {t("videoEditor.tools.cut.addTakeClips", { count: take.clips.ready })}

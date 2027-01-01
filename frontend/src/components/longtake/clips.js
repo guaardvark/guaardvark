@@ -79,3 +79,42 @@ export const sizeText = (bytes) => {
 
 // Whether a clip can be made now by itself: one that is not ready, is not being made, and is not a video the person brought in.
 export const canMakeClip = (seg) => Boolean(seg) && !seg.own && ["not_made", "out_of_date", "failed", "waiting_picture", "waiting_clip"].includes(seg.state);
+
+// A length in seconds as a person reads it: 3.5, 5.
+export const secondsText = (seconds) => String(Math.round((Number(seconds) || 0) * 100) / 100);
+
+// What making a clip would do, in one sentence, from the backend's `next` ({ seed, length_s, by });
+// `made` is whether the row holds a clip already. "" when there is nothing to say.
+export const nextText = (t, number, next, made) => {
+  if (!next) return "";
+  const values = { number, seconds: secondsText(next.length_s), seed: next.seed };
+  if (next.by === "version") return t("longTake.clips.nextVersion", values);
+  if (next.by === "cut") return t("longTake.clips.nextCut", values);
+  return t(made ? "longTake.clips.nextRender" : "longTake.clips.nextRenderFirst", values);
+};
+
+// The most clips a question about a change spells out one by one; past it the count says it.
+const SPELLED_OUT = 6;
+
+// The lines that say what a change (a dry run's answer) makes again and what it keeps. The count alone
+// where the answer does not say how each clip is made, or names too many to read.
+export const reachLines = (t, preview) => {
+  const again = preview?.clips_to_remake || [];
+  if (!again.length) return [];
+  const next = preview.next || [];
+  const spelled = next.length === again.length && next.length <= SPELLED_OUT;
+  const lines = spelled
+    ? next.map((row) => nextText(t, row.index + 1, row, true))
+    : [t("longTake.clips.confirmRemake", { count: again.length })];
+  const kept = preview.clips_kept || [];
+  if (kept.length) lines.push(t("longTake.clips.keptClips", { count: kept.length, clips: kept.map((i) => i + 1).join(", ") }));
+  if (spelled) lines.push(t(next.some((row) => row.by === "render") ? "longTake.clips.nothingYet" : "longTake.clips.nothingRendered"));
+  return lines;
+};
+
+// Whether a change renders anything: a clip taken from one already stored is not rendered.
+export const rendersClips = (preview) => {
+  const again = preview?.clips_to_remake || [];
+  const next = preview?.next || [];
+  return again.length > 0 && !(next.length === again.length && next.every((row) => row.by !== "render"));
+};

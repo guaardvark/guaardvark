@@ -3,13 +3,15 @@
     "identity": "Nieuwe scène, hetzelfde gezicht",
     "edit": "Bewerk de foto",
     "expand": "Uitbreiden",
-    "background": "Achtergrond verwijderen"
+    "background": "Achtergrond verwijderen",
+    "crop": "Bijsnijden"
   },
   "modeHelp": {
     "identity": "Behoudt het gezicht uit je foto's en plaatst de persoon in een scène die je beschrijft.",
     "edit": "Verandert iets in de foto en behoudt de rest: dezelfde afbeelding, dezelfde houding.",
     "expand": "Breidt de afbeelding voorbij de randen uit en vult het nieuwe gebied aan.",
-    "background": "Snijdt het onderwerp uit, op een transparante achtergrond of op een kleur naar keuze."
+    "background": "Snijdt het onderwerp uit, op een transparante achtergrond of op een kleur naar keuze.",
+    "crop": "Houdt het deel dat je kiest over, uitgesneden uit de foto op volledige grootte. Het heeft geen model nodig en hoeft niet in de wachtrij te staan."
   },
   "unavailable": "Niet geïnstalleerd",
   "install": "Installeren",
@@ -102,7 +104,7 @@
     "engineAuto": "Automatisch (beste geïnstalleerd)",
     "steps": "Stappen",
     "stepsHelp": "Laat leeg voor het eigen aantal van het model.",
-    "sides": "Pixels toevoegen",
+    "sides": "Toevoegen aan elke zijde",
     "left": "Links",
     "right": "Rechts",
     "top": "Boven",
@@ -113,7 +115,15 @@
     "insideFrame": "Alleen FLUX.1 Kontext is geïnstalleerd, dus de afbeelding behoudt zijn formaat en wordt de weergave erin breder. Qwen-Image-Edit voegt een echt canvas toe.",
     "takes": "Aantallen",
     "takesHelp": "Hoeveel versies er in één keer in de wachtrij worden geplaatst. Elke beurt na de eerste krijgt een nieuwe seed.",
-    "takesTwoStep": "Met andere mensen maakt het één scène tegelijk."
+    "takesTwoStep": "Met andere mensen maakt het één scène tegelijk.",
+    "unitPixels": "Pixels",
+    "unitPercent": "Procent",
+    "everySide": "Elke zijde",
+    "percentHelp": "Links en rechts zijn een deel van de breedte van de foto, boven en onder van de hoogte.",
+    "newSize": "Wordt {{width}} × {{height}} pixels",
+    "photoSize": "De foto is {{width}} × {{height}}",
+    "photoSizeScaled": "De foto wordt bewerkt op {{width}} × {{height}}",
+    "presetNoRoom": "Deze foto is al zo lang als het bewerkingsmodel in die richting kan invullen."
   },
   "run": {
     "identity": "Genereer",
@@ -126,7 +136,12 @@
     "needPrompt": "Beschrijf wat je wilt.",
     "needSides": "Kies hoe ver je ten minste één zijde wilt uitbreiden.",
     "startFailed": "Kon niet starten: {{message}}",
-    "identityScene": "Maak de scène"
+    "identityScene": "Maak de scène",
+    "crop": "Bijsnijden",
+    "sideTooFar": "{{side}} kan maximaal {{max}} pixels groeien.",
+    "sideTooFarPercent": "{{side}} kan maximaal {{max}}% van deze foto groeien.",
+    "tooWide": "{{width}} × {{height}} is te breed voor het bewerkingsmodel. Verleng de zijden minder, of de boven- en onderkant ook.",
+    "tooTall": "{{width}} × {{height}} is te hoog voor het bewerkingsmodel. Verleng de boven- en onderkant minder, of de zijden ook."
   },
   "job": {
     "running": "Bezig... {{seconds}} s"
@@ -145,7 +160,8 @@
     "reuseSeed": "Seed {{seed}} behouden",
     "seed": "Seed {{seed}}",
     "loras": "LoRAs: {{names}}",
-    "masked": "alleen het geschilderde gebied"
+    "masked": "alleen het geschilderde gebied",
+    "size": "{{width}} × {{height}} pixels"
   },
   "likeness": {
     "strong": "Gelijkenis {{score}}: sterk",
@@ -229,5 +245,21 @@
     "scene": "Scène",
     "loaded": "De foto's, woorden en instellingen van die bewerking staan weer in het formulier. Verander wat je wilt en voer het dan uit.",
     "loadFailed": "Deze bewerking kon niet worden geladen: {{message}}"
+  },
+  "crop": {
+    "help": "Sleep de randen of de hoeken, of sleep het gebied om het te verplaatsen.",
+    "shape": "Vorm",
+    "shapes": {
+      "free": "Vrij",
+      "original": "Zelfde als de foto"
+    },
+    "size": "Grootte in pixels",
+    "width": "Breedte",
+    "height": "Hoogte",
+    "fromFull": "Uitsnijden uit de volledige foto, {{width}} × {{height}} pixels. De foto zelf blijft behouden.",
+    "wholePhoto": "Het gebied beslaat de hele foto. Kies een kleinere om te behouden.",
+    "area": "Het gebied om te behouden",
+    "handle": "Vergroot/verklein vanaf {{side}}",
+    "failed": "De foto kon niet worden uitgesneden: {{message}}"
   }
 }

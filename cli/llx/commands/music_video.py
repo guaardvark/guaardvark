@@ -157,13 +157,16 @@ def music_video_cancel(
     server: str = typer.Option(None, "--server", "-s", help="Override server URL"),
     json_out: bool = typer.Option(False, "--json", "-j", help="Output as JSON"),
 ):
-    """Cancel analysis or generation. Does not delete the row."""
+    """Cancel storyboards being drawn, else analysis or generation. Does not delete the row."""
     json_out = json_out or get_global_json()
     output.set_json_mode(json_out)
     try:
         data = _unwrap(_client(server).post(f"/api/music-video/{mv_id}/cancel"))
         if json_out or output.is_pipe():
             output.print_json(data)
+            return
+        if data.get("cancelled") == "storyboards":
+            output.print_success(f"Stopped the storyboard pictures of music video {mv_id}; the finished ones are kept")
             return
         output.print_success(f"Cancelled music video {mv_id} (stage: {data.get('current_stage', 'cancelled')})")
     except LlxError as e:

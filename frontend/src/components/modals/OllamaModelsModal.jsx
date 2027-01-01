@@ -636,10 +636,13 @@ const OllamaModelsModal = ({ open, onClose, showMessage, onModelsChanged }) => {
         })}
         description={t(
           fitTarget?.fit === "too_big"
-            ? machine.wsl
-              ? "models.ollamaModels.fitWarn.tooBigWsl"
-              : "models.ollamaModels.fitWarn.tooBig"
+            ? machine.app_memory_gb
+              ? "models.ollamaModels.fitWarn.tooBigApp"
+              : machine.wsl
+                ? "models.ollamaModels.fitWarn.tooBigWsl"
+                : "models.ollamaModels.fitWarn.tooBig"
             : "models.ollamaModels.fitWarn.split",
+          { size: machine.app_memory_gb },
         )}
         facts={[
           { label: t("models.ollamaModels.fitWarn.needs"), value: gbLabel(fitTarget?.need_gb) },

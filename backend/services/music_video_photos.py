@@ -40,6 +40,11 @@ PERSON_WORDS = {
 DEFAULT_PERSON = ("person", "They")
 
 
+def pronoun_of(person: str | None) -> str:
+    """The pronoun that goes with a ``photo_person`` word."""
+    return next((pronoun for word, pronoun in PERSON_WORDS.values() if word == person), DEFAULT_PERSON[1])
+
+
 def photos_dir() -> Path:
     from backend.config import UPLOAD_DIR
     path = Path(UPLOAD_DIR) / PHOTO_DIR_NAME

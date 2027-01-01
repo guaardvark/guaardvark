@@ -88,6 +88,7 @@ import useJobsGate from "../hooks/useJobsGate";
 import { useUnifiedProgress } from "../contexts/UnifiedProgressContext";
 import LiveLatentPreview from "../components/videogen/LiveLatentPreview";
 import CutQualityList from "../components/videogen/CutQualityList";
+import MusicVideoDetailsDialog from "../components/videogen/MusicVideoDetailsDialog";
 import { formatUiError } from "../utils/uiError";
 import { handleResponse } from "../api/apiClient";
 import { offerNetworkAccess } from "../api/networkAccess";
@@ -141,7 +142,7 @@ const SINGER_MODEL_ID = "wan22-s2v-14b";
 // Photos of one person a video can star (music_video_photos.MAX_PHOTOS).
 const MAX_PHOTOS = 3;
 
-function PlanViewer({ detail, busy, models = [], videoModelRows, imageLoraRows, onSavePlan, onRegeneratePlan, onGenerateStoryboards, onRegenStoryboard, onEditCut, onDirtyChange, onRegisterFlush, comfyReady = true, comfyDisabled = false, comfyInfo = null, gpuBlocked = false }) {
+function PlanViewer({ detail, busy, drawing = false, models = [], videoModelRows, imageLoraRows, onSavePlan, onRegeneratePlan, onGenerateStoryboards, onRegenStoryboard, onEditCut, onDirtyChange, onRegisterFlush, comfyReady = true, comfyDisabled = false, comfyInfo = null, gpuBlocked = false }) {
   const { t } = useUiTranslation();
   const cutPlan = detail.cut_plan || [];
   const clips = detail.clips || [];
@@ -205,6 +206,9 @@ function PlanViewer({ detail, busy, models = [], videoModelRows, imageLoraRows, 
   const sections = rows.map((r) => r.section).filter((s, i, all) => i === 0 || s !== all[i - 1]);
 
   const [storyboardVersions, setStoryboardVersions] = useState({}); // per-cut cache buster for thumbnails
+  // A cut's picture, fetched again when it was redrawn or its file changed.
+  const storyboardUrl = (row) => `/api/music-video/${detail.id}/storyboard/${row.index}?v=${storyboardVersions[row.index] || 0}`
+    + `&f=${encodeURIComponent(String(row.storyboard_path || "").split(/[\\/]/).pop())}`;
   const [regenErrors, setRegenErrors] = useState({}); // per-cut last error for regen feedback
   const [guidance, setGuidance] = useState("");
 
@@ -665,7 +669,8 @@ function PlanViewer({ detail, busy, models = [], videoModelRows, imageLoraRows, 
             {rows.filter(r => r.storyboard_path).map(r => (
               <Box key={r.index} sx={{ textAlign: "center" }}>
                 <img
-                  src={`/api/music-video/${detail.id}/storyboard/${r.index}?v=${storyboardVersions[r.index] || 0}`}
+                  key={r.storyboard_path}
+                  src={storyboardUrl(r)}
                   alt={t("musicVideo.plan.sbAlt", { index: r.index })}
                   style={{ width: 120, height: 68, objectFit: "cover", borderRadius: 4, border: "1px solid #444" }}
                   onError={(e) => { e.target.style.display = "none"; }}
@@ -922,7 +927,8 @@ function PlanViewer({ detail, busy, models = [], videoModelRows, imageLoraRows, 
                   {row.storyboard_path && (
                     <Box sx={{ mt: 0.75 }}>
                       <img
-                        src={`/api/music-video/${detail.id}/storyboard/${row.index}?v=${storyboardVersions[row.index] || 0}`}
+                        key={row.storyboard_path}
+                        src={storyboardUrl(row)}
                         alt={t("musicVideo.plan.storyboardAlt", { index: row.index })}
                         style={{ maxWidth: "100%", maxHeight: 110, borderRadius: 4, border: "1px solid #444", display: "block" }}
                         onError={(e) => { e.target.style.display = "none"; }}
@@ -999,7 +1005,7 @@ function PlanViewer({ detail, busy, models = [], videoModelRows, imageLoraRows, 
                 disabled={busy || gpuBlocked || comfyDisabled}
                 onClick={onGenerateStoryboards}
               >
-                {t("musicVideo.plan.generateStoryboards")}
+                {drawing ? <CircularProgress size={18} /> : t("musicVideo.plan.generateStoryboards")}
               </Button>
             )}
             {comfyDisabled && onGenerateStoryboards && (
@@ -1202,6 +1208,18 @@ const needsAnalysis = (mv) => !!mv && !hasCutPlan(mv);
 const isAnalysisRunning = (mv) =>
   mv?.current_stage === "analyzing" && !(mv?.status || "").startsWith("failed");
 
+// Where the storyboards of a plan stand, for the line above Approve.
+const storyboardLine = (mv, drawing) => {
+  const row = (mv.progress?.stages || []).find((s) => s.key === "storyboards");
+  const counts = { done: row?.detail?.done ?? 0, total: row?.detail?.total ?? 0 };
+  // Nothing is counted until the run has started.
+  if (drawing) return counts.total ? translate("musicVideo.detail.storyboardsDrawing", counts) : "";
+  if (row?.state === "stopped") return translate("musicVideo.page.storyboardsStopped", counts);
+  return (mv.clips || []).some((c) => c.storyboard_path)
+    ? translate("musicVideo.detail.storyboardsReady")
+    : translate("musicVideo.detail.storyboardsFirst");
+};
+
 // Working right now (shows the compact meter in the list).
 const isRunning = (mv) =>
   ["analyzing", "generating", "assembling"].includes(mv?.current_stage)
@@ -1269,6 +1287,13 @@ const MusicVideoPage = () => {
   // The storyboards still render; the detail poll shows them.
   const storyboardWaitRef = useRef(null);
   useEffect(() => () => storyboardWaitRef.current?.abort(), [selectedId]);
+  // The video whose storyboard pictures this page asked for and still waits on.
+  // Apart from `busy`, so that Cancel works while they are drawn.
+  const [drawingFor, setDrawingFor] = useState(null);
+  const drawingForRef = useRef(null);
+  drawingForRef.current = drawingFor;
+  const doneDrawing = (id) => setDrawingFor((current) => (current === id ? null : current));
+  const [stopping, setStopping] = useState(false);
   // The open plan has edits not yet saved (reported by PlanViewer).
   const [planDirty, setPlanDirty] = useState(false);
   // `question` is the whole "The plan has unsaved edits. … without them?" sentence.
@@ -1283,6 +1308,9 @@ const MusicVideoPage = () => {
     return confirmDropPlanEdits(question, !clean);
   };
   const [detail, setDetail] = useState(null);
+  const drawing = Boolean(detail) && (
+    drawingFor === detail.id || Boolean(detail.storyboard_generating) || detail.storyboard_redrawing != null
+  );
 
   const [name, setName] = useState("");
   const [stylePrompt, setStylePrompt] = useState("");
@@ -1295,6 +1323,8 @@ const MusicVideoPage = () => {
   const [lipSyncBlock, setLipSyncBlock] = useState(null);
   const [file, setFile] = useState(null);
   const [busy, setBusy] = useState(false);
+  // What changes the video waits while it works or its pictures are drawn.
+  const locked = busy || drawing;
   const [error, setError] = useState(null);
   // A step the backend saved but could not queue ({dispatched: false,
   // warning}); shown on the music video it belongs to.
@@ -1314,6 +1344,7 @@ const MusicVideoPage = () => {
   // Escape closes the field; the blur that follows must not save the draft.
   const renameCancelled = useRef(false);
   const [duplicateAsk, setDuplicateAsk] = useState(false);
+  const [detailsOpen, setDetailsOpen] = useState(false);
   // A template file in use for the next video (checked by the backend), or null.
   const [loadedTemplate, setLoadedTemplate] = useState(null);
   useEffect(() => {
@@ -2142,9 +2173,59 @@ const MusicVideoPage = () => {
     if (updated) { showDetail(updated); await refreshList(); }
   };
 
+  const handleOpenDetails = async () => {
+    if (await settlePlanEdits(t("musicVideo.page.dropEditsDetails"))) setDetailsOpen(true);
+  };
+
+  // The change is saved; with `rewrite` the Director also writes the shots again for it.
+  const handleDetailsApplied = async (updated, rewrite) => {
+    setDetailsOpen(false);
+    setNotice(null);
+    noteDispatch(updated.id, updated);
+    showDetail(updated);
+    await refreshList();
+    if (!rewrite) return;
+    setNotice({ id: updated.id, severity: "info", text: t("musicVideo.page.rewritingShots") });
+    const written = await runUpdate(() => regenerateMusicVideoPlan(updated.id), t("musicVideo.detail.regenPlanFailed"));
+    setNotice(null);
+    if (written) showDetail(written);
+  };
+
   const handleEditCut = async (index, data) => {
     const updated = await runUpdate(() => editMusicVideoCut(detail.id, index, data), t("musicVideo.page.cutEditFailed"));
     if (updated) showDetail(updated);
+  };
+
+  // Stops the storyboard pictures: the one being drawn and those after it. The
+  // finished ones stay, so there is nothing to confirm.
+  const handleStopStoryboards = async () => {
+    const { id } = detail;
+    setStopping(true);
+    setError(null);
+    try {
+      // The request that starts the pictures may still be on its way.
+      for (let attempt = 1; ; attempt += 1) {
+        try {
+          const redraw = detail.storyboard_redrawing != null;
+          showDetail(await cancelMusicVideo(id, { only: "storyboards" }));
+          // The answer says they ended, so the wait for them is over too.
+          storyboardWaitRef.current?.abort();
+          doneDrawing(id);
+          if (redraw) setNotice({ id, severity: "info", text: t("musicVideo.page.redrawStopped") });
+          return;
+        } catch (e) {
+          if (e?.response?.status !== 409) throw e;
+          const now = await getMusicVideo(id);
+          showDetail(now);
+          if (drawingForRef.current !== id || attempt >= 5) return;
+          await new Promise((resolve) => setTimeout(resolve, 1000));
+        }
+      }
+    } catch (e) {
+      setError(formatUiError(e?.response?.data?.error) || e.message || t("musicVideo.page.cancelFailed"));
+    } finally {
+      setStopping(false);
+    }
   };
 
   const handleCancel = async () => {
@@ -2822,13 +2903,13 @@ const MusicVideoPage = () => {
                 <Stack direction="row" spacing={1} useFlexGap sx={{ alignItems: "center", flexWrap: "wrap" }}>
                   <Tooltip title={t("musicVideo.detail.duplicateTooltip")}>
                     <span>
-                      <IconButton size="small" aria-label={t("musicVideo.detail.duplicate")} onClick={handleDuplicate} disabled={busy}>
+                      <IconButton size="small" aria-label={t("musicVideo.detail.duplicate")} onClick={handleDuplicate} disabled={locked}>
                         <ContentCopyIcon fontSize="small" />
                       </IconButton>
                     </span>
                   </Tooltip>
                   <SaveTemplateButton
-                    kind="music_video" id={detail.id} disabled={busy}
+                    kind="music_video" id={detail.id} disabled={locked}
                     beforeSave={() => settlePlanEdits(t("projectTemplates.dropEdits"))}
                   />
                   <Tooltip title={t("musicVideo.detail.versionsTooltip")}>
@@ -2895,6 +2976,32 @@ const MusicVideoPage = () => {
               <Typography variant="body2" sx={{ color: "text.secondary", mb: 1.5 }}>
                 {detail.style_prompt}
               </Typography>
+              <Stack direction="row" spacing={1} useFlexGap sx={{ alignItems: "center", flexWrap: "wrap", mb: 1.5 }}>
+                {detail.song_name && (
+                  <Chip size="small" variant="outlined" label={t("musicVideo.detail.songChip", { name: detail.song_name })} sx={{ maxWidth: 260 }} />
+                )}
+                {detail.use_lora_consistency && detail.subject_ids?.length > 0 && !detail.source_photos?.length && (
+                  <Chip
+                    size="small" variant="outlined" sx={{ maxWidth: 260 }}
+                    label={t("musicVideo.detail.castChip", {
+                      names: detail.subject_ids.map((id) => castSubjects.find((s) => s.id === id)?.name || `#${id}`).join(", "),
+                    })}
+                  />
+                )}
+                {detail.source_photos?.length > 0 && (
+                  <Chip size="small" variant="outlined" label={t("musicVideo.detail.photosChip", { number: detail.source_photos.length })} />
+                )}
+                <Tooltip title={isRunning(detail) || drawing ? t("musicVideo.detail.detailsWait") : t("musicVideo.detail.detailsTooltip")}>
+                  <span>
+                    <Button
+                      size="small" startIcon={<EditIcon />} onClick={handleOpenDetails}
+                      disabled={locked || isRunning(detail)}
+                    >
+                      {t("musicVideo.detail.editDetails")}
+                    </Button>
+                  </span>
+                </Tooltip>
+              </Stack>
               <Stack direction="row" spacing={1} sx={{ alignItems: "center", mb: 2 }}>
                 <TextField
                   select size="small" label={t("musicVideo.detail.project")} sx={{ minWidth: 220 }}
@@ -2928,7 +3035,7 @@ const MusicVideoPage = () => {
               <Divider sx={{ mb: 2 }} />
 
               {notice && notice.id === detail.id && (
-                <Alert severity="warning" sx={{ mb: 2 }} onClose={() => setNotice(null)}>
+                <Alert severity={notice.severity || "warning"} sx={{ mb: 2 }} onClose={() => setNotice(null)}>
                   {notice.text}
                 </Alert>
               )}
@@ -2986,7 +3093,8 @@ const MusicVideoPage = () => {
                 <PlanViewer
                   key={detail.id}
                   detail={detail}
-                  busy={busy}
+                  busy={locked}
+                  drawing={drawing}
                   onDirtyChange={setPlanDirty}
                   onRegisterFlush={registerPlanFlush}
                   gpuBlocked={gpuBusy}
@@ -3025,8 +3133,9 @@ const MusicVideoPage = () => {
                     storyboardWaitRef.current?.abort();
                     const wait = new AbortController();
                     storyboardWaitRef.current = wait;
+                    setDrawingFor(detail.id);
+                    setNotice(null);
                     try {
-                      setBusy(true);
                       const dispatched = await generateMusicVideoStoryboards(detail.id);
                       if (dispatched?.task_id || dispatched?.status === "dispatched") {
                         const updated = await pollMusicVideoStoryboards(detail.id, { signal: wait.signal });
@@ -3040,12 +3149,13 @@ const MusicVideoPage = () => {
                       setError(formatUiError(e?.response?.data?.error) || e.message || t("musicVideo.detail.storyboardsFailed"));
                     } finally {
                       if (storyboardWaitRef.current === wait) storyboardWaitRef.current = null;
-                      setBusy(false);
+                      doneDrawing(detail.id);
                     }
                   })}
                   onRegenStoryboard={(regenStoryboardRef.current = async (index, data = {}) => {
+                    setDrawingFor(detail.id);
+                    setNotice(null);
                     try {
-                      setBusy(true);
                       await regenMusicVideoStoryboard(detail.id, index, data);
                       await refreshDetail(detail.id);
                     } catch (e) {
@@ -3054,7 +3164,7 @@ const MusicVideoPage = () => {
                       setError(formatUiError(e?.response?.data?.error) || e.message || t("musicVideo.detail.regenStoryboardFailed"));
                       throw e;  // re-throw so local handler in PlanViewer can show per-cut error and still bump version for re-fetch
                     } finally {
-                      setBusy(false);
+                      doneDrawing(detail.id);
                     }
                   })}
                   onRegeneratePlan={async (feedback, mode, dmodel) => {
@@ -3096,9 +3206,7 @@ const MusicVideoPage = () => {
               {detail.current_stage === "awaiting_approval" && hasCutPlan(detail) && detail.estimate && (
                 <Stack spacing={1.5}>
                   <Alert severity="warning">
-                    {t("musicVideo.detail.planReady")}{" "}{(detail.clips || []).some(c => c.storyboard_path)
-                      ? t("musicVideo.detail.storyboardsReady")
-                      : t("musicVideo.detail.storyboardsFirst")}
+                    {t("musicVideo.detail.planReady")}{" "}{storyboardLine(detail, drawing)}
                     <br /><Trans
                       i18nKey="musicVideo.detail.estimate"
                       values={{ time: detail.estimate.estimated_human }}
@@ -3117,11 +3225,11 @@ const MusicVideoPage = () => {
                   <Box>
                     <GpuGateBanner gpuBusy={gpuBusy} blockReason={blockReason} blockDetail={blockDetail} queueMode />
                     <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
-                      <Button variant="contained" color="warning" onClick={handleApprove} disabled={busy || gpuSubmitBlocked}>
+                      <Button variant="contained" color="warning" onClick={handleApprove} disabled={locked || gpuSubmitBlocked}>
                         {busy ? <CircularProgress size={20} /> : t("musicVideo.detail.approve")}
                       </Button>
                       <ScheduleRequestButton
-                        disabled={busy}
+                        disabled={locked}
                         job={() => ({
                           type: "music_video",
                           name: t("musicVideo.detail.scheduledName", { name: detail.name || detail.id }),
@@ -3133,10 +3241,10 @@ const MusicVideoPage = () => {
                         size="small"
                         variant="outlined"
                         color="error"
-                        onClick={handleCancel}
-                        disabled={busy}
+                        onClick={drawing ? handleStopStoryboards : handleCancel}
+                        disabled={busy || stopping}
                       >
-                        {t("musicVideo.detail.cancel")}
+                        {drawing ? t("musicVideo.detail.stopStoryboards") : t("musicVideo.detail.cancel")}
                       </Button>
                     </Stack>
                   </Box>
@@ -3272,6 +3380,21 @@ const MusicVideoPage = () => {
           <Button variant="contained" onClick={() => runDuplicate(true)}>{t("musicVideo.duplicate.reuse")}</Button>
         </DialogActions>
       </Dialog>
+      {detail && (
+        <MusicVideoDetailsDialog
+          video={detail}
+          open={detailsOpen}
+          onClose={() => setDetailsOpen(false)}
+          onApplied={handleDetailsApplied}
+          cast={castSubjects}
+          castError={castError}
+          onRetryCast={() => setCastReload((n) => n + 1)}
+          plainKeyframeModel={defaultKeyframe}
+          imageLoraRows={imageLoraRows}
+          videoModelRows={videoModelRows}
+          maxPhotos={MAX_PHOTOS}
+        />
+      )}
       <VersionsDialog
         open={versionsOpen}
         video={detail}

@@ -665,7 +665,11 @@ class ImageGeneratorTool(BaseTool):
         ``adapters`` are the person's LoRA picks; with them the batch is built
         by the route's own intake (queue_prompts_batch), which checks them."""
         from backend.services.stills_defaults import resolve_stills_defaults
-        sampling = resolve_stills_defaults(model, width=width, height=height, steps=steps, guidance=guidance)
+        # From another process the backend answers with what it queued, so the image
+        # generator is not loaded here only to plan the steps.
+        sampling = resolve_stills_defaults(
+            model, prompt=None if via_http else prompt,
+            width=width, height=height, steps=steps, guidance=guidance)
         params = {
             "model": model or "auto",
             "steps_explicit": False,
@@ -703,7 +707,7 @@ class ImageGeneratorTool(BaseTool):
                 batch_id = data["batch_id"]
                 served = data.get("parameters") or {}
                 sampling.update({k: v for k, v in served.items()
-                                 if k in ("steps", "steps_requested", "steps_notice")})
+                                 if k in ("steps", "steps_requested", "steps_notice", "width", "height")})
                 model = served.get("model") or model
                 notes = [str(w) for w in (data.get("validation") or {}).get("warnings") or []]
             elif via_http:
@@ -713,7 +717,7 @@ class ImageGeneratorTool(BaseTool):
                 # The route is the authority on what was queued: its model, steps and warnings.
                 served = data.get("parameters") or {}
                 sampling.update({k: v for k, v in served.items()
-                                 if k in ("steps", "steps_requested", "steps_notice")})
+                                 if k in ("steps", "steps_requested", "steps_notice", "width", "height")})
                 model = served.get("model") or model
                 notes = [str(w) for w in (data.get("validation") or {}).get("warnings") or []]
             else:
@@ -742,7 +746,7 @@ class ImageGeneratorTool(BaseTool):
             output="\n".join([
                 f"Image queued as batch {batch_id}.",
                 f"Prompt: {prompt}",
-                f"Size: {width}x{height} | Model: {model or 'auto'} | Style: {style}",
+                f"Size: {sampling['width']}x{sampling['height']} | Model: {model or 'auto'} | Style: {style}",
                 f"Steps: {sampling['steps']} (planned)",
                 *([sampling["steps_notice"]] if sampling.get("steps_notice") else []),
                 *[f"Note: {note}" for note in notes],
@@ -760,8 +764,8 @@ class ImageGeneratorTool(BaseTool):
                 "steps_notice": sampling.get("steps_notice"),
                 "studio_url": self.STUDIO_URL,
                 "status_tool": "get_generation_status",
-                "width": width,
-                "height": height,
+                "width": sampling["width"],
+                "height": sampling["height"],
                 "model": model or "auto",
                 "subject_ids": list(subject_ids or []),
             },
@@ -1434,6 +1438,8 @@ class GenerationStatusTool(BaseTool):
         result = snapshot.get("result") or {}
         meta = result.get("metadata") or {}
         status = snapshot.get("status")
+        if status == "failed" and meta.get("stopped"):
+            status = "stopped"
         files = []
         if status == "done":
             for key in ("image_url", "gif_url", "video_url"):
@@ -1450,7 +1456,7 @@ class GenerationStatusTool(BaseTool):
             "batch_id": snapshot.get("job_id"), "status": status, "note": snapshot.get("note"),
             "elapsed_s": snapshot.get("elapsed_s"),
             "output": result.get("output") if status == "done" else None,
-            "error": result.get("error") if status == "failed" else None,
+            "error": result.get("error") if status in ("failed", "stopped") else None,
             "errors": [], "files": files, "studio_url": None,
             "failure": failure, "failures": [] if failure else None,
         }
@@ -1726,11 +1732,12 @@ class CancelGenerationTool(BaseTool):
         "speech job (a 32-character id) from generate_music or generate_speech, a style analysis "
         "(a 12-character id) from analyze_video_style, or a music video (music_video:<id>) from "
         "generate_music_video. It sends the cancel the Studio's Cancel button sends: a video batch "
-        "stops its clip at once, while an image or music-video clip already rendering finishes "
-        "first; files already made are kept. Returns 'Cancelled <kind> <id>.'; a job that already "
-        "ended, or an id nothing knows, is an error that says so. Film Crew productions "
-        "(production:<id>) and tool jobs (tooljob_...) from edit_image, outpaint_image, "
-        "remove_background and generate_animation have no cancel and are refused with the reason. "
+        "stops its clip at once and an image batch stops the image it is rendering at its next step, "
+        "while a music-video clip already rendering finishes first; files already made are kept. Returns 'Cancelled <kind> <id>.'; a job that already "
+        "ended, or an id nothing knows, is an error that says so. A tool job "
+        "(tooljob_...) from edit_image, outpaint_image or generate_animation is asked to stop and ends "
+        "at its next step. Film Crew productions (production:<id>) have no cancel and are refused with "
+        "the reason. "
         "Needs the Guaardvark backend running."
     )
     parameters = {
@@ -1772,13 +1779,19 @@ class CancelGenerationTool(BaseTool):
                 return False, f"{batch_id} is a Film Crew production; Guaardvark has no cancel for one."
             status, body = self._post(f"/api/music-video/{row_id}/cancel")
             if status == 200:
+                if body.get("cancelled") == "storyboards":
+                    return True, (f"Stopped the storyboard pictures of music video {batch_id}. The finished ones are "
+                                  "kept and the video waits for approval; cancel again to cancel the video itself.")
                 return True, f"Cancelled music video {batch_id}. A clip already rendering finishes first."
             if status == 404:
                 return False, f"No music video {batch_id}."
             return False, f"Music video {batch_id} was not cancelled: {self._said(body) or f'HTTP {status}'}."
         if _tool_jobs.is_job_id(batch_id):
-            return False, (f"{batch_id} is a tool job, which cannot be cancelled; it ends on its own, and "
-                           "get_generation_status reports it.")
+            status, body = self._post(f"/api/tools/jobs/{ref}/stop")
+            if status == 200:
+                return True, (f"Cancelled tool job {batch_id}. It ends at its next step, and "
+                              "get_generation_status then says stopped.")
+            return False, f"No running tool job {batch_id}: it has ended or the id is wrong."
         if batch_id.startswith("bulk_gen_"):
             status, body = self._post(f"/api/jobs/unified:{ref}/cancel")
             if status == 200 and body.get("cancelled"):
@@ -1808,7 +1821,8 @@ class CancelGenerationTool(BaseTool):
                     raise
                 status, image_down = 503, e
             if status == 200:
-                return True, f"Cancelled image batch {batch_id}. An image already rendering finishes first."
+                return True, (f"Cancelled image batch {batch_id}. The image being rendered stops at its next "
+                              "step; images already made are kept.")
         if not batch_id.startswith(("ImageBatch_", "InfographicBatch_")):
             status, body = self._post(f"/api/batch-video/batch/{ref}/cancel")
             if status == 200:
@@ -1998,6 +2012,9 @@ class AnimationGeneratorTool(BaseTool):
                 error="Animation generation dependencies not available.",
             )
         except Exception as e:
+            stopped = _stopped_result(e)
+            if stopped:
+                return stopped
             logger.error(f"AnimationGeneratorTool error: {e}", exc_info=True)
             return ToolResult(
                 success=False,
@@ -2943,6 +2960,8 @@ class EditImageTool(BaseTool):
             if refusal is None:
                 raise
             return ToolResult(success=False, error=refusal)
+        if (result.metadata or {}).get("stopped"):
+            return ToolResult(success=False, error=_RENDER_STOPPED, metadata={"stopped": True})
         if not result.success or not result.image_path:
             return ToolResult(success=False, error=result.error or "img2img edit failed")
         os.makedirs(os.path.dirname(output_path), exist_ok=True)

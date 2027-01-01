@@ -3,7 +3,8 @@
 // row; its right edge is dragged to make it longer or shorter (the clips after
 // it start later or sooner): a clip that sings takes more or less of the song,
 // any other is made again at that length. A video brought in plays as it is.
-// Every change goes to the page, which asks before it remakes clips.
+// Every change goes to the page, which asks before it remakes clips. A clip that
+// is not ready is marked, so what the next render makes and what it keeps show here.
 // Ctrl and the wheel (or a trackpad pinch) stretch the row around the pointer
 // for finer work; the row scrolls sideways when it is wider than the page.
 // Above the row sit the take's directions (directions.jsx): a figure dragged
@@ -17,12 +18,16 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Box, Button, Tooltip, Typography } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
+import ErrorIcon from "@mui/icons-material/Error";
+import HourglassTopIcon from "@mui/icons-material/HourglassTop";
 import MovieIcon from "@mui/icons-material/Movie";
 import MusicNoteIcon from "@mui/icons-material/MusicNote";
+import RadioButtonUncheckedIcon from "@mui/icons-material/RadioButtonUnchecked";
+import UpdateIcon from "@mui/icons-material/Update";
 import { useUiTranslation } from "../../i18n";
 import { longTakeFileUrl } from "../../api/longTakeService";
 import { orderAfterDrop } from "./keyframeOrder";
-import { songTime } from "./clips";
+import { clipLabelKey, nextText, songTime } from "./clips";
 import { BridgeSymbol, HeadingSymbol, bridgeVerdict, headingVerdict } from "./directions";
 
 // Narrowest a second is drawn, so a short clip can still be grabbed; a long take scrolls.
@@ -54,6 +59,17 @@ const tickLabel = (seconds) => {
   const whole = Math.floor(seconds);
   const part = Math.round((seconds - whole) * 100) / 100;
   return `${songTime(whole)}${part ? String(part).slice(1) : ""}`;
+};
+
+// How a clip that is not ready is marked: by a strip along its top and a sign beside its number.
+// A clip with neither is ready and is kept.
+const STATE_MARKS = {
+  out_of_date: { color: "warning.main", icon: "warning.light", Icon: UpdateIcon },
+  making: { color: "info.main", icon: "info.light", Icon: HourglassTopIcon },
+  failed: { color: "error.main", icon: "error.light", Icon: ErrorIcon },
+  not_made: { color: "grey.500", icon: "grey.400", Icon: RadioButtonUncheckedIcon },
+  waiting_picture: { color: "grey.500", icon: "grey.400", Icon: RadioButtonUncheckedIcon },
+  waiting_clip: { color: "grey.500", icon: "grey.400", Icon: RadioButtonUncheckedIcon },
 };
 
 // The height the clips were last dragged to in this browser.
@@ -441,11 +457,13 @@ const TakeTimeline = ({ take, locked, onMove, onSpan, onSelect, onMenu, onHeadin
             const label = t(`longTake.timeline.${kind}`, {
               number: i + 1, from: songTime(start), to: songTime(start + length), name: seg.own?.name || "",
             });
+            const mark = STATE_MARKS[seg.state];
+            const says = mark ? [t(clipLabelKey(seg.state)), nextText(t, i + 1, seg.next, Boolean(seg.url))].filter(Boolean).join(". ") : "";
             const dragged = edge && edge.index === i;
             return (
-              <Tooltip key={seg.id || i} title={dragged ? t("longTake.timeline.length", { length: `${Math.round(edge.length * 100) / 100}` }) : label}
+              <Tooltip key={seg.id || i} title={dragged ? t("longTake.timeline.length", { length: `${Math.round(edge.length * 100) / 100}` }) : says ? `${label} · ${says}` : label}
                 open={dragged ? true : undefined} placement="top">
-                <Box role="listitem" aria-label={label} data-testid="timeline-clip" data-kind={kind} data-drop-at={i}
+                <Box role="listitem" aria-label={label} data-testid="timeline-clip" data-kind={kind} data-state={seg.state} data-drop-at={i}
                   draggable={!locked && !edge}
                   onDragStart={(e) => { setMoving(i); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", String(i)); }}
                   onDragEnd={() => { setMoving(null); setSlot(null); }}
@@ -474,9 +492,14 @@ const TakeTimeline = ({ take, locked, onMove, onSpan, onSelect, onMenu, onHeadin
                       : placing?.kind === "bridge" && landing === i + 1 ? `4px 0 0 ${theme.palette.primary.main}`
                       : slot === i && moving != null ? `-3px 0 0 ${theme.palette.primary.main}`
                       : slot === i + 1 && moving != null ? `3px 0 0 ${theme.palette.primary.main}` : "none" }}>
+                  {mark && (
+                    <Box data-testid="timeline-state" aria-hidden
+                      sx={{ position: "absolute", top: 0, left: 0, right: 0, height: 4, bgcolor: mark.color }} />
+                  )}
                   <Box sx={{ position: "absolute", left: 2, top: 2, display: "flex", alignItems: "center", gap: "2px", px: 0.5,
                     borderRadius: 0.75, bgcolor: "rgba(0,0,0,0.65)", color: "#fff", fontSize: 10, fontWeight: "bold", lineHeight: "16px" }}>
                     {i + 1}
+                    {mark && <mark.Icon sx={{ fontSize: 12, color: mark.icon }} />}
                     {singing && <MusicNoteIcon sx={{ fontSize: 12, color: "primary.light" }} />}
                     {seg.own && <MovieIcon sx={{ fontSize: 12 }} />}
                     {seg.heading && (
@@ -516,7 +539,8 @@ const TakeTimeline = ({ take, locked, onMove, onSpan, onSelect, onMenu, onHeadin
             onClick={() => { if (onBridge && !locked) onBridge(i, null); }}
             onDragOver={(e) => { if (placing?.kind !== "bridge") return; e.preventDefault(); setLanding(i); }}
             onDrop={(e) => { e.preventDefault(); e.stopPropagation(); place(); }}
-            sx={{ position: "absolute", top: RULER_H + (trackH - 22) / 2, left: at(times[i].start), transform: "translateX(-50%)", zIndex: 1,
+            // Low on the join, so the edge that sets the clip's length stays free above it.
+            sx={{ position: "absolute", top: RULER_H + trackH - 15, left: at(times[i].start), transform: "translateX(-50%)", zIndex: 1,
               width: 22, height: 22, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center",
               bgcolor: "background.paper", border: 2, cursor: onBridge && !locked ? "pointer" : "default",
               borderColor: seg.bridge_kept === false ? "warning.main" : "primary.main",

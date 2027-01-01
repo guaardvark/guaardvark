@@ -398,6 +398,17 @@ class BatchImageGenerator:
         (output_dir / "thumbnails").mkdir(exist_ok=True)
         return output_dir
 
+    @staticmethod
+    def _auto_basis(model: str, params: Dict[str, Any]) -> Optional[str]:
+        """For an Auto batch, the model its values were filled in for: Auto's pick
+        for a neutral prompt. None for a named model, and for rows a cast or a
+        LoRA sends to a model of its own (they are resampled where that is set)."""
+        if (model or "auto").strip().lower() != "auto" or any(
+                params.get(k) for k in ("subject_ids", "loras", "adapter_loras")):
+            return None
+        from backend.services.stills_pipeline import auto_render_model
+        return auto_render_model("")
+
     def _parse_csv_prompts(
         self,
         csv_content: str,
@@ -416,10 +427,12 @@ class BatchImageGenerator:
         Empty CSV cells inherit form-level model/size/steps/guidance (the old
         path ignored the form and hard-coded SD-era 512/20/7.5/sd-1.5).
         """
-        from backend.services.stills_defaults import resolve_stills_defaults
+        from backend.services.stills_defaults import drop_untyped, model_family, resolve_stills_defaults
+        from backend.services.stills_pipeline import auto_render_model
 
         prompts = []
         default_model = (form_model or "auto").strip() or "auto"
+        basis = self._auto_basis("auto", {})
 
         try:
             if hasattr(csv_content, 'read'):
@@ -463,10 +476,21 @@ class BatchImageGenerator:
                     s_in = _cell_int('steps', form_steps)
                     steps_explicit = str(row.get('steps_explicit', form_steps_explicit)).strip().lower() in ('true', '1', 'yes')
                     g_in = _cell_float('guidance', form_guidance)
+                    # Only what the form filled in may give way to this row's own model.
+                    pick = auto_render_model(prompt_text) if basis and row_model.lower() == "auto" else None
+                    if pick and model_family(pick) != model_family(basis):
+                        kept = drop_untyped(basis, pick, width=w_in, height=h_in, steps=s_in,
+                                            steps_explicit=steps_explicit, guidance=g_in)
+                        w_in = _cell_int('width', kept["width"])
+                        h_in = _cell_int('height', kept["height"])
+                        s_in = _cell_int('steps', kept["steps"])
+                        g_in = _cell_float('guidance', kept["guidance"])
                     seed = int(row['seed']) if row.get('seed') and str(row.get('seed')).strip() else None
 
                     resolved = resolve_stills_defaults(
                         row_model,
+                        prompt=prompt_text,
+                        basis="",
                         width=w_in,
                         height=h_in,
                         steps=s_in,
@@ -487,7 +511,7 @@ class BatchImageGenerator:
                 except (ValueError, TypeError) as e:
                     logger.warning(f"Row {i+1} has invalid numeric values, using family defaults: {e}")
                     steps_explicit = False
-                    resolved = resolve_stills_defaults(row_model)
+                    resolved = resolve_stills_defaults(row_model, prompt=prompt_text)
                     width = int(resolved["width"])
                     height = int(resolved["height"])
                     steps = int(resolved["steps"])
@@ -914,12 +938,13 @@ class BatchImageGenerator:
         except Exception:
             return None
 
-    def _batch_uses_cuda_offline_gen(self) -> bool:
-        return bool(
-            self.image_generator
-            and hasattr(self.image_generator, "_device")
-            and self.image_generator._device == "cuda"
-        )
+    def _batch_holds_the_session(self) -> bool:
+        """Whether the batch claims the device once for all its images.
+
+        True on the processor and on Apple's GPU as well as on CUDA: claimed per
+        image, the second one meets the gate's cooldown from the first and is refused.
+        """
+        return bool(getattr(self.image_generator, "_device", None))
 
     def _fail_batch_gpu_busy(
         self,
@@ -1150,12 +1175,13 @@ class BatchImageGenerator:
     @staticmethod
     def _comfy_zimage_price(model_key: str) -> Tuple[int, float]:
         """(vram_mb, ram_gb) a Z-Image still rendered in ComfyUI is admitted at:
-        the row's VRAM price as before, and its ``comfyui_ram_gb`` (measured on
+        the row's whole VRAM price, since the smaller ones are for the offline
+        pipeline's ways of loading, and its ``comfyui_ram_gb`` (measured on
         ComfyUI) instead of the offline pipeline's ``ram_gb``."""
-        from backend.services.image_render_limits import limits_for, still_vram_mb
+        from backend.services.image_render_limits import limits_for
         lim = limits_for(model_key)
         ram = lim.get("comfyui_ram_gb") or lim.get("ram_gb") or 16.0
-        return still_vram_mb(model_key, default=11000), float(ram)
+        return int(lim.get("vram_mb") or 11000), float(ram)
 
     def _should_use_comfy_stills(self, prompt: BatchPrompt) -> bool:
         if self._comfy_t2i_family(prompt.model):
@@ -1602,7 +1628,11 @@ class BatchImageGenerator:
             # ones — and dereferenced result.image_path without checking success.)
             if not result.success or not result.image_path:
                 error_msg = result.error or "Unknown generation error"
-                logger.error(f"Image generation failed for prompt {prompt.id}: {error_msg}")
+                from backend.services.gpu_resource_policy import stop_asked
+                if stop_asked():
+                    logger.info(f"Image for prompt {prompt.id} stopped: {error_msg}")
+                else:
+                    logger.error(f"Image generation failed for prompt {prompt.id}: {error_msg}")
 
                 return BatchImageResult(
                     prompt_id=prompt.id,
@@ -2025,6 +2055,7 @@ class BatchImageGenerator:
     ) -> None:
         """Execute one enqueued batch (called only from the queue worker)."""
         batch_id = request.batch_id
+        stop_event = self.cancel_events.setdefault(batch_id, threading.Event())
 
         def run_batch():
             batch_status.status = "running"
@@ -2047,12 +2078,15 @@ class BatchImageGenerator:
                 # threads must adopt it — otherwise the per-image / in-generator
                 # gpu_session tries to claim the gate the batch already holds and every
                 # image fails instantly with GpuBusyError ("GPU is busy...").
+                # The batch's Stop is thread-local too: the scope opens here, on the
+                # thread that renders, and reaches whichever engine the image uses.
                 def _gen_one(prompt):
-                    if session_held:
-                        from backend.services.gpu_resource_policy import adopt_gpu_session
-                        with adopt_gpu_session():
-                            return self._generate_single_image(batch_id, prompt, output_dir, batch_status)
-                    return self._generate_single_image(batch_id, prompt, output_dir, batch_status)
+                    from backend.services.gpu_resource_policy import adopt_gpu_session, stop_scope
+                    with stop_scope(stop_event.is_set):
+                        if session_held:
+                            with adopt_gpu_session():
+                                return self._generate_single_image(batch_id, prompt, output_dir, batch_status)
+                        return self._generate_single_image(batch_id, prompt, output_dir, batch_status)
 
                 try:
                     # Verbatim Prompts: force exact user text through (no director rewrite,
@@ -2092,11 +2126,11 @@ class BatchImageGenerator:
                         except Exception as e:  # noqa: BLE001 — the render reports its own memory failure
                             logger.warning("Batch %s: chat model eviction after the rewrite failed: %s", batch_id, e)
 
-                    # One image at a time on a CUDA card: one pipeline per card, and a
-                    # second worker only waits on its generation lock. Measured 2026-10-24
+                    # One image at a time: there is one pipeline, and a second
+                    # worker only waits on its generation lock. Measured 2026-10-24
                     # on a 16 GB card (Z-Image Turbo, 1344x768, 9 steps, 6 images): one
                     # worker 160 s, two workers 171 s, each image 23 s against 46 s.
-                    max_workers = 1 if self._batch_uses_cuda_offline_gen() else request.max_workers
+                    max_workers = 1 if self._batch_holds_the_session() else request.max_workers
 
                     results = []
                     # preserve_order: results are listed in prompt order rather than
@@ -2116,11 +2150,34 @@ class BatchImageGenerator:
                         pending_futures = []
                         prompt_index = 0
 
+                        def _take(result: BatchImageResult) -> None:
+                            # The picture a stop ended is not a failure of the batch.
+                            if not result.success and stop_event.is_set():
+                                return
+                            results.append(result)
+                            with self.batch_lock:
+                                if result.success:
+                                    batch_status.completed_images += 1
+                                else:
+                                    batch_status.failed_images += 1
+                                    if not batch_status.error:
+                                        batch_status.error = result.error
+                                        batch_status.error_kind = result.error_kind
+                                batch_status.results = _ordered_results()
+
                         while prompt_index < len(request.prompts) or pending_futures:
                             if batch_status.status == "cancelled":
                                 logger.info(f"Batch {batch_id} cancelled, stopping new submissions")
                                 for future in pending_futures:
                                     future.cancel()
+                                # The renders under way end at their next step; one
+                                # that had just finished is kept.
+                                for future in pending_futures:
+                                    if not future.cancelled():
+                                        try:
+                                            _take(future.result())
+                                        except Exception as e:  # noqa: BLE001 — the batch is ending
+                                            logger.warning("Batch %s: a stopped image ended with %s", batch_id, e)
                                 break
 
                             while prompt_index < len(request.prompts) and len(pending_futures) < max_workers:
@@ -2155,19 +2212,7 @@ class BatchImageGenerator:
 
                                 for future in done_futures:
                                     try:
-                                        result = future.result()
-                                        results.append(result)
-
-                                        with self.batch_lock:
-                                            if result.success:
-                                                batch_status.completed_images += 1
-                                            else:
-                                                batch_status.failed_images += 1
-                                                if not batch_status.error:
-                                                    batch_status.error = result.error
-                                                    batch_status.error_kind = result.error_kind
-
-                                            batch_status.results = _ordered_results()
+                                        _take(future.result())
 
                                         if request.save_metadata:
                                             try:
@@ -2184,7 +2229,7 @@ class BatchImageGenerator:
                             # the same way; trying them only repeats the error once
                             # per prompt. Fail the rest now and say why once.
                             fault = self._gpu_fault_message()
-                            if fault and prompt_index < len(request.prompts):
+                            if fault and not stop_event.is_set() and prompt_index < len(request.prompts):
                                 skipped = len(request.prompts) - prompt_index
                                 logger.error(
                                     "Batch %s: GPU fault — failing the remaining %d "
@@ -2209,7 +2254,7 @@ class BatchImageGenerator:
                     if request.save_metadata:
                         self._save_batch_metadata(batch_status, output_dir)
 
-                    if batch_status.status == "completed" and batch_status.completed_images > 0:
+                    if batch_status.status in ("completed", "cancelled") and batch_status.completed_images > 0:
                         try:
                             from flask import current_app
                             from backend.services.output_registration import ensure_folder_for_dir, register_file
@@ -2289,12 +2334,18 @@ class BatchImageGenerator:
 
                 except Exception as e:
                     logger.error(f"Batch generation failed: {e}")
-                    batch_status.status = "error"
-                    batch_status.error = str(e)
+                    if not stop_event.is_set():
+                        batch_status.status = "error"
+                        batch_status.error = str(e)
                     self._cleanup_gpu_memory()
                     self._release_batch_booking(batch_id)
 
-                    if self.progress_system:
+                    if self.progress_system and stop_event.is_set():
+                        self.progress_system.cancel_process(
+                            process_id=batch_id, message="Batch generation cancelled",
+                            additional_data={"batch_id": batch_id},
+                        )
+                    elif self.progress_system:
                         self.progress_system.error_process(
                             process_id=batch_id,
                             message=f"Batch generation error: {str(e)}",
@@ -2325,7 +2376,7 @@ class BatchImageGenerator:
                 )
                 return
 
-            if self._batch_uses_cuda_offline_gen():
+            if self._batch_holds_the_session():
                 from backend.services.gpu_resource_policy import (
                     compositor_vram_reserve_mb,
                     gpu_session,
@@ -2437,6 +2488,16 @@ class BatchImageGenerator:
                             # render can run for hours): wait for it, and keep
                             # the deadline for VRAM that does not come free.
                             deadline = max(deadline, time.time() + admit_deadline_s)
+                        elif isinstance(e, SystemLoadBusyError):
+                            # A chat model half loaded holds RAM and cannot be
+                            # unloaded yet; the deadline starts when it can.
+                            from backend.utils.ollama_resource_manager import loading_model
+                            loading = loading_model()
+                            if loading:
+                                deadline = max(deadline, time.time() + admit_deadline_s)
+                                e = SystemLoadBusyError(
+                                    f"the chat model {loading} is still loading; the picture starts after it"
+                                )
                         remaining = deadline - time.time()
                         if remaining <= 0:
                             batch_status.gpu_wait_reason = None
@@ -2505,10 +2566,8 @@ class BatchImageGenerator:
             if ev:
                 ev.set()
 
-            if batch_id in self.executors:
-                self.executors[batch_id].shutdown(wait=False)
-                del self.executors[batch_id]
-
+            # The batch's own loop closes its executor: it submits nothing more and
+            # waits for the render under way, which the event ends.
             logger.info(f"Cancelled batch generation {batch_id}")
             return True
 
@@ -3165,27 +3224,9 @@ class BatchImageGenerator:
                         'text_encoders', 'lora_strength', 'cast_extra_loras']
 
         model = kwargs.get("model") or "auto"
-        resolved = resolve_stills_defaults(
-            model,
-            width=kwargs.get("width"),
-            height=kwargs.get("height"),
-            steps=kwargs.get("steps"),
-            steps_explicit=kwargs.get("steps_explicit", False),
-            guidance=kwargs.get("guidance"),
-            replace_legacy_sd_markers=True,
-        )
-        # Apply resolved defaults into kwargs for BatchPrompt construction.
         filled = dict(kwargs)
         filled.setdefault("model", model)
-        filled.setdefault("width", resolved["width"])
-        filled.setdefault("height", resolved["height"])
-        filled.setdefault("steps", resolved["steps"])
-        filled.setdefault("guidance", resolved["guidance"])
-        # Prefer resolved family values when caller passed legacy 512/20/7.5.
-        filled["width"] = resolved["width"]
-        filled["height"] = resolved["height"]
-        filled["steps"] = resolved["steps"]
-        filled["guidance"] = resolved["guidance"]
+        basis = self._auto_basis(model, kwargs)
 
         from backend.services.image_prompt_sanitize import sanitize_image_prompt
         # A typed seed numbers the batch from itself, so a reused image seed
@@ -3196,6 +3237,19 @@ class BatchImageGenerator:
             cleaned = sanitize_image_prompt(prompt)
             if not cleaned:
                 continue
+            resolved = resolve_stills_defaults(
+                model,
+                prompt=cleaned if basis else None,
+                basis=basis,
+                width=kwargs.get("width"),
+                height=kwargs.get("height"),
+                steps=kwargs.get("steps"),
+                steps_explicit=kwargs.get("steps_explicit", False),
+                guidance=kwargs.get("guidance"),
+                replace_legacy_sd_markers=True,
+            )
+            # Prefer resolved family values when caller passed legacy 512/20/7.5.
+            filled.update({k: resolved[k] for k in ("width", "height", "steps", "guidance")})
             prompts.append(BatchPrompt(
                 id=f"prompt_{i+1}",
                 prompt=cleaned,

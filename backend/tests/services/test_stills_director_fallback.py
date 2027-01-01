@@ -45,7 +45,7 @@ def test_director_fallback_keeps_the_enhancer_on(monkeypatch, renders):
 
     assert renders[0].prompt == "a red fox in snow"
     assert renders[0].auto_enhance is True
-    assert results[0].enhance_mode == "offline"
+    assert results[0].enhance_mode == "picks"
 
 
 def test_a_rewritten_prompt_turns_the_enhancer_off(monkeypatch, renders):
@@ -67,7 +67,7 @@ def test_only_rewritten_prompts_lose_the_enhancer(monkeypatch, renders):
         ("DIR a red fox in snow", False),
         ("a quiet harbour", True),
     ]
-    assert [r.enhance_mode for r in results] == ["director", "offline"]
+    assert [r.enhance_mode for r in results] == ["director", "picks"]
 
 
 def test_a_caller_who_turned_the_enhancer_off_keeps_it_off(monkeypatch, renders):

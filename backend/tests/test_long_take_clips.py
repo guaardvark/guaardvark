@@ -17,6 +17,8 @@ def takes(tmp_path, monkeypatch):
     # No model looks at the pictures and no face is read unless a test says so.
     monkeypatch.setattr(long_shot, "describe_character", lambda path: None)
     monkeypatch.setattr(long_shot, "face_check_problem", lambda settings=None: "off in this test")
+    # Whether this machine has the picture editor decides how a described picture is made; here it has none.
+    monkeypatch.setattr(long_shot, "_edit_installed", lambda: False)
     return root
 
 
@@ -280,7 +282,7 @@ def test_dry_run_counts_and_saves_nothing(takes, tmp_path):
     take = all_made(tmp_path, 40)
     before = long_shot.load(take["id"])
     out = long_shot.update_plan(take["id"], {"settings": {"size": "draft"}}, dry_run=True)
-    assert out == {"clips_to_remake": list(range(40)), "pictures_to_remake": []}
+    assert out["clips_to_remake"] == list(range(40)) and out["pictures_to_remake"] == [] and out["clips_kept"] == []
     assert long_shot.load(take["id"]) == before
 
 
@@ -320,7 +322,8 @@ def test_the_api_answers_a_dry_run_without_saving(client, tmp_path):
     take = all_made(tmp_path, 3)
     before = long_shot.load(take["id"])
     resp = client.patch(f"/api/long-shot/{take['id']}/plan", json={"look": "watercolor", "dry_run": True})
-    assert resp.status_code == 200 and resp.get_json() == {"clips_to_remake": [0, 1, 2], "pictures_to_remake": []}
+    answer = resp.get_json()
+    assert resp.status_code == 200 and answer["clips_to_remake"] == [0, 1, 2] and answer["pictures_to_remake"] == []
     assert long_shot.load(take["id"]) == before
 
 
@@ -472,6 +475,31 @@ def test_a_described_picture_is_drawn_before_its_clips(takes, tmp_path, renders,
     p = long_shot.run_clips(take["id"])
     assert len(drawn) == 1 and "a red barn at dusk" in drawn[0]
     assert states(p) == ["ready", "ready"] and renders[0]["pinned"][-1]["path"] == p["plan"]["keyframes"][1]["path"]
+
+
+def test_stop_ends_the_picture_being_drawn(takes, tmp_path, renders, monkeypatch):
+    import time
+    from backend.services import gpu_resource_policy
+    take = pictures_take(tmp_path, 1)
+    long_shot.edit_keyframes(take["id"], insert={"at": 1, "frame": "a red barn at dusk"})
+    ended = []
+
+    def still(p, prompt, out, seed):
+        long_shot.stop(take["id"])
+        end = time.monotonic() + 10
+        try:
+            while time.monotonic() < end:  # the steps of a picture
+                gpu_resource_policy.raise_if_stopped(None, "at a step")
+                time.sleep(0.05)
+        except gpu_resource_policy.RenderStopped:
+            ended.append(True)
+            raise
+    monkeypatch.setattr(long_shot, "_render_still", still)
+    long_shot.run_clips(take["id"])
+    p = long_shot.load(take["id"])
+    assert ended == [True] and renders == []
+    assert p["status"] == "stopped" and not p.get("error")
+    assert all(k["status"] != "failed" for k in p["plan"]["keyframes"])
 
 
 def test_clips_route_starts_the_clips_task(client, take3, monkeypatch):
@@ -828,6 +856,26 @@ def test_a_takes_ready_clips_become_library_files_without_a_project(takes, tmp_p
     assert docs == [{"id": 101, "filename": "Hill clip 01.mp4"}, {"id": 102, "filename": "Hill clip 02.mp4"}]
     assert [s[0] for s in seen] == [seg["path"] for seg in before["plan"]["segments"][:2]]
     assert long_shot.load(take["id"]) == before  # the take is not changed
+
+
+def test_one_clip_is_filed_alone_wherever_it_stands(takes, tmp_path):
+    take = pictures_take(tmp_path, 3, title="Hill")
+    p = made(take, 2)
+    seen, rows = [], p["plan"]["segments"]
+    assert long_shot.library_clips(take["id"], register=fake_register(seen)) == []  # the row stops at clip 1
+    docs = long_shot.library_clips(take["id"], clip=rows[2]["id"], register=fake_register(seen))
+    assert docs == [{"id": 101, "filename": "Hill clip 03.mp4"}] and seen[0][0] == rows[2]["path"]
+    with pytest.raises(long_shot.LongShotError, match="not ready"):
+        long_shot.library_clips(take["id"], clip=rows[0]["id"], register=fake_register(seen))
+
+
+def test_library_files_are_traced_to_the_takes_clips(take3, renders):
+    first = long_shot.run_clips(take3["id"])["plan"]["segments"]
+    now = long_shot.run_clips(take3["id"], redo=1)["plan"]["segments"]
+    files = {1: first[0]["path"], 2: first[1]["path"], 3: now[1]["path"], 4: "/elsewhere/other.mp4", 5: None}
+    found = long_shot.clips_among(take3["id"], list(files), file_of=files.get)
+    assert found == [{"id": 1, "clip": now[0]["id"], "current": True}, {"id": 2, "clip": now[1]["id"], "current": False},
+                     {"id": 3, "clip": now[1]["id"], "current": True}]
 
 
 def test_a_take_with_no_clip_made_has_no_library_clips(take3):
@@ -1206,7 +1254,7 @@ def test_a_row_edit_can_be_asked_first(takes, tmp_path):
     take = all_made(tmp_path, 5)
     before = long_shot.load(take["id"])
     out = long_shot.edit_keyframes(take["id"], order=[0, 2, 1, 3, 4], dry_run=True)
-    assert out == {"clips_to_remake": [0, 1, 2], "pictures_to_remake": []}
+    assert out == {"clips_to_remake": [0, 1, 2], "clips_kept": [3, 4], "pictures_to_remake": []}
     gone = long_shot.edit_keyframes(take["id"], delete=4, dry_run=True)
     assert gone["clips_to_remake"] == [3]  # the clip that landed on it now runs free
     assert long_shot.load(take["id"]) == before and Path(before["plan"]["keyframes"][4]["path"]).is_file()
@@ -1266,9 +1314,9 @@ def test_row_edits_can_be_asked_first_over_the_api(client, takes, tmp_path):
     take = all_made(tmp_path, 4)
     before = long_shot.load(take["id"])
     moved = client.post(f"/api/long-shot/{take['id']}/keyframes/reorder", json={"order": [1, 0, 2, 3], "dry_run": True})
-    assert moved.get_json() == {"clips_to_remake": [0, 1], "pictures_to_remake": []}
+    assert moved.get_json() == {"clips_to_remake": [0, 1], "clips_kept": [2, 3], "pictures_to_remake": []}
     gone = client.delete(f"/api/long-shot/{take['id']}/keyframes/3?dry_run=1")
-    assert gone.get_json() == {"clips_to_remake": [2], "pictures_to_remake": []}
+    assert gone.get_json() == {"clips_to_remake": [2], "clips_kept": [0, 1], "pictures_to_remake": []}
     assert long_shot.load(take["id"]) == before
 
 
@@ -1980,7 +2028,8 @@ def test_a_clip_that_runs_free_is_shortened_by_cutting_it(takes, tmp_path, monke
     monkeypatch.setattr(long_shot, "_render_clip",
                         lambda **kw: calls.append(kw) or clip(kw["out_dir"], f"{kw['label']}_{len(calls)}", kw["frames"]))
     long_shot.run_clips(take["id"])
-    long_shot.update_plan(take["id"], {"segments": [{"index": 1, "span_s": 3}]})
+    p = long_shot.update_plan(take["id"], {"segments": [{"index": 1, "span_s": 3}]})
+    assert long_shot.next_make(p, 1)["by"] == "cut" and long_shot.next_make(p, 0) is None
     p = long_shot.run_clips(take["id"])
     seg = p["plan"]["segments"][1]
     assert len(calls) == 2  # nothing rendered for the shorter clip
@@ -2247,3 +2296,31 @@ def test_coming_to_rest_and_setting_off_pin_the_join_picture_a_second_time(take3
     # The last clip runs free: there is no picture to rest on, so it is told in words only.
     p = long_shot.update_plan(take3["id"], {"segments": [{"index": 1, "bridge_point": None}]})
     assert "rests" not in long_shot.clip_inputs(p, 2) and "opens_still" not in long_shot.clip_inputs(p, 0)
+
+
+def test_a_length_change_says_what_is_made_again_and_what_is_kept(take3, renders):
+    long_shot.run_clips(take3["id"])
+    dry = long_shot.update_plan(take3["id"], {"segments": [{"index": 0, "span_s": 3}]}, dry_run=True)
+    seed = long_shot.load(take3["id"])["plan"]["segments"][0]["made_from"]["seed"]
+    assert dry["clips_to_remake"] == [0] and dry["clips_kept"] == [1, 2]
+    assert dry["next"] == [{"index": 0, "seed": seed, "length_s": 3.0, "by": "render"}]
+    long_shot.update_plan(take3["id"], {"segments": [{"index": 0, "span_s": 3}]})
+    p = long_shot.run_clips(take3["id"])
+    assert renders[-1]["seed"] == seed and renders[-1]["frames"] == 49
+    assert long_shot.made_view(p, p["plan"]["segments"][0]) == {"seed": seed, "length_s": 3.0}
+    # Back to the length it had: the version kept from then is that clip, so nothing would be rendered.
+    dry = long_shot.update_plan(take3["id"], {"segments": [{"index": 0, "span_s": 5}]}, dry_run=True)
+    assert dry["next"] == [{"index": 0, "seed": seed, "length_s": 5.0, "by": "version"}]
+
+
+def test_a_clip_not_rendered_adds_nothing_to_the_estimate(take3, renders, monkeypatch):
+    monkeypatch.setattr(long_shot, "clip_estimate", lambda settings, frames: {"seconds": frames})
+    one = {"seconds": 81}
+    p = long_shot.load(take3["id"])
+    assert long_shot.to_make_estimate_s(p, one, 3) == 243
+    long_shot.run_clips(take3["id"])
+    p = long_shot.update_plan(take3["id"], {"segments": [{"index": 0, "span_s": 3}]})
+    assert long_shot.to_make_estimate_s(p, one, 1) == 49
+    long_shot.run_clips(take3["id"])
+    p = long_shot.update_plan(take3["id"], {"segments": [{"index": 0, "span_s": 5}]})
+    assert states(p)[0] == "out_of_date" and long_shot.to_make_estimate_s(p, one, 1) == 0

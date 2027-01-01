@@ -83,6 +83,8 @@ class _Job:
     stage: Optional[str] = None
     # Set by request_stop; the job's own work reads it through stop_requested.
     stop: bool = False
+    # The job's line in the progress footer while it runs (footer_jobs.FooterJob).
+    entry: Any = field(default=None, repr=False)
     # ToolResult.to_dict() of the finished run.
     result: Optional[Dict[str, Any]] = None
     done: threading.Event = field(default_factory=threading.Event, repr=False)
@@ -144,7 +146,11 @@ def request_stop(job_id: str) -> bool:
         if job is None or job.finished_mono is not None:
             return False
         job.stop = True
+        entry = job.entry
     logger.info("tool job %s asked to stop", job_id)
+    if entry is not None:
+        # Its footer line then reads as stopping, and closes as cancelled.
+        entry.stop()
     return True
 
 
@@ -253,6 +259,7 @@ def submit(tool: str, run: Callable[[], Any], *, for_mcp: bool = True,
 
 def _run(job: _Job, run: Callable[[], Any], app: Any, for_mcp: bool) -> None:
     from backend.services import footer_jobs
+    from backend.services.gpu_resource_policy import GpuWaitStopped, RenderStopped
     from backend.utils.backend_http import calls_for_mcp_client
 
     payload: Dict[str, Any]
@@ -266,7 +273,16 @@ def _run(job: _Job, run: Callable[[], Any], app: Any, for_mcp: bool) -> None:
             stack.enter_context(calls_for_mcp_client(for_mcp))
             entry = stack.enter_context(footer_jobs.footer_job(job.footer_type, job.title))
             entry.on_stop = lambda: request_stop(job.job_id)
-            result = run()
+            with _lock:
+                job.entry, already = entry, job.stop
+            if already:
+                entry.stop()
+            try:
+                result = run()
+            finally:
+                # The line closes with the work; a stop after this changes nothing.
+                with _lock:
+                    job.entry = None
             if hasattr(result, "success") and not result.success:
                 entry.fail(f"{job.title}: {getattr(result, 'error', None) or 'failed'}")
         if hasattr(result, "to_dict"):
@@ -274,6 +290,10 @@ def _run(job: _Job, run: Callable[[], Any], app: Any, for_mcp: bool) -> None:
         else:
             payload = {"success": False, "output": None, "metadata": {},
                        "error": f"{job.tool} returned no result."}
+    except (GpuWaitStopped, RenderStopped) as e:
+        logger.info("tool job %s (%s) %s", job.job_id, job.tool, e)
+        payload = {"success": False, "output": None, "metadata": {"stopped": True},
+                   "error": f"{job.title or job.tool} was stopped before it finished."}
     except Exception as e:  # noqa: BLE001 - the job carries the failure
         logger.exception("tool job %s (%s) failed", job.job_id, job.tool)
         from backend.services.job_operation_gate import classify_render_exception

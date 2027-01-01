@@ -102,6 +102,7 @@
       "waiting": "Wachten op jou",
       "failed": "Mislukt",
       "cancelled": "Geannuleerd",
+      "stopped": "Gestopt",
       "pending": "Niet gestart",
       "skipped": "Overgeslagen"
     },

@@ -5,7 +5,8 @@ edit_image, outpaint_image, remove_background) with the page's typed settings.
 Runs wait in line and render one at a time, and each is kept with what was
 asked and what came out (backend/services/image_edit_runs.py), so the page can
 list them, cancel them, run one again or load it back into the form. The page
-chooses the mode; nothing here guesses it from wording.
+chooses the mode; nothing here guesses it from wording. A crop needs no model
+and no turn in line: it is cut while the page waits and kept with the runs.
 
 Pictures are named, not pathed: a photo uploaded here lives in
 outputs/edit_inputs and a result in outputs/generated_images, and the page
@@ -36,8 +37,11 @@ _SERVED_PREFIXES = {
     f"/api/outputs/{RESULT_DIR_NAME}/": RESULT_DIR_NAME,
 }
 # A photo larger than this on its longest side is scaled down on upload; every
-# model the page drives works at or below about 2 megapixels.
+# model the page drives works at or below about 2 megapixels. The file as it was
+# sent is kept beside the scaled copy, so a crop is cut from the full picture.
 UPLOAD_MAX_SIDE = 2048
+WORKING_PREFIX = "page_src_"
+ORIGINAL_PREFIX = "page_orig_"
 UPLOAD_MAX_BYTES = 40 * 1024 * 1024
 
 # What the progress footer calls each mode's job.
@@ -79,6 +83,18 @@ IDENTITY_SIZES = {
     "vertical": (1088, 1920),
 }
 EXPAND_MAX_PX = 1024
+EXPAND_SIDES = ("left", "right", "top", "bottom")
+# Margins are added in steps the image codec takes.
+EXPAND_GRID = 8
+# The longest shape an expanded canvas may have. An outpaint is sampled at the
+# nearest of a fixed list of shapes, 2.33 to 1 at the widest, and the canvas is
+# trimmed to it: up to 7% of it at any shape inside the list and at 2.5 to 1,
+# 16% at 2.77 to 1 and 61% at 6 to 1, where the photo comes back 2.6 times larger.
+EXPAND_MAX_RATIO = 2.5
+# The shortest side a crop may have, in pixels.
+CROP_MIN_SIDE = 16
+# Modes PNG stores as they are; a crop in another mode is converted.
+_PNG_MODES = frozenset({"1", "L", "LA", "I;16", "P", "RGB", "RGBA"})
 # The family of user LoRA (user_model_families) each engine's graph stacks.
 # PuLID renders on FLUX.1 dev and Kontext is a FLUX.1 dev model, so both take
 # FLUX.1 LoRAs; MOSS-Image Edit is MOSS-Image with its edit LoRA.
@@ -132,6 +148,67 @@ def _resolve(ref: Any) -> Optional[str]:
     return None
 
 
+def _original_of(path: str) -> str:
+    """The full-size file behind a photo that was scaled down on its way in, else ``path``."""
+    import glob
+    folder, name = os.path.split(path)
+    stem = os.path.splitext(name)[0]
+    if os.path.basename(folder) != UPLOAD_DIR_NAME or not stem.startswith(WORKING_PREFIX):
+        return path
+    kept = os.path.join(glob.escape(folder), f"{ORIGINAL_PREFIX}{glob.escape(stem[len(WORKING_PREFIX):])}.*")
+    return next(iter(sorted(glob.glob(kept))), path)
+
+
+def _upright_size(path: str) -> tuple:
+    """Width and height of a picture as it is seen, its EXIF orientation applied."""
+    from PIL import Image
+    with Image.open(path) as image:
+        width, height = image.size
+        turned = image.getexif().get(0x0112, 1) in (5, 6, 7, 8)
+    return (height, width) if turned else (width, height)
+
+
+def _scaled_for_models(image):
+    """``image`` no longer than UPLOAD_MAX_SIDE on its longest side."""
+    from PIL import Image
+    longest = max(image.size)
+    if longest <= UPLOAD_MAX_SIDE:
+        return image
+    ratio = UPLOAD_MAX_SIDE / float(longest)
+    return image.resize((max(1, round(image.width * ratio)), max(1, round(image.height * ratio))), Image.LANCZOS)
+
+
+def _crop_as_photo(path: str) -> str:
+    """A crop larger than the models take, brought in as an upload is: a scaled
+    copy to edit with the full-size crop kept beside it. Other pictures are
+    returned as they are."""
+    import hashlib
+    import shutil
+    from PIL import Image
+    name = os.path.basename(path)
+    if not name.startswith("crop_") or os.path.basename(os.path.dirname(path)) != RESULT_DIR_NAME:
+        return path
+    with Image.open(path) as image:
+        if max(image.size) <= UPLOAD_MAX_SIDE:
+            return path
+        folder = os.path.join(_outputs_dir(), UPLOAD_DIR_NAME)
+        os.makedirs(folder, exist_ok=True)
+        # Named after the crop, so opening it twice makes one copy.
+        stem = hashlib.sha256(name.encode()).hexdigest()[:12]
+        working = os.path.join(folder, f"{WORKING_PREFIX}{stem}.png")
+        original = os.path.join(folder, f"{ORIGINAL_PREFIX}{stem}.png")
+        if not os.path.isfile(original):
+            try:
+                os.link(path, original)
+            except OSError:
+                shutil.copyfile(path, original)
+        if not os.path.isfile(working):
+            if image.mode not in ("RGB", "RGBA"):
+                image = image.convert("RGBA" if "A" in image.getbands() or "transparency" in image.info else "RGB")
+            _scaled_for_models(image).save(working)
+    return working
+
+
 def _face_report(path: str) -> Dict[str, Any]:
     from backend.services.face_reference import FaceCheckUnavailable, find_faces
     try:
@@ -149,11 +226,16 @@ def _picture_row(path: str, folder: str, *, check_faces: bool) -> Dict[str, Any]
     from backend.services.consent_records import has_consent
     with Image.open(path) as image:
         width, height = image.size
+    original = _original_of(path)
+    full_width, full_height = (width, height) if original == path else _upright_size(original)
     row: Dict[str, Any] = {
         "url": _served_url(folder, os.path.basename(path)),
         "name": os.path.basename(path),
         "width": width,
         "height": height,
+        # What a crop is cut from: the photo as it was sent.
+        "full_width": full_width,
+        "full_height": full_height,
         "consented": has_consent(path),
     }
     if check_faces:
@@ -211,6 +293,12 @@ def _expand_lora_family() -> Optional[str]:
     if gen._kontext_installed():
         return ENGINE_LORA_FAMILY["flux-kontext-dev"]
     return None
+
+
+def _expand_adds_canvas() -> bool:
+    """Whether Expand makes the picture larger here: Qwen-Image-Edit does, Kontext keeps its size."""
+    from backend.services.comfyui_image_generator import ComfyUIImageGenerator
+    return bool(ComfyUIImageGenerator().qwen_edit_installed())
 
 
 def _resolve_loras(mode: str, body: Dict[str, Any]):
@@ -392,7 +480,10 @@ def capabilities():
                     "adds_canvas": bool(qwen["installed"]),
                     "lora_family": expand_family,
                     "max_px": EXPAND_MAX_PX,
+                    "grid": EXPAND_GRID,
+                    "max_ratio": EXPAND_MAX_RATIO,
                 },
+                "crop": {"available": True, "reason": None, "min_side": CROP_MIN_SIDE},
                 "background": {
                     "available": any(p["installed"] for p in bg_packs),
                     "reason": None if any(p["installed"] for p in bg_packs) else missing_message("remove_background"),
@@ -420,21 +511,22 @@ def upload():
     import io
     try:
         with Image.open(io.BytesIO(raw)) as opened:
+            file_type = "".join(c for c in (opened.format or "").lower() if c.isalnum()) or "img"
             image = ImageOps.exif_transpose(opened)
             image.load()
-    except (UnidentifiedImageError, OSError) as e:
+    except (UnidentifiedImageError, OSError, Image.DecompressionBombError) as e:
         return error_response(f"That file is not a picture this page can read: {e}", 400)
     if image.mode not in ("RGB", "RGBA"):
         image = image.convert("RGBA" if "A" in image.getbands() else "RGB")
-    longest = max(image.size)
-    if longest > UPLOAD_MAX_SIDE:
-        ratio = UPLOAD_MAX_SIDE / float(longest)
-        image = image.resize((max(1, round(image.width * ratio)), max(1, round(image.height * ratio))),
-                             Image.LANCZOS)
     folder = os.path.join(_outputs_dir(), UPLOAD_DIR_NAME)
     os.makedirs(folder, exist_ok=True)
-    path = os.path.join(folder, f"page_src_{uuid.uuid4().hex[:12]}.png")
-    image.save(path)
+    stem = uuid.uuid4().hex[:12]
+    path = os.path.join(folder, f"{WORKING_PREFIX}{stem}.png")
+    scaled = _scaled_for_models(image)
+    if scaled is not image:
+        with open(os.path.join(folder, f"{ORIGINAL_PREFIX}{stem}.{file_type}"), "wb") as kept:
+            kept.write(raw)
+    scaled.save(path)
     check = str(request.form.get("check_faces", "")).lower() in ("1", "true", "yes")
     return success_response(data=_picture_row(path, UPLOAD_DIR_NAME, check_faces=check),
                             message="Photo stored", status_code=201)
@@ -482,11 +574,16 @@ def mask():
 @image_edit_bp.route("/faces", methods=["POST"])
 def faces():
     """A picture already on the page as the page lists it, with the face check
-    unless ``check_faces`` is false."""
+    unless ``check_faces`` is false. A crop too large for the models comes back
+    as the copy to edit."""
     body = request.get_json(silent=True) or {}
     path = _resolve(body.get("image"))
     if not path:
         return error_response("That picture is not one this page uploaded or made.", 404)
+    try:
+        path = _crop_as_photo(path)
+    except OSError as e:
+        return error_response(f"The crop could not be opened for editing: {e}", 500)
     folder = os.path.basename(os.path.dirname(path))
     check = body.get("check_faces") is not False
     return success_response(data=_picture_row(path, folder, check_faces=check), message="Picture")
@@ -529,6 +626,47 @@ def _int(value, default=None, *, low=None, high=None):
     if high is not None:
         number = min(high, number)
     return number
+
+
+def expand_pad(size, settings: Dict[str, Any], *, adds_canvas: bool = True):
+    """(pixels to add per side, None) for an expand of a ``size`` picture, or
+    (None, (message, status)).
+
+    ``settings`` holds the four sides, in pixels or, with ``unit`` "percent", in
+    percent of the picture's width (left, right) and height (top, bottom).
+    Percentages land on the nearest EXPAND_GRID step and pixels on the one
+    below. expandPlan in frontend/src/utils/imageEditOps.js shows the same
+    numbers before the run.
+    """
+    import math
+    width, height = size
+    unit = str(settings.get("unit") or "px")
+    if unit not in ("px", "percent"):
+        return None, (f"Expand by 'px' or 'percent', not '{unit}'.", 400)
+    pad = {}
+    for side in EXPAND_SIDES:
+        amount = float(settings.get(side) or 0)
+        if not math.isfinite(amount):
+            raise ValueError(f"{amount} is not a finite number")
+        amount = max(0.0, amount)
+        along = width if side in ("left", "right") else height
+        if unit == "percent":
+            pad[side] = math.floor(along * amount / 100 / EXPAND_GRID + 0.5) * EXPAND_GRID
+        else:
+            pad[side] = math.floor(amount / EXPAND_GRID) * EXPAND_GRID
+        if pad[side] > EXPAND_MAX_PX:
+            most = (f"{math.floor(EXPAND_MAX_PX * 100 / along)}% of this picture" if unit == "percent"
+                    else f"{EXPAND_MAX_PX} pixels")
+            return None, (f"The {side} side can grow by at most {most}.", 400)
+    if not any(pad.values()):
+        return None, (f"Choose how far to extend at least one side, by {EXPAND_GRID} pixels or more.", 400)
+    new_width, new_height = width + pad["left"] + pad["right"], height + pad["top"] + pad["bottom"]
+    if adds_canvas and max(new_width / new_height, new_height / new_width) > EXPAND_MAX_RATIO:
+        wide = new_width > new_height
+        return None, (f"{new_width} × {new_height} is too {'wide' if wide else 'tall'} for the editing model, which "
+                      f"fills shapes up to {EXPAND_MAX_RATIO:g} to 1. Extend the {'sides' if wide else 'top and bottom'} "
+                      f"less, or the {'top and bottom' if wide else 'sides'} too.", 400)
+    return pad, None
 
 
 def _params_for(mode: str, body: Dict[str, Any], source: str, refs: List[str]):
@@ -602,10 +740,10 @@ def _params_for(mode: str, body: Dict[str, Any], source: str, refs: List[str]):
             params["seed"] = seed
         return params, None
     if mode == "expand":
-        pad = {side: _int(settings.get(side), 0, low=0, high=EXPAND_MAX_PX) for side in ("left", "right", "top", "bottom")}
-        if not any(pad.values()):
-            return None, ("Choose how far to extend at least one side.", 400)
-        params = {"image": source, "instruction": text, **{k: v - v % 8 for k, v in pad.items()}}
+        pad, refusal = expand_pad(_upright_size(source), settings, adds_canvas=_expand_adds_canvas())
+        if refusal:
+            return None, refusal
+        params = {"image": source, "instruction": text, **pad}
         steps = _int(settings.get("steps"))
         if steps:
             params["steps"] = steps
@@ -787,6 +925,70 @@ def _enqueue(body: Dict[str, Any], takes: int = 1) -> List[Dict[str, Any]]:
     return records
 
 
+def _crop(body: Dict[str, Any]) -> Dict[str, Any]:
+    """Cut the asked rectangle out of the full-size photo, save it as a new
+    picture and return its run. Raises _Refused.
+
+    ``settings`` holds ``x``, ``y``, ``width`` and ``height`` in the full-size
+    photo's own pixels, from its top left corner.
+    """
+    import time
+    from PIL import Image, ImageOps, UnidentifiedImageError
+    from backend.services import image_edit_runs
+
+    source = _resolve(body.get("image"))
+    if not source:
+        raise _Refused("Add a photo first.")
+    settings = body.get("settings") or {}
+    try:
+        x, y, width, height = (_int(settings.get(k)) for k in ("x", "y", "width", "height"))
+    except (TypeError, ValueError) as e:
+        raise _Refused(f"A crop number is not a number: {e}") from None
+    if None in (x, y, width, height):
+        raise _Refused("A crop needs its left and top edge, its width and its height.")
+    try:
+        with Image.open(_original_of(source)) as opened:
+            photo = ImageOps.exif_transpose(opened)
+            photo.load()
+    except (UnidentifiedImageError, OSError, Image.DecompressionBombError) as e:
+        raise _Refused(f"The photo could not be read: {e}") from None
+    if x < 0 or y < 0 or x + width > photo.width or y + height > photo.height:
+        raise _Refused(f"That area reaches outside the photo, which is {photo.width} × {photo.height}.")
+    if min(width, height) < CROP_MIN_SIDE:
+        raise _Refused(f"A crop is at least {CROP_MIN_SIDE} pixels on each side.")
+    if (width, height) == photo.size:
+        raise _Refused("That is the whole photo. Choose a smaller area to keep.")
+    cut = photo.crop((x, y, x + width, y + height))
+    if cut.mode not in _PNG_MODES:
+        cut = cut.convert("RGBA" if "A" in cut.getbands() else "RGB")
+        # The profile describes the colors before the conversion.
+        cut.info.pop("icc_profile", None)
+    folder = os.path.join(_outputs_dir(), RESULT_DIR_NAME)
+    filename = f"crop_{time.strftime('%Y%m%d_%H%M%S')}_{uuid.uuid4().hex[:8]}.png"
+    try:
+        os.makedirs(folder, exist_ok=True)
+        cut.save(os.path.join(folder, filename), compress_level=1)
+    except OSError as e:
+        raise _Refused(f"The crop could not be saved: {e}", 500) from None
+    kept = {k: settings[k] for k in ("shape",) if isinstance(settings.get(k), str)}
+    return image_edit_runs.add_finished(
+        mode="crop", created=time.time(), sources=[body["image"]],
+        request={"mode": "crop", "image": body["image"],
+                 "settings": {"x": x, "y": y, "width": width, "height": height, **kept}},
+        result={"image_url": _served_url(RESULT_DIR_NAME, filename), "filename": filename,
+                "width": width, "height": height})
+
+
+@image_edit_bp.route("/crop", methods=["POST"])
+def crop():
+    """Crop a photo now and answer with the finished run. No model, no waiting in line."""
+    try:
+        record = _crop(request.get_json(silent=True) or {})
+    except _Refused as e:
+        return error_response(e.message, e.status, e.code)
+    return success_response(data={"runs": [record]}, message="Cropped", status_code=201)
+
+
 @image_edit_bp.route("/run", methods=["POST"])
 def run():
     """Put one edit in line (``takes`` of it, each on its own seed); answer with the runs."""
@@ -830,7 +1032,8 @@ def retry_run(run_id: str):
     if record is None:
         return error_response("That edit is not in the list any more.", 404)
     try:
-        records = _enqueue(dict(record.get("request") or {}))
+        asked = dict(record.get("request") or {})
+        records = [_crop(asked)] if record.get("mode") == "crop" else _enqueue(asked)
     except _Refused as e:
         return error_response(e.message, e.status, e.code)
     return success_response(data={"runs": records}, message="Queued", status_code=202)

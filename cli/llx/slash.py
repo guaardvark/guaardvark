@@ -55,7 +55,7 @@ _HELP_GROUPS: list[tuple[str, list[str]]] = [
     ("Local Coding (agentic)", ["ls", "cd", "pwd", "read", "grep", "edit", "run", "test", "todo", "diff", "apply", "undo"]),
     ("Backend Tools", ["tools", "tool"]),
     ("Context & State", ["context", "suggest", "analyze", "init", "load", "skills"]),
-    ("Multi-Modal Commands", ["imagine", "video", "music-video", "style", "film-crew", "varkvid", "long-take", "bridge", "gif", "voice", "ingest", "agent", "web"]),
+    ("Multi-Modal Commands", ["imagine", "video", "music-video", "style", "film-crew", "varkvid", "long-take", "bridge", "gif", "play", "voice", "ingest", "agent", "web"]),
     ("Admin Commands", ["jobs", "outreach", "logs", "backup", "family", "recipes"]),
     ("Studio Commands", ["plugins", "gpu", "audio", "swarm", "lessons", "mcp"]),
     ("Config Commands", ["config", "settings", "theme", "quality"]),
@@ -222,6 +222,7 @@ class SlashRouter:
         from llx.commands.search import search
         from llx.commands.dashboard import dashboard
         from llx.commands.gif import gif
+        from llx.commands.play import play
 
         simple_commands = {
             "health": health,
@@ -232,6 +233,7 @@ class SlashRouter:
             "search": search,
             "dashboard": dashboard,
             "gif": gif,
+            "play": play,
         }
         for name, func in simple_commands.items():
             self._register_simple(name, func)

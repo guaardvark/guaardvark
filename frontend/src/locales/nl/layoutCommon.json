@@ -114,7 +114,7 @@
       "musicVideo": "Deze machine heeft geen GPU, en voor muziekvideo's is er een nodig: elke scène wordt gerenderd door een beeld- en videomodel.",
       "filmCrew": "Deze machine heeft geen GPU, en Film Crew heeft er een nodig om zijn storyboards en shots te renderen.",
       "upscaling": "Deze machine heeft geen GPU, en voor upscaling is er een nodig: de upscaling-service draait zijn modellen op een videokaart.",
-      "works": "Chat, documentzoekopzoek, Stem en de coding Swarm werken zonder GPU (docs/HARDWARE.md)."
+      "works": "Chat, zoeken in documenten, Stem, de coding Swarm en afbeeldingen van de kleinere beeldmodellen werken zonder GPU (docs/HARDWARE.md)."
     }
   },
   "shortcuts": {

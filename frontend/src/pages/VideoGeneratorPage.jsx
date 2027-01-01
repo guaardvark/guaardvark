@@ -26,6 +26,7 @@ import {
   ConfirmActionDialog,
 } from "../components/settings/ui";
 import useJobsGate from "../hooks/useJobsGate";
+import useNoGpu from "../hooks/useNoGpu";
 import useBatchVideo from "../hooks/useBatchVideo";
 import useStableCallbacks from "../hooks/useStableCallbacks";
 import VideoPromptCard from "../components/videogen/cards/VideoPromptCard";
@@ -550,6 +551,7 @@ const VideoGeneratorPage = ({ embedded = false }) => {
   // null = not yet known; true/false once the model list loads. Drives the
   // first-run "no model installed" nudge below (issue #36 discoverability).
   const [anyModelReady, setAnyModelReady] = useState(null);
+  const noGpu = useNoGpu();
   // Active accelerator ({vendor, memoryGb}) for an honest "where will this
   // run" chip — issue #43 Tier 1. null until known; worded when shown.
   const [accel, setAccel] = useState(null);
@@ -1850,6 +1852,10 @@ const VideoGeneratorPage = ({ embedded = false }) => {
     // result the user never asked for — then blames the product. Stop here and
     // route them to install it. Fail-OPEN when readiness is unknown (API down /
     // offline) so we never block a legitimately-installed model.
+    if (noGpu) {
+      setError(t("layoutCommon.gpuGate.noGpu.video"));
+      return;
+    }
     const effectiveModelId = computedParams.model || model;
     const selMeta = modelMeta[effectiveModelId];
     if (!lipSyncActive && selMeta && selMeta.is_ready === false) {
