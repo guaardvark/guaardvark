@@ -146,3 +146,17 @@ def test_get_before_the_first_map_says_computing(tree, monkeypatch):
     response = app.test_client().get("/api/system-map/snapshot")
     assert response.status_code == 202
     assert response.get_json()["status"] == "computing"
+
+
+def test_a_process_with_an_older_mapper_leaves_a_newer_map_in_place(tmp_path, monkeypatch):
+    import json
+    from backend.services.system_mapper import store
+    monkeypatch.setenv("GUAARDVARK_STORAGE_DIR", str(tmp_path / "storage"))
+    root = tmp_path / "repo"
+    (root / "backend").mkdir(parents=True)
+    (root / "backend" / "a.py").write_text("x = 1\n")
+    monkeypatch.setattr(store, "MAPPER_VERSION", "9.10.0")
+    store.build(root)
+    monkeypatch.setattr(store, "MAPPER_VERSION", "9.9.0")
+    assert store.build(root)["cache_key"]["mapper"] == "9.9.0"  # it still gets its own answer
+    assert json.loads(store.snapshot_path(root).read_text())["cache_key"]["mapper"] == "9.10.0"
