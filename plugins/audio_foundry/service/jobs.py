@@ -61,8 +61,34 @@ def failure_kind_of(exc: BaseException) -> Optional[str]:
         return "oom"
     return None
 
+
+class JobCancel(threading.Event):
+    """A job's cancel event, which stops taking requests once the job files its
+    result: a cancel that was accepted is always kept, and a later one is
+    refused as for a finished job."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self._guard = threading.Lock()
+        self._closed = False
+
+    def request(self) -> bool:
+        """Ask the job to stop. False when it is already filing its result."""
+        with self._guard:
+            if self._closed:
+                return False
+            self.set()
+            return True
+
+    def close(self) -> bool:
+        """Take no more requests. False when one came first."""
+        with self._guard:
+            self._closed = not self.is_set()
+            return self._closed
+
+
 # runner(intent_value, params, progress_cb, cancel_event) -> finalized response dict
-Runner = Callable[[str, dict, Callable[[int, int, str], None], threading.Event], dict]
+Runner = Callable[[str, dict, Callable[[int, int, str], None], JobCancel], dict]
 
 
 @dataclass
@@ -100,7 +126,7 @@ class JobManager:
         self._dir.mkdir(parents=True, exist_ok=True)
         self._retention = int(retention)
         self._jobs: dict[str, Job] = {}
-        self._cancels: dict[str, threading.Event] = {}
+        self._cancels: dict[str, JobCancel] = {}
         self._lock = threading.RLock()
         self._queue: "queue.Queue[str]" = queue.Queue()
 
@@ -116,7 +142,7 @@ class JobManager:
         job = Job(id=job_id, intent=intent, params=params, created_at=time.time())
         with self._lock:
             self._jobs[job_id] = job
-            self._cancels[job_id] = threading.Event()
+            self._cancels[job_id] = JobCancel()
             self._persist(job)
         self._queue.put(job_id)
         logger.info("Queued audio job %s (intent=%s)", job_id, intent)
@@ -138,8 +164,8 @@ class JobManager:
             if job is None or job.status in ("done", "error", "cancelled"):
                 return False
             ev = self._cancels.get(job_id)
-            if ev:
-                ev.set()
+            if ev and not ev.request():
+                return False
             if job.status == "queued":
                 # Not started yet — finalize immediately so the UI reacts now.
                 job.status = "cancelled"
@@ -246,7 +272,7 @@ class JobManager:
             elif job.status == "queued":
                 requeue.append(job)
             self._jobs[job.id] = job
-            self._cancels[job.id] = threading.Event()
+            self._cancels[job.id] = JobCancel()
         for job in sorted(requeue, key=lambda j: j.created_at):
             self._queue.put(job.id)
         if self._jobs:

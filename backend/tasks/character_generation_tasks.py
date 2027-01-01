@@ -56,7 +56,8 @@ def _image_landed(path: str, since: float) -> bool:
 
 
 def _recover_shot_after_db_outage(row_id: int, output_path: str, *, shot_started: float,
-                                  may_retry: bool, error: Exception) -> str | None:
+                                  may_retry: bool, error: Exception,
+                                  prompt: str | None = None) -> str | None:
     """Roll back, wait for the database, and settle the shot that was in flight.
 
     Returns "done" (its image landed and is recorded now), "pending" (no image;
@@ -80,6 +81,7 @@ def _recover_shot_after_db_outage(row_id: int, output_path: str, *, shot_started
                 outcome = "cancelled"
             elif _image_landed(output_path, shot_started):
                 row.image_path = output_path
+                row.rendered_prompt = prompt or row.image_prompt
                 row.status = "done"
                 outcome = "done"
             elif may_retry:
@@ -264,6 +266,21 @@ def sheet_model_need(subject, use_lora: bool = False) -> dict | None:
     return still_base_need(comfy_tag=route.get("comfy_model"))
 
 
+def sheet_needs_comfyui(subject, use_lora: bool = False) -> dict | None:
+    """comfyui_update_service.not_installed's answer when this subject's sheet
+    renders on ComfyUI (every route but the offline pipeline) and ComfyUI is
+    not on this machine, else None. A check that cannot run refuses nothing."""
+    try:
+        loras = [subject.lora_path] if use_lora and subject.lora_path else []
+        if _resolve_cast_still_route(subject, loras).get("engine") == "offline":
+            return None
+        from backend.services.comfyui_update_service import not_installed
+        return not_installed()
+    except Exception as e:  # noqa: BLE001 - the render says what is missing
+        log.debug("cast sheet: ComfyUI install state not checked: %s", e)
+        return None
+
+
 def sheet_model_problem(subject, use_lora: bool = False) -> str | None:
     """sheet_model_need's sentence, or None when the sheet's model can render."""
     need = sheet_model_need(subject, use_lora)
@@ -445,6 +462,7 @@ def _verify_angle_relabel_regen(
             )
         else:
             row.seed = new_seed
+            row.rendered_prompt = strong
             # Keep original image_prompt (plan); strengthened text was regen-only.
             result["regenerated"] = True
             v2 = _check()
@@ -830,6 +848,7 @@ def generate_samples(subject_id: int, job_id: str | None = None, use_lora: bool 
                 row_id, row_index = queue[idx]
                 done_before, failed_before = done_count, failed_count
                 shot_started = time.time()
+                prompt_txt = None
                 try:
                     # Cooperative cancel: API marks pending/generating → cancelled and/or
                     # flips the unified-progress job. Stop before starting the next shot.
@@ -905,6 +924,7 @@ def generate_samples(subject_id: int, job_id: str | None = None, use_lora: bool 
                             )
                             break
                         row.image_path = output_path
+                        row.rendered_prompt = prompt_txt
                         # Vision: one regen on angle mismatch, then relabel to observed.
                         try:
                             _verify_angle_relabel_regen(
@@ -990,7 +1010,7 @@ def generate_samples(subject_id: int, job_id: str | None = None, use_lora: bool 
                     output_path = _sample_image_path(subject_id, row_index)
                     outcome = _recover_shot_after_db_outage(
                         row_id, output_path, shot_started=shot_started,
-                        may_retry=row_id not in retried, error=db_err,
+                        may_retry=row_id not in retried, error=db_err, prompt=prompt_txt,
                     )
                     if outcome is None:
                         raise _SheetDatabaseGone(
@@ -1233,6 +1253,7 @@ def regen_sample(sample_id: int, prompt_override: str | None = None, seed: int |
                     log.info("regen_sample: sample %s cancelled after render", sample_id)
                 else:
                     row.image_path = output_path
+                    row.rendered_prompt = effective_prompt
                     # If user overrode the prompt, temporarily use it for strengthen-on-mismatch.
                     _orig_prompt = row.image_prompt
                     if prompt_override:

@@ -37,7 +37,7 @@ class ChatterboxBackend(AudioBackend):
     """Chatterbox TTS — 24 kHz mono, optional reference-clip cloning."""
 
     name = "chatterbox"
-    vram_mb_estimate = 2000  # ~1.7-2 GB observed in fp16 on consumer cards
+    vram_mb_estimate = 3400  # 3,301 MB peak for one line in a saved voice, RTX 5060 Ti, 2026-12-31
     # Recorded in each result's meta, beside the backend name.
     model_label = "english"
     # Whether this model natively understands Turbo paralinguistic tags ([laugh], etc.)

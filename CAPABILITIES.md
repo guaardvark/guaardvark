@@ -321,7 +321,8 @@ Guaardvark speaks Model Context Protocol — both as a server (exposing its tool
 - **New scene, same face** — keeps the face from up to three photos and puts the person in a scene you describe (PuLID-FLUX, with a FLUX.1 Kontext restage as an option); each photo gets a face check and a consent step, and the result gets a measured likeness score
 - **One face in a group** — renders the scene, numbers its faces, and puts the person on the one you pick
 - **Edit the photo** — changes by instruction and keeps the rest (Qwen-Image-Edit, FLUX.1 Kontext, MOSS-Image Edit LoRA)
-- **Expand** — extends the picture past its edges and fills the new area to match
+- **Expand** — extends the picture past its edges, by pixels or by percent per side, and fills the new area to match; the new size shows before it runs
+- **Crop** — free, in a common shape or at an exact pixel size, cut from the full-size photo with no model
 - **Remove background** — BiRefNet or u2net, with a transparent result
 - **Seeds** — photo edits take a seed, so a result can be repeated
 
@@ -329,6 +330,7 @@ Guaardvark speaks Model Context Protocol — both as a server (exposing its tool
 - **One picture, one textured 3D model** — TRELLIS.2 cuts the subject out, builds its full shape and bakes a 4096 px PBR texture into a .glb, in about two minutes on a 16 GB card
 - **From an upload, the Media Library or a Cast sample** — approved Cast samples are picked on the member's page with Make 3D model
 - **Viewer** — orbit, zoom, front/side/back, clay and turntable in the Studio's 3D tab; downloads of the textured and vertex-colour GLBs
+- **Moves for figures** — Add moves gives a model of a standing person or robot a 52-bone skeleton (SkinTokens, MIT) and 17 animations fitted to its build, played in the viewer and kept in a second .glb; the walk, run and dance moves come from Quaternius' Universal Animation Library (CC0)
 - **Chat and MCP** — the `generate_3d_model` tool and `/3d` in chat
 
 ### Video Generation
@@ -420,16 +422,18 @@ Local audio generation for voiceover, music, ambience, and effects. Shipped as t
 
 ## Video Editor
 
-Montage assembly built into Guaardvark: put clips in a bin, pick a song, and an Art Director plans the cut.
+Long takes and cuts on one page (`/video-editor`; `/long-take` opens the same page). A take is built clip by clip; the Library, Cut and Captions cards turn clips into a finished video.
 
 ### Workflow
-- **Bin and song** — drag clips from the Media Library or drop files from your computer, and pick a song the same way
-- **Plan** — clips are scanned for the ranges worth keeping, the song for beats and sections, and a vision model reads sampled frames from each clip (cached) to arrange the cut
+- **Clips and song** — on the Cut card, add a take's ready clips with one button, click or drag videos and a song from the Library card, or drop files from your computer; trim any clip by hand
+- **Arrange for me** — clips are scanned for the ranges worth keeping, the song for beats and loudness, and a vision model reads sampled frames from each clip (cached) to arrange the cut; a hand trim limits what it may use
 - **Style Recipes** — Default, Grunge, Dark, Cinematic and Music Video; each biases the Art Director and limits its filters and transitions
-- **Director's Notes** — per clip: subject, energy, palette, motion and mood, a filter from the catalog, or a fresh analysis
+- **Director's Notes** — per clip: subject, energy, palette, motion and mood, a filter from the catalog, or a fresh analysis. Energy, motion and mood place a clip on the louder or quieter parts of the song; the next clip keeps the palette and changes the subject where it can
 - **Filters and transitions** — Color, Motion, Stylize and Glitch filters; hard cut, cross dissolve, dip to black, luma circle and luma wipe
-- **Render** — writes an MLT project and an MP4, both registered in Documents; **Quick Render** chains Plan and Render, and **Open in Shotcut** takes the project on for hand edits
-- **Undo** — Ctrl+Z steps back through the last timeline changes, and Space plays or pauses the preview
+- **Make the video** — writes an MLT project and an MP4, both registered in Documents; **Quick render** arranges and makes in one press, and **Open in Shotcut** takes the project on for hand edits
+- **A plain cut** — without the Art Director, the same card cuts clips on the song's bar lines in a chosen style, with vertical and GIF exports of the result
+- **Undo** — Ctrl+Z steps back through the last 20 changes to a cut, and Space plays or pauses a video on the page
+- **Saved projects** — a project saved on the earlier editor page can be brought onto a cut with its clips, song, recipe and notes
 
 ### Film Crew
 - The Production Pipeline (Film Crew) can drive the editor, dropping generated clips into a project on its own

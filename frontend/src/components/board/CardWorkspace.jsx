@@ -111,10 +111,13 @@ export function standardPresets(defaults, columns, t, rows) {
  *   A page that names none gets the standard ones.
  * @param {number} [rows]  the board's height in rows when that is more than the default arrangement
  *   uses: the cards stay small and the rows under them are free to move cards into
+ * @param {Object<string, string[]>} [defaultTabGroups]  cards that start behind another card's tabs:
+ *   a host card's id mapped to the ids shown as tabs after its own. The person's own grouping,
+ *   once saved under this `version`, is used instead.
  * @param {number} [minCardPx]  for a page of small cards: the narrowest a card may get before the
  *   cards are stacked, and the least width of a stacked column, instead of the widths a form needs
  */
-const CardWorkspace = ({ boardKey, version = 1, cards, presets, rows: minRows = 0, minCardPx }) => {
+const CardWorkspace = ({ boardKey, version = 1, cards, presets, rows: minRows = 0, minCardPx, defaultTabGroups }) => {
   const { t } = useUiTranslation();
   const { gridSettings } = useLayout();
   const cardInset = useTheme().board?.cardInset ?? 0;
@@ -172,6 +175,8 @@ const CardWorkspace = ({ boardKey, version = 1, cards, presets, rows: minRows = 
   );
   tabGroupsRef.current = cardTabs.groups;
   const loadTabs = cardTabs.load;
+  const defaultTabsKey = JSON.stringify(defaultTabGroups || {});
+  const defaultTabs = useMemo(() => JSON.parse(defaultTabsKey), [defaultTabsKey]);
   const gestures = useBoardGestures(
     useCallback(() => layoutRef.current, []),
     useCallback(() => minimizedRef.current, []),
@@ -186,7 +191,9 @@ const CardWorkspace = ({ boardKey, version = 1, cards, presets, rows: minRows = 
         // Colours belong to a card, not to an arrangement, so they outlive a new version.
         if (saved?.cardColors) setColors(saved.cardColors);
         // Like colours, which cards share a card is the person's, whatever the arrangement.
-        if (saved?.tabGroups) loadTabs(saved.tabGroups);
+        // A save from another version predates the cards the page starts tabbed, so those start tabbed.
+        if (saved?.version === version && saved.tabGroups) loadTabs(saved.tabGroups);
+        else loadTabs({ ...defaultTabs, ...(saved?.tabGroups || {}) });
         // Saved layouts name their cards, so they outlive a new version too.
         if (Array.isArray(saved?.savedLayouts)) setSavedLayouts(saved.savedLayouts);
         if (saved?.version === version) {
@@ -202,7 +209,7 @@ const CardWorkspace = ({ boardKey, version = 1, cards, presets, rows: minRows = 
     return () => {
       cancelled = true;
     };
-  }, [boardKey, version, defaults, loadTabs]);
+  }, [boardKey, version, defaults, loadTabs, defaultTabs]);
 
   const save = useCallback(
     (next = {}) => {
@@ -312,9 +319,9 @@ const CardWorkspace = ({ boardKey, version = 1, cards, presets, rows: minRows = 
     setMinimized({});
     setColors({});
     setHidden({});
-    cardTabs.load({});
+    cardTabs.load(defaultTabs);
     stacking.reset();
-    save({ layout: defaults, minimized: {}, colors: {}, hidden: {}, tabGroups: {} });
+    save({ layout: defaults, minimized: {}, colors: {}, hidden: {}, tabGroups: defaultTabs });
   };
 
   // A ready-made arrangement: every card shown and open, each in the preset's place.
@@ -504,6 +511,7 @@ CardWorkspace.propTypes = {
   ).isRequired,
   rows: PropTypes.number,
   minCardPx: PropTypes.number,
+  defaultTabGroups: PropTypes.objectOf(PropTypes.arrayOf(PropTypes.string)),
   presets: PropTypes.arrayOf(
     PropTypes.shape({
       id: PropTypes.string.isRequired,

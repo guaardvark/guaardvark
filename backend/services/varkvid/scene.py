@@ -80,6 +80,9 @@ class Frame:
     """The frame a template lays out in: size, margins, and the space left for captions."""
     width: int
     height: int
+    # Pixels a banner takes at the head and the foot of the frame; words keep out of them.
+    clear_top: float = 0.0
+    clear_bottom: float = 0.0
 
     @property
     def portrait(self) -> bool:
@@ -101,12 +104,19 @@ class Frame:
     @property
     def top(self) -> float:
         # Shorts and Reels draw their own title row over the top of a tall video.
-        return (190 if self.portrait else 96) * self.u
+        return max((190 if self.portrait else 96) * self.u, self.clear_top + 32 * self.u if self.clear_top else 0.0)
+
+    @property
+    def lift(self) -> float:
+        """How far captions and content move up for a banner at the foot."""
+        # A tall video's captions already sit this far above the foot, clear of the platform's buttons.
+        spare = 300 * self.u if self.portrait else 0.0
+        return max(0.0, self.clear_bottom - spare)
 
     @property
     def bottom(self) -> float:
         """Where content stops: captions and a tall video's platform buttons live below."""
-        return self.height - (560 if self.portrait else 214) * self.u
+        return self.height - (560 if self.portrait else 214) * self.u - self.lift
 
     @property
     def box_w(self) -> float:
@@ -283,9 +293,10 @@ class SceneContext:
             out.append(times)
         return out
 
-    def place(self, path: Path, *, drift: Optional[Tuple[float, float]] = None, video: bool = False) -> Layer:
+    def place(self, path: Path, *, drift: Optional[Tuple[float, float]] = None,
+              anchor: Tuple[float, float] = (0.5, 0.5), video: bool = False) -> Layer:
         """A file already on disk filling the frame for the whole shot."""
-        layer = Layer(str(path), 0.0, self.duration, "fade", 0.3, "none", z=self._z, drift=drift, video=video)
+        layer = Layer(str(path), 0.0, self.duration, "fade", 0.3, "none", anchor=anchor, z=self._z, drift=drift, video=video)
         self._z += 1
         self.scene.layers.append(layer)
         return layer

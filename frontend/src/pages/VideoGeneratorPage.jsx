@@ -26,6 +26,7 @@ import {
   ConfirmActionDialog,
 } from "../components/settings/ui";
 import useJobsGate from "../hooks/useJobsGate";
+import useNoGpu from "../hooks/useNoGpu";
 import useBatchVideo from "../hooks/useBatchVideo";
 import useStableCallbacks from "../hooks/useStableCallbacks";
 import VideoPromptCard from "../components/videogen/cards/VideoPromptCard";
@@ -105,7 +106,7 @@ import PageStatus, { PagePrimaryAction, StatusChip } from "../components/layout/
 import { usePageHasHeader } from "../components/layout/pageHeaderSlot";
 import { useSnackbar } from "../components/common/SnackbarProvider";
 import { useModelsChanged, useDownloadStatus, useModelDownloadsStore, useInstallThen } from "../stores/useModelDownloadsStore";
-import { restartPlugin, startPlugin } from "../api/pluginsService";
+import { offerComfyInstall, restartPlugin, startPlugin } from "../api/pluginsService";
 import { offerNetworkAccess } from "../api/networkAccess";
 import { useUiTranslation, uiLocale, Trans } from "../i18n";
 import ResetSettingsButton from "../components/layout/ResetSettingsButton";
@@ -550,6 +551,7 @@ const VideoGeneratorPage = ({ embedded = false }) => {
   // null = not yet known; true/false once the model list loads. Drives the
   // first-run "no model installed" nudge below (issue #36 discoverability).
   const [anyModelReady, setAnyModelReady] = useState(null);
+  const noGpu = useNoGpu();
   // Active accelerator ({vendor, memoryGb}) for an honest "where will this
   // run" chip — issue #43 Tier 1. null until known; worded when shown.
   const [accel, setAccel] = useState(null);
@@ -1850,6 +1852,10 @@ const VideoGeneratorPage = ({ embedded = false }) => {
     // result the user never asked for — then blames the product. Stop here and
     // route them to install it. Fail-OPEN when readiness is unknown (API down /
     // offline) so we never block a legitimately-installed model.
+    if (noGpu) {
+      setError(t("layoutCommon.gpuGate.noGpu.video"));
+      return;
+    }
     const effectiveModelId = computedParams.model || model;
     const selMeta = modelMeta[effectiveModelId];
     if (!lipSyncActive && selMeta && selMeta.is_ready === false) {
@@ -2012,6 +2018,8 @@ const VideoGeneratorPage = ({ embedded = false }) => {
 
       if (!res.ok) {
         const errorData = await res.json().catch(() => ({}));
+        // ComfyUI is not on this machine: install it here, then send this request again.
+        if (offerComfyInstall(errorData, () => submitBatch(schedule))) return;
         const refusal = refusalText(errorData) || t("videoGenerator.errors.queueFailedHttp", { status: res.status });
         // Refused for a model the keyframe still needs (a Cast's base, the model
         // that animates the still): install it and send this request again.

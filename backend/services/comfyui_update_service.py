@@ -1457,3 +1457,87 @@ def get_update_service() -> ComfyUIUpdateService:
     if _service is None:
         _service = ComfyUIUpdateService()
     return _service
+
+
+# ── is ComfyUI here at all ──────────────────────────────────────────────
+#
+# Asked where a request for a render is taken, so a job that can only fail for
+# want of ComfyUI is never queued.
+
+NOT_INSTALLED_CODE = "COMFYUI_NOT_INSTALLED"
+# The sentence plugins/comfyui/scripts/start.sh ends a start with.
+NOT_INSTALLED_MESSAGE = (
+    "ComfyUI is not installed yet. Install it with the Install button on the ComfyUI card (Plugins page)."
+)
+
+
+def tree_is_installed(tree: Path) -> bool:
+    """Whether ``tree`` holds the ComfyUI app, by start.sh's own test. A model
+    downloaded before ComfyUI was installed makes ``ComfyUI/models`` and
+    nothing else, so the folder existing says nothing."""
+    tree = Path(tree)
+    return (tree / "main.py").is_file() or (tree / "comfy").is_dir()
+
+
+def _server_answers() -> bool:
+    """Whether a ComfyUI answers at the configured address (one started by
+    hand, or on another host through GUAARDVARK_COMFYUI_URL)."""
+    try:
+        from backend.config import COMFYUI_URL
+    except Exception:  # noqa: BLE001 - no address to ask
+        return False
+    status, _ = _default_http_get(f"{str(COMFYUI_URL).rstrip('/')}/system_stats", 2)
+    return status == 200
+
+
+def not_installed(*, probe_server: bool = True) -> Optional[Dict[str, Any]]:
+    """Why no render can reach ComfyUI on this machine, or None when one can.
+
+    ``{"code", "message", "installable", "installing"}`` when the plugin has no
+    ComfyUI app tree, the person does not run their own (the card's switch)
+    and nothing answers at ComfyUI's address. ``installable`` is whether
+    :meth:`ComfyUIUpdateService.install` would take the job; ``installing``
+    is whether that job is running now. Reads the disk and, only when the tree
+    is missing, asks the address once; never starts or changes anything.
+    """
+    svc = get_update_service()
+    if tree_is_installed(svc.live_dir):
+        return None
+    try:
+        if _comfyui_external():
+            return None
+    except Exception:  # noqa: BLE001 - no switch readable: the bundled ComfyUI is the one in use
+        logger.debug("ComfyUI external switch not read", exc_info=True)
+    if probe_server and _server_answers():
+        return None
+    status = get_status()
+    installing = status.get("state") == "running"
+    if installing:
+        phase = status.get("phase_label") or "working"
+        return {
+            "code": NOT_INSTALLED_CODE, "installable": False, "installing": True,
+            "message": f"ComfyUI is being installed ({phase}, {status.get('percent') or 0}%). "
+                       f"Try again when it finishes.",
+        }
+    repair = svc.needs_repair()
+    kept = svc.previous_trees()
+    if repair or kept:
+        return {
+            "code": NOT_INSTALLED_CODE, "installable": False, "installing": False,
+            "message": "ComfyUI is not in place on this machine, and an earlier copy or an unfinished "
+                       "update is. Open the ComfyUI card on the Plugins page and press the Repair or "
+                       "Restore button it shows.",
+        }
+    return {"code": NOT_INSTALLED_CODE, "installable": True, "installing": False,
+            "message": NOT_INSTALLED_MESSAGE}
+
+
+def refusal_body(missing: Dict[str, Any]) -> Dict[str, Any]:
+    """The JSON a route answers a request with when it refuses it for
+    :func:`not_installed`'s ``missing``, sent with 409. ``error_code`` is what
+    the Studio's install offer reads (pluginsService.offerComfyInstall);
+    ``error_kind`` is the failure kind for a client that reads only kinds, so
+    a 409 without one is not taken for a busy GPU."""
+    return {"error": str(missing.get("message") or NOT_INSTALLED_MESSAGE),
+            "error_code": missing.get("code") or NOT_INSTALLED_CODE, "error_kind": "comfyui_down",
+            "installable": bool(missing.get("installable")), "missing": "comfyui"}

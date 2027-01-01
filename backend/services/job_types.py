@@ -400,7 +400,7 @@ def describe_failure(kind: "RenderErrorKind | str | None", message: str | None,
     # A Commercial-safe models refusal names the license a person can
     # acknowledge to go ahead (model_license.LicenseRefusal).
     ack = getattr(message, "ack", None)
-    return {
+    record = {
         **({"license": ack} if ack else {}),
         "kind": k.value,
         "label": (policy.get("label_by_surface") or {}).get(surface, policy["label"]),
@@ -409,6 +409,14 @@ def describe_failure(kind: "RenderErrorKind | str | None", message: str | None,
         "retryable": policy["retryable"],
         "retry_after_s": list(policy["retry_after_s"]),
     }
+    # ComfyUI is not installed (video_model_registry.comfyui_not_installed_failure):
+    # still COMFYUI_DOWN for every reader of the kind, but starting the plugin
+    # or waiting cannot help, and the message already names the step.
+    missing = getattr(message, "comfyui", None)
+    if missing:
+        record.update(label="ComfyUI not installed", action="", retryable=False, retry_after_s=[],
+                      code=missing.get("code"), installable=bool(missing.get("installable")))
+    return record
 
 
 def render_failed(what: str, kind: "RenderErrorKind | str | None", message: str | None) -> RenderFailure:

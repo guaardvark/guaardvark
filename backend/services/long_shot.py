@@ -206,6 +206,17 @@ class LongShotNeedsModel(LongShotError):
         self.install = install
 
 
+class LongShotNeedsComfyUI(LongShotError):
+    """A stage refused before it was claimed because its renders run on ComfyUI
+    and ComfyUI is not installed. ``missing`` is
+    comfyui_update_service.not_installed's answer, so a page can offer the
+    install and send the press again."""
+
+    def __init__(self, missing: Dict[str, Any]):
+        super().__init__(str(missing.get("message") or ""))
+        self.missing = dict(missing)
+
+
 class LongShotStopped(LongShotError):
     """The stage was stopped, or lost its claim on the take, while it ran."""
 
@@ -1261,6 +1272,36 @@ def picture_need(project_id: str, task: str, *args) -> Optional[Dict[str, Any]]:
     return None
 
 
+def pictures_need_comfyui(project_id: str, task: str, *args) -> Optional[Dict[str, Any]]:
+    """comfyui_update_service.not_installed's answer when the pictures a
+    keyframes-stage task is about to make render on ComfyUI and ComfyUI is not
+    installed, else None. Nested, edited, restyled and in-between pictures
+    always render there; pictures drawn from words do when the take's picture
+    model is a ComfyUI one. A check that cannot run refuses nothing."""
+    try:
+        p = load(project_id)
+        on_comfyui = task in ("long_shot.between", "long_shot.restyle")
+        if task == "long_shot.keyframes":
+            only = args[1] if len(args) > 1 else None
+            rows = (p.get("plan") or {}).get("keyframes") or []
+            sources = {k.get("source") for i, k in enumerate(rows)
+                       if (i in only if only is not None else k.get("status") != "done")}
+            on_comfyui = bool(sources & {"nest", "edit"})
+            if not on_comfyui and "render" in sources:
+                from backend.services.offline_image_generator import get_image_generator
+                model = (p.get("settings") or {}).get("keyframe_model") or KEYFRAME_MODEL
+                on_comfyui = get_image_generator().is_comfy_only_model(model)
+        if not on_comfyui:
+            return None
+        from backend.services.comfyui_update_service import not_installed
+        return not_installed()
+    except LongShotError:
+        raise
+    except Exception as e:  # noqa: BLE001 - the render says what is missing
+        logger.debug("long shot: ComfyUI install state not checked: %s", e)
+        return None
+
+
 def check_keyframe_choice(model: str, subject_ids: List[int]) -> None:
     """Refuse a keyframe model that is not installed, a cast member without a
     LoRA, and a member whose LoRAs do not fit the model, before any render."""
@@ -1881,7 +1922,9 @@ def render_refusal_for(model: str) -> Optional[str]:
     """render_refusal for a named video model (a bridge between two clips has no take)."""
     from backend.services.video_model_registry import prepare_video_model
     ready, why = prepare_video_model(model)
-    return None if ready else str(why)
+    # ``why`` is returned as it came: it is a str, and a ComfyUI that is not
+    # installed rides on it (video_model_registry.comfyui_not_installed_failure).
+    return None if ready else (why or "the video model is not ready")
 
 
 def start_stage(project_id: str, stage: str, task: str, *args) -> str:
@@ -1890,16 +1933,23 @@ def start_stage(project_id: str, stage: str, task: str, *args) -> str:
 
     A render is refused here, before the take is claimed, when its video model
     cannot run (render_refusal), and so is a pictures stage whose picture model
-    or editor is not installed (picture_need), with what to install."""
+    or editor is not installed (picture_need), with what to install. Either
+    stage is refused when it renders on a ComfyUI that is not installed."""
     from backend.celery_app import celery
     if stage == "segments":
         refused = render_refusal(project_id)
         if refused:
-            raise LongShotError(refused)
+            missing = getattr(refused, "comfyui", None)
+            if missing:
+                raise LongShotNeedsComfyUI(missing)
+            raise LongShotError(str(refused))
     elif stage == "keyframes":
         need = picture_need(project_id, task, *args)
         if need:
             raise LongShotNeedsModel(str(need["message"]), need["model"], need.get("install"))
+        missing = pictures_need_comfyui(project_id, task, *args)
+        if missing:
+            raise LongShotNeedsComfyUI(missing)
     task_id = uuid.uuid4().hex
     mark_running(project_id, stage, task_id)
     try:
@@ -2487,8 +2537,10 @@ def update_plan(project_id: str, patch: Dict[str, Any], *, notes_by_hand: bool =
 
     With ``dry_run`` nothing is saved and the answer is what the change would
     send back: ``{"clips_to_remake": [...], "pictures_to_remake": [...]}``,
-    the clips and pictures that are ready now and would not be. It is for the
-    choices that touch a whole take; a picture file in the patch is not read."""
+    the clips and pictures that are ready now and would not be, with
+    ``clips_kept``, the ready clips it leaves as they are, and ``next``, what
+    making each clip sent back would do (next_make). It is for the choices that
+    touch a whole take; a picture file in the patch is not read."""
     with nullcontext() if dry_run else _locked(project_id):
         return _update_plan_body(project_id, patch, notes_by_hand=notes_by_hand, dry_run=dry_run)
 
@@ -2897,8 +2949,11 @@ def _update_plan_body(project_id: str, patch: Dict[str, Any], *, notes_by_hand: 
         _settle_clips(p)
     if dry_run:
         clips_now, pictures_now = _ready_rows(p)
-        return {"clips_to_remake": sorted(ready_before[0] - clips_now),
-                "pictures_to_remake": sorted(ready_before[1] - pictures_now)}
+        again = sorted(ready_before[0] - clips_now)
+        line = clip_line(p) if clips else None
+        return {"clips_to_remake": again, "clips_kept": sorted(ready_before[0] & clips_now),
+                "pictures_to_remake": sorted(ready_before[1] - pictures_now),
+                "next": [{"index": i, **made} for i in again for made in [next_make(p, i, line)] if made] if clips else []}
     return save(p)
 
 
@@ -2907,7 +2962,8 @@ def _ready_rows(p: Dict[str, Any]) -> Tuple[set, set]:
     plan = p.get("plan") or {}
     segs = plan.get("segments") or []
     if is_clips(p):
-        clips = {i for i in range(len(segs)) if clip_state(p, i) == "ready"}
+        line = clip_line(p) if segs else None
+        clips = {i for i in range(len(segs)) if clip_state(p, i, line) == "ready"}
     else:
         clips = {i for i, seg in enumerate(segs) if seg.get("status") == "done"}
     return clips, {i for i, k in enumerate(plan.get("keyframes") or []) if k.get("status") == "done"}
@@ -2983,7 +3039,7 @@ def _edit_keyframes(project_id: str, order: Optional[List[int]], insert: Optiona
                     delete: Optional[int], dry_run: bool = False) -> Dict[str, Any]:
     """With ``dry_run`` (a clip-by-clip take only) nothing is changed and the
     answer is the clips that are ready now and would not be afterwards, by
-    their present number: ``{"clips_to_remake": [...], "pictures_to_remake": []}``."""
+    their present number: ``{"clips_to_remake": [...], "clips_kept": [...], "pictures_to_remake": []}``."""
     p = current(project_id)
     plan = p.get("plan") or {}
     clips = is_clips(p)
@@ -3059,6 +3115,7 @@ def _edit_keyframes(project_id: str, order: Optional[List[int]], insert: Optiona
         # A clip whose picture is removed leaves the take; it is not one to remake.
         kept = {seg["id"] for seg in after["plan"]["segments"]}
         return {"clips_to_remake": [i for i, seg in enumerate(old_seg) if seg["id"] in (ready_ids & kept) - still],
+                "clips_kept": [i for i, seg in enumerate(old_seg) if seg["id"] in ready_ids & still],
                 "pictures_to_remake": []}
     if clips:
         return _edit_clip_row(p, row, frame, picture, removed, video=video, carry=carry)
@@ -6513,7 +6570,14 @@ def _waits_on_carried(p: Dict[str, Any], i: int) -> Optional[int]:
     return None if k.get("status") == "done" and k.get("path") and Path(k["path"]).exists() else j
 
 
-def clip_inputs(p: Dict[str, Any], i: int) -> Dict[str, Any]:
+def clip_line(p: Dict[str, Any]) -> Optional[List[Dict[str, Any]]]:
+    """The take's timeline when its clips differ in length, else None. It walks the
+    whole take, so a caller asking about every clip builds it once and hands it on
+    as ``line`` (clip_state, clip_inputs, next_make)."""
+    return song_timeline(p) if _timed(p) else None
+
+
+def clip_inputs(p: Dict[str, Any], i: int, line: Optional[List[Dict[str, Any]]] = None) -> Dict[str, Any]:
     """Everything clip ``i`` is rendered from: its opening picture, the picture
     it lands on (None for a clip the next one carries on from, and for the last
     clip, which runs free unless it was made again to keep the face: see
@@ -6526,7 +6590,7 @@ def clip_inputs(p: Dict[str, Any], i: int) -> Dict[str, Any]:
         # A brought-in video is made from its own file and nothing else: no setting sends it back.
         return {"own": seg["own"]["path"]}
     model = s.get("segment_model") or SEGMENT_MODEL
-    line = song_timeline(p) if _timed(p) else None
+    line = line or clip_line(p)
     sings = bool(line and line[i]["sing"])
     if line and not sings:
         model = _ordinary_model(s)
@@ -6581,7 +6645,7 @@ def clip_inputs(p: Dict[str, Any], i: int) -> Dict[str, Any]:
     return json.loads(json.dumps(inputs, default=str))
 
 
-def clip_state(p: Dict[str, Any], i: int) -> str:
+def clip_state(p: Dict[str, Any], i: int, line: Optional[List[Dict[str, Any]]] = None) -> str:
     """"making", "waiting_picture" (a picture it needs is not made),
     "waiting_clip" (it carries on from a clip not ready),
     "ready", "failed", "out_of_date" (a clip exists but was made from
@@ -6590,7 +6654,8 @@ def clip_state(p: Dict[str, Any], i: int) -> str:
     seg, keys = plan["segments"][i], plan["keyframes"]
     if seg.get("status") == "running":
         return "making"
-    entry = song_timeline(p)[i] if _timed(p) else None
+    line = line or clip_line(p)
+    entry = line[i] if line else None
     ends = keys[i:i + 1] if entry and entry["free"] else keys[i:i + 2]
     if _carries(keys[i + 1:i + 2]):
         ends = keys[i:i + 1]  # it runs on; the next picture is taken from it
@@ -6598,10 +6663,10 @@ def clip_state(p: Dict[str, Any], i: int) -> str:
         return "failed" if keys[i].get("status") == "failed" else "waiting_clip"
     if any(k.get("status") != "done" or not k.get("path") for k in ends):
         return "waiting_picture"
-    if entry and entry["carries"] and clip_state(p, i - 1) != "ready":
+    if entry and entry["carries"] and clip_state(p, i - 1, line) != "ready":
         return "waiting_clip"
     has_file = bool(seg.get("path")) and Path(seg["path"]).is_file()
-    if has_file and seg.get("made_from") == clip_inputs(p, i):
+    if has_file and seg.get("made_from") == clip_inputs(p, i, line):
         return "ready"
     if seg.get("status") == "failed":
         return "failed"
@@ -6875,7 +6940,9 @@ def disk_use(p: Dict[str, Any]) -> int:
 
 def clip_counts(p: Dict[str, Any]) -> Dict[str, int]:
     """How many clips a clip-by-clip take has in each state a person acts on."""
-    states = [clip_state(p, i) for i in range(len((p.get("plan") or {}).get("segments") or []))]
+    segs = (p.get("plan") or {}).get("segments") or []
+    line = clip_line(p) if segs else None
+    states = [clip_state(p, i, line) for i in range(len(segs))]
     return {"total": len(states), "ready": states.count("ready"),
             "to_make": sum(s in ("not_made", "waiting_picture", "waiting_clip", "making") for s in states),
             "out_of_date": states.count("out_of_date"), "failed": states.count("failed")}
@@ -6941,7 +7008,7 @@ def join_mark(p: Dict[str, Any], i: int) -> Optional[Dict[str, Any]]:
     return mark if mark.get("paths") and mark["paths"] == [segs[i - 1].get("path"), segs[i].get("path")] else None
 
 
-def direction_view(p: Dict[str, Any], i: int) -> Dict[str, Any]:
+def direction_view(p: Dict[str, Any], i: int, line: Optional[List[Dict[str, Any]]] = None) -> Dict[str, Any]:
     """What the page shows of clip ``i``'s directions against the clip as made:
     ``heading_read`` (what its face reading shows: "toward", "away" or None), ``heading_kept``
     and ``bridge_kept`` (true, false, or None when it has none or cannot be told),
@@ -6955,7 +7022,7 @@ def direction_view(p: Dict[str, Any], i: int) -> Dict[str, Any]:
     told = bridge_points.BRIDGES.get(bridge or "", {})
     # The bridge point is judged only on clips made since it was placed, and never on a video brought in.
     directed = [n for n, side in ((i - 1, "before"), (i, "after")) if told.get(side) or told.get("pace") == "even"]
-    judged = bool(bridge) and all(clip_state(p, n) == "ready" and not _row_own(segs[n]) for n in directed)
+    judged = bool(bridge) and all(clip_state(p, n, line) == "ready" and not _row_own(segs[n]) for n in directed)
     if join and (join.get("pace") or {}).get("flagged") and bridge_points.plans_pace_change(bridge):
         join = {**join, "pace": {**join["pace"], "flagged": False, "planned": True}}
     return {"heading_read": bridge_points.heading_read(faces),
@@ -7034,6 +7101,33 @@ def _learn_from_clips(project_id: str, held, only: Optional[str] = None) -> None
         logger.exception("long shot %s: reading the finished clips failed", project_id)
 
 
+def next_make(p: Dict[str, Any], i: int, line: Optional[List[Dict[str, Any]]] = None) -> Optional[Dict[str, Any]]:
+    """What making clip ``i`` would do as the take stands: ``seed`` it starts
+    from, ``length_s`` it shows, and ``by``: "render", "version" (an earlier
+    version already is that clip) or "cut" (the opening of a longer one is).
+    None for a clip that is ready, being made, brought in, or whose pictures
+    are not there yet."""
+    seg = p["plan"]["segments"][i]
+    line = line or clip_line(p)
+    if _row_own(seg) or clip_state(p, i, line) not in ("not_made", "out_of_date", "failed"):
+        return None
+    inputs = clip_inputs(p, i, line)
+    entry = line[i] if line else None
+    frames = entry["frames"] if entry else int(clip_layout(1, inputs["model"])["frames_per_segment"])
+    kept = _shorter_from(seg, inputs, frames)
+    return {"seed": inputs["seed"], "length_s": round((frames - (0 if entry and entry["free"] else 1)) / _take_fps(p), 3),
+            "by": "render" if not kept else "cut" if kept[1] else "version"}
+
+
+def made_view(p: Dict[str, Any], seg: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    """The seed the clip there now was made from and how long it shows (``length_s``, None for a singing clip); None without one."""
+    made = seg.get("made_from") or {}
+    if not seg.get("path") or made.get("seed") is None:
+        return None
+    frames = made.get("frames") or clip_layout(1, made.get("model") or SEGMENT_MODEL)["frames_per_segment"]
+    return {"seed": made["seed"], "length_s": None if "voice" in made else round((int(frames) - 1) / _take_fps(p), 3)}
+
+
 def version_length_s(p: Dict[str, Any], version: Dict[str, Any]) -> Optional[float]:
     """How long an earlier version of an ordinary clip shows when it was made at a set length; else None."""
     frames = (version.get("made_from") or {}).get("frames")
@@ -7043,17 +7137,22 @@ def version_length_s(p: Dict[str, Any], version: Dict[str, Any]) -> Optional[flo
 
 
 def to_make_estimate_s(p: Dict[str, Any], one: Optional[Dict[str, Any]], waiting: int) -> Optional[int]:
-    """Seconds for the clips still to make: ``one`` clip's estimate times how
-    many wait, and in a take with set lengths each waiting ordinary clip at its own length."""
+    """Seconds for the clips still to make: ``one`` clip's estimate for each
+    that waits, or an ordinary clip's own at the length set for it, and nothing
+    for a clip taken from one already stored (next_make)."""
     if not one:
         return None
-    if not _has_length(p):
-        return one["seconds"] * waiting
-    line, total = song_timeline(p), 0
-    for i, entry in enumerate(line):
-        if entry["own"] or clip_state(p, i) == "ready":
+    if not waiting:
+        return 0
+    line = clip_line(p)
+    lengths = line if _has_length(p) else None
+    total = 0
+    for i, seg in enumerate(p["plan"]["segments"]):
+        if _row_own(seg) or clip_state(p, i, line) == "ready":
             continue
-        own = None if entry["sing"] else clip_estimate(p["settings"], entry["frames"])
+        if (next_make(p, i, line) or {}).get("by", "render") != "render":
+            continue
+        own = clip_estimate(p["settings"], lengths[i]["frames"]) if lengths and not lengths[i]["sing"] else None
         total += (own or one)["seconds"]
     return total
 
@@ -7072,9 +7171,11 @@ def one_clip(project_id: str, index: int) -> Tuple[Optional[List[int]], Optional
 
 def _ready_run(p: Dict[str, Any]) -> List[str]:
     """The clips that are ready, in order from the first picture up to the first one that is not."""
-    paths = []
-    for i, seg in enumerate((p.get("plan") or {}).get("segments") or []):
-        if clip_state(p, i) != "ready":
+    paths: List[str] = []
+    segs = (p.get("plan") or {}).get("segments") or []
+    line = clip_line(p) if segs else None
+    for i, seg in enumerate(segs):
+        if clip_state(p, i, line) != "ready":
             break
         paths.append(seg["path"])
     return paths
@@ -7461,6 +7562,56 @@ def _register_clip(path: str, name: str, folder: str) -> Optional[Dict[str, Any]
     return {"id": doc.id, "filename": doc.filename} if doc is not None else None
 
 
+def library_clips(project_id: str, *, clip: Optional[str] = None, register=None) -> List[Dict[str, Any]]:
+    """The take's ready clips as library files, in order up to the first that is
+    not ready: [{"id", "filename"}]. Each clip is registered where it is, once;
+    asking again answers the same files. The take itself is not changed.
+    ``clip``, a clip row's id, asks for that one alone, wherever it is in the row."""
+    p = load(project_id)
+    if not is_clips(p) or not p.get("plan"):
+        raise LongShotError("this take is not made clip by clip")
+    register = register or _register_clip
+    name = (p.get("title") or "Long take").strip()
+    ready = list(enumerate(_ready_run(p), start=1))
+    if clip is not None:
+        at = next((i for i, seg in enumerate(p["plan"]["segments"]) if seg.get("id") == clip), None)
+        if at is None or clip_state(p, at) != "ready":
+            raise LongShotError("That clip is not ready.")
+        ready = [(at + 1, p["plan"]["segments"][at]["path"])]
+    docs = []
+    for n, path in ready:
+        doc = register(path, f"{name} clip {n:02d}.mp4", f"Long take {project_id}")
+        if not doc:
+            raise LongShotError(f"Clip {n} could not be added to the library.")
+        docs.append(doc)
+    return docs
+
+
+def clips_among(project_id: str, doc_ids: List[int], *, file_of=None) -> List[Dict[str, Any]]:
+    """Which of these library files are clips of the take: [{"id", "clip",
+    "current"}], ``clip`` the row's id and ``current`` whether the file is the
+    clip the row holds now rather than an earlier version of it. Changes nothing."""
+    p = load(project_id)
+    if file_of is None:
+        from backend.services.document_path_resolver import resolve_by_id as file_of
+    rows = {}
+    for seg in (p.get("plan") or {}).get("segments") or []:
+        if _row_own(seg):
+            continue
+        for path in [v.get("path") for v in seg.get("versions") or []]:
+            if path:
+                rows[str(Path(path).resolve())] = {"clip": seg.get("id"), "current": False}
+        if seg.get("path"):
+            rows[str(Path(seg["path"]).resolve())] = {"clip": seg.get("id"), "current": True}
+    found = []
+    for doc_id in doc_ids:
+        path = file_of(doc_id)
+        row = rows.get(str(Path(path).resolve())) if path else None
+        if row:
+            found.append({"id": doc_id, **row})
+    return found
+
+
 def editor_project(project_id: str, *, store=None, register=None) -> Dict[str, Any]:
     """Hand a clip-by-clip take to the Video Editor: a new editor project named
     after the take, its bin holding the clips that are ready, in order up to
@@ -7469,23 +7620,20 @@ def editor_project(project_id: str, *, store=None, register=None) -> Dict[str, A
     p = load(project_id)
     if not is_clips(p) or not p.get("plan"):
         raise LongShotError("this take is not made clip by clip")
-    paths = _ready_run(p)
-    if not paths:
+    if not _ready_run(p):
         raise LongShotError("Make the first clip before opening the take in the Video Editor.")
     if store is None:
         from backend.config import STORAGE_DIR
         from backend.services.video_editor_projects import ProjectStore
         store = ProjectStore(os.path.join(STORAGE_DIR, "video-editor-projects"))
-    register = register or _register_clip
     name = (p.get("title") or "Long take").strip()
-    clips = []
-    for n, path in enumerate(paths, start=1):
-        doc = register(path, f"{name} clip {n:02d}.mp4", f"Long take {project_id}")
-        if not doc:
-            raise LongShotError(f"Clip {n} could not be added to the library, so the project was not made.")
-        # The shape the Video Editor keeps for a clip in its bin.
-        clips.append({"clipId": f"doc{doc['id']}", "documentId": doc["id"], "filename": doc["filename"],
-                      "kind": "video", "keptRanges": None, "durationSeconds": None})
+    try:
+        docs = library_clips(project_id, register=register)
+    except LongShotError as e:
+        raise LongShotError(f"{str(e).rstrip('.')}, so the project was not made.") from e
+    # The shape the Video Editor keeps for a clip in its bin.
+    clips = [{"clipId": f"doc{doc['id']}", "documentId": doc["id"], "filename": doc["filename"],
+              "kind": "video", "keptRanges": None, "durationSeconds": None} for doc in docs]
     project = store.create(name, editable={"timeline": {"bin": clips, "textElements": []}})
     return {"project_id": project["id"], "name": name, "clips": len(clips)}
 

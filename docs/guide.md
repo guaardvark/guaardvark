@@ -268,7 +268,7 @@ The Audio Foundry plugin runs three audio backends with shared GPU arbitration, 
 
 **Music videos, cut on the beat** ([Episode 8](https://www.youtube.com/watch?v=l2LqKA9GQDc)). Give it a song, a style prompt and a short narrative. Guaardvark analyzes the tempo and beats, writes a distinct prompt for every cut, renders a storyboard still per cut (with optional character LoRAs for identity), and stops for your approval before any GPU time is spent on video. Then it animates each still with an image-to-video model and assembles the clips so they land on the beat, with RIFE frame interpolation for smooth motion. Assembly uses `melt` from Shotcut (setup in [`plugins/video_editor/README.md`](../plugins/video_editor/README.md)).
 
-**Video editor.** Drop clips into the bin, pick a song, and press Plan: the Art Director arranges the cut, you adjust it with director's notes, and Render writes an MLT project and an MP4, with undo and keyboard shortcuts. A separate text-overlay tool places captions in nine positions with `ffmpeg drawtext`.
+**Video editor.** One page for long takes and cuts. Build a take clip by clip, then on the Cut card list clips, put a song under them and press Arrange for me: the Art Director watches the clips and lays them over the song, you adjust it with director's notes, and Make the video writes an MLT project and an MP4 into your library, with undo and keyboard shortcuts. The Captions card places text in nine positions with `ffmpeg drawtext`.
 
 ## Self-improvement, System Map and code intelligence
 

@@ -60,6 +60,13 @@ def face_restoration_dir() -> Path:
     return Path(root) / "data" / "models" / "face_restoration"
 
 
+def figure_moves_dir() -> Path:
+    """Home of the skeleton network's weights (dest "figure_moves"), read by
+    backend/services/figure_moves/runner.py."""
+    root = os.environ.get("GUAARDVARK_ROOT") or str(Path(__file__).resolve().parents[2])
+    return Path(root) / "data" / "models" / "figure_moves"
+
+
 def _comfyui_external() -> bool:
     """Whether ComfyUI runs outside this backend (GUAARDVARK_COMFYUI_EXTERNAL)."""
     try:
@@ -153,7 +160,8 @@ def resolve_entry_dir(entry: dict) -> Path:
     downloads into its own package folder unless the file is already there;
     the first of facexlib_weight_dirs), "rife" (see rife_weight_dir), "bgremove"
     (the backend's background-removal service), "face_restoration" (the
-    backend's image face restoration), "hf_cache" (the Hugging Face cache, for nodes
+    backend's image face restoration), "figure_moves" (the backend's skeletons for
+    3D figures), "hf_cache" (the Hugging Face cache, for nodes
     that call hf_hub_download; the directory is only used for progress, the
     ready check goes through the cache probe).
     """
@@ -166,6 +174,8 @@ def resolve_entry_dir(entry: dict) -> Path:
         return background_removal_dir()
     if dest == "face_restoration":
         return face_restoration_dir()
+    if dest == "figure_moves":
+        return figure_moves_dir()
     if dest == "hf_cache":
         from backend.services.local_weights import hf_repo_cache_dir
         return hf_repo_cache_dir(entry["hf_repo"])
@@ -2598,6 +2608,33 @@ VIDEO_MODEL_REGISTRY = {
         "min_comfyui": "0.39",
         "type": "image-to-3d",
     },
+    # The skeleton network behind Add moves on a 3D model. One checkpoint holds the
+    # network and its skin decoder; backend/services/figure_moves loads it with
+    # weights_only, so nothing in the file is executed.
+    "figure-skeleton": {
+        "license": _MIT,
+        "license_source": "huggingface.co/VAST-AI/SkinTokens model card, read 2026-12-28",
+        "name": "SkinTokens skeletons for 3D figures",
+        "description": "Finds the skeleton in a 3D model of a standing person or robot, so it can walk, "
+                       "run, dance and take cover. MIT.",
+        "hf_repo": "VAST-AI/SkinTokens",
+        "dest": "figure_moves",
+        "local_subdir": "figure_moves",
+        "files": [
+            {
+                "src": "experiments/articulation_xl_quantization_256_token_4/grpo_1400.ckpt",
+                "dst": "skintokens_grpo_1400.ckpt",
+                "revision": "79736cad0fd84de384d5eede659b4ebd24effe33",
+                "sha256": "f4e4706a11cfb520cdde65156a0358545e4fbf8f36237aca01ea5e79d5cb5692",
+            },
+        ],
+        "file_bytes": {"skintokens_grpo_1400.ckpt": 1131603979},
+        "size_gb": 1.05,
+        # Measured 2026-12-28 on a 16 GB card: 2,209 MiB at its peak, plus the
+        # CUDA context of its own process.
+        "vram_mb": 2800,
+        "type": "image-to-3d",
+    },
     "trellis2-dinov3": {
         "license": model_license.DINOV3_LICENSE,
         "name": "DINOv3 ViT-L image encoder (TRELLIS.2)",
@@ -3863,14 +3900,55 @@ def comfyui_down_failure(err, context: Optional[str] = "video", why: str = ""):
     """A COMFYUI_DOWN preflight error with the sentence every tool gives for a
     stopped service (plugin_bridge.service_down_message for ``context``) in
     place of its own "Start the ComfyUI plugin, then retry.". Any other error,
-    or one that already has the sentence, is returned unchanged."""
+    one that already has the sentence, or one for a ComfyUI that is not
+    installed (comfyui_not_installed_failure, which names the Install and
+    carries the code) is returned unchanged. A stopped-ComfyUI error on a
+    machine that has no ComfyUI comes back as that not-installed failure."""
     from backend.services.job_types import failure_kind
     if failure_kind(err) != RenderErrorKind.COMFYUI_DOWN or "/api/plugins/comfyui/start" in str(err):
         return err
+    if getattr(err, "comfyui", None):
+        return err
+    # No ComfyUI to start: the failure that carries the code, so the caller can offer the install.
+    try:
+        from backend.services.comfyui_update_service import not_installed
+        missing = not_installed(probe_server=False)
+    except Exception:  # noqa: BLE001 - the stopped-service sentence still holds
+        missing = None
+    if missing:
+        return comfyui_not_installed_failure(missing)
     from backend.services.plugin_bridge import service_down_message
     requirement = _START_COMFYUI_TAIL.sub("", str(err)).rstrip()
     return RenderFailure(RenderErrorKind.COMFYUI_DOWN, (
         f"{requirement} {service_down_message('comfyui', context=context, why=why)}").strip())
+
+
+def comfyui_not_installed_failure(missing: dict):
+    """The COMFYUI_DOWN failure for a render refused because ComfyUI is not on
+    this machine (``missing`` from comfyui_update_service.not_installed). It
+    carries the ``code`` and whether an Install would be taken, so a page can
+    offer the install and send the request again."""
+    failure = RenderFailure(RenderErrorKind.COMFYUI_DOWN, missing["message"])
+    failure.comfyui = dict(missing)
+    return failure
+
+
+def comfyui_missing_for(model_id: Optional[str]) -> Optional[dict]:
+    """comfyui_update_service.not_installed's answer when ``model_id`` is ready
+    but for ComfyUI and ComfyUI is not on this machine, else None. For a route
+    that only saves or plans work whose render comes later (a Film Crew
+    production, a scheduled batch): nothing is started, and a model that is
+    not installed or renders in the backend is not this function's to refuse.
+    A check that cannot run refuses nothing."""
+    try:
+        ready, err = preflight_video_model(model_id or "")
+        if ready or getattr(err, "kind", None) != RenderErrorKind.COMFYUI_DOWN:
+            return None
+        from backend.services.comfyui_update_service import not_installed
+        return not_installed()
+    except Exception as e:  # noqa: BLE001 - the stage that renders reports what it finds
+        logger.debug("ComfyUI install state not read for %s: %s", model_id, e)
+        return None
 
 
 def prepare_video_model(model_id: str, interpolation: int = 1, upscale: bool = False,
@@ -3897,9 +3975,24 @@ def prepare_video_model(model_id: str, interpolation: int = 1, upscale: bool = F
         sync_user_catalog()
     except Exception as e:  # noqa: BLE001 - the preflight below still names what is missing
         logger.debug("user video catalog not re-read: %s", e)
+    # Before "not installed": installing a model would not let it render here.
+    if _no_gpu_hardware():
+        return False, RenderFailure(RenderErrorKind.CARD_TOO_SMALL, NO_VIDEO_GPU_MESSAGE)
     ready, err = preflight_video_model(model_id)
     if not ready and "ComfyUI" not in (err or ""):
         return ready, err
+    # No ComfyUI to start: say so first. The extras checked next (smoothing,
+    # upscale, face restore) all run in ComfyUI, so installing one of them
+    # before it would not let the render start.
+    missing = None
+    if not ready:
+        try:
+            from backend.services.comfyui_update_service import not_installed
+            missing = not_installed()
+        except Exception:  # noqa: BLE001 - the start below reports what it finds
+            missing = None
+    if missing:
+        return False, comfyui_not_installed_failure(missing)
     # After the model's own check, before ComfyUI is started for nothing.
     refused = (interpolation_refusal(interpolation) or upscale_refusal(upscale)
                or face_restore_refusal(face_restore))
@@ -4528,14 +4621,14 @@ def _no_gpu_hardware() -> bool:
     Separates a machine that cannot render video from a card that could not be
     read this time; only the second is helped by picking a model by hand.
     """
-    try:
-        from backend.services.gpu_resource_coordinator import get_available_vram
-        return (get_available_vram() or {}).get("reason") == "no_gpu_hardware"
-    except Exception:
-        return False
+    from backend.services.gpu_resource_coordinator import no_gpu_hardware
+    return no_gpu_hardware()
 
 
 def _accept_or_refuse(model_id: str, role: str, comfyui_down_ok: bool = False) -> tuple:
+    # Before "not installed": installing a model would not let it render here.
+    if _no_gpu_hardware():
+        return None, RenderFailure(RenderErrorKind.CARD_TOO_SMALL, NO_VIDEO_GPU_MESSAGE)
     ready, err = preflight_video_model(model_id)
     # A caller that runs prepare_video_model next starts a stopped ComfyUI
     # itself; refusing here would stop it before that start. Callers without

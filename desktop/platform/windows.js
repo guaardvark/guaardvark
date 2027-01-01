@@ -79,6 +79,14 @@ const TAIL_SCRIPT = [
   'done < <(exec tail --pid=$$ -n +1 -F "$1" 2>/dev/null)',
 ].join('\n');
 
+// The memory offered on a PC too small for the 8 GB rule in memoryChoice, and the
+// least RAM it is offered on ("16 GB" PCs report 15.4 to 16.0). Guaardvark's
+// smallest image model needs 9.9 GB of what Linux sees, 10.6 of memory=11GB
+// (backend/services/system_load_gate.py, wsl_memory_for_gb). With 10 the first
+// picture after an install found 0.1 GB too little and never started.
+const SMALL_PC_MEMORY_GB = 11;
+const SMALL_PC_MIN_GB = 15;
+
 function restartRequiredError(evt) {
   const err = new Error(evt.detail || evt.label);
   err.code = 'RESTART_REQUIRED';
@@ -437,7 +445,7 @@ function create(opts = {}) {
       emit(event('nvidia_driver', 'ok', { detail: `${g.name}, driver ${g.driver}${g.memoryMiB ? `, ${Math.round(g.memoryMiB / 1024)} GB` : ''}` }));
     } else {
       emit(event('nvidia_driver', 'info', {
-        detail: 'No NVIDIA driver found. Guaardvark still runs, but pictures and video need an NVIDIA card with a current Windows driver. Linux needs no driver of its own.',
+        detail: 'No NVIDIA driver found. Guaardvark still runs, but video needs an NVIDIA card with a current Windows driver, and pictures are slow without one. Linux needs no driver of its own.',
       }));
     }
 
@@ -663,8 +671,8 @@ function create(opts = {}) {
       };
 
       const starter = runner.start('wsl', ['-d', DISTRO, '--exec', 'bash', '-lc',
-        'mkdir -p "$(dirname "$2")" && cd "$1" && exec ./start.sh --no-browser --progress-file "$2"',
-        'bash', st.root, progressFile]);
+        'mkdir -p "$(dirname "$2")" && cd "$1" && export GUAARDVARK_APP_MEMORY_GB="$3" && exec ./start.sh --no-browser --progress-file "$2"',
+        'bash', st.root, progressFile, menuMemoryGB()]);
       session.starter = starter;
       starter.stdout.pipe(logStream, { end: false });
       starter.stderr.pipe(logStream, { end: false });
@@ -858,27 +866,44 @@ function create(opts = {}) {
   // WSL lets its Linux systems use half the PC's RAM unless .wslconfig says
   // otherwise ([wsl2] memory=). Image and video models need more than half of
   // a 32 GB PC, so Guaardvark offers the PC's RAM minus 8 GB for Windows, on
-  // by default. On a PC where that is not more than WSL's own half (16 GB or
-  // less) there is nothing to gain and nothing is offered. A memory= the
-  // person set is never replaced.
+  // by default. A 16 GB PC has less to give: half of it holds Guaardvark and
+  // chat but no image model, and SMALL_PC_MEMORY_GB takes the smallest one, which
+  // leaves Windows about 5. That is also on by default, and the label says what
+  // Windows keeps, so the person can untick it before setup starts. Below that
+  // nothing is offered. A memory= the person set is never replaced.
   function memoryChoice() {
     const totalGB = totalMemBytes / 2 ** 30;
     const defaultGB = Math.floor(totalGB / 2);
     const want = Math.floor(totalGB - 8);
     const now = keepAlive.memoryState(userProfile, memoryRecord);
-    const recommendedGB = want > defaultGB ? want : null;
+    const roomy = want > defaultGB;
+    const small = !roomy && totalGB >= SMALL_PC_MIN_GB;
+    const recommendedGB = roomy ? want : small ? SMALL_PC_MEMORY_GB : null;
+    const windowsGB = recommendedGB === null ? null : Math.floor(totalGB - recommendedGB + 0.5);
     const offered = recommendedGB !== null && !now.userValue;
     return {
       totalGB: Math.round(totalGB * 10) / 10,
       defaultGB,
       recommendedGB,
+      windowsGB,
+      // The offer is just enough for the smallest image model; without it none fits.
+      small,
       userValue: now.userValue,
       on: now.ours,
       value: now.value,
       offered,
       defaultOn: offered,
-      label: offered ? `Let Guaardvark use up to ${recommendedGB} GB of memory` : null,
+      label: !offered ? null
+        : small ? `Let Guaardvark use up to ${recommendedGB} GB of memory, enough for its smallest image model. Windows keeps about ${windowsGB} GB`
+          : `Let Guaardvark use up to ${recommendedGB} GB of memory`,
     };
+  }
+
+  // What the app menu offers, for Guaardvark's own messages about memory. Empty
+  // when the menu has nothing to press (memoryItems in main.js).
+  function menuMemoryGB() {
+    const mc = memoryChoice();
+    return mc.recommendedGB && !mc.userValue ? String(mc.recommendedGB) : '';
   }
 
   async function applyMemoryChoice(emit) {
@@ -1062,6 +1087,7 @@ function create(opts = {}) {
     getKeepAlive,
     setKeepAlive,
     getMemory,
+    menuMemoryGB,
     setMemory,
     applyWslSettings,
     DISTRO,

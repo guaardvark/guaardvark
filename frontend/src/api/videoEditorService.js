@@ -3,6 +3,7 @@
 // to plugins/video_editor/ on port 8207.
 
 import axios from "axios";
+import { networkAccessBlockOf } from "./networkAccess";
 import { translate } from "../i18n";
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || "/api";
@@ -46,6 +47,44 @@ const request = async (promise, fallback) => {
   }
 };
 
+const PLUGIN = "video_editor";
+const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const isDown = (e) => e?.response?.status === 503;
+
+/**
+ * Make sure the editor service takes requests, starting it when it is stopped.
+ * `onStarting` is told when a start was needed. Asking the Art Director for an
+ * arrangement is the person switching the service on.
+ */
+export const ensureVideoEditorService = async (onStarting) => {
+  let refusal = null;
+  for (let attempt = 0; attempt < 40; attempt += 1) {
+    try {
+      await axios.get(`${API_BASE}/video-editor/health`);
+      return;
+    } catch (e) {
+      if (!isDown(e)) throw e;
+    }
+    if (attempt === 0) {
+      onStarting?.();
+      await axios.post(`${API_BASE}/plugins/${PLUGIN}/enable`, {}).catch(() => {});
+    }
+    try {
+      await axios.post(`${API_BASE}/plugins/${PLUGIN}/start`, {});
+    } catch (e) {
+      // Network Access stands in the way (the first start builds the service's environment): waiting
+      // changes nothing, so the refusal goes back at once for the caller to offer the way through.
+      if (networkAccessBlockOf(e)) throw e;
+      // Starts are held back for a few seconds after another service started; the answer says how long.
+      refusal = e?.response?.data?.error?.message || e?.message;
+      const wait = Number(e?.response?.data?.error?.context?.cooldown_remaining) || 0;
+      if (wait > 0) await pause(Math.min(wait, 15) * 1000);
+    }
+    await pause(750);
+  }
+  throw new Error(refusal || translate("videoEditor.tools.cut.editorNotStarted"));
+};
+
 export const listStyleRecipes = async () => {
   const res = await request(axios.get(`${API_BASE}/video-editor/recipes`), translate("messages.videoEditor.loadRecipesFailed"));
   return res.data?.recipes || [];
@@ -65,11 +104,13 @@ export const submitPlan = async ({
   style_recipe_name = "Default",
   seed = 0,
   clip_overrides = {},
+  clip_limits = {},
 }) => {
   const body = {
     bin_clips, scan_mode, audio_threshold, motion_threshold, margin,
     style_recipe_name, seed,
     clip_overrides,
+    clip_limits,
   };
   if (song_document_id) body.song_document_id = song_document_id;
   if (song_path) body.song_path = song_path;
@@ -122,6 +163,11 @@ export const renderArrangement = async ({
   width = 1920,
   height = 1080,
   render_mp4 = true,
+  // "source": the first clip's own size and frame rate, in place of width, height and fps.
+  frame,
+  // What the library calls the result, and the folder under Videos it goes in.
+  name,
+  subfolder,
 }) => {
   const body = {
     arrangement,
@@ -131,6 +177,9 @@ export const renderArrangement = async ({
     render_mp4,
     register: true,
   };
+  if (frame) body.frame = frame;
+  if (name) body.name = name;
+  if (subfolder) body.subfolder = subfolder;
   if (song_document_id) body.song_document_id = song_document_id;
   if (audio_path) body.audio_path = audio_path;
   const res = await request(

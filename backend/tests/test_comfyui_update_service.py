@@ -868,3 +868,67 @@ def test_clone_holding_models_that_cannot_go_back_is_kept(world, monkeypatch):
     assert status["state"] == "failed", status
     assert (nxt / "models" / "diffusion_models" / "moss_image.safetensors").read_bytes() == b"5.1 GB of weights"
     assert "kept, not removed" in world.log.read_text()
+
+
+# A request for a render asks not_installed() before anything is queued.
+
+def _as_the_installs_own(world, monkeypatch, *, external=False, answers=False):
+    monkeypatch.setattr(cus, "_service", world.svc)
+    monkeypatch.setattr(cus, "_comfyui_external", lambda: external)
+    monkeypatch.setattr(cus, "_server_answers", lambda: answers)
+    cus.reset_status()
+
+
+def test_models_without_comfyui_are_not_an_installed_comfyui(world, monkeypatch):
+    _models_only_world(world)
+    _as_the_installs_own(world, monkeypatch)
+    assert cus.tree_is_installed(world.root / "ComfyUI") is False
+
+    missing = cus.not_installed()
+
+    assert missing["code"] == cus.NOT_INSTALLED_CODE
+    assert missing["installable"] is True and missing["installing"] is False
+    assert missing["message"] == cus.NOT_INSTALLED_MESSAGE
+
+
+def test_nothing_is_missing_once_the_install_has_run(world, monkeypatch):
+    _models_only_world(world)
+    _as_the_installs_own(world, monkeypatch)
+    assert cus.not_installed() is not None
+
+    assert world.svc.install(background=False)["state"] == "succeeded"
+
+    assert cus.not_installed() is None
+
+
+def test_an_installed_tree_is_never_reported_missing(world, monkeypatch):
+    _as_the_installs_own(world, monkeypatch)
+    assert cus.not_installed() is None
+
+
+def test_a_comfyui_the_person_runs_or_one_that_answers_is_not_missing(world, monkeypatch):
+    _models_only_world(world)
+    _as_the_installs_own(world, monkeypatch, external=True)
+    assert cus.not_installed() is None
+    _as_the_installs_own(world, monkeypatch, answers=True)
+    assert cus.not_installed() is None
+    # The sentence for a stopped service is asked when ComfyUI is known not to answer.
+    assert cus.not_installed(probe_server=False)["code"] == cus.NOT_INSTALLED_CODE
+
+
+def test_a_kept_older_copy_is_sent_to_the_card_not_to_install(world, monkeypatch):
+    _models_only_world(world)
+    make_tree(world.root / "ComfyUI.prev-0.33.0", OLD, OLD_REQS)
+    _as_the_installs_own(world, monkeypatch)
+
+    missing = cus.not_installed()
+
+    assert missing["installable"] is False
+    assert "Repair or Restore" in missing["message"]
+    with pytest.raises(UpdateRefused):
+        world.svc.install(background=False)
+
+
+def test_the_message_is_the_start_scripts_own():
+    script = (REPO_ROOT / "plugins" / "comfyui" / "scripts" / "start.sh").read_text()
+    assert cus.NOT_INSTALLED_MESSAGE in script

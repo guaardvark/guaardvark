@@ -3,6 +3,7 @@
 // Client for /api/night-shift (backend/api/night_shift_api.py): jobs held for
 // the night shift or for a time, their order, and the window they run in.
 import { BASE_URL, handleResponse } from "./apiClient";
+import { withComfyInstallOffer } from "./pluginsService";
 
 // HOLD pauses one scheduled job: it stays in the list with no time until it
 // is scheduled again or run now.
@@ -52,19 +53,25 @@ export const setNightShiftOrder = (ids) => changed(call("/order", "POST", { ids 
 // now; `type` and `variant` name the start route and `path` fills the ids in
 // it, such as the Cast member a training run is for
 // (backend/services/job_handoff.py).
+// A job whose render needs ComfyUI is refused on a machine without it
+// (COMFYUI_NOT_INSTALLED): the install is offered where Schedule was pressed
+// and the job is saved once ComfyUI is running.
 export const createScheduledBatch = ({ type, variant, name, request, path }, choice) =>
-  changed(call("/jobs", "POST", { type, variant, name, request, path, ...whenBody(choice) }));
+  changed(
+    withComfyInstallOffer(() => call("/jobs", "POST", { type, variant, name, request, path, ...whenBody(choice) })),
+  );
 
 // Save a new job from the Jobs page: a feature with its prompt and options, a
 // chat tool call, or a feature page's own request. It starts now, waits for its
 // time or is held, as `choice` says; a file it writes never replaces one that
 // is already there.
-export const createJob = (body, choice) => changed(call("/jobs", "POST", { ...body, new_file: true, ...whenBody(choice) }));
+export const createJob = (body, choice) =>
+  changed(withComfyInstallOffer(() => call("/jobs", "POST", { ...body, new_file: true, ...whenBody(choice) })));
 
 // Change a job that has not started: its name, or the request it will send.
 // Refused with the reason when the request could not run, or once it started.
 export const updateScheduledJob = (taskId, { name, request, variant }) =>
-  changed(call(`/jobs/${taskId}`, "PUT", { name, request, variant }));
+  changed(withComfyInstallOffer(() => call(`/jobs/${taskId}`, "PUT", { name, request, variant })));
 
 // What can be scheduled: features that take one prompt, and the kinds their
 // own pages schedule (backend/services/schedulable.py).

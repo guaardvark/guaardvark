@@ -31,6 +31,7 @@
   "errors": {
     "agentModeNotSaved": "El modo agente no se guardó para el nuevo chat: {{reason}}. Envía /agent para intentar de nuevo.",
     "agentModeNotSavedRequestFailed": "El modo agente no se guardó para el nuevo chat: la solicitud falló. Envía /agent para intentar de nuevo.",
+    "lessonNotStarted": "La lección no se inició: {{reason}}.",
     "lessonNotSaved": "La lección terminó pero no se guardó: {{reason}}.",
     "lessonNotSavedRequestFailed": "La lección terminó pero no se guardó: la solicitud falló.",
     "lessonNotSavedHttp": "La lección terminó pero no se guardó: el backend respondió HTTP {{status}}."
@@ -39,17 +40,8 @@
     "title": "Chat",
     "messageCount_one": "{{count}} mensaje",
     "messageCount_other": "{{count}} mensajes",
-    "beginLesson": "Iniciar lección — los pulgares arriba se agruparán en un resumen de la lección",
-    "endLesson": "Finalizar lección — destilar las ideas clave en un resumen editable",
     "allChats": "Todos los chats",
     "newChat": "Iniciar una nueva sesión de chat",
-    "activeModel": "Modelo activo: {{model}}",
-    "modelLoading": "Cargando...",
-    "modelFetchError": "Error al obtener el modelo",
-    "modelUnknown": "N/A",
-    "model": "Modelo: {{model}}",
-    "modelError": "Error",
-    "modelDefault": "Predeterminado",
     "contextUse": "· {{used}} de {{window}} de contexto",
     "contextUseTip": "El último prompt de este chat usó {{used}} tokens de la ventana de {{window}} tokens del modelo. Los mensajes más antiguos se resumen, así que la conversación puede continuar."
   },

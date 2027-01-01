@@ -106,7 +106,38 @@
     "noWords": "화면에 아직 텍스트 없음",
     "noNarration": "아직 나레이션 없음",
     "previewTooLong": "레이아웃에 비해 텍스트가 너무 깁니다",
-    "previewIncomplete": "그리기를 위해 더 많은 텍스트가 필요합니다"
+    "previewIncomplete": "그리기를 위해 더 많은 텍스트가 필요합니다",
+    "hold": "이 샷 유지 시간",
+    "holdHelp": "음성 뒤에 읽거나 볼 수 있는 추가 시간",
+    "holdNone": "필요한 만큼",
+    "tallChoose": "세로용 다른 파일",
+    "tallChange": "세로용 파일 변경",
+    "tallHelp": "세로 동영상에는 이 파일이 대신 표시됩니다.",
+    "holdSeconds_other": "{{count}}초 더"
+  },
+  "hear": {
+    "voice": "{{voice}} 듣기",
+    "shot": "이 샷 듣기",
+    "stop": "중지",
+    "loading": "음성 준비 중",
+    "sample": "이 목소리로 동영상이 이렇게 들립니다."
+  },
+  "package": {
+    "open": "패키지 열기",
+    "opening": "패키지 여는 중",
+    "openHelp": "동영상 패키지(.zip)에는 대본과 사진, 클립, 음악이 들어 있습니다. 여기서 만들었거나 다른 사람이 만든 것일 수 있습니다.",
+    "save": "패키지로 저장",
+    "saveHelp": "대본, 사진, 클립, 음악을 한 파일로 저장해 공유하거나 다른 컴퓨터에서 렌더링합니다.",
+    "brief": "이 패키지에는 프롬프트만 있고 대본은 없습니다. 아래 프롬프트를 확인하고 계획 작성을 누르세요."
+  },
+  "whole": {
+    "toggle": "배너와 이름",
+    "banner_left": "배너 왼쪽",
+    "banner_right": "배너 오른쪽",
+    "bannerPicture": "배너가 사진입니다.",
+    "bannerRemove": "배너 제거",
+    "names": "이름 읽는 법",
+    "namesHelp": "한 줄에 하나씩 이름, 등호, 소리 나는 대로 적으세요. 자막은 적은 이름 그대로 표시됩니다."
   },
   "layouts": {
     "title": "제목",
@@ -119,6 +150,7 @@
     "chart": "차트",
     "still": "사진",
     "clip": "비디오 클립",
+    "machine": "PC 내부",
     "closing": "맺음말"
   },
   "fields": {
@@ -137,7 +169,11 @@
   "notes": {
     "number_not_in_brief": "숫자 확인: {{value}}가 브리프에 포함되어 있지 않습니다",
     "shorter_than_asked": "이 계획은 약 {{value}}초로, 요청하신 것보다 짧습니다.",
-    "planner_fallback": "플래너가 사용 가능한 계획을 생성하지 못해, 사용자의 문구로 구성되었습니다. 수정하거나 계획을 다시 생성하세요."
+    "planner_fallback": "플래너가 사용 가능한 계획을 생성하지 못해, 사용자의 문구로 구성되었습니다. 수정하거나 계획을 다시 생성하세요.",
+    "package_style": "이 패키지가 요청한 스타일이 여기에 없습니다: {{value}}. 스타일에서 하나를 고르세요.",
+    "package_voice": "패키지가 요청한 목소리: {{value}}. 여기서 가장 비슷한 목소리를 골랐습니다. 음성 및 음악에서 들어 보세요.",
+    "package_credits": "이 패키지의 크레딧: {{value}}",
+    "package_pictures": "이 패키지의 사진: {{value}}. 계획이 작성되면 각 샷에 추가하세요."
   },
   "problems": {
     "too_long": "텍스트가 레이아웃에 맞지 않습니다. 길이를 줄여주세요.",
@@ -145,7 +181,12 @@
     "no_narration": "이 샷에 나레이션을 추가하세요.",
     "no_media": "이 샷에 사용할 파일을 선택하세요.",
     "unknown_template": "레이아웃을 선택하세요.",
-    "missingFields": "이 레이아웃에 다음 항목이 필요합니다: {{fields}}."
+    "unknown_part": "이 장면에 3D 기기에 없는 부품, 시점 또는 경로가 지정되어 있습니다.",
+    "missingFields": "이 레이아웃에 다음 항목이 필요합니다: {{fields}}.",
+    "banner_missing": "배너 사진을 읽을 수 없습니다.",
+    "banner_empty": "배너 사진이 비어 있습니다.",
+    "banner_covers": "배너가 동영상을 너무 많이 가립니다.",
+    "banner_too_long": "배너 글자가 동영상 너비에 맞지 않습니다."
   },
   "run": {
     "video": "비디오",

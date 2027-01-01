@@ -196,7 +196,12 @@ def _failure_response(message, default_kind=RenderErrorKind.INVALID_REQUEST, sta
     """A refused request, with its failure record (job_types.describe_failure)
     under error.details so every caller reads the same kind."""
     kind = failure_kind(message, default_kind)
-    return error_response(str(message), status_code, details={"failure": describe_failure(kind, message)})
+    # ComfyUI is not installed (video_model_registry.comfyui_not_installed_failure):
+    # the code lets the page offer the install and send the request again.
+    # It is the machine that is not ready, not the request that is wrong: 409, as every other route answers it.
+    missing = getattr(message, "comfyui", None) or {}
+    return error_response(str(message), 409 if missing.get("code") else status_code, missing.get("code"),
+                          details={"failure": describe_failure(kind, message)})
 
 
 def _enhance_prompt_on(data) -> bool:
@@ -1691,6 +1696,8 @@ def video_models_payload() -> dict:
     models = []
     total_vram_mb = _detected_total_vram_mb()
     total_ram_gb = _detected_total_ram_gb()
+    from backend.services.gpu_resource_coordinator import no_gpu_hardware
+    no_gpu = not total_vram_mb and no_gpu_hardware()
     from backend.services.video_model_registry import lower_ram_variant_suggested, short_on_ram
     active_t2v, _ = resolve_active_video_model("t2v", comfyui_down_ok=True)
     active_i2v, _ = resolve_active_video_model("i2v", comfyui_down_ok=True)
@@ -1716,7 +1723,7 @@ def video_models_payload() -> dict:
             # min_vram_gb is the card size the preflight refuses below.
             "vram_mb": info["vram_mb"],
             "min_vram_gb": card_vram_floor_gb(model_id),
-            "below_card_floor": card_below_vram_floor(model_id, total_vram_mb),
+            "below_card_floor": card_below_vram_floor(model_id, total_vram_mb, no_gpu),
             # UI/SSOT dimension helpers (mirror videoGeneratorPresets MODEL_OPTIONS).
             "dimension_alignment": info.get("dimension_alignment"),
             "max_pixel_area": info.get("max_pixel_area"),
@@ -1774,6 +1781,9 @@ def video_models_payload() -> dict:
         # This machine's card, 0 when unread; the page names it in the
         # warning on a model the card is under.
         "total_vram_mb": total_vram_mb,
+        # True only when the machine has no graphics card at all; 0 MB above also
+        # stands for a card that could not be read.
+        "no_gpu": no_gpu,
         "total_ram_gb": total_ram_gb,
     }
 
@@ -2209,12 +2219,17 @@ def delete_user_video_model(model_id):
     return success_response(result)
 
 
+def get_video_model_download_state() -> dict:
+    """The download under way, or the last one's outcome (a copy)."""
+    with _video_model_download_lock:
+        return dict(_video_model_download_status)
+
+
 @batch_video_bp.route("/models/download-status", methods=["GET"])
 def get_video_model_download_status():
     """Get current video model download progress."""
     try:
-        with _video_model_download_lock:
-            return success_response(_video_model_download_status.copy())
+        return success_response(get_video_model_download_state())
     except Exception as e:
         logger.error(f"Error getting download status: {e}")
         return error_response(str(e), 500)

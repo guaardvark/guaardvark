@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import math
 import os
+import re
 import subprocess
 from fractions import Fraction
 from math import gcd
@@ -23,6 +24,7 @@ from pathlib import Path
 from typing import Any, Optional
 
 from backend.models import MusicVideo
+from backend.services.music_video_performance import PERFORMANCE_KIND
 from backend.services.pipeline_service import (
     PipelineService,
     TERMINAL_STATUSES,  # noqa: F401  re-exported for back-compat
@@ -1004,6 +1006,188 @@ def restored_clips(clips: list | None, exists=None) -> list:
         if c.get("status") == "failed":
             c["status"] = "pending"
         c.pop("deferred_since", None)
+    return out
+
+
+# --- Templates (pure) ---------------------------------------------------------
+
+# The settings a template carries: creative and render choices that mean the
+# same on any install. Cast members, LoRAs, photos, the song's analysis and
+# lyrics, and every file or row reference stay with the machine that made them.
+TEMPLATE_SETTING_KEYS = (
+    "i2v_model", "i2v_engine", "i2v_steps", "i2v_width", "i2v_height",
+    "keyframe_model", "keyframe_steps", "still_width", "still_height",
+    "fill_method", "max_stretch", "interpolation_multiplier", "fps", "width", "height",
+    "prompt_style", "planning_mode", "director_enabled", "director_guidance",
+    "user_treatment", "director_treatment", "render_speed",
+    "performance_enabled", "performance_share", "performance_long_takes", "performance_model",
+    "performance_steps", "performance_width", "performance_height", "singer_pronoun", "lip_sync_check",
+)
+# Where a template's cuts, continuity sheet and style line wait on a new video until its
+# song has been read: ``{"cuts": [...], "continuity": {...} | None, "style_prompt": str}``.
+PENDING_TEMPLATE_KEY = "pending_template"
+# The template's own song: this close in length, and every cut of the template
+# falling on one of its beats within TEMPLATE_BEAT_TOLERANCE_S.
+TEMPLATE_SAME_SONG_S = 0.5
+TEMPLATE_BEAT_TOLERANCE_S = 0.12
+_TEMPLATE_NUMBER_SETTINGS = (
+    "i2v_steps", "i2v_width", "i2v_height", "keyframe_steps", "still_width", "still_height", "max_stretch",
+    "interpolation_multiplier", "fps", "width", "height", "performance_steps", "performance_width",
+    "performance_height",
+)
+_TEMPLATE_SWITCH_SETTINGS = ("director_enabled", "performance_enabled", "performance_long_takes", "lip_sync_check")
+
+
+def template_settings(settings: dict | None) -> dict:
+    """The part of a video's settings a template may carry."""
+    s = settings or {}
+    return {k: s[k] for k in TEMPLATE_SETTING_KEYS if s.get(k) not in (None, "")}
+
+
+def template_settings_problem(settings: dict | None) -> str | None:
+    """Why a template's settings cannot be used, in a sentence, or None: a
+    number, a switch or a text setting that holds something else."""
+    wrong = []
+    for key, value in template_settings(settings).items():
+        if key in _TEMPLATE_NUMBER_SETTINGS:
+            ok = isinstance(value, (int, float)) and not isinstance(value, bool) and value > 0
+            want = "a number above zero"
+        elif key in _TEMPLATE_SWITCH_SETTINGS:
+            ok, want = isinstance(value, bool), "true or false"
+        else:
+            ok, want = isinstance(value, str), "text"
+        if not ok:
+            wrong.append(f"settings.{key} should be {want}")
+    return ("This Music Video template cannot be used: " + "; ".join(wrong[:6]) + ".") if wrong else None
+
+
+def template_of(mv) -> dict:
+    """A music video's reusable content, as the fields of a template file:
+    name, look, settings, and each cut's timing, section, prompt and flags.
+    The song itself, the cast and every rendered file are left out."""
+    from backend.services.music_video_director import clean_continuity_sheet
+    settings = mv.settings_json or {}
+    clips = {c.get("index"): c for c in (mv.clips or []) if isinstance(c, dict)}
+    cuts = []
+    for i, cut in enumerate(mv.cut_plan or []):
+        clip = clips.get(cut.get("index", i), {})
+        row = {
+            "start_s": float(cut.get("start_s") or 0.0), "end_s": float(cut.get("end_s") or 0.0),
+            "section_label": str(cut.get("section_label") or ""),
+            "prompt": str(clip.get("prompt") or ""),
+            "sings": clip.get("kind") == PERFORMANCE_KIND,
+            "locked": bool(clip.get("locked")),
+        }
+        if isinstance(cut.get("energy"), (int, float)):
+            row["energy"] = float(cut["energy"])
+        for key in ("subject", "location", "face"):
+            if clip.get(key) or clip.get(key) is False:
+                row[key] = clip[key]
+        cuts.append(row)
+    fields = {"name": mv.name, "style_prompt": mv.style_prompt or "", "settings": template_settings(settings),
+              "cuts": cuts}
+    analysis = settings.get("song_analysis") or {}
+    if cuts:
+        fields["song"] = {"duration_s": float(analysis.get("duration_seconds") or cuts[-1]["end_s"]),
+                          "tempo_bpm": analysis.get("tempo_bpm")}
+    sheet = clean_continuity_sheet(settings.get("continuity"))
+    if sheet:
+        fields["continuity"] = sheet
+    return fields
+
+
+def template_plan(template_cuts: list | None, duration: float, beat_times: list | None = None) -> list[dict] | None:
+    """The template's own cut plan for a song of ``duration`` seconds whose
+    beats are at ``beat_times``, or None when the song is another one: a
+    different length, cuts that do not run end to end over it, or a cut that
+    falls on none of its beats."""
+    cuts = [c for c in (template_cuts or []) if isinstance(c, dict)]
+    if not cuts or abs(float(cuts[-1].get("end_s") or 0.0) - float(duration)) > TEMPLATE_SAME_SONG_S:
+        return None
+    beats = sorted(float(b) for b in (beat_times or []))
+    plan, at = [], 0.0
+    for i, c in enumerate(cuts):
+        start, end = float(c.get("start_s") or 0.0), float(c.get("end_s") or 0.0)
+        if abs(start - at) > 0.05 or end - start < MIN_CLIP_S:
+            return None
+        if i and (not beats or min(abs(start - b) for b in beats) > TEMPLATE_BEAT_TOLERANCE_S):
+            return None
+        plan.append({"index": i, "start_s": at, "end_s": end, "energy": float(c.get("energy") or 0.5),
+                     "section_label": str(c.get("section_label") or "")})
+        at = end
+    plan[-1]["end_s"] = float(duration)
+    return plan
+
+
+def template_prompts_in_style(prompts: list[str], template_style: str | None, style: str | None) -> list[str]:
+    """A template's prompts in the look the new video was given: a prompt that
+    ends with the template's own style line ends with the video's instead.
+    Unchanged when the two looks are the same or the template names none."""
+    old, new = (template_style or "").strip(), (style or "").strip()
+    if not old or not new or old == new:
+        return prompts
+    out = []
+    for prompt in prompts:
+        text = (prompt or "").rstrip()
+        if text.endswith(old):
+            head = text[: -len(old)].rstrip(", ")
+            text = f"{head}, {new}" if head else new
+        out.append(text if text != (prompt or "").rstrip() else prompt)
+    return out
+
+
+def template_is_one_to_one(plan: list[dict], template_cuts: list | None) -> bool:
+    """Whether ``plan`` has the template's own cuts, cut for cut."""
+    whole = [c for c in (template_cuts or []) if isinstance(c, dict)]
+    return len(whole) == len(plan) and all(
+        abs(float(t.get("start_s") or 0.0) - float(p.get("start_s") or 0.0)) <= 0.05 for t, p in zip(whole, plan))
+
+
+def map_template_cuts(plan: list[dict], template_cuts: list | None) -> list[dict | None]:
+    """The template cut each cut of ``plan`` takes its prompt from.
+
+    A plan with the template's own timing maps one to one. For another song,
+    a cut takes a template cut of its section (same label, else the same kind
+    of section: "verse" takes from "verse 1" and "verse 2"; and singing for
+    singing where the template has one), and the cuts of a section walk the
+    template's in order, spread over them when the counts differ. A section
+    the template does not have draws from the whole template the same way."""
+    cuts = [c for c in (template_cuts or []) if isinstance(c, dict) and str(c.get("prompt") or "").strip()]
+    if not cuts:
+        return [None] * len(plan)
+    if template_is_one_to_one(plan, template_cuts):
+        whole = [c for c in (template_cuts or []) if isinstance(c, dict)]
+        return [t if str(t.get("prompt") or "").strip() else None for t in whole]
+
+    def sings(cut: dict) -> bool:
+        return bool(cut.get("sings")) or cut.get("kind") == PERFORMANCE_KIND
+
+    def kind_of(label: str) -> str:
+        # "verse 2" and "verse" are the same kind of section.
+        return re.sub(r"\s*\d+$", "", label).strip().lower()
+
+    def pool_for(cut: dict) -> tuple[tuple, list]:
+        label = str(cut.get("section_label") or "")
+        same = [t for t in cuts if str(t.get("section_label") or "") == label]
+        where = label
+        if not same and kind_of(label):
+            same = [t for t in cuts if kind_of(str(t.get("section_label") or "")) == kind_of(label)]
+            where = ("kind", kind_of(label))
+        base = same or cuts
+        matched = [t for t in base if sings(t) == sings(cut)]
+        return (where if same else None, sings(cut) if matched else None), matched or base
+
+    groups: dict[tuple, list[int]] = {}
+    pools: dict[tuple, list] = {}
+    for i, cut in enumerate(plan):
+        key, pool = pool_for(cut)
+        groups.setdefault(key, []).append(i)
+        pools[key] = pool
+    out: list[dict | None] = [None] * len(plan)
+    for key, members in groups.items():
+        pool = pools[key]
+        for rank, i in enumerate(members):
+            out[i] = pool[min(len(pool) - 1, rank * len(pool) // len(members))]
     return out
 
 

@@ -39,7 +39,19 @@
     "installTooltip": "ComfyUI {{version}}을(를) 다운로드하고 시작합니다",
     "installTitle": "ComfyUI {{target}} 설치",
     "installDescription": "GitHub에서 ComfyUI {{target}}을(를) 다운로드하고 PyPI에서 Python 패키지를 가져온 뒤 실행합니다. 모델은 포함되지 않으며, 각 모델의 설치 버튼을 누를 때마다 개별적으로 다운로드됩니다.",
-    "installNow": "지금 설치"
+    "installNow": "지금 설치",
+    "offerTitle": "이 작업에는 ComfyUI가 필요합니다",
+    "offerBodyRetry": "이 작업은 ComfyUI에서 실행되는데, 이 컴퓨터에는 아직 없습니다. 지금 설치하면 ComfyUI가 실행되는 즉시 요청을 다시 보냅니다.",
+    "offerBody": "이 작업은 ComfyUI에서 실행되는데, 이 컴퓨터에는 아직 없습니다. 지금 설치한 다음 버튼을 다시 누르세요.",
+    "offerChecking": "설치에 필요한 것을 확인하는 중…",
+    "offerCheckFailed": "설치에 필요한 항목을 읽지 못했습니다: {{reason}}",
+    "offerCheckAgain": "다시 확인",
+    "offerThenRetry": "완료되면 요청을 다시 보냅니다.",
+    "offerThenAgain": "완료되면 버튼을 다시 누르세요.",
+    "offerDone": "ComfyUI가 설치되어 실행 중입니다.",
+    "offerDoneRetrying": "ComfyUI가 설치되어 실행 중입니다. 요청을 다시 보내는 중입니다.",
+    "offerClose": "닫기",
+    "offerOpenPlugins": "플러그인 열기"
   },
   "status": {
     "running": "실행 중",

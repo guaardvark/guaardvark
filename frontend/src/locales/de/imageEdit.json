@@ -3,13 +3,15 @@
     "identity": "Neue Szene, gleiches Gesicht",
     "edit": "Foto bearbeiten",
     "expand": "Erweitern",
-    "background": "Hintergrund entfernen"
+    "background": "Hintergrund entfernen",
+    "crop": "Zuschneiden"
   },
   "modeHelp": {
     "identity": "Behält das Gesicht aus deinen Fotos bei und setzt die Person in eine von dir beschriebene Szene.",
     "edit": "Ändert etwas im Foto und behält den Rest bei: gleiches Bild, dieselbe Pose.",
     "expand": "Erweitert das Bild über seine Ränder hinaus und füllt den neuen Bereich passend aus.",
-    "background": "Schneidet das Motiv aus, auf einem transparenten Hintergrund oder auf einer Farbe deiner Wahl."
+    "background": "Schneidet das Motiv aus, auf einem transparenten Hintergrund oder auf einer Farbe deiner Wahl.",
+    "crop": "Behält den von dir gewählten Teil und schneidet ihn in voller Größe aus dem Foto aus. Es benötigt kein Modell und muss nicht in der Warteschlange warten."
   },
   "unavailable": "Nicht installiert",
   "install": "Installieren",
@@ -102,7 +104,7 @@
     "engineAuto": "Automatisch (bestes installiertes)",
     "steps": "Schritte",
     "stepsHelp": "Lasse es leer für die eigene Anzahl des Modells.",
-    "sides": "Pixel hinzufügen",
+    "sides": "Zu jeder Seite hinzufügen",
     "left": "Links",
     "right": "Rechts",
     "top": "Oben",
@@ -113,7 +115,15 @@
     "insideFrame": "Nur FLUX.1 Kontext ist installiert, daher behält das Bild seine Größe und die Ansicht wird darin erweitert. Qwen-Image-Edit fügt eine echte Leinwand hinzu.",
     "takes": "Takes",
     "takesHelp": "Wie viele Versionen ein Durchlauf in die Warteschlange stellt. Jede nach der ersten erhält einen neuen Seed.",
-    "takesTwoStep": "Erstellt bei anderen Personen eine Szene nach der anderen."
+    "takesTwoStep": "Erstellt bei anderen Personen eine Szene nach der anderen.",
+    "unitPixels": "Pixel",
+    "unitPercent": "Prozent",
+    "everySide": "Jede Seite",
+    "percentHelp": "Links und Rechts sind ein Anteil der Breite des Fotos, oben und unten der Höhe.",
+    "newSize": "Wird zu {{width}} × {{height}} Pixel",
+    "photoSize": "Das Foto ist {{width}} × {{height}}",
+    "photoSizeScaled": "Das Foto wird mit {{width}} × {{height}} bearbeitet",
+    "presetNoRoom": "Dieses Foto ist bereits so lang, wie das Bearbeitungsmodell in diese Richtung ausfüllen kann."
   },
   "run": {
     "identity": "Generieren",
@@ -126,7 +136,12 @@
     "needPrompt": "Beschreibe, was du möchtest.",
     "needSides": "Wähle aus, wie weit mindestens eine Seite erweitert werden soll.",
     "startFailed": "Nicht starten möglich: {{message}}",
-    "identityScene": "Szene erstellen"
+    "identityScene": "Szene erstellen",
+    "crop": "Zuschneiden",
+    "sideTooFar": "{{side}} kann um maximal {{max}} Pixel wachsen.",
+    "sideTooFarPercent": "{{side}} kann um maximal {{max}} % dieses Fotos wachsen.",
+    "tooWide": "{{width}} × {{height}} ist zu breit für das Bearbeitungsmodell. Erweitere die Seiten weniger oder auch oben und unten.",
+    "tooTall": "{{width}} × {{height}} ist zu hoch für das Bearbeitungsmodell. Erweitere oben und unten weniger oder auch die Seiten."
   },
   "job": {
     "running": "Arbeit... {{seconds}} s"
@@ -145,7 +160,8 @@
     "reuseSeed": "Seed {{seed}} beibehalten",
     "seed": "Seed {{seed}}",
     "loras": "LoRAs: {{names}}",
-    "masked": "nur bemalte Fläche"
+    "masked": "nur bemalte Fläche",
+    "size": "{{width}} × {{height}} Pixel"
   },
   "likeness": {
     "strong": "Ähnlichkeit {{score}}: stark",
@@ -229,5 +245,21 @@
     "scene": "Szene",
     "loaded": "Die Fotos, Wörter und Einstellungen dieses Schnitts sind zurück im Formular. Ändere, was du willst, und führe ihn dann aus.",
     "loadFailed": "Dieser Schnitt konnte nicht geladen werden: {{message}}"
+  },
+  "crop": {
+    "help": "Ziehe die Kanten oder Ecken oder ziehe den Bereich, um ihn zu verschieben.",
+    "shape": "Form",
+    "shapes": {
+      "free": "Frei",
+      "original": "Wie das Foto"
+    },
+    "size": "Größe in Pixel",
+    "width": "Breite",
+    "height": "Höhe",
+    "fromFull": "Aus dem vollen Foto ausschneiden, {{width}} × {{height}} Pixel. Das Foto selbst wird behalten.",
+    "wholePhoto": "Der Bereich deckt das ganze Foto ab. Wähle einen kleineren aus, um ihn zu behalten.",
+    "area": "Bereich zum Behalten",
+    "handle": "Größe von {{side}} anpassen",
+    "failed": "Das Foto konnte nicht beschnitten werden: {{message}}"
   }
 }

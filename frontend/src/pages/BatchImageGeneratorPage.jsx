@@ -38,6 +38,7 @@ import useJobsGate from '../hooks/useJobsGate';
 import { formatUiError } from '../utils/uiError';
 import { CommercialAckAction, licenseAckFrom, useCommercialAckRefresh } from '../components/models/CommercialBlock';
 import { handleResponse } from '../api/apiClient';
+import { offerComfyInstall } from '../api/pluginsService';
 import { deleteImageBatch } from '../api/imageBatchService';
 import {
   COMFY_STILLS_FAMILIES,
@@ -1352,12 +1353,19 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
       if (!response.ok) {
         let errorMessage = t('imagesBatch.errors.startFailedHttp', { status: response.status, statusText: response.statusText });
         let ack = null;
+        let comfyOffered = false;
         try {
           const payload = await response.json();
           errorMessage = errorMessageFrom(payload, errorMessage);
           ack = licenseAckFrom(payload);
+          // ComfyUI is not on this machine: install it here, then send this request again.
+          comfyOffered = offerComfyInstall(payload, () => submitBatch(schedule));
         } catch (e) {
           // Non-JSON body: keep the HTTP status text.
+        }
+        if (comfyOffered) {
+          setLoading(false);
+          return;
         }
         setError(errorMessage);
         // A license the person can confirm: the alert offers it and sends this request again.

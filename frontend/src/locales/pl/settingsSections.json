@@ -102,7 +102,7 @@
   },
   "tips": {
     "label": "Wskazówki",
-    "help": "Krótka karta „Czy wiesz, że” w lewym dolnym rogu, maksymalnie jedna na wizytę, dotycząca funkcji interfejsu. Zapisane w tej przeglądarce.",
+    "help": "Krótka karta „Czy wiesz, że” w lewym dolnym rogu strony głównej, maksymalnie jedna na wizytę, dotycząca funkcji interfejsu. Zapisane w tej przeglądarce.",
     "chip": "Wskazówki „Czy wiesz, że”"
   },
   "ollama": {

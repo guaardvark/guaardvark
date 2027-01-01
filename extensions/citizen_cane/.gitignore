@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+renders/
+.venv/
+out/
+examples/media/
+dist/

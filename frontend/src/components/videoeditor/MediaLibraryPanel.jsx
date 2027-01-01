@@ -5,7 +5,10 @@
 //   - view-mode (grid | list, persisted to localStorage)
 //   - folder-drill state (per-tab)
 //
-// Data flows in from VideoEditorPage (which still does the fetching).
+// Data flows in from the page (which does the fetching). A page that fetches
+// a page at a time passes `totals` (the full count per kind), a `toolbar`
+// (its search box) and a `footer` (its "more" button), and hears which kind
+// is showing through `onKindChange`.
 // Drag-start handlers come in as props so the timeline drop-targets
 // stay wired exactly the way the page already expects.
 import React, { useEffect, useMemo, useState } from "react";
@@ -64,6 +67,10 @@ const MediaLibraryPanel = ({
   loading = false,
   onItemClick,
   onItemDragStart,
+  totals,
+  toolbar,
+  footer,
+  onKindChange,
 }) => {
   const { t } = useUiTranslation();
   const [tabIndex, setTabIndex] = useState(0); // 0=video, 1=audio, 2=image
@@ -79,6 +86,7 @@ const MediaLibraryPanel = ({
   // belongs to the previous tab's content kind, not this one.
   useEffect(() => {
     setCurrentFolderId(null);
+    onKindChange?.(["video", "audio", "image"][tabIndex]);
   }, [tabIndex]);
 
   // Pick the active list + kind based on tab index. Single source of
@@ -137,17 +145,17 @@ const MediaLibraryPanel = ({
       >
         <Tab
           icon={<VideoIcon fontSize="small" />}
-          label={t("videoEditor.media.videoTab", { count: videos.length })}
+          label={t("videoEditor.media.videoTab", { count: totals?.video ?? videos.length })}
           sx={{ minHeight: 40, textTransform: "none", fontSize: "0.75rem" }}
         />
         <Tab
           icon={<AudioIcon fontSize="small" />}
-          label={t("videoEditor.media.audioTab", { count: audios.length })}
+          label={t("videoEditor.media.audioTab", { count: totals?.audio ?? audios.length })}
           sx={{ minHeight: 40, textTransform: "none", fontSize: "0.75rem" }}
         />
         <Tab
           icon={<ImageIcon fontSize="small" />}
-          label={t("videoEditor.media.imageTab", { count: images.length })}
+          label={t("videoEditor.media.imageTab", { count: totals?.image ?? images.length })}
           sx={{ minHeight: 40, textTransform: "none", fontSize: "0.75rem" }}
         />
       </Tabs>
@@ -186,7 +194,7 @@ const MediaLibraryPanel = ({
             </Breadcrumbs>
           ) : (
             <Typography variant="caption" sx={{ color: "text.secondary", fontSize: "0.7rem" }}>
-              {t("videoEditor.media.dragHint")}
+              {toolbar ? "" : t("videoEditor.media.dragHint")}
             </Typography>
           )}
         </Box>
@@ -212,6 +220,7 @@ const MediaLibraryPanel = ({
         </Tooltip>
       </Stack>
 
+      {toolbar}
       <Box sx={{ flex: 1, p: 1, overflow: "auto" }}>
         {loading && <CircularProgress size={20} />}
         {!loading && viewMode === "grid" && (
@@ -232,6 +241,7 @@ const MediaLibraryPanel = ({
             onFolderOpen={handleFolderOpen}
           />
         )}
+        {!loading && footer}
       </Box>
     </Paper>
   );

@@ -119,11 +119,11 @@ fun ImageTo3dScreen(nav: CreateNav, vm: ImageTo3dViewModel = hiltViewModel()) {
     WithMachineMedia(common, vm) {
         ImageTo3dContent(common, state, nav, ImageTo3dActions(
             camera = camera, photos = photos, library = { vm.openLibrary() }, closeLibrary = vm::closeLibrary, pick = { vm.pick(it) },
-            make = { vm.make() }, open = vm::open, delete = { vm.delete(it) }, install = { vm.install() },
+            make = { vm.make() }, open = { vm.open(it) }, delete = { vm.delete(it) }, install = { vm.install() },
             follow = common.machine?.let { m -> { _ -> vm.listedJob()?.let { LongJobService.follow(context, m, it); true } ?: false } },
-            common = CommonActions(startPlugin = { vm.startPlugin(it) }, dismiss = vm::dismiss, refresh = { vm.pull() }),
+            common = CommonActions(generate = { vm.make() }, startPlugin = { vm.startPlugin(it) }, installComfyui = { then -> vm.installComfyui(then = then) }, dismiss = vm::dismiss, refresh = { vm.pull() }),
         ))
-        state.open?.let { ModelViewer(it, modelName(it.model), ViewerActions(close = vm::closeViewer, save = { save(Unit) }, share = { vm.share() }, retry = vm::retryOpen)) }
+        state.open?.let { ModelViewer(it.copy(offer = state.offer(it)), modelName(it.model), ViewerActions(close = vm::closeViewer, save = { save(Unit) }, share = { vm.share() }, retry = vm::retryOpen, addMoves = vm::addMoves)) }
     }
 }
 
@@ -156,7 +156,7 @@ fun ImageTo3dContent(common: CreateCommon, state: ImageTo3dState, nav: CreateNav
                 }
                 state.run?.let { run -> wide { RunCard(run, state.caps, actions.follow) } }
                 state.caps?.takeIf { !it.available }?.let { caps -> wide { NotReady(caps, state, common, nav, actions) } }
-                common.failure?.let { f -> wide { FailureCard(f, common.startingPlugin, actions.common, nav) } }
+                common.failure?.let { f -> wide { FailureCard(f, common.startingPlugin, actions.common, nav, installing = common.installingComfyui) } }
                 common.error?.let { e -> wide { if (e is GxError.Refused) RefusalNotice(e, nav.addKey) else Text(errorText(e), color = MaterialTheme.colorScheme.error) } }
                 if (state.failed != null || state.lost || state.unknown) wide {
                     val ended = state.failed?.ifBlank { tr("imageTo3d.failed") } ?: stringResource(if (state.lost) R.string.model3d_lost else R.string.model3d_unknown)
@@ -268,7 +268,12 @@ private fun NotReady(caps: ImageTo3dCapsDto, state: ImageTo3dState, common: Crea
     val pack = caps.install
     if (caps.installed || pack == null || pack.commercialBlocked) {
         val down = caps.installed && !caps.comfyuiUp && pack?.commercialBlocked != true
-        FailureCard(CreateFailure(caps.reason ?: tr("imageTo3d.failed"), startPlugin = if (down) "comfyui" else null), common.startingPlugin, actions.common, nav, standing = true)
+        // No ComfyUI on the machine: Start could only fail, so the card offers the install (or the reason alone).
+        val missing = caps.comfyuiMissing?.takeIf { down }
+        FailureCard(
+            CreateFailure(caps.reason ?: tr("imageTo3d.failed"), startPlugin = if (down && missing == null) "comfyui" else null, installComfyui = missing?.installable == true),
+            common.startingPlugin, actions.common.copy(generate = actions.common.refresh), nav, standing = true, installing = common.installingComfyui,
+        )
         return
     }
     Card(Modifier.fillMaxWidth().testTag("model3dInstall")) {

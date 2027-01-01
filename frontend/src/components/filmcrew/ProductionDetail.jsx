@@ -16,6 +16,7 @@ import StoryboardGrid from './StoryboardGrid';
 import VoiceFallbackNotice from './VoiceFallbackNotice';
 import RenderSettings from './RenderSettings';
 import ShareExportButton from '../share/ShareExportButton';
+import { SaveTemplateButton } from '../common/ProjectTemplateButtons';
 import { useUiTranslation, uiLocale } from '../../i18n';
 
 const ProductionDetail = ({
@@ -81,15 +82,15 @@ const ProductionDetail = ({
           {notice}
         </Alert>
       )}
-      <Box sx={{ mb: 3, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 2 }}>
-        <Box>
-          <Typography variant="h4" gutterBottom>{production.name}</Typography>
+      <Box sx={{ mb: 3, display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-start', gap: 2 }}>
+        <Box sx={{ minWidth: 0 }}>
+          <Typography variant="h4" gutterBottom sx={{ overflowWrap: 'anywhere' }}>{production.name}</Typography>
           <Typography variant="body2" sx={{ color: "text.secondary" }}>
             {t('filmCrew.detail.id', { id: production.id })}
             {production.created_at ? ` | ${t('filmCrew.detail.created', { date: new Date(production.created_at).toLocaleString(uiLocale()) })}` : ''}
           </Typography>
         </Box>
-        <Stack direction="row" spacing={1}>
+        <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap', '& .MuiButton-root': { whiteSpace: 'nowrap' } }}>
           {canRevise && onRevise && (
             <Tooltip title={t('filmCrew.detail.reviseTooltip')}>
               <span>
@@ -99,6 +100,7 @@ const ProductionDetail = ({
               </span>
             </Tooltip>
           )}
+          <SaveTemplateButton kind="film" id={production.id} label />
           <Button
             size="small"
             variant="outlined"

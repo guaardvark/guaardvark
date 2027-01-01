@@ -12,7 +12,8 @@ const fmtTime = (s) => {
   return `${m}:${r.padStart(4, "0")}`;
 };
 
-const ArrangementPreview = ({ arrangement }) => {
+// `names`: what to call each clip, by clip id; the id itself where none is given.
+const ArrangementPreview = ({ arrangement, names }) => {
   const { t } = useUiTranslation();
   if (!arrangement || !arrangement.clips || arrangement.clips.length === 0) {
     return (
@@ -46,7 +47,7 @@ const ArrangementPreview = ({ arrangement }) => {
             {fmtTime(c.timeline_start)}-{fmtTime(c.timeline_end)}
           </Typography>
           <Typography variant="caption" sx={{ flexGrow: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-            {c.clip_id}
+            {names?.[c.clip_id] || c.clip_id}
           </Typography>
           {c.filter_preset && c.filter_preset !== "none" && (
             <Chip size="small" label={c.filter_preset} color="primary" variant="outlined" />

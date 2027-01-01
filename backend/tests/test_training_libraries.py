@@ -13,6 +13,7 @@ touches the network.
 """
 import json
 import os
+import re
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -243,10 +244,14 @@ def test_nothing_but_the_routes_starts_a_run():
     called from its own route: the search reranker (utils/reranker.py) and
     Docling's PDF models (utils/docling_loader.py) from api/index_mgmt_api.py,
     the identity encoder (services/identity_encoder.py) and the Cast training
-    adapter (services/cast_train_adapter.py) from api/cast_library_api.py."""
+    adapter (services/cast_train_adapter.py) from api/cast_library_api.py,
+    an extension (services/extension_installer.py) from api/extensions_api.py
+    and the agent's browser (services/browser_runtime.py) from
+    api/agent_browser_api.py."""
     backend = Path(tl.__file__).resolve().parents[1]
     skip = {"tests", "venv", ".venv", "node_modules", "__pycache__"}
     callers = set()
+    library_callers = set()
     for root, dirs, files in os.walk(backend):
         dirs[:] = [d for d in dirs if d not in skip]
         for name in files:
@@ -256,11 +261,16 @@ def test_nothing_but_the_routes_starts_a_run():
             text = path.read_text(encoding="utf-8", errors="replace")
             if "start_install(" in text or "start_remove(" in text:
                 callers.add(path.relative_to(backend).as_posix())
+            if re.search(r"training_libraries\.start_(?:install|remove)\(", text):
+                library_callers.add(path.relative_to(backend).as_posix())
+    assert library_callers == {"api/training/routes.py"}
     assert callers == {"api/training/routes.py", "services/training_libraries.py",
                        "services/training_base_models.py", "services/training_gguf_converter.py",
                        "api/index_mgmt_api.py", "utils/reranker.py", "utils/docling_loader.py",
                        "api/cast_library_api.py", "services/identity_encoder.py",
-                       "services/cast_train_adapter.py"}
+                       "services/cast_train_adapter.py", "api/extensions_api.py",
+                       "services/extension_installer.py", "api/agent_browser_api.py",
+                       "services/browser_runtime.py"}
 
 
 def test_start_up_requirements_keep_what_an_install_moves():

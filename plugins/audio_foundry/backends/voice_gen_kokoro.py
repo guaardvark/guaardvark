@@ -29,7 +29,7 @@ from pathlib import Path
 from typing import Any
 
 from backends import kokoro_voices
-from backends.base import AudioBackend, GenerationResult
+from backends.base import AudioBackend, GenerationResult, raise_if_cancelled, stop_between_layers
 from backends.import_failure import import_failure
 from backends.hub_weights import (
     INSTALL_HINT,
@@ -84,6 +84,19 @@ def fit_to_phoneme_limit(text: str, phoneme_count, limit: int, pack: int) -> lis
         else:
             chunks.append(piece)
     return chunks
+
+
+def teach_names(pipeline: Any, lang_code: str) -> None:
+    """Add the catalog's names to the pipeline's own dictionary.
+
+    A dictionary entry, unlike a respelling, leaves the text as written, so word
+    timings and captions keep the real spelling and the possessive still works.
+    """
+    names = kokoro_voices.spoken_names(lang_code)
+    if names:
+        words = pipeline.g2p.lexicon.golds
+        for name, phonemes in names.items():
+            words[name] = words[name.lower()] = phonemes
 
 
 def without_lstm_dropout(model: Any) -> Any:
@@ -209,7 +222,9 @@ class KokoroBackend(AudioBackend):
 
         if self._model is None:
             self._model = self._build_model(device)
-        return KPipeline(lang_code=lang_code, repo_id=kokoro_voices.hf_repo(), model=self._model)
+        pipeline = KPipeline(lang_code=lang_code, repo_id=kokoro_voices.hf_repo(), model=self._model)
+        teach_names(pipeline, lang_code)
+        return pipeline
 
     def _get_or_load_pipeline(self, lang_code: str) -> Any:
         """Return the KPipeline for this lang_code, loading it if needed."""
@@ -286,6 +301,7 @@ class KokoroBackend(AudioBackend):
         text: str = params["text"]
         voice = params.get("voice_id") or self._default_voice
         requested_format = params.get("output_format", "wav")
+        cancel_event = params.get("cancel_event")
         # Kokoro has no reference-clip cloning — silently ignore those args.
 
         voice = kokoro_voices.check_voice_id(voice)
@@ -308,6 +324,7 @@ class KokoroBackend(AudioBackend):
         segments = []
         words: list[dict[str, Any]] = []
         spoken_s = 0.0
+        spoken_pieces = 0
         fade_len = max(1, int(0.005 * self._sample_rate))
         items = parsed.items
         for idx, item in enumerate(items):
@@ -320,17 +337,21 @@ class KokoroBackend(AudioBackend):
 
             spoken = self._text_for(pipeline, lang_code, item.text)
             seg_parts = []
-            for result in pipeline(spoken, voice=voice_path):
-                _, _, audio_tensor = result
-                arr = audio_tensor.cpu().numpy() if hasattr(audio_tensor, "cpu") else np.asarray(audio_tensor)
-                arr = np.asarray(arr, dtype=np.float32)
-                seg_parts.append(arr)
-                if params.get("word_times"):
-                    for token in getattr(result, "tokens", None) or []:
-                        if token.start_ts is not None and token.end_ts is not None:
-                            words.append({"text": token.text, "start": round(spoken_s + token.start_ts, 3),
-                                          "end": round(spoken_s + token.end_ts, 3)})
-                    spoken_s += arr.shape[0] / self._sample_rate
+            raise_if_cancelled(cancel_event, f"after {spoken_pieces} spoken pieces")
+            with stop_between_layers(self._model, cancel_event, "while speaking a piece"):
+                for result in pipeline(spoken, voice=voice_path):
+                    spoken_pieces += 1
+                    raise_if_cancelled(cancel_event, f"after {spoken_pieces} spoken pieces")
+                    _, _, audio_tensor = result
+                    arr = audio_tensor.cpu().numpy() if hasattr(audio_tensor, "cpu") else np.asarray(audio_tensor)
+                    arr = np.asarray(arr, dtype=np.float32)
+                    seg_parts.append(arr)
+                    if params.get("word_times"):
+                        for token in getattr(result, "tokens", None) or []:
+                            if token.start_ts is not None and token.end_ts is not None:
+                                words.append({"text": token.text, "start": round(spoken_s + token.start_ts, 3),
+                                              "end": round(spoken_s + token.end_ts, 3)})
+                        spoken_s += arr.shape[0] / self._sample_rate
             if seg_parts:
                 block = np.concatenate(seg_parts) if len(seg_parts) > 1 else seg_parts[0]
                 prev_pause = idx > 0 and isinstance(items[idx - 1], PauseSegment)

@@ -279,6 +279,13 @@ def _cuda_unusable_reason() -> Optional[str]:
         return f"CUDA check failed ({e.__class__.__name__})"
 
 
+def wants_gpu_room() -> bool:
+    """True when a search in this process loads the model on the GPU if the
+    card has room: turned on, installed, and a card this process can use."""
+    return (is_enabled() and not in_mcp_process() and _cuda_unusable_reason() is None
+            and not too_slow_here() and is_installed())
+
+
 def _gpu_job_reason() -> Optional[str]:
     """Why the card belongs to a GPU job now (the cross-process GPU lease, or a
     ComfyUI render), or None. Never raises."""

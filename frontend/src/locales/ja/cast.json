@@ -15,7 +15,8 @@
     "rank": "LoRAランク",
     "alpha": "LoRAアルファ",
     "learningRate": "学習率",
-    "steps": "ステップ"
+    "steps": "ステップ",
+    "classToken": "これは何か(クラス)"
   },
   "trainStatus": {
     "trained": "トレーニング済み",
@@ -59,7 +60,10 @@
     "bibleNotSynced": "フォトからまだ同期されていません",
     "save": "変更を保存",
     "scanning": "フォトをスキャン中…",
-    "sync": "フォトからアイデンティティを同期"
+    "sync": "フォトからアイデンティティを同期",
+    "bibleCount": "{{chars}} / {{limit}} 文字。",
+    "bibleOver": "文章はすべて保存されますが、学習済み LoRA で描く画像が読むのは最初の {{limit}} 文字、「… {{words}}」までです。大事なことを先に書くか、短くしてください。",
+    "bibleFullBody": "全身の画像が読むのは最大 {{limit}} 文字です。"
   },
   "generate": {
     "replanConfirm_other": "再計画を行うと、承認済みのサンプル {{count}} 個を含む現在のシートが破棄されます。これらを保持したまま追加する場合は、代わりに「追加生成」を使用してください。\n\nそれでも最初から再計画しますか？",
@@ -197,7 +201,13 @@
     "sheetFlux": "FLUX.1 Dev (PuLIDによる写真からの顔)",
     "sheetSdxl": "SDXL Legacy",
     "trainTooltip": "{{images}} + {{samples}} でトレーニングします。最低4枚の画像が必要です。斜め向きや全身のショットが役立ちます。",
-    "sheetOptional": "リファレンスシートは任意です。写真ですでに角度と距離（正面、斜め、横顔、全身）をカバーしている場合は、それらだけでトレーニングできます。"
+    "sheetOptional": "リファレンスシートは任意です。写真ですでに角度と距離（正面、斜め、横顔、全身）をカバーしている場合は、それらだけでトレーニングできます。",
+    "classOwn": "自分で設定した値です。欄を空にすると、読み取った値に戻ります。",
+    "classPhotos": "写真から読み取りました。",
+    "classText": "説明から読み取りました。",
+    "classUnknown": "これが何かを示すものがないため、人物として学習します。違う場合は、学習の前に英語で書いてください: woman、man、white wolf、red sports car。",
+    "classHelp": "キャプションとプロンプトは「a photo of {{trigger}}, {{classToken}}」で始まります。",
+    "classRetrain": "変更したら学習し直してください。現在の LoRA は前の言葉を覚えています。"
   },
   "page": {
     "backToStudio": "スタジオへ戻る",

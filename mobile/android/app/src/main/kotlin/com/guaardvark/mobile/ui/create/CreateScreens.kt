@@ -123,6 +123,8 @@ data class CommonActions(
     val prompt: (String) -> Unit = {},
     val generate: () -> Unit = {},
     val startPlugin: (String) -> Unit = {},
+    /** Install ComfyUI on the machine, then run what was refused for the lack of it. */
+    val installComfyui: (then: () -> Unit) -> Unit = {},
     val dismiss: () -> Unit = {},
     val cancel: (String) -> Unit = {},
     val dismissTracked: (String) -> Unit = {},
@@ -172,7 +174,7 @@ fun CreateLayout(
                 keyboardOptions = KeyboardOptions(keyboardType = keyboard),
             )
             below()
-            common.failure?.let { FailureCard(it, common.startingPlugin, actions, nav) }
+            common.failure?.let { FailureCard(it, common.startingPlugin, actions, nav, installing = common.installingComfyui) }
             common.error?.let { e ->
                 Spacer(Modifier.size(8.dp))
                 if (e is GxError.Refused) RefusalNotice(e, nav.addKey) else Text(errorText(e), color = MaterialTheme.colorScheme.error)
@@ -212,8 +214,9 @@ fun CreateLayout(
 
 /** The backend's reason and the one thing the web UI offers for it. */
 /** [standing]: it says how things are, so there is nothing to dismiss until they change. */
+/** [installing]: ComfyUI is being installed, with the job's own progress words; null when it is not. */
 @Composable
-fun FailureCard(f: CreateFailure, starting: Boolean, actions: CommonActions, nav: CreateNav, standing: Boolean = false) {
+fun FailureCard(f: CreateFailure, starting: Boolean, actions: CommonActions, nav: CreateNav, standing: Boolean = false, installing: String? = null) {
     Card(
         Modifier.fillMaxWidth().padding(top = 8.dp).testTag("createFailure"),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
@@ -228,8 +231,14 @@ fun FailureCard(f: CreateFailure, starting: Boolean, actions: CommonActions, nav
                         Text(if (starting) stringResource(R.string.create_starting) else stringResource(R.string.create_start_plugin, pluginName(id)))
                     }
                 }
+                if (f.installComfyui) {
+                    // The machine has no ComfyUI: install it from here, then send what was refused.
+                    TextButton(onClick = { actions.installComfyui(actions.generate) }, enabled = installing == null, modifier = Modifier.testTag("installComfyui")) {
+                        Text(if (installing == null) stringResource(R.string.create_install_comfyui) else stringResource(R.string.create_installing_comfyui, installing).trim())
+                    }
+                }
                 f.installAt?.let { path -> TextButton(onClick = { nav.openWeb(path) }) { Text(stringResource(R.string.create_open_manage_models)) } }
-                if (!standing) TextButton(onClick = actions.dismiss) { Text(tr("common.dismiss")) }
+                if (!standing && installing == null) TextButton(onClick = actions.dismiss) { Text(tr("common.dismiss")) }
             }
         }
     }
@@ -338,6 +347,7 @@ private fun TrackedRow(t: Tracked, actions: CommonActions, nav: CreateNav) {
                 // Activity has the details of work still going or gone wrong; a cancelled job has nothing more to show there.
                 if (!t.succeeded && t.status != "cancelled") TextButton(onClick = nav.openActivity) { Text(stringResource(R.string.create_open_activity)) }
                 t.failure?.startPlugin?.let { id -> TextButton(onClick = { actions.startPlugin(id) }) { Text(stringResource(R.string.create_start_plugin, pluginName(id))) } }
+                if (t.failure?.installComfyui == true && t.again != null) TextButton(onClick = { actions.installComfyui { actions.retry(t) } }, modifier = Modifier.testTag("trackedInstallComfyui")) { Text(stringResource(R.string.create_install_comfyui)) }
                 if (t.finished) TextButton(onClick = { actions.dismissTracked(t.id) }) { Text(tr("common.dismiss")) }
             }
         }
@@ -377,7 +387,7 @@ fun ImageCreateScreen(nav: CreateNav, vm: ImageCreateViewModel = hiltViewModel()
     val common by vm.commonState.collectAsStateWithLifecycle()
     val state by vm.state.collectAsStateWithLifecycle()
     WithMachineMedia(common, vm) {
-        ImageCreateContent(common, state, CommonActions(vm::setPrompt, { vm.generate() }, { vm.startPlugin(it) }, vm::dismiss, { vm.cancel(it) }, vm::dismissTracked, { vm.pull() }, { t -> vm.dismissTracked(t.id); vm.setPrompt(t.again.orEmpty()); vm.generate() }),
+        ImageCreateContent(common, state, CommonActions(vm::setPrompt, { vm.generate() }, { vm.startPlugin(it) }, installComfyui = { then -> vm.installComfyui(then = then) }, vm::dismiss, { vm.cancel(it) }, vm::dismissTracked, { vm.pull() }, { t -> vm.dismissTracked(t.id); vm.setPrompt(t.again.orEmpty()); vm.generate() }),
             vm::setOptions, vm::setPerLine, nav)
     }
 }
@@ -518,7 +528,7 @@ fun VideoCreateScreen(nav: CreateNav, vm: VideoCreateViewModel = hiltViewModel()
     val state by vm.state.collectAsStateWithLifecycle()
     val (camera, photos) = rememberPhotoInputs { vm.addPhoto(it) }
     WithMachineMedia(common, vm) {
-        VideoCreateContent(common, state, CommonActions(vm::setPrompt, { vm.generate() }, { vm.startPlugin(it) }, vm::dismiss, { vm.cancel(it) }, vm::dismissTracked, { vm.pull() }, { t -> vm.dismissTracked(t.id); vm.setPrompt(t.again.orEmpty()); vm.generate() }),
+        VideoCreateContent(common, state, CommonActions(vm::setPrompt, { vm.generate() }, { vm.startPlugin(it) }, installComfyui = { then -> vm.installComfyui(then = then) }, vm::dismiss, { vm.cancel(it) }, vm::dismissTracked, { vm.pull() }, { t -> vm.dismissTracked(t.id); vm.setPrompt(t.again.orEmpty()); vm.generate() }),
             vm::setOptions, camera, photos, vm::removePhoto, nav)
     }
 }
@@ -595,7 +605,7 @@ fun SoundCreateScreen(nav: CreateNav, vm: SoundCreateViewModel = hiltViewModel()
     val common by vm.commonState.collectAsStateWithLifecycle()
     val state by vm.state.collectAsStateWithLifecycle()
     WithMachineMedia(common, vm) {
-        SoundCreateContent(common, state, CommonActions(vm::setPrompt, { vm.generate() }, { vm.startPlugin(it) }, vm::dismiss, { vm.cancel(it) }, vm::dismissTracked, { vm.pull() }, { t -> vm.dismissTracked(t.id); vm.setPrompt(t.again.orEmpty()); vm.generate() }),
+        SoundCreateContent(common, state, CommonActions(vm::setPrompt, { vm.generate() }, { vm.startPlugin(it) }, installComfyui = { then -> vm.installComfyui(then = then) }, vm::dismiss, { vm.cancel(it) }, vm::dismissTracked, { vm.pull() }, { t -> vm.dismissTracked(t.id); vm.setPrompt(t.again.orEmpty()); vm.generate() }),
             SoundActions(vm::setKind, vm::setOptions, { vm.arrange() }, vm::editArrangement), nav)
     }
 }

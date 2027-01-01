@@ -97,6 +97,8 @@ Right-click an **empty part of the dashboard** for:
 | Image Gen | a batch in the history | Browse, Download, Load batch, Adjust & Retry, Clear from list (as fits the batch) |
 | Video Gen | a clip | Play, Open in new tab, Approve clip, Re-render clip, Rename…, Delete video… (as fits the clip) |
 | Video Gen | a batch in Video Library | Open, Download All Videos, Adjust & Retry, Retry, Cancel batch…, Delete batch… (as fits the batch) |
+| Video Editor | a picture, its bar on the timeline, or a clip in the player | Play clip, Change picture, Make this clip, Make another version, Change length, Move earlier or later, Delete picture (as fits the clip) |
+| Video Editor | a clip on the Cut card | Trim, Move earlier or later, Take this clip out of the cut; for a clip of the open take also Make this clip, Make another version, Change length and Use the newer version (as fits the clip) |
 | Jobs | a job | See or edit its settings, Run now, Add to night shift, At a time, Put on hold, Pause, Stop, Remove or Delete; which ones show depends on where the job stands |
 | Jobs | the background | New Job |
 | Activity | a job | Details, Copy ID, Resume / Re-index, Cancel job |
@@ -131,8 +133,8 @@ Files and Media pages open folders as windows that behave the same way.
 - **Click** anywhere in a card to bring it to the front.
 - On the Dashboard and the other pages made of cards (Video Gen, Image Edit, Music
   Video, Film Crew, Plugins and the rest), cards never cover each other: drop or resize
-  a card onto others and they move clear of it. On Notes, the Code Editor and
-  the Video Editor, cards may overlap and the one you touched last stays on top.
+  a card onto others and they move clear of it. On Notes and the Code Editor,
+  cards may overlap and the one you touched last stays on top.
 
 Layouts are saved by Guaardvark itself, not by the browser, so the same arrangement
 comes back after a reload or from another browser.
@@ -180,7 +182,7 @@ wider.
 | Media | images inside the page | Moves them between folders. Files from your computer are not taken here; put them in Files. |
 | Video Gen | images, with **Input** set to **Image** | Added as the starting images for image-to-video. |
 | Upscaling | images or videos | Added to the upscaling queue. |
-| Video Editor | clips from the Media Library card onto the Bin, or files from your computer | Added to the project's Bin (files from your computer are uploaded to Files first). |
+| Video Editor | a video, song or picture from the Library card, a made cut, or files from your computer, onto the Cut card or onto the take's clips and timeline | On the Cut card a video joins the cut's clips and a song goes under them. On the take it is added where you drop it (files from your computer are uploaded to Files first). |
 | Cast & LoRA | reference images | Added to the subject's reference photos. |
 
 Dropping several files at once uploads all of them. A file dropped anywhere else is
@@ -222,6 +224,8 @@ What you say is transcribed on your own machine and sent to the floating chat, o
 the Chat page when you are on it. With **Speak replies** on (the default) the answer is
 read aloud, and the mic pauses while it speaks.
 
+Turning **Voice chat** off in Settings → Chat dims every mic button but leaves it in place; a click turns voice chat back on.
+
 The microphone only opens when you click it or press the shortcut; the first time, the
 browser asks for permission. Browsers allow the microphone only on `localhost` or over
 HTTPS, so opening Guaardvark from another computer by a plain `http://` address shows
@@ -255,9 +259,8 @@ Press **?** anywhere outside a text box to see the main shortcuts in the app.
 | Code Editor | Ctrl+Shift+E | Explain the selected code in the editor's chat |
 | System Map | / or Ctrl+K | Search |
 | System Map | R / Esc | Reset the view / clear the search and selection |
-| Video Editor | Space | Play or pause the preview |
-| Video Editor | Delete | Remove the selected text overlay |
-| Video Editor | Ctrl+Z | Undo the last timeline change |
+| Video Editor | Space | Play or pause the video you last played or clicked |
+| Video Editor | Ctrl+Z | Undo the last change to the cut (after a click in the Cut card) |
 
 The Files and Media keys use Ctrl on every system, a Mac included.
 
@@ -299,8 +302,8 @@ and one light. Pick one and press **Apply Theme**. The theme is saved in this br
 
 ## Did you know tips
 
-After first-run setup, a small "Did you know?" card appears at the bottom left, one per
-visit, with a tip about the interface. **Show me** opens the page the tip is about,
+After first-run setup, a small "Did you know?" row appears at the bottom of the Home
+page, one per visit, with a tip about the interface. **Show me** opens the page the tip is about,
 **Next tip** shows another, and **Don't show tips** turns them off. Tips you have seen
 are remembered in this browser, so new ones come first. Turn tips back on, or off, with
 **Settings → General → Tips**.

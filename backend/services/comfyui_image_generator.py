@@ -849,6 +849,7 @@ class ComfyUIImageGenerator:
         ComfyUI is started first through the image stage, unless
         GUAARDVARK_JOB_SERVICE_START=0, the person turned the plugin off or runs
         their own ComfyUI; the reason a start did not help is added to the error.
+        A ComfyUI that is not installed is not started; the error names the Install.
         """
         if self._available():
             return
@@ -856,7 +857,13 @@ class ComfyUIImageGenerator:
             job_service_start_enabled, service_down_message, start_for_job,
         )
         why = ""
-        if job_service_start_enabled("image"):
+        try:
+            from backend.services.comfyui_update_service import not_installed
+            missing = not_installed(probe_server=False)
+        except Exception:  # noqa: BLE001 - the start below reports what it finds
+            missing = None
+        # Not installed: there is nothing to start, and the sentence below says so.
+        if not missing and job_service_start_enabled("image"):
             logger.info("ComfyUI is stopped; starting it for this picture")
             ok, why = start_for_job("image", "generating", is_up=self._available)
             if ok:

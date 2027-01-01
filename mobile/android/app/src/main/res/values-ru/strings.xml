@@ -306,6 +306,8 @@
     <string name="create_open_manage_models">Управление моделями</string>
     <string name="create_start_plugin">Запустить %1$s</string>
     <string name="create_starting">Запуск…</string>
+    <string name="create_install_comfyui">Установить ComfyUI</string>
+    <string name="create_installing_comfyui">Установка ComfyUI… %1$s</string>
     <string name="create_style">Стиль</string>
     <string name="create_content_type">Тип контента</string>
     <string name="create_content_auto">Автоопределение</string>
@@ -707,6 +709,12 @@
     <string name="ar_small">Маленькая</string>
     <string name="ar_big">Большая</string>
     <string name="ar_tall">Высота: %1$s</string>
+    <string name="ar_doorway">У дверного проёма</string>
+    <string name="ar_doorway_edge">Коснитесь пола там, где стена заканчивается у проёма</string>
+    <string name="ar_doorway_wall">Теперь коснитесь пола дальше назад вдоль той же стены</string>
+    <string name="ar_doorway_no_floor">Там нет пола. Коснитесь ниже, пола у стены</string>
+    <string name="ar_doorway_too_near">Слишком близко к кольцу. Коснитесь дальше назад вдоль стены</string>
+    <string name="ar_doorway_again">Ещё раз</string>
     <string name="ar_camera_refused">У Guaardvark нет доступа к камере. Разрешите его в настройках телефона, чтобы увидеть модель в комнате.</string>
     <string name="ar_declined">Для этого нужны Сервисы Google Play для AR, бесплатное приложение Google. Установите, обновите или включите его, чтобы продолжить.</string>
     <string name="ar_unsupported">Сервис AR от Google не поддерживает этот телефон, поэтому поставить модель в комнате здесь нельзя. Просмотр 3D по-прежнему работает.</string>

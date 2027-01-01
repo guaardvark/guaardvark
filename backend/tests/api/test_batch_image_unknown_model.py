@@ -81,10 +81,86 @@ def test_a_model_that_is_not_installed_is_refused_before_anything_is_queued(rout
     assert failure["kind"] == "model_not_installed" and failure["message"] == message
 
 
+def _comfyui_missing(route, monkeypatch, offline_model):
+    """The batch generator says where the prompt renders; ComfyUI is not installed."""
+    from backend.services import comfyui_update_service as cus
+    route.installed.image_generator = object()
+    route.installed._prompt_offline_model = lambda prompt: offline_model
+    monkeypatch.setattr(cus, "not_installed", lambda **kw: {
+        "code": cus.NOT_INSTALLED_CODE, "message": cus.NOT_INSTALLED_MESSAGE,
+        "installable": True, "installing": False})
+    return cus
+
+
+def test_a_comfyui_render_is_refused_before_anything_is_queued_when_comfyui_is_not_installed(route, monkeypatch):
+    cus = _comfyui_missing(route, monkeypatch, None)
+    resp = _post(route, model="flux-dev")
+    assert resp.status_code == 409 and route.started == []
+    body = resp.get_json()
+    assert body["error"]["code"] == cus.NOT_INSTALLED_CODE
+    assert body["error"]["message"] == cus.NOT_INSTALLED_MESSAGE
+    failure = body["error"]["details"]["failure"]
+    assert failure["kind"] == "comfyui_down" and failure["label"] == "ComfyUI not installed"
+    assert failure["retryable"] is False and failure["installable"] is True
+
+
+def test_a_model_that_renders_in_the_backend_is_queued_without_comfyui(route, monkeypatch):
+    _comfyui_missing(route, monkeypatch, "repo/z")
+    assert _post(route, model="zimage-turbo").status_code == 201
+    assert route.started[-1]["model"] == "zimage-turbo"
+
+
 def test_a_request_that_may_download_its_model_is_not_asked(route):
     route.installed.refusal = "not installed"
     assert _post(route, model="zimage-turbo", allow_model_download=True).status_code == 201
     assert route.probes == []
+
+
+def test_a_model_download_does_not_stand_in_for_a_missing_comfyui(route, monkeypatch):
+    """allow_model_download skips the model's install check, not ComfyUI's: the download brings no ComfyUI."""
+    cus = _comfyui_missing(route, monkeypatch, None)
+    route.installed.refusal = "not installed"
+    resp = _post(route, model="flux-dev", allow_model_download=True)
+    assert resp.status_code == 409 and route.started == [] and route.probes == []
+    assert resp.get_json()["error"]["code"] == cus.NOT_INSTALLED_CODE
+
+
+def _post_csv(route, monkeypatch, rows):
+    """POST /generate/csv with the file's rows read as these BatchPrompts."""
+    import io
+    from backend.services.batch_image_generator import BatchPrompt
+    route.installed.csv_prompts = lambda content, **params: [
+        BatchPrompt(id=f"csv_{n}", prompt=text, model=model) for n, (text, model) in enumerate(rows)]
+    started = []
+    monkeypatch.setattr(api, "start_batch_from_csv", lambda content, **params: started.append(params) or "ImageBatch_csv_1")
+    resp = route.client.post("/api/batch-image/generate/csv", content_type="multipart/form-data",
+                             data={"file": (io.BytesIO(b"prompt\na brass key\n"), "rows.csv")})
+    return resp, started
+
+
+def test_a_csv_batch_is_refused_before_anything_is_queued_when_its_model_is_not_installed(route, monkeypatch):
+    message = "'zimage-turbo' is not downloaded yet (repo/z)."
+    route.installed.refusal = RenderFailure(RenderErrorKind.MODEL_NOT_INSTALLED, message)
+    resp, started = _post_csv(route, monkeypatch, [("a brass key", "zimage-turbo")])
+    assert resp.status_code == 409 and started == []
+    assert resp.get_json()["error"]["code"] == "MODEL_NOT_INSTALLED"
+    assert [p.model for p in route.probes] == ["zimage-turbo"]
+
+
+def test_a_csv_batch_with_one_comfyui_row_is_refused_when_comfyui_is_not_installed(route, monkeypatch):
+    cus = _comfyui_missing(route, monkeypatch, None)
+    route.installed._prompt_offline_model = lambda prompt: None if prompt.model == "flux-dev" else "repo/z"
+    resp, started = _post_csv(route, monkeypatch, [("a brass key", "zimage-turbo"), ("a brass lock", "flux-dev")])
+    assert resp.status_code == 409 and started == []
+    body = resp.get_json()
+    assert body["error"]["code"] == cus.NOT_INSTALLED_CODE
+    assert body["error"]["details"]["failure"]["installable"] is True
+
+
+def test_a_csv_batch_that_renders_in_the_backend_is_queued_without_comfyui(route, monkeypatch):
+    _comfyui_missing(route, monkeypatch, "repo/z")
+    resp, started = _post_csv(route, monkeypatch, [("a brass key", "zimage-turbo")])
+    assert resp.status_code == 201 and len(started) == 1
 
 
 def test_a_name_is_left_to_the_generator_when_the_catalog_cannot_be_read(monkeypatch):

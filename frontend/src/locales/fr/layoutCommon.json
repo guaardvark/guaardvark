@@ -114,7 +114,7 @@
       "musicVideo": "Cette machine n'a pas de GPU, et les clips musicaux en nécessitent un : chaque plan est rendu par un modèle d'image et un modèle vidéo.",
       "filmCrew": "Cette machine n'a pas de GPU, et Film Crew en nécessite un pour rendre ses storyboards et ses plans.",
       "upscaling": "Cette machine n'a pas de GPU, et le suréchantillonnage en nécessite un : le service de suréchantillonnage exécute ses modèles sur une carte graphique.",
-      "works": "Le Chat, la recherche de documents, la Voix et le Swarm de codage fonctionnent sans GPU (docs/HARDWARE.md)."
+      "works": "Le Chat, la recherche de documents, la Voix, le Swarm de codage et les images des petits modèles fonctionnent sans GPU (docs/HARDWARE.md)."
     }
   },
   "shortcuts": {

@@ -3,7 +3,7 @@
 // shows as a compact chip, and hovering or clicking lists them all.
 
 import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
-import { Box, Button, LinearProgress, Popover, Typography, Divider, useTheme } from '@mui/material';
+import { Box, Button, LinearProgress, Popover, Typography, Divider, Tooltip, useTheme } from '@mui/material';
 import { useUnifiedProgress } from '../../contexts/UnifiedProgressContext';
 import TaskQueueIndicator from './TaskQueueIndicator';
 import { useAppStore } from '../../stores/useAppStore';
@@ -26,6 +26,8 @@ import { useStatus } from '../../contexts/StatusContext';
 import useNightShift, { scheduledCount } from '../../hooks/useNightShift';
 
 const VIDEO_SEED_REFRESH_MS = 30000;
+
+const kTokens = (n) => (n >= 1024 ? `${Math.round(n / 1024)}K` : `${n}`);
 
 /**
  * Stop buttons for the idle services a job waiting for RAM names
@@ -115,6 +117,7 @@ const ProgressFooterBar = () => {
     const theme = useTheme();
     const { activeProcesses, unifiedJobs, connectionState } = useUnifiedProgress();
     const { activeModel, isLoadingModel, modelError } = useStatus();
+    const contextUse = useAppStore((s) => s.chatContextUse);
 
     const [videoSeedWanted, setVideoSeedWanted] = useState(false);
     const seed = useVideoJobSeed(connectionState, videoSeedWanted);
@@ -262,6 +265,27 @@ const ProgressFooterBar = () => {
                         >
                             {t('layout.statusBar.model', { model })}
                         </Typography>
+                        {contextUse && (!contextUse.model || contextUse.model === model) && (
+                            <Tooltip
+                                title={t('chatPage.header.contextUseTip', {
+                                    used: (contextUse.prompt_tokens || 0).toLocaleString(),
+                                    window: contextUse.num_ctx.toLocaleString(),
+                                })}
+                                // The status bar is drawn above the usual tooltip layer.
+                                slotProps={{ popper: { sx: { zIndex: 10000 } } }}
+                            >
+                                <Typography
+                                    variant="caption"
+                                    data-testid="context-use"
+                                    sx={{ fontSize: '0.7rem', color: 'text.secondary', whiteSpace: 'nowrap' }}
+                                >
+                                    {t('chatPage.header.contextUse', {
+                                        used: kTokens(contextUse.prompt_tokens || 0),
+                                        window: kTokens(contextUse.num_ctx),
+                                    })}
+                                </Typography>
+                            </Tooltip>
+                        )}
                     </>
                 )}
                 <Box sx={{ flex: 1 }} />

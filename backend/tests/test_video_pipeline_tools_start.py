@@ -122,3 +122,17 @@ def test_a_stopped_comfyui_does_not_block_the_screenwriter(pipeline, monkeypatch
 def test_a_running_comfyui_adds_nothing(pipeline):
     res = vpt.FilmCrewTool().execute(script_text=SCRIPT)
     assert "ComfyUI" not in res.output and res.metadata["comfyui_running"] is True
+
+
+def test_no_production_is_made_when_comfyui_is_not_installed(pipeline, monkeypatch):
+    """A stopped ComfyUI is started for the clips; a missing one cannot be, so
+    the tool refuses before a production is saved, as POST /api/production does."""
+    from backend.services import comfyui_update_service as cus
+    monkeypatch.setattr(cus, "not_installed", lambda **kw: {
+        "code": cus.NOT_INSTALLED_CODE, "message": cus.NOT_INSTALLED_MESSAGE,
+        "installable": True, "installing": False})
+    monkeypatch.setattr(_Service, "create", lambda self, name, **kw: pytest.fail("no production may be saved"))
+    res = vpt.FilmCrewTool().execute(script_text=SCRIPT)
+    assert not res.success and res.error == cus.NOT_INSTALLED_MESSAGE
+    assert res.metadata == {"error_code": cus.NOT_INSTALLED_CODE, "installable": True}
+    assert _Service.dispatched == []

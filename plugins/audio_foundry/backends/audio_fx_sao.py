@@ -19,7 +19,7 @@ import uuid
 from pathlib import Path
 from typing import Any
 
-from backends.base import AudioBackend, GenerationResult, chosen_seed
+from backends.base import AudioBackend, GenerationResult, chosen_seed, raise_if_cancelled
 
 # The files Install leaves out: stable-audio-tools' own checkpoints and the card
 # image. Keep in step with the stable-audio-open entry in the backend's catalog.
@@ -213,6 +213,8 @@ class StableAudioOpenBackend(AudioBackend):
         import soundfile as sf
 
         generator = _make_generator(seed, self._device, torch)
+        cancel_event = params.get("cancel_event")
+        raise_if_cancelled(cancel_event, "before the first step")
 
         logger.info(
             "SAO generate: prompt=%r duration=%.1fs steps=%d seed=%s",
@@ -224,6 +226,8 @@ class StableAudioOpenBackend(AudioBackend):
             num_inference_steps=self._steps,
             audio_end_in_s=duration_s,
             generator=generator,
+            callback=lambda step, _t, _latents: raise_if_cancelled(cancel_event, f"after step {step + 1}"),
+            callback_steps=1,
         )
         gen_seconds = time.monotonic() - t0
 

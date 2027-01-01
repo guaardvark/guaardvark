@@ -3,6 +3,13 @@ import pytest
 from backend.services import video_model_registry as vmr
 
 
+@pytest.fixture(autouse=True)
+def _a_machine_with_a_card(monkeypatch):
+    """These models are asked for on a machine that has a graphics card, whatever runs the tests."""
+    from backend.services import video_model_registry
+    monkeypatch.setattr(video_model_registry, "_no_gpu_hardware", lambda: False)
+
+
 def test_preflight_unknown_model():
     ok, err = vmr.preflight_video_model("not-a-model")
     assert ok is False
@@ -107,6 +114,14 @@ def test_prepare_starts_comfyui_and_passes(bridge):
     assert calls == [("video", "generating")]
 
 
+def test_prepare_says_there_is_no_card_before_asking_for_an_install(bridge, monkeypatch):
+    monkeypatch.setattr(vmr, "is_model_installed", lambda _m: False)
+    monkeypatch.setattr(vmr, "_no_gpu_hardware", lambda: True)
+    ready, err = vmr.prepare_video_model("wan22-5b")
+    assert not ready and str(err) == vmr.NO_VIDEO_GPU_MESSAGE
+    assert "not installed" not in err
+
+
 def test_prepare_does_nothing_when_ready(bridge):
     _, calls, state = bridge
     state["up"] = True
@@ -139,6 +154,31 @@ def test_prepare_reports_a_refused_start(bridge, monkeypatch):
     monkeypatch.setattr(plugin_bridge, "ensure_plugins_for_stage", refuse)
     ok, err = vmr.prepare_video_model("wan22-14b")
     assert ok is False and "user-disabled" in err
+
+
+def test_prepare_refuses_without_a_start_when_comfyui_is_not_installed(bridge, monkeypatch):
+    from backend.services import comfyui_update_service as cus
+    from backend.services.job_types import RenderErrorKind, describe_failure, failure_kind
+    _, calls, _ = bridge
+    missing = {"code": cus.NOT_INSTALLED_CODE, "message": cus.NOT_INSTALLED_MESSAGE,
+               "installable": True, "installing": False}
+    monkeypatch.setattr(cus, "not_installed", lambda **kw: missing)
+
+    ok, err = vmr.prepare_video_model("wan22-14b")
+
+    assert ok is False and str(err) == cus.NOT_INSTALLED_MESSAGE
+    assert calls == []
+    # Still COMFYUI_DOWN for every reader of the kind; the record says a start or a wait cannot help.
+    assert failure_kind(err) == RenderErrorKind.COMFYUI_DOWN
+    record = describe_failure(failure_kind(err), err)
+    assert (record["label"], record["action"], record["retryable"]) == ("ComfyUI not installed", "", False)
+    assert record["code"] == cus.NOT_INSTALLED_CODE and record["installable"] is True
+
+
+def test_a_stopped_comfyui_keeps_its_own_record():
+    from backend.services.job_types import RenderErrorKind, RenderFailure, describe_failure
+    record = describe_failure(RenderErrorKind.COMFYUI_DOWN, RenderFailure(RenderErrorKind.COMFYUI_DOWN, "down"))
+    assert record["label"] == "ComfyUI not running" and record["retryable"] is True and "code" not in record
 
 
 # ---- frame interpolation needs the RIFE weights, a plain render does not ----
@@ -208,3 +248,81 @@ def test_every_video_model_install_brings_the_upscaler():
         if entry.get("type") in vmr.GENERATION_TYPES:
             assert vmr.UPSCALER_ENTRY in vmr.download_plan(model_id), model_id
             assert vmr.UPSCALER_ENTRY not in vmr.install_plan(model_id), model_id
+
+
+def test_a_missing_comfyui_keeps_its_own_failure_through_the_stopped_service_wording():
+    """comfyui_down_failure rewrites a stopped ComfyUI's sentence; the failure
+    for a ComfyUI that is not installed already names the Install and carries
+    the code a page acts on, so it passes through as it is."""
+    from backend.services import video_model_registry as vmr
+    missing = {"code": "COMFYUI_NOT_INSTALLED", "installable": True, "installing": False,
+               "message": "ComfyUI is not installed yet. Install it with the Install button."}
+    failure = vmr.comfyui_not_installed_failure(missing)
+    out = vmr.comfyui_down_failure(failure, "audio")
+    assert out is failure
+    assert str(out) == missing["message"]
+    assert out.comfyui["code"] == "COMFYUI_NOT_INSTALLED"
+
+
+_MISSING = {"code": "COMFYUI_NOT_INSTALLED", "installable": True, "installing": False,
+            "message": "ComfyUI is not installed yet. Install it with the Install button."}
+
+
+def test_a_stopped_comfyui_error_names_the_install_and_carries_the_code_when_there_is_no_comfyui(monkeypatch):
+    """A route that only preflights (job-service start off) gets the plain
+    "Start the ComfyUI plugin" error; with no ComfyUI to start, the sentence
+    every tool gives becomes the not-installed failure a page can act on."""
+    from backend.services import comfyui_update_service as cus
+    from backend.services.job_types import RenderErrorKind, RenderFailure
+    monkeypatch.setattr(cus, "not_installed", lambda **kw: dict(_MISSING))
+    stopped = RenderFailure(RenderErrorKind.COMFYUI_DOWN, "Wan 2.2 5B requires ComfyUI. Start the ComfyUI plugin, then retry.")
+    out = vmr.comfyui_down_failure(stopped, "audio")
+    assert str(out) == _MISSING["message"]
+    assert out.comfyui["code"] == "COMFYUI_NOT_INSTALLED" and out.kind == RenderErrorKind.COMFYUI_DOWN
+
+
+def test_comfyui_missing_for_asks_only_for_a_model_that_is_ready_but_for_comfyui(monkeypatch):
+    from backend.services import comfyui_update_service as cus
+    monkeypatch.setattr(cus, "not_installed", lambda **kw: dict(_MISSING))
+    monkeypatch.setattr(vmr, "_comfyui_reachable", lambda: False)
+    monkeypatch.setattr(vmr, "is_model_installed", lambda _m: True)
+    assert vmr.comfyui_missing_for("wan22-5b")["code"] == "COMFYUI_NOT_INSTALLED"
+    # A model that is not installed is refused by its own install hint, not by this.
+    monkeypatch.setattr(vmr, "is_model_installed", lambda _m: False)
+    assert vmr.comfyui_missing_for("wan22-5b") is None
+    # ComfyUI is here and only stopped: nothing is missing.
+    monkeypatch.setattr(vmr, "is_model_installed", lambda _m: True)
+    monkeypatch.setattr(cus, "not_installed", lambda **kw: None)
+    assert vmr.comfyui_missing_for("wan22-5b") is None
+
+
+def test_the_video_routes_answer_a_missing_comfyui_with_409_and_other_refusals_with_400():
+    from flask import Flask
+    from backend.api.batch_video_generation_api import _failure_response
+    with Flask(__name__).app_context():
+        response, status = _failure_response(vmr.comfyui_not_installed_failure(_MISSING))
+        assert status == 409 and response.get_json()["error"]["code"] == "COMFYUI_NOT_INSTALLED"
+        assert response.get_json()["error"]["details"]["failure"]["installable"] is True
+        assert _failure_response("The clip needs a prompt.")[1] == 400
+
+
+def test_a_missing_comfyui_is_named_before_an_extra_that_runs_in_it(monkeypatch):
+    """On a fresh install both ComfyUI and the RIFE weights are missing: the
+    smoothing weights are no use without ComfyUI, so ComfyUI is the first
+    refusal. With ComfyUI installed and only stopped, the extra is still
+    refused before ComfyUI is started for nothing."""
+    from backend.services import comfyui_update_service as cus
+    monkeypatch.setattr(vmr, "is_model_installed", lambda _m: True)
+    monkeypatch.setattr(vmr, "_comfyui_reachable", lambda: False)
+    monkeypatch.setattr(vmr, "interpolation_refusal", lambda multiplier: "Smoother motion needs the RIFE weights.")
+    monkeypatch.setattr(cus, "not_installed", lambda **kw: dict(_MISSING))
+    ready, err = vmr.prepare_video_model("wan22-5b", interpolation=2)
+    assert ready is False and err.comfyui["code"] == "COMFYUI_NOT_INSTALLED"
+
+    monkeypatch.setattr(cus, "not_installed", lambda **kw: None)
+    assert vmr.prepare_video_model("wan22-5b", interpolation=2) == (False, "Smoother motion needs the RIFE weights.")
+    # ComfyUI running: its install state is not even asked.
+    monkeypatch.setattr(vmr, "_comfyui_reachable", lambda: True)
+    monkeypatch.setattr(cus, "not_installed", lambda **kw: pytest.fail("not asked while ComfyUI answers"))
+    assert vmr.prepare_video_model("wan22-5b", interpolation=2) == (False, "Smoother motion needs the RIFE weights.")
+

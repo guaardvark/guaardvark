@@ -100,6 +100,33 @@ def test_video_overlay_folder_data_n_plus_1(client, app):
         finally:
             event.remove(db.engine, "before_cursor_execute", count_queries)
 
-    # 1 query for the list of videos (with joinedload).
-    # If N+1, it would be 1 query for videos + 5 queries for folders = 6 queries.
-    assert query_count == 1, f"Expected 1 query, got {query_count}"
+    # One query counts the matches and one lists the page (with joinedload).
+    # If N+1, the five folders would add five more.
+    assert query_count == 2, f"Expected 2 queries, got {query_count}"
+
+
+def _videos(app, names):
+    with app.app_context():
+        for name in names:
+            db.session.add(DBDocument(filename=name, path=f"Videos/{name}", type="video"))
+        db.session.commit()
+
+
+def test_the_library_is_read_a_page_at_a_time(client, app):
+    _videos(app, [f"clip_{n:03d}.mp4" for n in range(5)])
+    first = client.get("/api/video-overlay/videos?limit=2").json["data"]
+    assert [v["filename"] for v in first["videos"]] == ["clip_004.mp4", "clip_003.mp4"]
+    assert first["total"] == 5 and first["has_more"] is True
+    last = client.get("/api/video-overlay/videos?limit=2&offset=4").json["data"]
+    assert [v["filename"] for v in last["videos"]] == ["clip_000.mp4"]
+    assert last["total"] == 5 and last["has_more"] is False
+
+
+def test_the_library_is_searched_by_name(client, app):
+    _videos(app, ["Hill clip 01.mp4", "hill_clip 02.mp4", "beach.mp4", "100% done.mp4"])
+    found = client.get("/api/video-overlay/videos?q=hill").json["data"]
+    assert sorted(v["filename"] for v in found["videos"]) == ["Hill clip 01.mp4", "hill_clip 02.mp4"]
+    assert found["total"] == 2
+    # % and _ in what was typed are letters, not wildcards.
+    assert [v["filename"] for v in client.get("/api/video-overlay/videos?q=hill_").json["data"]["videos"]] == ["hill_clip 02.mp4"]
+    assert [v["filename"] for v in client.get("/api/video-overlay/videos?q=%25").json["data"]["videos"]] == ["100% done.mp4"]

@@ -85,20 +85,42 @@ def keyframe_model_refusal(keyframe_model: Optional[str]) -> Optional[str]:
     return None
 
 
+def cast_still_family(subjects: Iterable, lora_paths: Iterable[str] | None = None,
+                      image_model: Optional[str] = None) -> Optional[str]:
+    """The family one still of these Cast members together renders on: the base
+    they all hold a LoRA for (cast_lora_selection, as render_character_still
+    picks it), which need not be the first member's default. CastLoraRefusal
+    when they share none, as the render refuses them."""
+    from backend.services.cast_lora_selection import select_cast_loras
+    subjects = list(subjects or [])
+    paths = [p for p in (lora_paths or []) if p]
+    if subjects:
+        selection = select_cast_loras(subjects, image_model, pin_paths=paths)
+        if not selection.legacy:
+            subjects = [s for s in selection.subjects if getattr(s, "lora_path", None)]
+    return cast_family(subjects, paths)
+
+
 def request_families(keyframe_model: Optional[str] = None, subject_ids: Iterable | None = None,
                      lora_paths: Iterable[str] | None = None,
-                     default_family: Optional[str] = "zimage") -> tuple[list, Optional[str]]:
+                     default_family: Optional[str] = "zimage",
+                     image_model: Optional[str] = None) -> tuple[list, Optional[str]]:
     """``(families, None)`` for a still asked for with these settings, or
-    ``([], why it takes no image LoRAs)``. A cast decides the family by its
-    train base; otherwise the keyframe model does, and a name that only means
-    "the cast's own" with no cast falls to ``default_family``. Needs an app
-    context when ``subject_ids`` are given."""
+    ``([], why it takes no image LoRAs)``. A cast decides the family by the
+    LoRAs its members share (for ``image_model`` when the person picked one);
+    otherwise the keyframe model does, and a name that only means "the cast's
+    own" with no cast falls to ``default_family``. Needs an app context when
+    ``subject_ids`` are given."""
+    from backend.services.cast_lora_selection import CastLoraRefusal
     subjects = []
     ids = [i for i in (subject_ids or []) if str(i).strip()]
     if ids:
         from backend.models import Subject, db
         subjects = [s for s in (db.session.get(Subject, int(i)) for i in ids) if s is not None]
-    family = cast_family(subjects, lora_paths)
+    try:
+        family = cast_still_family(subjects, lora_paths, image_model)
+    except CastLoraRefusal as e:
+        return [], str(e)
     if family:
         return [family], None
     refusal = keyframe_model_refusal(keyframe_model)

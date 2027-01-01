@@ -459,6 +459,10 @@ def create_handoff_job(task_type: str, name: str, request_body: dict, variant: O
 
     request_body = request_body if request_body is not None else {}
     variant, path = job_handoff.check_request(task_type, request_body, variant, path)
+    # A render that needs a ComfyUI this machine does not have is refused now, not when the job runs.
+    missing = job_handoff.comfyui_missing(task_type, request_body, variant, path)
+    if missing:
+        raise job_handoff.NeedsComfyUI(missing)
     if when not in (*SCHEDULED_TYPES, NOW, HOLD):
         raise ValueError(f"when must be one of {(*SCHEDULED_TYPES, NOW, HOLD)}")
     if when == AT and at is None:
@@ -576,6 +580,9 @@ def update_job(task_id: int, name: Optional[str] = None, request_body: Optional[
                 body = schedulable.tool_request(tool, arguments)
             variant, path = job_handoff.check_request(task_type, body, variant or config.get("variant"),
                                                       config.get("path"))
+            missing = job_handoff.comfyui_missing(task_type, body, variant, path)
+            if missing:
+                raise job_handoff.NeedsComfyUI(missing)
             config.update(request=body, variant=variant)
             values["config"] = json.dumps(config)
             sets.append("workflow_config = :config")

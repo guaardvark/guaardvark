@@ -33,6 +33,7 @@ import LockIcon from "@mui/icons-material/Lock";
 import LockOpenIcon from "@mui/icons-material/LockOpen";
 import EditIcon from "@mui/icons-material/Edit";
 import ContentCopyIcon from "@mui/icons-material/ContentCopy";
+import { LoadTemplateButton, SaveTemplateButton } from "../components/common/ProjectTemplateButtons";
 import HistoryIcon from "@mui/icons-material/History";
 import { Link as RouterLink, useSearchParams } from "react-router-dom";
 import lazyWithReload from "../utils/lazyWithReload";
@@ -79,7 +80,7 @@ import {
 } from "../api/musicVideoService";
 import { getProjects } from "../api/projectService";
 import MusicVideoProgress from "../components/videogen/MusicVideoProgress";
-import { getAllPluginStatus } from "../api/pluginsService";
+import { getAllPluginStatus, offerComfyInstall } from "../api/pluginsService";
 import { getAvailableModels } from "../api/modelService";
 import GpuGateBanner from "../components/common/GpuGateBanner";
 import ScheduleRequestButton from "../components/jobs/ScheduleRequestButton";
@@ -1224,6 +1225,13 @@ const stageLabel = (mv) => {
   return key ? translate(`musicVideo.stage.${key}`) : raw.replace(/_/g, " ");
 };
 
+// Template settings the create form has a control for.
+const TEMPLATE_FORM_SETTINGS = [
+  "fill_method", "max_stretch", "interpolation_multiplier", "director_enabled", "planning_mode",
+  "keyframe_model", "i2v_model", "i2v_steps", "performance_enabled", "lip_sync_check", "singer_pronoun",
+  "user_treatment", "director_treatment",
+];
+
 // The new-video settings the page remembers between visits (utils/savedSettings),
 // with the value each has on a first visit and after Reset settings. An empty
 // model means none was picked: the page follows what is installed and active.
@@ -1306,6 +1314,8 @@ const MusicVideoPage = () => {
   // Escape closes the field; the blur that follows must not save the draft.
   const renameCancelled = useRef(false);
   const [duplicateAsk, setDuplicateAsk] = useState(false);
+  // A template file in use for the next video (checked by the backend), or null.
+  const [loadedTemplate, setLoadedTemplate] = useState(null);
   useEffect(() => {
     let alive = true;
     getProjects().then((res) => {
@@ -1770,9 +1780,11 @@ const MusicVideoPage = () => {
       setMeltInstalling(false);
     }
   };
-  /** A request the backend refused for a keyframe model that is not installed:
-   *  install it and send the request again. False when the refusal is another. */
+  /** A request the backend refused for a keyframe model, or ComfyUI itself, that
+   *  is not installed: install it and send the request again. False when the refusal is another. */
   const installForRefusal = (e, again) => {
+    // ComfyUI itself is not on this machine: install it here, then send the request again.
+    if (offerComfyInstall(e, again)) return true;
     const data = e?.response?.data;
     if (!data?.install?.kind || !data?.keyframe_model) return false;
     const row = keyframeRows?.find((r) => r.id === data.keyframe_model);
@@ -1870,6 +1882,36 @@ const MusicVideoPage = () => {
     if (warning) setNotice({ id, text: warning });
   };
 
+  // The template as Create sends it: the settings the form shows are the
+  // form's to send, so a switch turned off after loading stays off.
+  const templateBesideForm = (template) => {
+    const settings = { ...(template.settings || {}) };
+    for (const key of TEMPLATE_FORM_SETTINGS) delete settings[key];
+    return { ...template, settings };
+  };
+
+  // Fills the form from a loaded template; the form stays editable and what it
+  // holds at Create is what the video is made with.
+  const applyTemplate = (template) => {
+    setLoadedTemplate(template);
+    if (!template) return;
+    const ts = template.settings || {};
+    setName(template.name || "");
+    setStylePrompt(template.style_prompt || "");
+    setUserTreatment(ts.user_treatment || ts.director_treatment || "");
+    setSingerPronoun(["She", "He"].includes(ts.singer_pronoun) ? ts.singer_pronoun : "");
+    setLipSyncCheck(Boolean(ts.lip_sync_check));
+    if (ts.fill_method) setFillMethod(ts.fill_method);
+    if (ts.max_stretch) setMaxStretch(String(ts.max_stretch));
+    if (ts.interpolation_multiplier) setInterp(String(ts.interpolation_multiplier));
+    if (typeof ts.director_enabled === "boolean") setDirectorEnabled(ts.director_enabled);
+    if (ts.planning_mode) setPlanningMode(ts.planning_mode === "visual" ? "visual" : "narrative");
+    if (ts.keyframe_model && !useLoraConsistency) setKeyframeModel(ts.keyframe_model);
+    if (ts.i2v_model) setI2vModel(ts.i2v_model);
+    setI2vSteps(ts.i2v_steps ? String(ts.i2v_steps) : "");
+    setSingerOn(Boolean(ts.performance_enabled));
+  };
+
   const handleCreate = async () => {
     setError(null);
     if (!name.trim() || !stylePrompt.trim() || !file) {
@@ -1925,7 +1967,9 @@ const MusicVideoPage = () => {
         user_treatment: userTreatment.trim() || undefined,
         project_id: createProjectId ? Number(createProjectId) : undefined,
         settings,
+        template: loadedTemplate ? templateBesideForm(loadedTemplate) : undefined,
       });
+      setLoadedTemplate(null);
       setName("");
       setStylePrompt("");
       setUserTreatment("");
@@ -2006,7 +2050,8 @@ const MusicVideoPage = () => {
       noteDispatch(detail.id, updated);
       showDetail(updated);
     } catch (e) {
-      if (meltRefusal(e, () => heldCutRef.current?.(index, action))) return;
+      if (offerComfyInstall(e, () => heldCutRef.current?.(index, action))
+        || meltRefusal(e, () => heldCutRef.current?.(index, action))) return;
       setError(formatUiError(e?.response?.data?.error) || e.message
         || (action === "approve" ? t("musicVideo.page.approveFailed") : t("musicVideo.page.rerenderFailed")));
     } finally {
@@ -2247,6 +2292,19 @@ const MusicVideoPage = () => {
                 value={lyrics}
                 onChange={(e) => setLyrics(e.target.value)}
               />
+              <Box>
+                <LoadTemplateButton
+                  kind="music_video" loaded={loadedTemplate} onLoaded={applyTemplate} disabled={busy} fullWidth
+                  summary={loadedTemplate && t("projectTemplates.usingCuts", {
+                    name: loadedTemplate.name, count: (loadedTemplate.cuts || []).length,
+                  })}
+                />
+                {loadedTemplate && (
+                  <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 0.5 }}>
+                    {t("projectTemplates.musicVideoHelp")}
+                  </Typography>
+                )}
+              </Box>
               <Button
                 component="label" variant="outlined" startIcon={<UploadFileIcon />}
                 sx={{ justifyContent: "flex-start" }}
@@ -2769,6 +2827,10 @@ const MusicVideoPage = () => {
                       </IconButton>
                     </span>
                   </Tooltip>
+                  <SaveTemplateButton
+                    kind="music_video" id={detail.id} disabled={busy}
+                    beforeSave={() => settlePlanEdits(t("projectTemplates.dropEdits"))}
+                  />
                   <Tooltip title={t("musicVideo.detail.versionsTooltip")}>
                     <IconButton size="small" aria-label={t("musicVideo.detail.versions")} onClick={() => setVersionsOpen(true)}>
                       <HistoryIcon fontSize="small" />

@@ -536,7 +536,7 @@ def reload_onto_gpu_if_room(model_name: str) -> bool:
     here is what the job has not taken yet, and a reload loads the whole model
     into it. The first call after the job ends checks at once.
     """
-    if not model_name:
+    if not model_name or held_on_cpu(model_name):
         return False
     now = time.time()
     with _placement_lock:
@@ -593,6 +593,34 @@ def reload_onto_gpu_if_room(model_name: str) -> bool:
         model_name, share, on_cpu_mb, free_mb,
     )
     return True
+
+
+# Models this process keeps on the CPU so another model has the card (the search
+# embedder beside the reranker, embedding_router.query_on_cpu): full model name
+# -> when it was last asked for there. A model unused for CPU_HOLD_S is no
+# longer held, and reload_onto_gpu_if_room may move it back.
+CPU_HOLD_S = 300.0
+_cpu_held: Dict[str, float] = {}
+
+
+def hold_on_cpu(model_name: str) -> None:
+    """Record that ``model_name`` was just used on the CPU on purpose."""
+    name = _full_model_name(model_name)
+    if name:
+        with _placement_lock:
+            _cpu_held[name] = time.time()
+
+
+def held_on_cpu(model_name: str) -> bool:
+    """Whether :func:`hold_on_cpu` was called for ``model_name`` within CPU_HOLD_S."""
+    name = _full_model_name(model_name)
+    with _placement_lock:
+        return time.time() - _cpu_held.get(name, 0.0) < CPU_HOLD_S
+
+
+def release_cpu_hold(model_name: str) -> None:
+    with _placement_lock:
+        _cpu_held.pop(_full_model_name(model_name), None)
 
 
 # Models this process asked Ollama to load on the CPU because a render or
@@ -1255,6 +1283,13 @@ def load_in_flight(model_name: str, num_ctx: Optional[int]) -> Iterator[None]:
                 windows.remove(int(num_ctx))
             if not windows:
                 _loads_in_flight.pop(key, None)
+
+
+def loading_model() -> Optional[str]:
+    """A model this process is loading right now, else None. Until the load ends
+    /api/ps does not list it, so nothing can unload it to make room."""
+    with _loads_lock:
+        return next(iter(_loads_in_flight), None)
 
 
 def _window_in_flight(model_name: str) -> int:

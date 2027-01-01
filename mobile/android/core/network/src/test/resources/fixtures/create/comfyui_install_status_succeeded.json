@@ -1,0 +1,1 @@
+{"success": true, "data": {"state": "succeeded", "kind": "install", "from": null, "to": "0.47.0", "phase": null, "phase_label": null, "percent": 100, "message": "ComfyUI 0.47.0 is installed and running.", "finished_at": "2026-12-29T17:02:11Z", "log_tail": []}}

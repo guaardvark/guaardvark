@@ -22,6 +22,13 @@ MODEL = "wan22-5b"   # a ComfyUI graph that fits the fake 16 GB card without GGU
 
 
 @pytest.fixture(autouse=True)
+def _a_machine_with_a_card(monkeypatch):
+    """These models are asked for on a machine that has a graphics card, whatever runs the tests."""
+    from backend.services import video_model_registry
+    monkeypatch.setattr(video_model_registry, "_no_gpu_hardware", lambda: False)
+
+
+@pytest.fixture(autouse=True)
 def _no_verbatim_lookup(monkeypatch):
     from backend.services import media_director
     monkeypatch.setattr(media_director, "verbatim_prompts_enabled", lambda: False)

@@ -187,6 +187,49 @@ class CreateApiTest {
         }
     }
 
+    @Test fun aMachineWithoutComfyuiIsOfferedTheInstallNotAStart() = runTest {
+        // The standard body, with the failure record under error.details.
+        routes["POST /api/batch-video/generate/text"] = json(409, "video_comfyui_not_installed_409.json")
+        try { c.on(c.create, "t") { generateVideoFromText(videoRequest("a", emptyList(), VideoOptions())) }; fail() } catch (e: GxError) {
+            val f = CreateFailure.from(e, CreateSurface.VIDEO)!!
+            assertNull(f.startPlugin)
+            assertTrue(f.installComfyui)
+            assertEquals("comfyui_down", f.kind)
+            assertEquals("ComfyUI not installed", f.label)
+            assertTrue(f.message.startsWith("ComfyUI is not installed yet."))
+        }
+        // The flat body (error_code beside the sentence).
+        routes["POST /api/audio-foundry/generate/music"] = json(409, "audio_comfyui_not_installed_409.json")
+        try { c.on(c.create, "g") { generateMusic(JsonObject(emptyMap())) }; fail() } catch (e: GxError) {
+            val f = CreateFailure.from(e, CreateSurface.SOUND)!!
+            assertNull(f.startPlugin)
+            assertTrue(f.installComfyui)
+            assertEquals("comfyui_down", f.kind)
+        }
+        // An install the machine would not take: its sentence, and no button that could only fail.
+        routes["POST /api/audio-foundry/generate/music"] = json(409, "comfyui_not_installable_409.json")
+        try { c.on(c.create, "g") { generateMusic(JsonObject(emptyMap())) }; fail() } catch (e: GxError) {
+            val f = CreateFailure.from(e, CreateSurface.SOUND)!!
+            assertNull(f.startPlugin)
+            assertFalse(f.installComfyui)
+            assertTrue(f.message.contains("Repair or Restore"))
+        }
+        // A job's own failure record carries the same code.
+        val record = FailureDto(kind = "comfyui_down", label = "ComfyUI not installed", message = "ComfyUI is not installed yet.", code = "COMFYUI_NOT_INSTALLED", installable = true)
+        val queued = CreateFailure.of(record, null, CreateSurface.IMAGE)!!
+        assertNull(queued.startPlugin)
+        assertTrue(queued.installComfyui)
+        assertEquals("comfyui", CreateFailure.of(record.copy(code = null, installable = null), null, CreateSurface.IMAGE)!!.startPlugin)
+
+        routes["POST /api/plugins/comfyui/install"] = json(202, "comfyui_install_202.json")
+        routes["GET /api/plugins/comfyui/update/status"] = json(200, "comfyui_install_status_succeeded.json")
+        val started = c.on(c.create, "i") { installComfyui() }.data!!
+        assertTrue(started.running)
+        assertEquals("Downloading the new ComfyUI", started.phaseLabel)
+        val ended = c.on(c.create, "s") { comfyuiInstallStatus() }.data!!
+        assertTrue(ended.succeeded && !ended.running)
+    }
+
     @Test fun soundBodiesFollowTheAudioPage() {
         val fx = soundRequest(SoundKind.FX, "door slam", SoundOptions())
         assertEquals("10", fx["duration_s"]!!.jsonPrimitive.content)

@@ -14,13 +14,13 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
-from PIL import Image
+from PIL import Image, ImageOps
 
-from backend.services.varkvid import captions, design, mlt, music, style, voice
+from backend.services.varkvid import captions, design, machine, mlt, music, plan as plan_module, style, voice
 from backend.services.varkvid.scene import (
     CROSSFADE_S, Frame, Layer, Scene, SceneContext,
 )
-from backend.services.varkvid.templates import BUILDERS
+from backend.services.varkvid.templates import BUILDERS, machine_shot
 
 logger = logging.getLogger(__name__)
 
@@ -35,6 +35,8 @@ LAST_TAIL_S = 1.9
 SENTENCE_GAP_S = 0.14
 # The beat between two speakers of a conversation, where one voice hands over to the other.
 SPEAKER_GAP_S = 0.3
+# A clip is shown for at least this long, or its whole length when it is shorter.
+CLIP_SHOWN_S = 6.0
 
 # Tracks: two backgrounds that overlap to crossfade, one of drifting light, then
 # one per element of the busiest shot, then captions.
@@ -118,8 +120,26 @@ def _background(ctx: SceneContext, look: design.Look, cache: Dict) -> None:
                                   anchor=(0.5, 0.5)))
 
 
-def _voice_layout(rows: List[List[voice.Spoken]], last: int) -> List[Dict]:
+def _clip_seconds(path: str) -> float:
+    probe = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", path],
+                           capture_output=True, text=True, timeout=30)
+    try:
+        return float(probe.stdout.strip())
+    except ValueError:
+        return 0.0
+
+
+def _shown_at_least(shot: Dict) -> float:
+    """How long a shot stays up whatever its narration takes."""
+    least = plan_module.shortest_seconds(shot)
+    if shot["template"] == "clip" and shot.get("video"):
+        least = max(least, min(CLIP_SHOWN_S, _clip_seconds(shot["video"])))
+    return least
+
+
+def _voice_layout(rows: List[List[voice.Spoken]], shots: Sequence[Dict]) -> List[Dict]:
     """Where each shot and each sentence falls on the timeline."""
+    last = len(shots) - 1
     out = []
     cursor = 0.0
     for i, row in enumerate(rows):
@@ -133,7 +153,7 @@ def _voice_layout(rows: List[List[voice.Spoken]], last: int) -> List[Dict]:
             handover = following is not None and following.voice != spoken.voice
             t = voice_end + (SPEAKER_GAP_S if handover else SENTENCE_GAP_S)
         tail = LAST_TAIL_S if i == last else TAIL_S
-        duration = voice_end + tail
+        duration = max(voice_end + tail, _shown_at_least(shots[i])) + plan_module.held_seconds(shots[i])
         out.append({"start": cursor, "duration": duration, "lines": lines, "voice_start": lead, "voice_end": voice_end})
         cursor += duration
     return out
@@ -159,8 +179,16 @@ def _ending(total: float, frame: Frame, assets: Path) -> mlt.Clip:
                     mlt.frames(total) - length, length, "swipe")
 
 
+def _banner_clip(picture: Image.Image, total: float, assets: Path) -> mlt.Clip:
+    """The banner over the whole video, leaving with the last shot."""
+    path = assets / "banner.png"
+    picture.save(path, compress_level=1)
+    layer = Layer(str(path), 0.0, total, "none", 0.0, "fade", exit_s=ENDING_FADE_S, role="banner")
+    return mlt.Clip(layer, 0, mlt.frames(total), "banner")
+
+
 def _tracks(scenes: Sequence[Scene], caption_clips: Sequence[mlt.Clip],
-            swipes: Sequence[mlt.Clip]) -> List[Tuple[str, List[mlt.Clip]]]:
+            swipes: Sequence[mlt.Clip], banner: Optional[mlt.Clip] = None) -> List[Tuple[str, List[mlt.Clip]]]:
     backgrounds: Tuple[List[mlt.Clip], List[mlt.Clip]] = ([], [])
     light: List[mlt.Clip] = []
     elements: List[List[mlt.Clip]] = []
@@ -188,6 +216,8 @@ def _tracks(scenes: Sequence[Scene], caption_clips: Sequence[mlt.Clip],
         tracks.append(("Swipes", list(swipes)))
     if caption_clips:
         tracks.append(("Captions", list(caption_clips)))
+    if banner is not None:
+        tracks.append(("Banner", [banner]))
     return tracks
 
 
@@ -231,8 +261,11 @@ def render(plan: Dict, folder: Path, *, shape: str = "wide", voice_id: Optional[
     melt_path = resolve_melt()
     if melt_path is None:
         raise RenderFailed("VarkVid renders with melt, which is not installed. Install the Shotcut or melt package.")
-    frame = SHAPES[shape]
     look = design.get_look(plan.get("look"))
+    try:
+        frame, banner = style.with_banner(SHAPES[shape], plan.get("banner"), look)
+    except style.BannerProblem as e:
+        raise RenderFailed(str(e)) from e
     folder.mkdir(parents=True, exist_ok=True)
     assets = folder / "assets"
     assets.mkdir(exist_ok=True)
@@ -244,7 +277,7 @@ def render(plan: Dict, folder: Path, *, shape: str = "wide", voice_id: Optional[
         report(STAGES["voice"], 0.02)
         try:
             spoken = voice.speak([s["narration"] for s in shots], folder / "voice", voice=voice_id, engine=engine,
-                                 cast=plan.get("cast"), stopped=stopped,
+                                 cast=plan.get("cast"), say_as=plan.get("say_as"), stopped=stopped,
                                  progress=lambda done, total: report(STAGES["voice"], 0.02 + 0.28 * done / total))
         except voice.SpeakingStopped:
             raise RenderStopped("Stopped") from None
@@ -252,7 +285,7 @@ def render(plan: Dict, folder: Path, *, shape: str = "wide", voice_id: Optional[
 
     started = time.monotonic()
     report(STAGES["draw"], 0.32)
-    layout = _voice_layout(spoken, len(shots) - 1)
+    layout = _voice_layout(spoken, shots)
     scenes: List[Scene] = []
     cues: List[captions.Cue] = []
     voice_clips: List[mlt.AudioClip] = []
@@ -305,7 +338,8 @@ def render(plan: Dict, folder: Path, *, shape: str = "wide", voice_id: Optional[
         swoosh = music.write_swoosh(folder / "swoosh.wav", sound_s)
         audio_tracks.append(("Sound effects", [mlt.AudioClip(str(swoosh), clip.start, clip.length) for clip in swipes]))
     moves = [*swipes, _ending(total, frame, assets)]
-    project = mlt.Project(frame, mlt.frames(total), _tracks(scenes, caption_clips, moves), audio_tracks)
+    banner_clip = _banner_clip(banner, total, assets) if banner is not None else None
+    project = mlt.Project(frame, mlt.frames(total), _tracks(scenes, caption_clips, moves, banner_clip), audio_tracks)
     project_path = mlt.write_project(project, folder / "project.mlt")
     captions.write_srt(cues, folder / "captions.srt")
     (folder / "plan.json").write_text(json.dumps(plan, indent=2, ensure_ascii=False), encoding="utf-8")
@@ -340,16 +374,39 @@ class _Preview(SceneContext):
         return Layer("", 0.0, 1.0)
 
 
-def preview(shot: Dict, look_id: Optional[str], shape: str, index: int, count: int) -> bytes:
+def _media_picture(shot: Dict, width: int, height: int) -> Optional[Image.Image]:
+    """The picture behind a photo or clip shot (a clip's first frame), filling the frame; None when there is none."""
+    if shot["template"] == "still" and shot.get("image"):
+        source = Image.open(shot["image"])
+    elif shot["template"] == "clip" and shot.get("video"):
+        grabbed = subprocess.run(["ffmpeg", "-v", "error", "-i", shot["video"], "-frames:v", "1", "-f", "image2pipe",
+                                  "-c:v", "png", "-"], capture_output=True, timeout=30,
+                                 env={**os.environ, "CUDA_VISIBLE_DEVICES": ""})
+        if grabbed.returncode != 0 or not grabbed.stdout:
+            return None
+        source = Image.open(io.BytesIO(grabbed.stdout))
+    else:
+        return None
+    return ImageOps.fit(source.convert("RGB"), (width, height), Image.LANCZOS)
+
+
+def preview(shot: Dict, look_id: Optional[str], shape: str, index: int, count: int,
+            banner: Optional[Dict] = None) -> bytes:
     """A small still of a shot as it will look once everything has arrived, as JPEG."""
     full = SHAPES[shape]
-    frame = Frame(full.width // 2, full.height // 2)
+    frame, over = style.with_banner(Frame(full.width // 2, full.height // 2), banner, design.get_look(look_id))
     look, flood = _shot_look(design.get_look(look_id), shot, index, count)
     scene = Scene(index, shot["template"], 0.0, 8.0)
     words = captions.word_times(shot.get("narration", ""), 0.4, 7.4)
     ctx = _Preview(scene, frame, look, Path("."), words, 0.4, 7.4, flood=flood)
     BUILDERS[shot["template"]](ctx, dict(shot))
     canvas = style.ground(look, frame.width, frame.height, index).convert("RGBA")
+    if shot["template"] == "machine":
+        behind = machine.Painter(machine_shot(ctx, shot)).frame(ctx.duration - 0.6)
+    else:
+        behind = _media_picture(shot, frame.width, frame.height)
+    if behind is not None:
+        canvas.paste(behind, (0, 0))
     for picture, box in ctx.pictures:
         if box:
             layer = Image.new("RGBA", canvas.size, (0, 0, 0, 0))
@@ -358,6 +415,8 @@ def preview(shot: Dict, look_id: Optional[str], shape: str, index: int, count: i
             layer.paste(picture, (int(box[0]), int(box[1])), picture)
             picture = layer
         canvas.alpha_composite(picture)
+    if over is not None:
+        canvas.alpha_composite(over)
     buffer = io.BytesIO()
     canvas.convert("RGB").save(buffer, "JPEG", quality=84)
     return buffer.getvalue()

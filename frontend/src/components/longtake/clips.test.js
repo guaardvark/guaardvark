@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { clipLabelKey, dropPlace, lengthText, makeCount, needsConfirm, parseSongTime, sizeText, songClipCount, sortDropped } from "./clips";
+import { clipLabelKey, dropPlace, lengthText, makeCount, needsConfirm, parseSongTime, reachLines, rendersClips, sizeText, songClipCount, sortDropped } from "./clips";
 
 describe("clip-by-clip take helpers", () => {
   it("counts the clips Make clips would make", () => {
@@ -75,5 +75,31 @@ describe("clip-by-clip take helpers", () => {
     expect(dropPlace({ target: picture, clientX: 120 })).toBe(2);
     expect(dropPlace({ target: picture, clientX: 150 })).toBe(3);
     expect(dropPlace({ target: document.createElement("div"), clientX: 120 })).toBeNull();
+  });
+});
+
+describe("what a change makes again and what it keeps", () => {
+  const t = (key, values) => `${key.split(".").pop()} ${Object.values(values || {}).join("/")}`.trim();
+  const row = (index, by, extra = {}) => ({ index, by, seed: 11, length_s: 3.5, ...extra });
+
+  it("names each clip, how it is made, and the ones left alone", () => {
+    expect(reachLines(t, { clips_to_remake: [1], clips_kept: [0, 2], next: [row(1, "render")] }))
+      .toEqual(["nextRender 2/3.5/11", "keptClips 2/1, 3", "nothingYet"]);
+  });
+
+  it("does not say a clip is rendered when a stored one is used", () => {
+    const back = { clips_to_remake: [1], clips_kept: [], next: [row(1, "version", { length_s: 5 })] };
+    expect(reachLines(t, back)).toEqual(["nextVersion 2/5/11", "nothingRendered"]);
+    expect(rendersClips(back)).toBe(false);
+    expect(rendersClips({ clips_to_remake: [3], next: [row(3, "cut")] })).toBe(false);
+    expect(rendersClips({ clips_to_remake: [1], next: [row(1, "render")] })).toBe(true);
+  });
+
+  it("gives the count when the answer does not say how, or names too many to read", () => {
+    expect(reachLines(t, { clips_to_remake: [0, 1] })).toEqual(["confirmRemake 2"]);
+    expect(rendersClips({ clips_to_remake: [0, 1] })).toBe(true);
+    const many = Array.from({ length: 9 }, (_, i) => i);
+    expect(reachLines(t, { clips_to_remake: many, next: many.map((i) => row(i, "render")) })).toEqual(["confirmRemake 9"]);
+    expect(reachLines(t, { clips_to_remake: [], clips_kept: [0] })).toEqual([]);
   });
 });

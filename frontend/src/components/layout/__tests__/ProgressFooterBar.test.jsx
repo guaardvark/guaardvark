@@ -5,6 +5,7 @@ import { ThemeProvider, createTheme } from "@mui/material/styles";
 
 const progress = { activeProcesses: new Map(), unifiedJobs: new Map(), connectionState: "connected" };
 const listActiveJobs = vi.fn();
+const status = { activeModel: null, chatContextUse: null };
 
 vi.mock("../../../contexts/UnifiedProgressContext", () => ({
   useUnifiedProgress: () => progress,
@@ -18,10 +19,10 @@ vi.mock("../../../api/pluginsService", () => ({
 }));
 vi.mock("../TaskQueueIndicator", () => ({ default: () => null }));
 vi.mock("../../../contexts/StatusContext", () => ({
-  useStatus: () => ({ activeModel: null, isLoadingModel: false, modelError: null }),
+  useStatus: () => ({ activeModel: status.activeModel, isLoadingModel: false, modelError: null }),
 }));
 vi.mock("../../../stores/useAppStore", () => ({
-  useAppStore: (select) => select({ sidebarExpanded: false, navChrome: "software" }),
+  useAppStore: (select) => select({ sidebarExpanded: false, navChrome: "software", chatContextUse: status.chatContextUse }),
 }));
 
 const { default: ProgressFooterBar } = await import("../ProgressFooterBar");
@@ -77,6 +78,22 @@ describe("ProgressFooterBar", () => {
     expect(screen.getByTestId("status-bar")).toHaveTextContent("Ready");
     expect(screen.queryByTestId("footer-jobs")).not.toBeInTheDocument();
     expect(listActiveJobs).toHaveBeenCalledWith({ kinds: ["video_gen"], limit: 50 });
+  });
+
+  it("shows how full the open chat's context is beside the model that answered it", async () => {
+    status.activeModel = "gemma4:12b";
+    status.chatContextUse = { model: "gemma4:12b", prompt_tokens: 4096, num_ctx: 65536 };
+    const { unmount } = renderBar();
+    await act(async () => {});
+    expect(screen.getByTestId("context-use")).toHaveTextContent("4K of 64K context");
+    unmount();
+
+    status.chatContextUse = { ...status.chatContextUse, model: "another:model" };
+    renderBar();
+    await act(async () => {});
+    expect(screen.queryByTestId("context-use")).not.toBeInTheDocument();
+    status.activeModel = null;
+    status.chatContextUse = null;
   });
 
   it("leads with the running video and shows the waiting image as a chip", async () => {

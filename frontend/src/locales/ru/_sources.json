@@ -6933,8 +6933,7 @@
       "out": "a90b7cbc92c1"
     },
     "camera.start": {
-      "en": "8bc5f67f41bc",
-      "out": "acc3fd194156"
+      "en": "7a3d846d5260"
     },
     "camera.stop": {
       "en": "5df86e8a4581",
@@ -7222,14 +7221,6 @@
       "en": "0f437302b21a",
       "out": "1e5582c9424f"
     },
-    "header.beginLesson": {
-      "en": "0e5d1145e32c",
-      "out": "82fbd1fca8be"
-    },
-    "header.endLesson": {
-      "en": "c5ee499cbc51",
-      "out": "103abfb9e26e"
-    },
     "header.allChats": {
       "en": "398e5b9e3d2b",
       "out": "bbd7dc306a15"
@@ -7237,34 +7228,6 @@
     "header.newChat": {
       "en": "b80c14d50b9a",
       "out": "735acb44dea9"
-    },
-    "header.activeModel": {
-      "en": "5978870f2646",
-      "out": "8e2570811364"
-    },
-    "header.modelLoading": {
-      "en": "b04ba49f8486",
-      "out": "a90ed3357338"
-    },
-    "header.modelFetchError": {
-      "en": "99734134635b",
-      "out": "f90a8d333f4b"
-    },
-    "header.modelUnknown": {
-      "en": "08d2e98e6754",
-      "out": "90d1d6683b5f"
-    },
-    "header.model": {
-      "en": "27d16e37c9dc",
-      "out": "e9ab3d2bc827"
-    },
-    "header.modelError": {
-      "en": "7f2f6a15cf8d",
-      "out": "72aecd9ad856"
-    },
-    "header.modelDefault": {
-      "en": "808d7dca8a74",
-      "out": "469631cb165d"
     },
     "header.contextUse": {
       "en": "9562a5fb9920",
@@ -18654,6 +18617,10 @@
       "en": "e1946387893c",
       "out": "99dd47a1c287"
     },
+    "modes.crop": {
+      "en": "c5db3d91c4cb",
+      "out": "84b7ac52cc5d"
+    },
     "modeHelp.identity": {
       "en": "c0bd83ef6eab",
       "out": "a84ceb8f0f42"
@@ -18669,6 +18636,10 @@
     "modeHelp.background": {
       "en": "111b8d032afb",
       "out": "ef2760335b2d"
+    },
+    "modeHelp.crop": {
+      "en": "b9d49cc7604d",
+      "out": "8636e84114e7"
     },
     "unavailable": {
       "en": "1aab9f182430",
@@ -18967,8 +18938,8 @@
       "out": "b8cd19e8c93f"
     },
     "settings.sides": {
-      "en": "3c0113e3f482",
-      "out": "bfb39ce08651"
+      "en": "63adc45c726d",
+      "out": "8486e20acb10"
     },
     "settings.left": {
       "en": "8ae1c34bd37f",
@@ -19014,6 +18985,38 @@
       "en": "8c83c38fe8ce",
       "out": "464e80fa190b"
     },
+    "settings.unitPixels": {
+      "en": "82d8ad586c40",
+      "out": "582696f40867"
+    },
+    "settings.unitPercent": {
+      "en": "ac556cf5938d",
+      "out": "1b1725098abf"
+    },
+    "settings.everySide": {
+      "en": "0eab8ab5e8fa",
+      "out": "fa4fce1b2614"
+    },
+    "settings.percentHelp": {
+      "en": "423e32524eb8",
+      "out": "d2104aa4b95f"
+    },
+    "settings.newSize": {
+      "en": "2f5800a7f74b",
+      "out": "351b4b318b65"
+    },
+    "settings.photoSize": {
+      "en": "91d9d4f4d66d",
+      "out": "f91155842ebe"
+    },
+    "settings.photoSizeScaled": {
+      "en": "08c94fec36fa",
+      "out": "8b3307885dec"
+    },
+    "settings.presetNoRoom": {
+      "en": "8acffb04f03a",
+      "out": "32d95b60b3d3"
+    },
     "run.identity": {
       "en": "fc45f9b7a9a6",
       "out": "ecfd95afa743"
@@ -19057,6 +19060,26 @@
     "run.identityScene": {
       "en": "a33c5ab3252c",
       "out": "49deeeedd030"
+    },
+    "run.crop": {
+      "en": "c5db3d91c4cb",
+      "out": "698ebe567791"
+    },
+    "run.sideTooFar": {
+      "en": "c5264334d05f",
+      "out": "da6ed2a28005"
+    },
+    "run.sideTooFarPercent": {
+      "en": "6343a5c8ece9",
+      "out": "d8719f480798"
+    },
+    "run.tooWide": {
+      "en": "ddc80004ae0e",
+      "out": "222fe588f8bb"
+    },
+    "run.tooTall": {
+      "en": "309dd785eabb",
+      "out": "7c13afbb94db"
     },
     "job.running": {
       "en": "9ee667471d9d",
@@ -19117,6 +19140,10 @@
     "result.masked": {
       "en": "aaec89a93d59",
       "out": "8e7a7af60ed9"
+    },
+    "result.size": {
+      "en": "455f68a06660",
+      "out": "2b96daf77c31"
     },
     "likeness.strong": {
       "en": "97fe192cd1a5"
@@ -19395,6 +19422,54 @@
     "history.loadFailed": {
       "en": "ab25342f6c57",
       "out": "ef8195d30202"
+    },
+    "crop.help": {
+      "en": "fca347e08ba1",
+      "out": "ea2120b4ec7a"
+    },
+    "crop.shape": {
+      "en": "ea5c1a20b7cf",
+      "out": "22af8f935859"
+    },
+    "crop.shapes.free": {
+      "en": "75f527181b57",
+      "out": "e20f4478a8fa"
+    },
+    "crop.shapes.original": {
+      "en": "13e8f42ffce8",
+      "out": "7313d3ef60dc"
+    },
+    "crop.size": {
+      "en": "dac5a99d82a7",
+      "out": "6dcbecba9b9e"
+    },
+    "crop.width": {
+      "en": "a58ddf50c5ea",
+      "out": "d73c1c19330f"
+    },
+    "crop.height": {
+      "en": "3f608b4935ea",
+      "out": "b24a95db95ad"
+    },
+    "crop.fromFull": {
+      "en": "e197f45c8454",
+      "out": "a0bf949f301d"
+    },
+    "crop.wholePhoto": {
+      "en": "207b78c6996d",
+      "out": "f1236b363f51"
+    },
+    "crop.area": {
+      "en": "c789e9ec657b",
+      "out": "9db3e1af2520"
+    },
+    "crop.handle": {
+      "en": "9172f522a30d",
+      "out": "6c39ae25dcad"
+    },
+    "crop.failed": {
+      "en": "e7634ab3f692",
+      "out": "2767921b2058"
     }
   },
   "imageTo3d": {
@@ -19557,6 +19632,110 @@
     "castModels": {
       "en": "800cfbf5a2e0",
       "out": "16c62f507873"
+    },
+    "addMoves": {
+      "en": "f8d054668c31",
+      "out": "5808ab641140"
+    },
+    "addMovesInstall": {
+      "en": "b1facdfcdd2c",
+      "out": "874f788ce972"
+    },
+    "addMovesHelp": {
+      "en": "41587259c7f3",
+      "out": "dba23d01ab8f"
+    },
+    "movesInstalling": {
+      "en": "3af8bd82c04b",
+      "out": "caf47a35327d"
+    },
+    "movesRunning": {
+      "en": "666e0ebc349a",
+      "out": "823f83580e3d"
+    },
+    "movesFailed": {
+      "en": "6e731c6548bf",
+      "out": "118750daec6f"
+    },
+    "move": {
+      "en": "76cdb9507216",
+      "out": "8823c7b1d3c1"
+    },
+    "moveNone": {
+      "en": "6f2888faeea1",
+      "out": "9aef1c3e1cbe"
+    },
+    "downloadMoves": {
+      "en": "bd7f12630fac",
+      "out": "bc352f13778e"
+    },
+    "moves.Idle": {
+      "en": "c3f873fa5729",
+      "out": "989911f31c5a"
+    },
+    "moves.Talk": {
+      "en": "4e6a710d7f85",
+      "out": "80161fc5718c"
+    },
+    "moves.Walk": {
+      "en": "e0c705d18e3f",
+      "out": "7cdbf6a9d82d"
+    },
+    "moves.Stroll": {
+      "en": "411a250d861e",
+      "out": "3dfcd2dc31c5"
+    },
+    "moves.Jog": {
+      "en": "d05c6f82b1c6",
+      "out": "5c72ffe9fea8"
+    },
+    "moves.Sprint": {
+      "en": "8ca15484a6a5",
+      "out": "336f25bee361"
+    },
+    "moves.Crouch": {
+      "en": "10720c739097",
+      "out": "bb6786929d1e"
+    },
+    "moves.Sneak": {
+      "en": "b263dacd08f9",
+      "out": "2fb4111f71ce"
+    },
+    "moves.Dance": {
+      "en": "1b9f359ce480",
+      "out": "9ab4b8d3c7c9"
+    },
+    "moves.Jump": {
+      "en": "1eba140fdd9c",
+      "out": "0afb0f76f45f"
+    },
+    "moves.Roll": {
+      "en": "03d4b0566642",
+      "out": "f3a3c4a6d105"
+    },
+    "moves.Punch": {
+      "en": "0fff4fb3bd4a",
+      "out": "8d338ceda163"
+    },
+    "moves.Ready": {
+      "en": "7443b45f191a",
+      "out": "ecea3f759177"
+    },
+    "moves.Aim": {
+      "en": "cf4f1fe5d0ba",
+      "out": "6dbe2394b0a9"
+    },
+    "moves.Cover": {
+      "en": "3cea2ad5a809",
+      "out": "7d28bfbea9eb"
+    },
+    "moves.CoverLeft": {
+      "en": "5a7dae3b009a",
+      "out": "15e7a77a4e76"
+    },
+    "moves.CoverRight": {
+      "en": "d174365e0bdc",
+      "out": "f20c6c09377c"
     }
   },
   "images": {
@@ -25974,12 +26153,12 @@
   },
   "longTake": {
     "title": {
-      "en": "e1c4607056f8",
-      "out": "de5cfe72503c"
+      "en": "58704582aa05",
+      "out": "07b0fd93bc7c"
     },
     "subtitle": {
-      "en": "802b9bd1f5fb",
-      "out": "c82c20ca0457"
+      "en": "1ade25082ba6",
+      "out": "c1fe35ce7d58"
     },
     "tools.fork": {
       "en": "f17e400ff5ed",
@@ -26178,8 +26357,12 @@
       "out": "d5490f27a4c2"
     },
     "tools.editor": {
-      "en": "dfc746b83b27",
-      "out": "8ef515267435"
+      "en": "3f75c5194911",
+      "out": "573420dadb36"
+    },
+    "tools.editorDone": {
+      "en": "3c5a31047692",
+      "out": "e535a91d8770"
     },
     "tools.audio": {
       "en": "34050046afe7",
@@ -26388,6 +26571,22 @@
     "keyframeModel.nestNote": {
       "en": "bcb756107be4",
       "out": "42eaa2de93a8"
+    },
+    "keyframeModel.standsIn": {
+      "en": "03cb7032d856",
+      "out": "19bd70159e84"
+    },
+    "needsModel.install": {
+      "en": "2f13ff012139",
+      "out": "9e24d0b84566"
+    },
+    "needsModel.installing": {
+      "en": "8d27882331d1",
+      "out": "057cbde0f6ac"
+    },
+    "needsModel.thenContinues": {
+      "en": "ea02f9753c6e",
+      "out": "285bd1c64869"
     },
     "cast.label": {
       "en": "60745aef336b",
@@ -27413,6 +27612,10 @@
       "en": "e292e69e5f78",
       "out": "dd825d9275f4"
     },
+    "clips.mouthSkipped": {
+      "en": "184a12844e7b",
+      "out": "471751fea0cc"
+    },
     "clips.finishedAll": {
       "en": "b1bd0ce74685",
       "out": "d7c71e4f3474"
@@ -27422,12 +27625,16 @@
       "out": "b9c046b1bcc9"
     },
     "clips.openInEditor": {
-      "en": "c319d1fb9e9b",
-      "out": "d705e57a4f58"
+      "en": "76fb95abc58c",
+      "out": "d3a23514da5f"
     },
     "clips.openInEditorHelp": {
-      "en": "3fa1256881d6",
-      "out": "7102d85cfc1a"
+      "en": "343bcc3f28be",
+      "out": "742325d8d1e2"
+    },
+    "clips.openInEditorDone": {
+      "en": "1113ea21310d",
+      "out": "d771142d7ac9"
     },
     "clips.openInEditorNeedClip": {
       "en": "f525c16d5eef",
@@ -27532,6 +27739,10 @@
     "clips.disk": {
       "en": "8e1822c97eaa",
       "out": "d8a659155d43"
+    },
+    "clips.oneClip": {
+      "en": "f89cd3df5f3c",
+      "out": "a2f67780f1a2"
     },
     "clips.eachClip": {
       "en": "c232fd1f6336",
@@ -27820,6 +28031,56 @@
     "clips.makeOne": {
       "en": "d056276db025",
       "out": "01b616d1f9e9"
+    },
+    "clips.changeLength": {
+      "en": "ea132abcb38d",
+      "out": "e13825efef72"
+    },
+    "clips.changeLengthTitle": {
+      "en": "bd41adb914e9",
+      "out": "49f707561f81"
+    },
+    "clips.madeWith": {
+      "en": "1b85fe7488b0",
+      "out": "d527046106e3"
+    },
+    "clips.madeWithSeed": {
+      "en": "2478d4df82e0",
+      "out": "2cb572d92f8e"
+    },
+    "clips.nextRender": {
+      "en": "34cc76d94328",
+      "out": "c25e84577ac0"
+    },
+    "clips.nextRenderFirst": {
+      "en": "b9135b820682",
+      "out": "f2added8543c"
+    },
+    "clips.nextVersion": {
+      "en": "25849f0efef1",
+      "out": "637258349e18"
+    },
+    "clips.nextCut": {
+      "en": "2371f690e27b",
+      "out": "39d27b2952d5"
+    },
+    "clips.keptClips_one": {
+      "en": "432906d65238",
+      "out": "9609ad6c2588"
+    },
+    "clips.keptClips_few": {
+      "en": "81e53e0a8772",
+      "out": "c9636109d4b5"
+    },
+    "clips.keptClips_many": {
+      "en": "81e53e0a8772",
+      "out": "c9636109d4b5"
+    },
+    "clips.nothingYet": {
+      "en": "3d6f0c4d32bd"
+    },
+    "clips.nothingRendered": {
+      "en": "13ae2ac85f05"
     },
     "clips.lengthLabel": {
       "en": "18ad756ff362",
@@ -28207,9 +28468,13 @@
       "en": "057065734985",
       "out": "f2a4c3d6acb8"
     },
+    "timeline.title": {
+      "en": "018514a3d58a",
+      "out": "623c81e79b76"
+    },
     "timeline.label": {
-      "en": "cc6bf63e924f",
-      "out": "cb31d3725c98"
+      "en": "018514a3d58a",
+      "out": "623c81e79b76"
     },
     "timeline.plain": {
       "en": "b39c59a81b40",
@@ -28376,12 +28641,12 @@
       "out": "f147f1dec1af"
     },
     "drop.hintEnd": {
-      "en": "ee9d2711431b",
-      "out": "6b5bec97c6b4"
+      "en": "378171a39c4e",
+      "out": "c3420fcc6692"
     },
     "drop.hintSmoothEnd": {
-      "en": "49266eed649e",
-      "out": "e3f33e53a733"
+      "en": "b5183518ec00",
+      "out": "0b114dd1d19a"
     },
     "drop.hintAt": {
       "en": "93b5d5b896f7",
@@ -36006,6 +36271,42 @@
       "en": "8607e4bae1d0",
       "out": "95e29316a52b"
     },
+    "comfyUpdate.offerTitle": {
+      "en": "a1246489faeb"
+    },
+    "comfyUpdate.offerBodyRetry": {
+      "en": "d61dfd5ec0b3"
+    },
+    "comfyUpdate.offerBody": {
+      "en": "0c049609c046"
+    },
+    "comfyUpdate.offerChecking": {
+      "en": "28bcc32a3721"
+    },
+    "comfyUpdate.offerCheckFailed": {
+      "en": "e82ff5c1676f"
+    },
+    "comfyUpdate.offerCheckAgain": {
+      "en": "e185048ce3c0"
+    },
+    "comfyUpdate.offerThenRetry": {
+      "en": "043f3c1440c5"
+    },
+    "comfyUpdate.offerThenAgain": {
+      "en": "2b86104d1e43"
+    },
+    "comfyUpdate.offerDone": {
+      "en": "1b5053b6fe70"
+    },
+    "comfyUpdate.offerDoneRetrying": {
+      "en": "7c717c445a35"
+    },
+    "comfyUpdate.offerClose": {
+      "en": "bbfa773e5a63"
+    },
+    "comfyUpdate.offerOpenPlugins": {
+      "en": "2e86ed994ecd"
+    },
     "status.running": {
       "en": "73989d9c5926",
       "out": "6058d4f137fd"
@@ -43505,8 +43806,7 @@
       "out": "873bd9c2550f"
     },
     "tips.help": {
-      "en": "897c8dea9c51",
-      "out": "a9b9414eb76d"
+      "en": "31abb0030e63"
     },
     "tips.chip": {
       "en": "b84c253dcb07",
@@ -51244,8 +51544,8 @@
       "out": "a736131fb81e"
     },
     "tools.library.hint": {
-      "en": "aecd19e20378",
-      "out": "28083c18b348"
+      "en": "6d0d2fa98a57",
+      "out": "1bfb900e2d43"
     },
     "tools.library.more": {
       "en": "25911d48e023",
@@ -51323,9 +51623,21 @@
       "en": "acdd3dc71ddb",
       "out": "6748651f640e"
     },
+    "tools.cut.useNewer": {
+      "en": "147bde176165",
+      "out": "d3b8d811d007"
+    },
+    "tools.cut.clipOlder": {
+      "en": "1c1c0b15024f",
+      "out": "86d0f752e671"
+    },
+    "tools.cut.clipRemaking": {
+      "en": "bb6efa0cc51f",
+      "out": "9b9fbb6bd950"
+    },
     "tools.cut.noSong": {
-      "en": "d2cbc580749e",
-      "out": "4fd662af1222"
+      "en": "4336be75cc70",
+      "out": "9412537816c5"
     },
     "tools.cut.removeSong": {
       "en": "445dc15bc8e5",
@@ -51399,6 +51711,10 @@
       "en": "6e71ad591503",
       "out": "74cdb8fe024d"
     },
+    "tools.cut.startingEditor": {
+      "en": "cf694b07620a",
+      "out": "d4402df51e76"
+    },
     "tools.cut.shotcutOpened": {
       "en": "717e50bc00ab",
       "out": "cc76fb8a6550"
@@ -51442,6 +51758,174 @@
     "tools.cut.installing": {
       "en": "3ecc447dfd8c",
       "out": "05aa75619644"
+    },
+    "tools.cut.madeName": {
+      "en": "da08a3a282e0",
+      "out": "da08a3a282e0"
+    },
+    "tools.cut.madeNameUntitled": {
+      "en": "38d13bda5c40",
+      "out": "38d13bda5c40"
+    },
+    "tools.cut.inLibrary": {
+      "en": "8dc80365f69d",
+      "out": "7272626046c7"
+    },
+    "tools.cut.makeGif": {
+      "en": "9cbda9e53966",
+      "out": "2f70a50ed4cb"
+    },
+    "tools.cut.trim": {
+      "en": "bc947fd1781a",
+      "out": "d3db24bcca9c"
+    },
+    "tools.cut.trimStartHere": {
+      "en": "54acc2806d4d",
+      "out": "0e933259004c"
+    },
+    "tools.cut.trimEndHere": {
+      "en": "897ecbd0382f",
+      "out": "2d15af1c6cd0"
+    },
+    "tools.cut.trimWhole": {
+      "en": "a6cba461062b",
+      "out": "f4eae54a464a"
+    },
+    "tools.cut.trimHint": {
+      "en": "ed419709d61a",
+      "out": "354cb2c2a784"
+    },
+    "tools.cut.trimKept": {
+      "en": "a3f2b2bdad70",
+      "out": "626fc6776e25"
+    },
+    "tools.cut.trimTheEnd": {
+      "en": "444978030aec",
+      "out": "8386649d76e3"
+    },
+    "tools.cut.trimEndBeforeStart": {
+      "en": "c85c25f44728",
+      "out": "9407780a8bca"
+    },
+    "tools.cut.trimRange": {
+      "en": "6273e83dc80f",
+      "out": "e08f1fb5d21b"
+    },
+    "tools.cut.trimRangeToEnd": {
+      "en": "5bd1a7826f0c",
+      "out": "9914049476f1"
+    },
+    "tools.cut.notInLibrary": {
+      "en": "1eda7678b8b6",
+      "out": "bfaa5aaaa263"
+    },
+    "tools.cut.undo": {
+      "en": "f7c036905603",
+      "out": "c50a1dbbf762"
+    },
+    "tools.cut.arrange": {
+      "en": "df03a8a5f2f5",
+      "out": "5ca42ec15390"
+    },
+    "tools.cut.arrangeAgain": {
+      "en": "a810788a39fa",
+      "out": "d41aef51e2f9"
+    },
+    "tools.cut.savedProject": {
+      "en": "7391d4fde369",
+      "out": "11bfac61e4e9"
+    },
+    "tools.cut.savedProjectItem_one": {
+      "en": "29f1d795357e",
+      "out": "a732e8e6b401"
+    },
+    "tools.cut.savedProjectItem_few": {
+      "en": "a3d12d3487ca",
+      "out": "32fed9650f28"
+    },
+    "tools.cut.savedProjectItem_many": {
+      "en": "a3d12d3487ca",
+      "out": "2e57c511af2d"
+    },
+    "tools.cut.savedProjectHelp": {
+      "en": "7529ae0762f5",
+      "out": "eee7eecf299f"
+    },
+    "tools.cut.quickRender": {
+      "en": "4c0daca93980",
+      "out": "321cad9ccebe"
+    },
+    "tools.cut.quickRenderHelp": {
+      "en": "9e11baf62e8f",
+      "out": "e6ee1df32033"
+    },
+    "tools.cut.arrangeHelp": {
+      "en": "5a67089b926e",
+      "out": "805f19f0d7ee"
+    },
+    "tools.cut.arrangeNeedsSong": {
+      "en": "3f363bf7aa66",
+      "out": "7f13141ac4a1"
+    },
+    "tools.cut.arrangeChanged": {
+      "en": "5a293ff00fdb",
+      "out": "f8ea07d14dbb"
+    },
+    "tools.cut.arrangement": {
+      "en": "ac78f2afc17f",
+      "out": "e2d5133b4bef"
+    },
+    "tools.cut.arrangementHelp": {
+      "en": "3a66c45ce46e",
+      "out": "6fb7408a5d95"
+    },
+    "tools.cut.dropArrangement": {
+      "en": "89f712ace146",
+      "out": "c05d4e2f2639"
+    },
+    "tools.cut.arrangeUnused_one": {
+      "en": "6d4c082cbaea",
+      "out": "e8803c6ec638"
+    },
+    "tools.cut.arrangeUnused_few": {
+      "en": "6d4c082cbaea",
+      "out": "ef7efa0dee01"
+    },
+    "tools.cut.arrangeUnused_many": {
+      "en": "6d4c082cbaea",
+      "out": "ef7efa0dee01"
+    },
+    "tools.cut.notesHint": {
+      "en": "73963a35a24a",
+      "out": "bcf782252883"
+    },
+    "tools.cut.notesFor": {
+      "en": "2091140417aa",
+      "out": "22cdf0ab0058"
+    },
+    "tools.cut.notesChanged": {
+      "en": "7146790fee55",
+      "out": "37f8276b78b3"
+    },
+    "tools.cut.notWatched": {
+      "en": "2ef5b6b15e45",
+      "out": "0a96502b441a"
+    },
+    "tools.cut.notWatchedShort": {
+      "en": "fde28da79e08",
+      "out": "5c3a13a58eb3"
+    },
+    "tools.cut.editorStarting": {
+      "en": "0e7edc05e8ef",
+      "out": "bcf8ed766969"
+    },
+    "tools.cut.editorNotStarted": {
+      "en": "8db17f72e88e",
+      "out": "d0ba12fc31a1"
+    },
+    "tools.cut.dragToTake": {
+      "en": "42e7829d52b0",
+      "out": "c8e3b46e5874"
     }
   },
   "videoGenerator": {

@@ -300,6 +300,8 @@
     <string name="create_open_manage_models">Abrir Gestionar modelos</string>
     <string name="create_start_plugin">Iniciar %1$s</string>
     <string name="create_starting">Iniciando…</string>
+    <string name="create_install_comfyui">Instalar ComfyUI</string>
+    <string name="create_installing_comfyui">Instalando ComfyUI… %1$s</string>
     <string name="create_style">Estilo</string>
     <string name="create_content_type">Tipo de contenido</string>
     <string name="create_content_auto">Autodetectar</string>
@@ -688,6 +690,12 @@
     <string name="ar_small">Pequeño</string>
     <string name="ar_big">Grande</string>
     <string name="ar_tall">%1$s de alto</string>
+    <string name="ar_doorway">En una puerta</string>
+    <string name="ar_doorway_edge">Toca el suelo donde la pared termina en el hueco de la puerta</string>
+    <string name="ar_doorway_wall">Ahora toca el suelo más atrás, junto a la misma pared</string>
+    <string name="ar_doorway_no_floor">Ahí no hay suelo. Toca más abajo, en el suelo junto a la pared</string>
+    <string name="ar_doorway_too_near">Está demasiado cerca del anillo. Toca más atrás, junto a la pared</string>
+    <string name="ar_doorway_again">Otra vez</string>
     <string name="ar_camera_refused">Guaardvark no tiene acceso a la cámara. Permítelo en los ajustes del teléfono para ver el modelo en tu habitación.</string>
     <string name="ar_declined">Para esto hacen falta los Servicios de Google Play para RA, una app gratuita de Google. Instálala, actualízala o actívala para seguir.</string>
     <string name="ar_unsupported">El servicio de RA de Google no es compatible con este teléfono, así que el modelo no puede ponerse en la habitación. El visor 3D sigue funcionando.</string>

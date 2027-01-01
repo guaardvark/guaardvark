@@ -443,6 +443,26 @@ def create_celery_app():
     except Exception as e:  # noqa: BLE001
         logger.warning(f"Could not register the Network Access guard: {e}")
 
+    # A worker finds the jobs the backend created by their progress folder. The
+    # Flask app sets it, but a worker builds that only when a task asks for it;
+    # until then every update was dropped and the footer kept saying "waiting".
+    try:
+        from celery.signals import celeryd_init as _celeryd_init_progress
+
+        @_celeryd_init_progress.connect(weak=False)
+        def _progress_folder(**_ignored):
+            try:
+                from backend.config import OUTPUT_DIR
+                from backend.utils.unified_progress_system import get_unified_progress
+
+                progress = get_unified_progress()
+                if not progress._output_dir:
+                    progress.initialize(output_dir=OUTPUT_DIR)
+            except Exception as e:  # noqa: BLE001 - the Flask app sets it later
+                logger.warning(f"Progress setup in the worker failed: {e}")
+    except Exception as e:  # noqa: BLE001
+        logger.warning(f"Could not register the worker's progress setup: {e}")
+
     # Flush the runtime-liveness buffer when a worker child recycles
     # (max_tasks_per_child=50) or the worker shuts down, so a recycling child
     # doesn't drop its buffered hits. Solo/concurrency=1 means count-based

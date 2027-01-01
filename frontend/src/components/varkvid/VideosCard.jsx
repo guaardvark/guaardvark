@@ -16,10 +16,12 @@ import {
 import {
   Download as DownloadIcon,
   EditNote as PlanIcon,
+  Inventory2Outlined as PackageIcon,
   MovieFilter as ShotcutIcon,
   Subtitles as CaptionsIcon,
   VideoLibraryOutlined as EmptyIcon,
 } from "@mui/icons-material";
+import { runPackageUrl } from "../../api/varkvidService";
 import EmptyState from "../common/EmptyState";
 import { formatDateTime } from "../../i18n";
 import { stageText } from "./shared";
@@ -117,6 +119,13 @@ const VideosCard = ({ runs, selectedId, shape, onSelect, onShape, rendering, pro
                 <Button size="small" sx={actionSx} startIcon={<PlanIcon />} onClick={() => onOpenPlan(run)}>
                   {t("varkvid.run.openPlan")}
                 </Button>
+              )}
+              {run.plan?.shots && (
+                <Tooltip describeChild title={t("varkvid.package.saveHelp")}>
+                  <Button size="small" sx={actionSx} startIcon={<PackageIcon />} href={runPackageUrl(run.id)}>
+                    {t("varkvid.package.save")}
+                  </Button>
+                </Tooltip>
               )}
             </Stack>
           </Box>

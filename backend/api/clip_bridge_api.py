@@ -100,6 +100,8 @@ def start_bridge(body: Dict[str, Any], mcp: bool = False) -> Dict[str, Any]:
         value = body.get(key)
         return None if value in (None, "") else float(value)
 
+    # Before a bridge is recorded: one that cannot render is not left in the list.
+    clip_bridge.refuse_unready()
     made = clip_bridge.create(
         a, b, prompt=body.get("prompt"), size=body.get("size") or None, a_end=seconds("a_end"),
         b_start=seconds("b_start"), seed=body.get("seed"), even_tone=bool(body.get("even_tone")),
@@ -131,10 +133,18 @@ def probe():
         return jsonify({"error": str(e)}), 400
 
 
+def _needs_comfyui(e: clip_bridge.BridgeNeedsComfyUI):
+    """The 409 the page answers with the install offer."""
+    from backend.services.comfyui_update_service import refusal_body
+    return jsonify(refusal_body(e.missing)), 409
+
+
 @bp.post("")
 def create():
     try:
         return jsonify(view(start_bridge(request.get_json(silent=True) or {}))), 202
+    except clip_bridge.BridgeNeedsComfyUI as e:
+        return _needs_comfyui(e)
     except (clip_bridge.BridgeError, ValueError) as e:
         return jsonify({"error": str(e)}), 400
 
@@ -186,6 +196,8 @@ def stop(bid):
 def render(bid):
     try:
         return jsonify(view(clip_bridge.start(bid))), 202
+    except clip_bridge.BridgeNeedsComfyUI as e:
+        return _needs_comfyui(e)
     except clip_bridge.BridgeError as e:
         return jsonify({"error": str(e)}), 409
 

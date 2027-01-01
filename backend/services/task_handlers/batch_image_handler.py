@@ -172,19 +172,19 @@ class BatchImageHandler(BaseTaskHandler):
             enhance_anatomy = config.get("enhance_anatomy", True)
             enhance_faces = config.get("enhance_faces", True)
             enhance_hands = config.get("enhance_hands", True)
-            form_defaults = resolve_stills_defaults(
-                default_model,
-                width=config.get("width"),
-                height=config.get("height"),
-                steps=config.get("steps"),
-                steps_explicit=config.get("steps_explicit", False) is True,
-                guidance=config.get("guidance"),
-                replace_legacy_sd_markers=True,
-            )
-
             for i, p in enumerate(raw_prompts):
                 if isinstance(p, str):
-                    # Simple string prompt
+                    # Simple string prompt; Auto starts from the model that renders it.
+                    form_defaults = resolve_stills_defaults(
+                        default_model,
+                        prompt=p,
+                        width=config.get("width"),
+                        height=config.get("height"),
+                        steps=config.get("steps"),
+                        steps_explicit=config.get("steps_explicit", False) is True,
+                        guidance=config.get("guidance"),
+                        replace_legacy_sd_markers=True,
+                    )
                     batch_prompts.append(BatchPrompt(
                         id=f"prompt_{i+1}",
                         prompt=p,
@@ -215,11 +215,12 @@ class BatchImageHandler(BaseTaskHandler):
                     row_explicit = p.get("steps_explicit", row_meta.get("steps_explicit", config.get("steps_explicit", False))) is True
                     row_res = resolve_stills_defaults(
                         row_model,
-                        width=p.get("width", form_defaults["width"]),
-                        height=p.get("height", form_defaults["height"]),
+                        prompt=p.get("prompt", ""),
+                        width=p.get("width", config.get("width")),
+                        height=p.get("height", config.get("height")),
                         steps=p.get("steps", config.get("steps")),
                         steps_explicit=row_explicit,
-                        guidance=p.get("guidance", form_defaults["guidance"]),
+                        guidance=p.get("guidance", config.get("guidance")),
                         replace_legacy_sd_markers=True,
                     )
                     batch_prompts.append(BatchPrompt(
@@ -254,6 +255,25 @@ class BatchImageHandler(BaseTaskHandler):
                     started_at=started_at,
                     completed_at=datetime.now()
                 )
+
+            # The route's own preflight, before a batch folder is made or anything is
+            # queued: a model that is not installed, or a ComfyUI render on a machine
+            # without ComfyUI, ends the task with the sentence that names the step.
+            try:
+                from backend.api.batch_image_generation_api import BatchRequestError, refuse_unrenderable
+                try:
+                    refuse_unrenderable(batch_prompts, config, generator)
+                except BatchRequestError as refusal:
+                    return TaskResult(
+                        status=TaskResultStatus.FAILED,
+                        message=str(refusal),
+                        error_message=str(refusal),
+                        output_data={"failure": refusal.failure, "error_code": refusal.code},
+                        started_at=started_at,
+                        completed_at=datetime.now()
+                    )
+            except ImportError as e:  # the batch worker asks again before its GPU session
+                logger.debug("batch preflight not available: %s", e)
 
             progress_callback(5, f"Starting generation of {len(batch_prompts)} images", None)
 

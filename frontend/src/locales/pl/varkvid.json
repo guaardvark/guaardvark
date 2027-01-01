@@ -112,7 +112,41 @@
     "noWords": "Brak tekstu na ekranie",
     "noNarration": "Brak narracji",
     "previewTooLong": "Tekst jest zbyt długi dla tego układu",
-    "previewIncomplete": "Ten układ wymaga więcej tekstu, zanim będzie można go narysować"
+    "previewIncomplete": "Ten układ wymaga więcej tekstu, zanim będzie można go narysować",
+    "hold": "Pozostań na tym ujęciu",
+    "holdHelp": "Dodatkowy czas po głosie, na czytanie lub oglądanie",
+    "holdNone": "Tyle, ile trzeba",
+    "tallChoose": "Inny plik dla pionu",
+    "tallChange": "Zmień plik pionowy",
+    "tallHelp": "Pionowe wideo pokazuje ten plik.",
+    "holdSeconds_one": "{{count}} sekunda dłużej",
+    "holdSeconds_few": "{{count}} sekundy dłużej",
+    "holdSeconds_many": "{{count}} sekund dłużej",
+    "holdSeconds_other": "{{count}} sekundy dłużej"
+  },
+  "hear": {
+    "voice": "Posłuchaj: {{voice}}",
+    "shot": "Posłuchaj tego ujęcia",
+    "stop": "Zatrzymaj",
+    "loading": "Przygotowywanie głosu",
+    "sample": "Tak będzie brzmieć Twoje wideo z tym głosem."
+  },
+  "package": {
+    "open": "Otwórz pakiet",
+    "opening": "Otwieranie pakietu",
+    "openHelp": "Pakiet wideo (.zip) zawiera scenariusz z obrazami, klipami i muzyką. Może być zrobiony tutaj lub przez kogoś innego.",
+    "save": "Zapisz jako pakiet",
+    "saveHelp": "Zapisz scenariusz, obrazy, klipy i muzykę w jednym pliku, aby udostępnić lub wyrenderować na innym komputerze.",
+    "brief": "Ten pakiet zawiera prompt, ale nie ma scenariusza. Prompt jest poniżej: naciśnij Napisz plan."
+  },
+  "whole": {
+    "toggle": "Baner i nazwy",
+    "banner_left": "Baner, lewa strona",
+    "banner_right": "Baner, prawa strona",
+    "bannerPicture": "Baner jest obrazem.",
+    "bannerRemove": "Usuń baner",
+    "names": "Jak wymawiać nazwy",
+    "namesHelp": "Po jednej w wierszu: nazwa, znak równości, jak brzmi. Napisy zachowują nazwę tak, jak ją zapisano."
   },
   "layouts": {
     "title": "Tytuł",
@@ -125,6 +159,7 @@
     "chart": "Wykres",
     "still": "Obraz",
     "clip": "Klip wideo",
+    "machine": "Wnętrze komputera",
     "closing": "Zakończenie"
   },
   "fields": {
@@ -143,7 +178,11 @@
   "notes": {
     "number_not_in_brief": "Sprawdź ten numer: {{value}} nie znajduje się w Twoim briefie",
     "shorter_than_asked": "Ten plan trwa około {{value}}s, co jest krótsze niż prosiłeś.",
-    "planner_fallback": "Planer nie podał użytecznego planu, więc ten został zbudowany na podstawie Twoich własnych słów. Edytuj go lub powtórz planowanie."
+    "planner_fallback": "Planer nie podał użytecznego planu, więc ten został zbudowany na podstawie Twoich własnych słów. Edytuj go lub powtórz planowanie.",
+    "package_style": "Pakiet wymaga stylu, którego tu nie ma: {{value}}. Wybierz jeden w polu Styl.",
+    "package_voice": "Pakiet prosi o ten głos: {{value}}. Wybrano najbliższy dostępny; posłuchaj go w karcie Głos i muzyka.",
+    "package_credits": "Informacje o autorach w pakiecie: {{value}}",
+    "package_pictures": "Obrazy w tym pakiecie: {{value}}. Dodaj je do ujęć, gdy plan będzie gotowy."
   },
   "problems": {
     "too_long": "Ten tekst nie mieści się w układzie. Skróć go.",
@@ -151,7 +190,12 @@
     "no_narration": "Dodaj narrację dla tego ujęcia.",
     "no_media": "Wybierz plik dla tego ujęcia.",
     "unknown_template": "Wybierz układ.",
-    "missingFields": "Ten układ wymaga: {{fields}}."
+    "unknown_part": "To ujęcie wymienia część, widok lub trasę, których maszyna 3D nie ma.",
+    "missingFields": "Ten układ wymaga: {{fields}}.",
+    "banner_missing": "Nie udało się odczytać obrazu banera.",
+    "banner_empty": "Obraz banera jest pusty.",
+    "banner_covers": "Baner zasłania zbyt dużą część wideo.",
+    "banner_too_long": "Tekst banera nie mieści się na szerokości wideo."
   },
   "run": {
     "video": "Wideo",

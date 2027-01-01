@@ -18,6 +18,7 @@ import com.guaardvark.mobile.data.describe
 import com.guaardvark.mobile.net.ACE_STEP_15
 import com.guaardvark.mobile.net.ArrangementDto
 import com.guaardvark.mobile.net.AudioModelDto
+import com.guaardvark.mobile.net.ComfyInstallDto
 import com.guaardvark.mobile.net.CreateFailure
 import com.guaardvark.mobile.net.CreateSurface
 import com.guaardvark.mobile.net.GxClient
@@ -69,6 +70,10 @@ private const val SOUND_DOC_APPLIED = "soundDocApplied"
 /** How many of a batch's files the card shows; the rest are a tap away in Media. */
 const val RESULTS_SHOWN = 8
 
+/** How often an install of ComfyUI is read while it runs, and how many reads in a row may fail before it is given up on. */
+const val COMFYUI_INSTALL_POLL_MS = 2000L
+private const val COMFYUI_INSTALL_MISSES = 15
+
 /** One queued batch or job followed on the create screen until it ends. */
 data class Tracked(
     val id: String,
@@ -110,6 +115,8 @@ data class CreateCommon(
     /** A line from the machine after queueing ("GPU in use by …; your batch is queued"). */
     val notice: String? = null,
     val startingPlugin: Boolean = false,
+    /** ComfyUI is being installed on the machine: the job's own words and percent ("Downloading… 40%"). */
+    val installingComfyui: String? = null,
     /** The machine was away; the request waits in the queue (shown in Activity). */
     val queued: Boolean = false,
     /** The send may have reached the machine; nothing was queued. */
@@ -249,6 +256,41 @@ abstract class CreateViewModelBase(
             if (!gated) loadOptions()
         }
     }
+
+    /**
+     * POST /api/plugins/comfyui/install, only when the person taps Install on a refusal that says
+     * the machine has no ComfyUI. The job is followed until it ends; [then] (the request that was
+     * refused) runs once ComfyUI is installed and running. A refused or failed install is shown in
+     * the machine's words, with no second Install.
+     */
+    fun installComfyui(everyMs: Long = COMFYUI_INSTALL_POLL_MS, then: () -> Unit) = viewModelScope.launch {
+        if (common.value.installingComfyui != null) return@launch
+        common.update { it.copy(installingComfyui = "") }
+        var job = guarded { c -> c.on(c.create, "/api/plugins/comfyui/install") { installComfyui() } }?.data
+        var misses = 0
+        while (job?.running == true) {
+            val at = job
+            common.update { it.copy(installingComfyui = installLine(at)) }
+            delay(everyMs)
+            val c = client() ?: break
+            job = try {
+                c.on(c.create, "/api/plugins/comfyui/update/status") { comfyuiInstallStatus() }.data.also { misses = 0 }
+            } catch (e: GxError) {
+                // The backend restarts ComfyUI's host of work while it installs; a few missed reads are not the end.
+                if (++misses > COMFYUI_INSTALL_MISSES) { fail(e); null } else at
+            }
+        }
+        common.update { it.copy(installingComfyui = null) }
+        val ended = job
+        when {
+            ended == null -> Unit // guarded() or the last read already said why
+            ended.succeeded -> { common.update { it.copy(failure = null, error = null) }; loadOptions(); then() }
+            else -> common.update { it.copy(failure = CreateFailure(ended.message?.ifEmpty { null } ?: ended.phaseLabel ?: ended.state ?: "")) }
+        }
+    }
+
+    private fun installLine(job: ComfyInstallDto): String =
+        listOfNotNull(job.phaseLabel?.ifEmpty { null }, job.percent?.let { "${it.toInt()}%" }).joinToString(" ")
 
     protected fun track(t: Tracked, poll: suspend (GxClient, Tracked) -> Tracked, everyMs: Long) {
         common.update { s -> s.copy(tracked = listOf(t) + s.tracked.filterNot { it.id == t.id }) }

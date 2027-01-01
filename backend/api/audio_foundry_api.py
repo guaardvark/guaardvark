@@ -560,8 +560,12 @@ def start_music(payload: dict):
         if not ready:
             err = comfyui_down_failure(err, "audio")
             kind = getattr(getattr(err, "kind", None), "value", None)
+            # ComfyUI is not installed: the code lets a caller offer the install.
+            missing = getattr(err, "comfyui", None) or {}
             return jsonify({"success": False, "error": err,
-                            **({"error_kind": kind} if kind else {})}), 400
+                            **({"error_kind": kind} if kind else {}),
+                            **({"error_code": missing["code"], "installable": bool(missing.get("installable"))}
+                               if missing.get("code") else {})}), 409 if missing.get("code") else 400
         try:
             seconds = float(payload.get("duration_s") or payload.get("seconds") or 60)
         except (TypeError, ValueError):

@@ -117,6 +117,50 @@ class CreateScreensTest {
         assertEquals("comfyui", started)
     }
 
+    @Test fun aMachineWithoutComfyuiOffersTheInstallAndThenSendsTheRequest() {
+        var installs = 0
+        var sent = 0
+        val f = CreateFailure("ComfyUI is not installed yet.", label = "ComfyUI not installed", kind = "comfyui_down", installComfyui = true)
+        rule.setContent {
+            WithWebStrings {
+                VideoCreateContent(CreateCommon(prompt = "x", failure = f), VideoCreateState(models = videoModels.models),
+                    CommonActions(generate = { sent++ }, installComfyui = { then -> installs++; then() }), {}, {}, {}, {}, CreateNav())
+            }
+        }
+        rule.onNodeWithText("ComfyUI is not installed yet.").assertExists()
+        rule.onNodeWithTag("startPlugin").assertDoesNotExist()
+        rule.onNodeWithText("Install ComfyUI").assertExists()
+        rule.onNodeWithTag("installComfyui").performClick()
+        assertEquals(1, installs)
+        assertEquals(1, sent)
+    }
+
+    @Test fun anInstallUnderWayShowsItsProgressAndCannotBePressedAgain() {
+        var installs = 0
+        val f = CreateFailure("ComfyUI is not installed yet.", installComfyui = true)
+        rule.setContent {
+            WithWebStrings {
+                VideoCreateContent(CreateCommon(prompt = "x", failure = f, installingComfyui = "Downloading the new ComfyUI 40%"), VideoCreateState(models = videoModels.models),
+                    CommonActions(installComfyui = { installs++ }), {}, {}, {}, {}, CreateNav())
+            }
+        }
+        rule.onNodeWithText("Installing ComfyUI… Downloading the new ComfyUI 40%").assertExists()
+        rule.onNodeWithTag("installComfyui").assertIsNotEnabled()
+        assertEquals(0, installs)
+    }
+
+    @Test fun aMachineThatWouldNotTakeTheInstallShowsItsSentenceOnly() {
+        val f = CreateFailure("Open the ComfyUI card on the Plugins page and press the Repair or Restore button it shows.", kind = "comfyui_down")
+        rule.setContent {
+            WithWebStrings {
+                VideoCreateContent(CreateCommon(prompt = "x", failure = f), VideoCreateState(models = videoModels.models), CommonActions(), {}, {}, {}, {}, CreateNav())
+            }
+        }
+        rule.onNodeWithText("Open the ComfyUI card on the Plugins page and press the Repair or Restore button it shows.").assertExists()
+        rule.onNodeWithTag("installComfyui").assertDoesNotExist()
+        rule.onNodeWithTag("startPlugin").assertDoesNotExist()
+    }
+
     @Test fun songKindsLyricsAndArrangeStep() {
         var kind: SoundKind? = null
         var arranged = 0

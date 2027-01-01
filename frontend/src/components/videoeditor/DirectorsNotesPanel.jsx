@@ -60,6 +60,7 @@ const DirectorsNotesPanel = ({
   onReanalyze,   // () => void   — cache bust + re-vision-this-clip
   rescanning = false,
   clipHash,       // string — needed to build frame thumbnail URLs (optional)
+  hint,           // string — how the edits take effect where the panel is shown; the editor's own Plan by default
 }) => {
   const { t } = useUiTranslation();
   if (!clipAnalysis) {
@@ -194,7 +195,7 @@ const DirectorsNotesPanel = ({
         {t("videoEditor.notes.howUsed")}
       </Typography>
       <Typography variant="caption" sx={{ color: "text.secondary", mt: 0.5 }}>
-        {t("videoEditor.notes.overridesHint")}
+        {hint || t("videoEditor.notes.overridesHint")}
       </Typography>
     </Box>
   );

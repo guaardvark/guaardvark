@@ -55,6 +55,21 @@ def _cast_required(subject, link) -> bool:
     )
 
 
+def _comfyui_blocked() -> tuple | None:
+    """A 409 when ComfyUI is not installed, else None. Every clip of a film
+    renders on it (film_render_plan.film_clip_generator), so a request that
+    starts or continues a production is refused before a screenplay, a cast or
+    storyboards are spent on a film that cannot render. ``error_code`` lets the
+    page offer the install and send the request again."""
+    try:
+        from backend.services.comfyui_update_service import not_installed, refusal_body
+        missing = not_installed()
+    except Exception as e:  # noqa: BLE001 - the stage that renders reports what it finds
+        log.debug("ComfyUI install state not read: %s", e)
+        return None
+    return (jsonify(refusal_body(missing)), 409) if missing else None
+
+
 VALID_CAST_ACTIONS = {"use_existing_lora", "train_from_uploads", "train_from_generated", "as_described"}
 
 
@@ -147,6 +162,73 @@ def _store_lip_sync(settings: dict, asked: dict) -> str | None:
     return None
 
 
+@bp.post("/template/check")
+def check_template():
+    """Read a template file for the New Production dialog; nothing is created.
+
+    Body: the template. Answers ``{"template", "notices"}``: name, frame,
+    video_model and script_text to fill the dialog with, a model or frame this
+    machine cannot use set back to the default, and a sentence for each such
+    change; 400 with ``error`` when the file cannot be used."""
+    from backend.services import video_project_registry as registry
+    from backend.services.film_render_plan import film_video_model
+    from backend.services.production_service import FILM_ASPECT_RATIOS, FILM_DEFAULT_ASPECT
+    from backend.services.video_model_registry import VIDEO_MODEL_REGISTRY, resolve_active_video_model
+    template, problem = registry.check_template(request.get_json(silent=True), expect=Production.KIND)
+    if problem:
+        return jsonify({"error": problem}), 400
+    notices = []
+    if template["frame"] not in FILM_ASPECT_RATIOS:
+        if template["frame"]:
+            notices.append(f"The template's frame, {template['frame']}, is not one Film Crew makes; "
+                           f"{FILM_DEFAULT_ASPECT} will be used.")
+        template["frame"] = FILM_DEFAULT_ASPECT
+    named = template["video_model"].strip()
+    if named:
+        _, refusal = resolve_active_video_model("i2v", named, surface="film-crew", comfyui_down_ok=True)
+        if refusal:
+            def label(model):
+                return (VIDEO_MODEL_REGISTRY.get(model) or {}).get("name") or model
+            stand_in = film_video_model({})
+            template["video_model"] = ""
+            if stand_in and named not in VIDEO_MODEL_REGISTRY:
+                notices.append(f"The template's video model, {named}, is not one this Guaardvark has. "
+                               f"{label(stand_in)} will be used instead.")
+            elif stand_in:
+                notices.append(f"The template's video model, {label(named)}, is not ready on this machine. "
+                               f"{label(stand_in)} will be used instead; install {label(named)} in Manage Video "
+                               "Models and load the template again to use it.")
+            else:
+                notices.append(f"The template's video model, {label(named)}, is not ready on this machine and no "
+                               "other video model is installed. Install one in Manage Video Models before the "
+                               "production reaches its clips.")
+    return jsonify({"template": template, "notices": notices})
+
+
+@bp.get("/<int:prod_id>/template")
+def production_template(prod_id):
+    """The production as a template file: its name, frame, video model and
+    script, without its cast, shots or anything that names this machine."""
+    from backend.services import video_project_registry as registry
+    from backend.services.production_service import FILM_DEFAULT_ASPECT
+    p = db.session.get(Production, prod_id)
+    if p is None:
+        return jsonify({"error": "not_found"}), 404
+    settings = p.settings_json or {}
+    try:
+        template = registry.build_template(Production.KIND, {
+            "name": p.name,
+            "frame": str(settings.get("aspect_ratio") or FILM_DEFAULT_ASPECT),
+            "video_model": str(settings.get("video_model") or ""),
+            "script_text": p.script_text or "",
+        })
+    except ValueError as e:
+        return jsonify({"error": str(e)}), 409
+    response = jsonify(template)
+    response.headers["Content-Disposition"] = f'attachment; filename="{registry.template_file_name(p.name)}"'
+    return response
+
+
 @bp.post("")
 def create():
     body = request.get_json(silent=True) or {}
@@ -178,6 +260,20 @@ def create():
                       or store_image_loras(settings, {"image_loras": settings.get("image_loras")}, {}))
     if choice_problem:
         return jsonify({"error": choice_problem}), 400
+
+    blocked = _comfyui_blocked()
+    if blocked:
+        return blocked
+
+    # The clips need a video model this machine can run. One that cannot be
+    # named now (none installed, none that fits the card) is refused here, as
+    # the start_film_crew tool refuses it, not when the editor reaches the clips.
+    from backend.services.video_model_registry import resolve_active_video_model
+    _, no_model = resolve_active_video_model(
+        "i2v", str(video_model or "").strip() or None, surface="film-crew", comfyui_down_ok=True)
+    if no_model:
+        kind = getattr(getattr(no_model, "kind", None), "value", None)
+        return jsonify({"error": str(no_model), **({"error_kind": kind} if kind else {})}), 409
 
     svc = ProductionService(db.session)
     p = svc.create(name=name, script_text=script_text, project_id=project_id, settings=settings)
@@ -449,6 +545,11 @@ def retry_production(prod_id):
     status = p.status or ""
     was_failed = status.startswith("failed")
 
+    # Before the failure is cleared: a retry that can only fail again keeps what it says.
+    blocked = _comfyui_blocked()
+    if blocked:
+        return blocked
+
     # Restore active status for this stage
     p.status = stage
     p.error_blob = None
@@ -613,6 +714,10 @@ def confirm_casting(prod_id):
             "stale_subjects": stale,
         }), 400
 
+    blocked = _comfyui_blocked()
+    if blocked:
+        return blocked
+
     svc = ProductionService(db.session)
     dispatch = {}
     if svc.advance_if_predecessor(prod_id, expected_predecessor="casting"):
@@ -658,6 +763,11 @@ def approve_storyboard(prod_id):
                 for s in flagged
             ],
         }), 409
+
+    # Before the shots are marked approved and the stage moves to rendering.
+    blocked = _comfyui_blocked()
+    if blocked:
+        return blocked
 
     for s in shots:
         s.approved = True

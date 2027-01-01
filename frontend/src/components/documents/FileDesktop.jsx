@@ -45,7 +45,8 @@ import PdfViewerModal from "./PdfViewerModal";
 import DocxViewerModal from "./DocxViewerModal";
 import AudioPlayerModal from "./AudioPlayerModal";
 import MediaPreviewOverlay from "./MediaPreviewOverlay";
-import ReactGridLayoutLib, { WidthProvider } from 'react-grid-layout/legacy';
+import FreeGrid from "../board/FreeGrid";
+import { useMeasuredWidth } from "../board/useBoard";
 import FolderWindow from "./FolderWindow";
 import DocumentsContextMenu from "./DocumentsContextMenu";
 import { menuTargetPath, folderLabel } from "./menuTarget";
@@ -67,8 +68,6 @@ import { triggerIndexing, indexBulk } from "../../api/indexingService";
 import { useInstallThen } from "../../stores/useModelDownloadsStore";
 import { reviewRepoScope } from "../../api/documentService";
 import axios from 'axios';
-import 'react-grid-layout/css/styles.css';
-import 'react-resizable/css/styles.css';
 import { hasStudio } from '../../config/profile';
 import { useAppStore } from '../../stores/useAppStore';
 import { useUiTranslation, translate } from '../../i18n';
@@ -80,7 +79,6 @@ import {
   matchesSearch, resolvePlaces, sortItems,
 } from "./desktopView";
 
-const WindowsGridLayout = WidthProvider(ReactGridLayoutLib);
 const API_BASE = '/api/files'; // Use relative path so Vite proxy handles CORS
 
 // What the Files page offers that a media library does not.
@@ -249,6 +247,7 @@ const FileDesktop = forwardRef(({
   const clientIdRef = useRef(`documents-page-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
   const desktopContentRef = useRef(null);
   const windowContainerRef = useRef(null);
+  const [windowGridRef, windowGridWidth] = useMeasuredWidth(1280);
   const desktopItemRefs = useRef(new Map());
   const [desktopSelectionBox, setDesktopSelectionBox] = useState(null);
   const [isDesktopSelecting, setIsDesktopSelecting] = useState(false);
@@ -302,18 +301,17 @@ const FileDesktop = forwardRef(({
     };
   }, []);
 
-  // Compute how many grid units fit in the visible container (WidthProvider uses DOM width)
+  // Compute how many grid units fit in the visible container (the grid is as wide as its container)
   const getVisibleGridBounds = useCallback(() => {
     const el = windowContainerRef.current;
     if (!el) return { maxW: WINDOW_MIN_WIDTH * 2, maxH: WINDOW_MIN_HEIGHT * 2 };
     const rect = el.getBoundingClientRect();
     const [_mx, my] = WINDOWS_MARGIN;
     const [_px, py] = WINDOWS_PADDING;
-    // WidthProvider uses actual DOM width, so col count = WINDOWS_COLS in available space
     const rowPitch = WINDOWS_ROW_HEIGHT + my;
     const visibleRows = Math.floor((rect.height - py * 2 + my) / rowPitch);
     return {
-      maxW: WINDOWS_COLS, // all columns are visible (WidthProvider sizes to container)
+      maxW: WINDOWS_COLS, // all columns are visible (the grid is as wide as its container)
       maxH: Math.max(WINDOW_MIN_HEIGHT, visibleRows),
     };
   }, []);
@@ -2962,7 +2960,7 @@ const FileDesktop = forwardRef(({
                           </Tooltip>
                         </Box>
                       )}
-                      <Tooltip title={window.folder.name} enterDelay={600} placement="bottom">
+                      <Tooltip title={window.folder.name} placement="bottom">
                         <Typography variant="body2" noWrap>
                           {window.folder.name}
                         </Typography>
@@ -3096,7 +3094,7 @@ const FileDesktop = forwardRef(({
                         isImageFile(file.filename) || isVideoFile(file.filename) ? 40 : 44,
                         features.indexing ? file.index_status : null, file.path,
                       )}
-                      <Tooltip title={file.filename} enterDelay={600} placement="bottom">
+                      <Tooltip title={file.filename} placement="bottom">
                         <Typography variant="body2" noWrap sx={{ mt: 0.5 }}>
                           {file.filename}
                         </Typography>
@@ -3122,22 +3120,17 @@ const FileDesktop = forwardRef(({
             // hands them the pointer back.
             '& .react-resizable-handle': { pointerEvents: 'auto' },
           }}>
-            <WindowsGridLayout
+            <FreeGrid
+              gridRef={windowGridRef}
+              width={windowGridWidth}
               layout={windowLayout}
               cols={WINDOWS_COLS}
               rowHeight={WINDOWS_ROW_HEIGHT}
               margin={WINDOWS_MARGIN}
               containerPadding={WINDOWS_PADDING}
-              isDraggable={true}
-              isResizable={true}
-              compactType={null}
-              preventCollision={false}
-              allowOverlap={true}
-              useCSSTransforms={false}
-              draggableHandle=".folder-window-drag-handle"
-              draggableCancel="button, input, textarea, select, option, .non-draggable"
+              dragHandle=".folder-window-drag-handle"
+              dragCancel="button, input, textarea, select, option, .non-draggable"
               onLayoutChange={handleWindowLayoutChange}
-              resizeHandles={["se", "sw", "ne", "nw", "s", "n", "e", "w"]}
             >
               {activeWindows.map((window) => {
                 const layoutItem = windowLayout.find(l => l.i === window.id) || {
@@ -3190,7 +3183,7 @@ const FileDesktop = forwardRef(({
                   </div>
                 );
               })}
-            </WindowsGridLayout>
+            </FreeGrid>
           </Box>
         )}
       </Box>

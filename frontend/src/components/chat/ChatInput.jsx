@@ -2,6 +2,7 @@
 // Version 2.0: Unified API service integration
 import AttachFileIcon from "@mui/icons-material/AttachFile";
 import ChecklistIcon from "@mui/icons-material/Checklist";
+import SchoolIcon from "@mui/icons-material/School";
 import CloseIcon from "@mui/icons-material/Close";
 import SendIcon from "@mui/icons-material/Send";
 import StopIcon from "@mui/icons-material/Stop";
@@ -27,11 +28,10 @@ import React, {
 } from "react";
 
 import GlobalMicButton from "../voice/GlobalMicButton";
-import GlobalCameraButton from "../voice/GlobalCameraButton";
+import { useVoiceChatEnabled } from "../../hooks/useVoiceChatEnabled";
 import { registerChatAttachTarget } from "../../utils/chatAttachTarget";
 import ChatFeatureMenu from "./ChatFeatureMenu";
 import { useAppStore } from "../../stores/useAppStore";
-import { hasStudio } from "../../config/profile";
 import { useVoiceSession, useVoiceSessionState } from "../../contexts/VoiceSessionContext";
 import useSlashCommands from "../../hooks/useSlashCommands";
 import SlashCommandPopup from "./SlashCommandPopup";
@@ -55,7 +55,7 @@ import { useUiTranslation } from "../../i18n";
 import { setPlanMode } from "../../api/planModeService";
 
 const ChatInput = forwardRef(
-  ({ onSendMessage, onStop, disabled = false, chimeIn = false, onChimeIn, sessionId = "default", codeGenMode = false, onVoiceStateChange = () => { }, onAddMessage, onUpdateMessage, onClearMessages, onPlanCreated, projectId, composerError, onClearComposerError }, ref) => {
+  ({ onSendMessage, onStop, disabled = false, chimeIn = false, onChimeIn, sessionId = "default", codeGenMode = false, onVoiceStateChange = () => { }, onAddMessage, onUpdateMessage, onClearMessages, onPlanCreated, lessonActive = false, onToggleLesson, projectId, composerError, onClearComposerError }, ref) => {
     const { t } = useUiTranslation();
     const [inputText, setInputText] = useState("");
     const fileRef = useRef(null);
@@ -152,7 +152,7 @@ const ChatInput = forwardRef(
     // server-side; we cache it in Zustand and hydrate on session change.
     // When in agent mode, a non-slash send goes straight to the agent loop
     // instead of the chat LLM.
-    const studio = useAppStore((s) => hasStudio(s.profile));
+    const voiceChat = useVoiceChatEnabled();
     const sessionMode = useAppStore((s) => s.sessionModes[sessionId] || "chat");
     const setSessionMode = useAppStore((s) => s.setSessionMode);
     const agentModeActive = sessionMode === "agent";
@@ -230,7 +230,8 @@ const ChatInput = forwardRef(
     const switchMode = useCallback((mode) => {
       if (mode === "plan") togglePlanMode();
       else if (mode === "agent") executeCommand(agentModeActive ? "/chat" : "/agent");
-    }, [togglePlanMode, executeCommand, agentModeActive]);
+      else if (mode === "lesson") onToggleLesson?.();
+    }, [togglePlanMode, executeCommand, agentModeActive, onToggleLesson]);
 
     // Voice state for the page's background waveform.
     useEffect(() => {
@@ -963,7 +964,7 @@ Please try a different image or check if the vision model is properly loaded.`;
             onPrefill={prefillInput}
             onAttach={() => fileRef.current?.click()}
             onMode={switchMode}
-            modes={{ plan: planModeActive, agent: agentModeActive }}
+            modes={{ plan: planModeActive, agent: agentModeActive, lesson: onToggleLesson ? lessonActive : undefined }}
             disabled={!sessionId}
           />
 
@@ -987,10 +988,27 @@ Please try a different image or check if the vision model is properly loaded.`;
             </Tooltip>
           )}
 
+          {/* A lesson in progress, shown the same way; clicking it ends the lesson. */}
+          {lessonActive && onToggleLesson && (
+            <Tooltip title={t("chat.features.lesson.hintOn")}>
+              <span style={{ alignSelf: "center" }}>
+                <Chip
+                  icon={<SchoolIcon />}
+                  label={t("chat.input.lessonBadge")}
+                  color="primary"
+                  size="small"
+                  onClick={onToggleLesson}
+                  aria-label={t("chat.features.lesson.labelOn")}
+                  data-testid="lesson-toggle"
+                  sx={{ fontWeight: 600, letterSpacing: 0.5 }}
+                />
+              </span>
+            </Tooltip>
+          )}
+
           {/* The global mic: hold to talk, click per the activation mode. */}
           <Box sx={{ display: "flex", alignItems: "center", alignSelf: "center" }}>
             <GlobalMicButton variant="inline" label={t("common.voice")} showMenu={false} />
-            <GlobalCameraButton variant="inline" />
           </Box>
 
           {/* Slash command autocomplete popup */}
@@ -1032,7 +1050,7 @@ Please try a different image or check if the vision model is properly loaded.`;
                 ? t("chat.input.placeholderAgent")
                 : imageState.images.length > 0
                   ? t("chat.input.placeholderImage")
-                  : t(studio ? "chat.input.placeholder" : "chat.input.placeholderNoVoice")
+                  : t(voiceChat ? "chat.input.placeholder" : "chat.input.placeholderNoVoice")
             }
             value={inputText}
             onChange={(e) => {

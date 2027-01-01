@@ -122,6 +122,18 @@ describe("CardWorkspace", () => {
     expect(screen.getByText("queue body")).toBeInTheDocument();
   });
 
+  it("starts the cards a page names behind another card's tabs", async () => {
+    render(
+      <MemoryRouter>
+        <CardWorkspace boardKey="video-gen" version={3} cards={cards} defaultTabGroups={{ prompt: ["queue"] }} />
+      </MemoryRouter>,
+    );
+    await waitFor(() => expect(screen.getByRole("tab", { name: "Queue" })).toBeInTheDocument());
+    expect(screen.getByRole("tab", { name: "Prompt" })).toBeInTheDocument();
+    // One card on the board, holding both.
+    expect(document.querySelectorAll("[data-card-id]").length).toBe(1);
+  });
+
   it("puts a Layout button in the page header that brings a hidden card back", async () => {
     render(
       <MemoryRouter>

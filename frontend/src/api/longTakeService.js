@@ -42,6 +42,10 @@ export const createLongTake = async ({ brief, title, durationS, style, speedProf
     },
   })).data;
 
+// A take from a template file the backend has checked (projectTemplateService.checkProjectTemplate).
+export const createLongTakeFromTemplate = async (template, title) =>
+  (await axios.post(BASE, { template, ...(title ? { title } : {}) })).data;
+
 // patch: { brief?, motion?, camera?, look?, keyframes?: [{index, frame?, source?, image?}],
 //          segments?: [{index, motion?, sing?}] (sing: whether the clip lip-syncs the take's song),
 //          settings?: {speed_profile?, keyframe_model?, subject_ids?, picture_editor?, nest_zoom?, nest_anchor?: [x, y], shift_step?, size?,
@@ -134,6 +138,15 @@ export const settleLongTakeBetween = async (id, proposalId, accept) =>
 
 // A Video Editor project holding the take's ready clips: { project_id, name, clips }. It opens as the editor's current project.
 export const openLongTakeInEditor = async (id) => (await axios.post(`${BASE}/${id}/editor`, {})).data;
+
+// The take's ready clips as library files, in order: [{ id, filename }]. Asking again answers the same files.
+// `clip`, a clip row's id, asks for that one alone.
+export const longTakeLibraryClips = async (id, clip = null) =>
+  (await axios.post(`${BASE}/${id}/library-clips`, clip ? { clip } : {})).data.clips;
+
+// Which of these library files are clips of the take: [{ id, clip, current }]. `current` is false for an earlier version.
+export const longTakeClipsAmong = async (id, ids) =>
+  (await axios.get(`${BASE}/${id}/library-clips`, { params: { ids: ids.join(",") } })).data.clips;
 
 // Whether the Video Editor answers on this install.
 export const videoEditorAvailable = async () => {

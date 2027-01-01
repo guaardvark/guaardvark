@@ -55,6 +55,9 @@ class ArRoom(context: Context, private val onState: (RoomState) -> Unit, private
     /** The model has a place and the phone knows where it is itself; without both it is not drawn. */
     var standing = false
         private set
+    /** A doorway is being pointed out. The figure is off the floor meanwhile: it would stand in front of the spot to tap. */
+    private var pointing = false
+    val shows get() = standing && !pointing
 
     private val egl: EGLDisplay
     val gl: EGLContext
@@ -75,6 +78,10 @@ class ArRoom(context: Context, private val onState: (RoomState) -> Unit, private
     private lateinit var groundInstance: MaterialInstance
     private lateinit var groundVertices: VertexBuffer
     private lateinit var quad: IndexBuffer
+    private lateinit var wallVertices: VertexBuffer
+    private lateinit var wallInstance: MaterialInstance
+    private var wallEntity = 0
+    private var walled = false
     private var feedEntity = 0
     private var groundEntity = 0
     private var ambient: IndirectLight? = null
@@ -96,6 +103,13 @@ class ArRoom(context: Context, private val onState: (RoomState) -> Unit, private
     private var surface: Plane? = null
     private var state: RoomState? = null
     private var told = -1f
+
+    /** Heights per second the figure's Walk covers; the renderer reads it from the model. */
+    var walkSpeed = DoorwayTake.USUAL_SPEED
+    private var take: DoorwayTake? = null
+    private var into = 0f
+    private var cue: Pair<String, Float>? = null
+    private var cued: String? = null
 
     /** The light in the room, eased so a passing shadow does not flicker: direction, strength, and nine bands of ambient. */
     private val key = floatArrayOf(0.4f, 0.8f, 0.45f)
@@ -185,7 +199,7 @@ class ArRoom(context: Context, private val onState: (RoomState) -> Unit, private
             .material(0, feedInstance).culling(false).castShadows(false).receiveShadows(false).priority(7).build(e, feedEntity)
 
         groundMaterial = material(e, "shadow_ground")
-        groundInstance = groundMaterial.createInstance().apply { setParameter("strength", SHADOW) }
+        groundInstance = catcher()
         groundVertices = vertices(e)
         groundVertices.setBufferAt(e, 0, floats(-1f, 0f, 1f, 1f, 0f, 1f, -1f, 0f, -1f, 1f, 0f, -1f))
         groundVertices.setBufferAt(e, 1, floats(0f, 0f, 1f, 0f, 0f, 1f, 1f, 1f))
@@ -193,7 +207,21 @@ class ArRoom(context: Context, private val onState: (RoomState) -> Unit, private
         RenderableManager.Builder(1).boundingBox(Box(0f, 0f, 0f, 1f, 0.01f, 1f))
             .geometry(0, RenderableManager.PrimitiveType.TRIANGLES, groundVertices, quad)
             .material(0, groundInstance).castShadows(false).receiveShadows(true).build(e, groundEntity)
+        // A wall's shadow stops sharply at the doorway and fades out the other way and upward.
+        // Drawn before the floor and into the depth, so no floor is shaded behind it.
+        wallInstance = catcher().apply { setDepthWrite(true) }
+        wallVertices = vertices(e)
+        wallEntity = EntityManager.get().create()
+        RenderableManager.Builder(1).boundingBox(Box(0f, 0f, 0.5f, 1f, 0.01f, 0.5f))
+            .geometry(0, RenderableManager.PrimitiveType.TRIANGLES, wallVertices, quad)
+            .material(0, wallInstance).castShadows(false).receiveShadows(true).priority(3).build(e, wallEntity)
         light(e)
+    }
+
+    /** A surface that only shows the shadow falling on it. With soft shadows the renderer lets such a surface cast one too, unless both its sides are left out. */
+    private fun catcher() = groundMaterial.createInstance().apply {
+        setParameter("strength", SHADOW)
+        setCullingMode(Material.CullingMode.BACK, Material.CullingMode.FRONT_AND_BACK)
     }
 
     private fun show(feed: Int) = feedInstance.setParameter(
@@ -280,6 +308,7 @@ class ArRoom(context: Context, private val onState: (RoomState) -> Unit, private
             )
         }
         if (placement.placed) {
+            act(if (standing) seconds else 0f, e)
             placement.step(seconds)
             ground(e)
             if (placement.height != told) { told = placement.height; onSize(told) }
@@ -291,6 +320,108 @@ class ArRoom(context: Context, private val onState: (RoomState) -> Unit, private
         if (now == standing) return
         standing = now
         if (now) scene?.addEntity(groundEntity) else scene?.removeEntities(intArrayOf(groundEntity))
+        shadeWall()
+    }
+
+    private fun shadeWall() {
+        val now = standing && take != null
+        if (now == walled) return
+        walled = now
+        if (now) scene?.addEntity(wallEntity) else scene?.removeEntities(intArrayOf(wallEntity))
+    }
+
+    /**
+     * While a doorway is being pointed out the phone looks for walls too, and for depth where it can
+     * measure it, which finds plain walls better. Both cost power, so only then.
+     */
+    fun seekWalls(on: Boolean) {
+        if (closed) return
+        pointing = on
+        current()
+        runCatching {
+            session.configure(session.config.apply {
+                planeFindingMode = if (on) Config.PlaneFindingMode.HORIZONTAL_AND_VERTICAL else Config.PlaneFindingMode.HORIZONTAL
+                depthMode = if (on && session.isDepthModeSupported(Config.DepthMode.AUTOMATIC)) Config.DepthMode.AUTOMATIC else Config.DepthMode.DISABLED
+            })
+        }.onFailure { android.util.Log.w(TAG, "walls", it) }
+    }
+
+    /** The spot on the floor under [px], [py] on the screen; null above the horizon or too far off to be meant. */
+    fun floorAt(px: Float, py: Float): FloatArray? {
+        val f = frame?.takeIf { placement.placed && standing } ?: return null
+        val eye = eye(f); val ray = ray(f, px, py) ?: return null
+        if (ray[1] > -0.02f) return null
+        // The floor goes on where the phone has not seen it: up to a wall's foot it seldom has.
+        val k = (floor() - eye[1]) / ray[1]
+        if (k <= 0f || k * sqrt(ray[0] * ray[0] + ray[2] * ray[2]) > FARTHEST) return null
+        return FloatArray(3) { eye[it] + ray[it] * k }
+    }
+
+    /** The lowest real surface found: a model may be standing on a table. */
+    private fun floor(): Float = session.getAllTrackables(Plane::class.java)
+        .filter { it.trackingState == TrackingState.TRACKING && it.subsumedBy == null && it.type == Plane.Type.HORIZONTAL_UPWARD_FACING && max(it.extentX, it.extentZ) > ENOUGH_FLOOR }
+        .minOfOrNull { it.centerPose.ty() }?.coerceAtMost(placement.y) ?: placement.y
+
+    /** The doorway at [edge], when the phone has seen the wall that ends there; else the person shows it with a second spot. */
+    fun doorwayAt(edge: FloatArray): Doorway? {
+        val f = frame ?: return null
+        val walls = session.getAllTrackables(Plane::class.java)
+            .filter { it.trackingState == TrackingState.TRACKING && it.subsumedBy == null && it.type == Plane.Type.VERTICAL }
+            .map { p ->
+                val points = p.polygon.let { b -> b.rewind(); List(b.remaining() / 2) { p.centerPose.transformPoint(floatArrayOf(b.get(), 0f, b.get())) } }
+                SeenWall(p.centerPose.translation, p.centerPose.yAxis, points)
+            }
+        return Doorway.fromWalls(edge, eye(f), walls)
+    }
+
+    /** The doorway between two spots on the floor: the wall's end, and one farther back along it. */
+    fun doorway(edge: FloatArray, back: FloatArray): Doorway? = frame?.let { Doorway.fromTaps(edge, back, eye(it)) }
+
+    /** Plays the doorway scene from its start, with the figure as tall as a person. */
+    fun play(d: Doorway) {
+        placement.setSize(RoomPlacement.BIG)
+        take = DoorwayTake(d, walkSpeed, placement.back)
+        into = 0f; cued = null
+        engine?.let { wall(it, d) }
+        shadeWall()
+        hold(d.edge)
+    }
+
+    /** The same scene once more, where the phone now knows the doorway to be. */
+    fun again() { into = 0f; cued = null }
+
+    /** Leaves the scene; the figure stays where it is. */
+    fun endTake() { take = null; shadeWall() }
+
+    /** The move the scene asks for, once each time it changes, with how long the change takes. */
+    fun cue(): Pair<String, Float>? = cue.also { cue = null }
+
+    private fun act(seconds: Float, e: Engine) {
+        val t = take ?: return
+        into += seconds
+        val s = t.at(into, placement.height)
+        placement.stand(s.x, t.doorway.edge[1], s.z, s.yaw)
+        if (s.move != cued) { cue = s.move to if (cued == null) 0f else s.fade; cued = s.move }
+        wallPlace(e, t.doorway)
+    }
+
+    /** The wall's quad runs from the doorway's edge back along the wall and up from the floor, whichever side that is. */
+    private fun wall(e: Engine, d: Doorway) {
+        val from = if (d.opensLeft) 0f else -1f
+        wallVertices.setBufferAt(e, 0, floats(from, 0f, 1f, from + 1f, 0f, 1f, from, 0f, 0f, from + 1f, 0f, 0f))
+        val a = if (d.opensLeft) 0.5f else 0f; val b = a + 0.5f
+        wallVertices.setBufferAt(e, 1, floats(a, 1f, b, 1f, a, 0.5f, b, 0.5f))
+    }
+
+    private fun wallPlace(e: Engine, d: Doorway) {
+        // Its own X runs along the wall so that X, out of the wall and up make a right-handed set.
+        val side = if (d.opensLeft) -1f else 1f
+        val r = placement.height * WALL_REACH
+        val tm = e.transformManager
+        tm.setTransform(tm.getInstance(wallEntity), floatArrayOf(
+            side * d.along[0] * r, 0f, side * d.along[2] * r, 0f, d.out[0], 0f, d.out[2], 0f, 0f, r, 0f, 0f,
+            d.edge[0] + d.out[0] * 0.002f, d.edge[1], d.edge[2] + d.out[2] * 0.002f, 1f,
+        ))
     }
 
     /** Stands the model on the first real surface that comes under the middle of the screen. */
@@ -311,11 +442,26 @@ class ArRoom(context: Context, private val onState: (RoomState) -> Unit, private
         return FloatArray(16).also { Matrix.multiplyMM(it, 0, p, 0, v, 0) }
     }
 
+    private fun eye(f: Frame): FloatArray = f.camera.pose.translation
+
+    /** From the phone through [px], [py] on the screen. */
+    private fun ray(f: Frame, px: Float, py: Float): FloatArray? {
+        val back = FloatArray(16)
+        if (!Matrix.invertM(back, 0, lens(f), 0)) return null
+        val at = FloatArray(4)
+        Matrix.multiplyMV(at, 0, back, 0, floatArrayOf(px / width * 2f - 1f, 1f - py / height * 2f, 1f, 1f), 0)
+        val eye = eye(f)
+        return FloatArray(3) { at[it] / at[3] - eye[it] }
+    }
+
     /** Where the model's foot is on the screen, which may be past its edge; null when the model is out of sight. */
-    fun foot(): FloatArray? {
+    fun foot(): FloatArray? = onScreen(floatArrayOf(placement.x, placement.y, placement.z))
+
+    /** Where a spot in the room is on the screen; null when it is out of sight. */
+    fun onScreen(at: FloatArray): FloatArray? {
         val f = frame?.takeIf { placement.placed } ?: return null
         val c = FloatArray(4)
-        Matrix.multiplyMV(c, 0, lens(f), 0, floatArrayOf(placement.x, placement.y, placement.z, 1f), 0)
+        Matrix.multiplyMV(c, 0, lens(f), 0, floatArrayOf(at[0], at[1], at[2], 1f), 0)
         if (c[3] <= 0f) return null
         val x = (c[0] / c[3] + 1f) / 2f * width; val y = (1f - c[1] / c[3]) / 2f * height
         // More than a screen away it is out of sight, however big.
@@ -326,12 +472,7 @@ class ArRoom(context: Context, private val onState: (RoomState) -> Unit, private
     fun drag(px: Float, py: Float) {
         val f = frame ?: return
         if (!placement.placed || f.camera.trackingState != TrackingState.TRACKING) return
-        val back = FloatArray(16)
-        if (!Matrix.invertM(back, 0, lens(f), 0)) return
-        val at = FloatArray(4)
-        Matrix.multiplyMV(at, 0, back, 0, floatArrayOf(px / width * 2f - 1f, 1f - py / height * 2f, 1f, 1f), 0)
-        val eye = f.camera.pose.translation
-        val ray = FloatArray(3) { at[it] / at[3] - eye[it] }
+        val eye = eye(f); val ray = ray(f, px, py) ?: return
         // A surface the phone has since joined to a bigger one is known by the bigger one.
         while (true) surface = surface?.subsumedBy ?: break
         val hits = f.hitTest(eye, 0, ray, 0).filter { (it.trackable as? Plane)?.type == Plane.Type.HORIZONTAL_UPWARD_FACING }
@@ -355,6 +496,7 @@ class ArRoom(context: Context, private val onState: (RoomState) -> Unit, private
         val last = stood ?: return
         val now = a.pose.translation
         placement.shift(now[0] - last[0], now[1] - last[1], now[2] - last[2])
+        take = take?.moved(now[0] - last[0], now[1] - last[1], now[2] - last[2])
         stood = now
     }
 
@@ -411,13 +553,13 @@ class ArRoom(context: Context, private val onState: (RoomState) -> Unit, private
     fun detach() {
         val e = engine ?: return
         engine = null
-        scene?.removeEntities(intArrayOf(feedEntity, groundEntity))
+        scene?.removeEntities(intArrayOf(feedEntity, groundEntity, wallEntity))
         scene?.indirectLight = null
         ambient?.let(e::destroyIndirectLight); ambient = null
-        for (entity in intArrayOf(feedEntity, groundEntity)) { e.destroyEntity(entity); EntityManager.get().destroy(entity) }
-        e.destroyMaterialInstance(groundInstance)
+        for (entity in intArrayOf(feedEntity, groundEntity, wallEntity)) { e.destroyEntity(entity); EntityManager.get().destroy(entity) }
+        e.destroyMaterialInstance(groundInstance); e.destroyMaterialInstance(wallInstance)
         e.destroyMaterial(feedMaterial); e.destroyMaterial(groundMaterial)
-        e.destroyVertexBuffer(feedVertices); e.destroyVertexBuffer(groundVertices); e.destroyIndexBuffer(quad)
+        e.destroyVertexBuffer(feedVertices); e.destroyVertexBuffer(groundVertices); e.destroyVertexBuffer(wallVertices); e.destroyIndexBuffer(quad)
         feedTextures.forEach(e::destroyTexture)
         scene = null
     }
@@ -458,6 +600,8 @@ class ArRoom(context: Context, private val onState: (RoomState) -> Unit, private
         const val SHADOW = 0.6f
         /** The shadow's floor reaches this many model lengths out from its foot. */
         const val GROUND_REACH = 1.6f
+        /** The wall's shadow is whole up to 0.6 of this many heights from the foot of the doorway. */
+        const val WALL_REACH = 1.7f
         /** At least this much height per length along the ground: about 35 degrees up. */
         const val LOWEST_LIGHT = 0.7f
         /** ARCore's brightness 1 in the renderer's units, at its default exposure (f/16, 1/125 s, ISO 100). */

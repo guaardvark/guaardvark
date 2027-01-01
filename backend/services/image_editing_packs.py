@@ -9,6 +9,7 @@ Video one, and never downloads on its own.
 from __future__ import annotations
 
 import os
+import time
 from typing import Dict, Iterable, List, Optional
 
 INSTALL_HINT = "Open Manage Image Models, Image editing, and install it."
@@ -84,6 +85,15 @@ PACKS = (
         "tools": ("generate_3d_model",),
         "group": "3d",
     },
+    {
+        "id": "figure-skeleton",
+        "name": "Moves for 3D figures (SkinTokens)",
+        "short": "the skeleton model",
+        "description": "Gives a 3D model of a standing person or robot a skeleton and a set of moves: "
+                       "walk, run, dance, take cover and more. Under a minute on a graphics card. MIT.",
+        "tools": ("add_3d_moves",),
+        "group": "3d",
+    },
 )
 
 TOOL_LABELS = {
@@ -93,6 +103,7 @@ TOOL_LABELS = {
     "generate_identity": "Identity generation",
     "remove_background": "Background removal",
     "generate_3d_model": "Image-to-3D",
+    "add_3d_moves": "Adding moves",
 }
 
 
@@ -227,3 +238,51 @@ def missing_message(tool: str, installed: Iterable[str] = ()) -> str:
         message += (f" {pack['short']} is installed and runs when it is chosen by name"
                     f" ('{pack['id']}').")
     return message
+
+
+def require_pack_network(pack_id: str) -> None:
+    """Raise NetworkAccessBlocked unless Network Access allows what installing the pack fetches."""
+    from backend.services.video_model_registry import VIDEO_MODEL_REGISTRY, require_entry_network
+    for model_id in pack_plan(pack_by_id(pack_id)):
+        if not _video_api()._check_model_downloaded(model_id):
+            require_entry_network(VIDEO_MODEL_REGISTRY[model_id])
+
+
+class PackInstallFailed(RuntimeError):
+    """A pack a job needed could not be downloaded; the message says why."""
+
+
+def install_pack(pack_id: str, *, should_stop=None, on_progress=None, poll_s: float = 1.0) -> None:
+    """Download a pack and return once it is installed, for work that needs it
+    first. The machine brings down one model at a time, so this waits for its
+    turn. ``on_progress(percent)`` hears how far it is, None before its turn.
+    Raises PackInstallFailed, or RenderStopped when ``should_stop()`` says so
+    (a download under way then finishes by itself)."""
+    from backend.api import batch_image_generation_api as image_api
+    from backend.services.gpu_resource_policy import RenderStopped
+    pack = pack_by_id(pack_id)
+    if pack is None:
+        raise PackInstallFailed(f"Unknown pack: {pack_id}")
+    plan = set(pack_plan(pack))
+    begun = False
+    while not pack_installed(pack):
+        if should_stop is not None and should_stop():
+            raise RenderStopped(f"stopped while {pack['short']} was being installed")
+        status = _video_api().get_video_model_download_state()
+        if status.get("is_downloading"):
+            ours = status.get("current_model") in plan
+            begun = begun or ours
+            if on_progress is not None:
+                on_progress(float(status.get("progress") or 0) if ours else None)
+        elif begun:
+            raise PackInstallFailed(str(status.get("error") or f"{pack['short']} did not finish downloading."))
+        else:
+            answer = image_api._start_image_model_download(pack_id)
+            response, code = answer if isinstance(answer, tuple) else (answer, answer.status_code)
+            if code < 400:
+                begun = True
+            # 409: another download began in between, and this one waits for it.
+            elif code != 409 or not _video_api().get_video_model_download_state().get("is_downloading"):
+                error = (response.get_json(silent=True) or {}).get("error")
+                raise PackInstallFailed(str((error.get("message") if isinstance(error, dict) else error) or f"{pack['short']} could not be downloaded."))
+        time.sleep(poll_s)

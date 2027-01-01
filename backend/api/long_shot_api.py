@@ -46,6 +46,8 @@ DELETE /api/long-shot/<id>/keyframes/<i>  remove a keyframe and its picture file
 POST  /api/long-shot/<id>/replan          ask the choreographer again
 POST  /api/long-shot/<id>/keyframes       {only?: [i]} make keyframes (GPU)
 POST  /api/long-shot/<id>/segments        {only?: [i], join?: true} render segments (GPU), then join
+POST  /api/long-shot/<id>/library-clips   {clip?: row id} the ready clips as library files, or that one: {clips: [{id, filename}]}
+GET   /api/long-shot/<id>/library-clips   ?ids=1,2 which of those library files are clips of the take: {clips: [{id, clip, current}]}
 POST  /api/long-shot/<id>/join            {blend_frames?} join the rendered segments (CPU)
 POST  /api/long-shot/<id>/finish          stitch the clips of a clip-by-clip take that are ready, in order up to the first
                                           that is not; 202 with the take. Its finish is {status, clips, of, seconds, at,
@@ -214,7 +216,7 @@ def _view(p: Dict[str, Any]) -> Dict[str, Any]:
              "face_held": long_shot.held_face(k)}
             for i, k in enumerate(plan["keyframes"])
         ]
-        line = long_shot.song_timeline(p) if clips and long_shot._timed(p) else None
+        line = long_shot.clip_line(p) if clips else None
         if clips:
             # state: ready, out_of_date, not_made, making, failed, waiting_picture or waiting_clip (clip_state).
             # versions: earlier clips kept for this row, newest first.
@@ -232,7 +234,7 @@ def _view(p: Dict[str, Any]) -> Dict[str, Any]:
                  **({"length_set": True} if long_shot._row_length(s) and not (line and line[i]["sing"]) else {}),
                  # travels: a singing clip that ends by going to the next picture, so no cut follows it.
                  **({"travels": True} if line and line[i]["travel"] else {}),
-                 "state": long_shot.clip_state(p, i),
+                 "state": long_shot.clip_state(p, i, line),
                  "face_held": long_shot.held_face(s),
                  # face_second (on the row): the clip there is the second try, made because the first changed the face.
                  # True when this clip's two pictures show different places (long_shot.SHARE_MIN_INLIERS).
@@ -244,7 +246,10 @@ def _view(p: Dict[str, Any]) -> Dict[str, Any]:
                  # heading_read, heading_kept, bridge_kept: what the clip as made did against them; a change of
                  # pace a bridge point asks for comes as join.pace.planned and is not flagged.
                  "moves": long_shot.motion_mark(s),
-                 **long_shot.direction_view(p, i),
+                 # made: the seed and length_s of the clip there now. next: what making it would do, when it is not
+                 # ready: the seed, length_s, and by: render, version or cut (long_shot.next_make).
+                 "made": long_shot.made_view(p, s), "next": long_shot.next_make(p, i, line),
+                 **long_shot.direction_view(p, i, line),
                  "versions": [{"id": v["id"], "url": _url(pid, v.get("path")), "seed": v.get("seed"),
                                "made_at": v.get("made_at"), "render_s": v.get("render_s"),
                                "face_held": long_shot.held_face(v),
@@ -324,6 +329,10 @@ def _dispatch(pid: str, stage: str, task: str, *args):
     except long_shot.LongShotNeedsModel as e:
         # Nothing was claimed or queued: the page offers the install and sends the press again.
         return jsonify({"error": str(e), "missing_model": e.model, "install": e.install}), 409
+    except long_shot.LongShotNeedsComfyUI as e:
+        # Nothing was claimed or queued: the page offers to install ComfyUI and sends the press again.
+        return jsonify({"error": str(e), "error_code": e.missing.get("code"),
+                        "installable": bool(e.missing.get("installable"))}), 409
     except long_shot.LongShotError as e:
         return _error(e, 404 if str(e) == "unknown long shot" else 409)
     return jsonify({"task_id": task_id, **_view(long_shot.load(pid))}), 202
@@ -342,9 +351,70 @@ def _only(body: Dict[str, Any]):
     return [int(i) for i in only]
 
 
+def _checked_template(raw):
+    """(template fit for this machine, notices, None), or (None, [], a 400
+    saying what is wrong with the file)."""
+    from backend.services import video_project_registry as registry
+    from backend.services.long_take_timeline import template_for_this_machine, template_settings_problem
+    template, problem = registry.check_template(raw, expect=registry.LONG_TAKE_KIND)
+    problem = problem or template_settings_problem(template["settings"])
+    if problem:
+        return None, [], (jsonify({"error": problem}), 400)
+    template, notices = template_for_this_machine(template)
+    return template, notices, None
+
+
+@bp.post("/template/check")
+def check_template():
+    """Read a template file before a take is made from it.
+
+    Body: the template. Answers ``{"template", "notices", "pictures"}``: the
+    template with models this machine lacks replaced, and a sentence for each
+    replacement; 400 with ``error`` when the file cannot be used."""
+    template, notices, refusal = _checked_template(request.get_json(silent=True))
+    if refusal:
+        return refusal
+    return jsonify({"template": template, "notices": notices, "pictures": len(template["plan"]["keyframes"])})
+
+
+@bp.get("/<pid>/template")
+def take_template(pid):
+    """The take as a template file: its brief, look, settings, picture lines
+    and clip notes, without pictures, clips or anything that names this machine."""
+    from backend.services import video_project_registry as registry
+    from backend.services.long_take_timeline import template_of
+    try:
+        fields = template_of(long_shot.load(pid))
+        template = registry.build_template(registry.LONG_TAKE_KIND, fields)
+    except long_shot.LongShotError as e:
+        return _error(e, 404 if str(e) == "unknown long shot" else 409)
+    except ValueError as e:
+        return _error(e, 409)
+    response = jsonify(template)
+    response.headers["Content-Disposition"] = f'attachment; filename="{registry.template_file_name(fields["name"])}"'
+    return response
+
+
+def _create_from_template(body: Dict[str, Any]):
+    from backend.services.long_take_timeline import from_template
+    template, notices, refusal = _checked_template(body["template"])
+    if refusal:
+        return refusal
+    try:
+        p = from_template(template, title=body.get("title") if isinstance(body.get("title"), str) else None)
+    except (long_shot.LongShotError, ValueError, TypeError) as e:
+        return jsonify({"error": f"This Long Take template cannot be used: {e}"}), 400
+    if p.get("plan"):
+        return jsonify({**_view(p), "template_notices": notices}), 201
+    return _dispatch(p["id"], "plan", "long_shot.plan", p["id"])
+
+
 @bp.post("")
 def create():
     body = request.get_json(silent=True) or {}
+    # template: a loaded template file; the take is made from it and nothing else in the request but ``title``.
+    if body.get("template") is not None:
+        return _create_from_template(body)
     start, err = _resolve_image(body.get("start_image"))
     if err:
         return jsonify({"error": err}), 400
@@ -362,6 +432,16 @@ def create():
     song, err = _resolve_audio(body.get("song"))
     if err:
         return jsonify({"error": f"song: {err}"}), 400
+    if body.get("run_through"):
+        # One request through to the finished take: its clips render on ComfyUI, so ask before a take is made.
+        try:
+            from backend.services.comfyui_update_service import not_installed
+            missing = not_installed()
+        except Exception:  # noqa: BLE001 - the stage that renders reports what it finds
+            missing = None
+        if missing:
+            return jsonify({"error": missing["message"], "error_code": missing["code"],
+                            "installable": bool(missing["installable"])}), 409
     try:
         duration = float(body.get("duration_s") or 30)
         p = long_shot.create(
@@ -755,6 +835,26 @@ def settle_between(pid, prop_id):
         return jsonify(_view(long_shot.settle_between(pid, prop_id, bool(body.get("accept")))))
     except long_shot.LongShotError as e:
         return _error(e, 404 if str(e) == "unknown long shot" else 409 if "running" in str(e) else 400)
+
+
+@bp.post("/<pid>/library-clips")
+def library_clips(pid):
+    """The take's ready clips as library files, so they can be cut with other footage; ``clip``, a clip row's id, asks for one."""
+    clip = (request.get_json(silent=True) or {}).get("clip")
+    try:
+        return jsonify({"clips": long_shot.library_clips(pid, clip=str(clip) if clip else None)})
+    except long_shot.LongShotError as e:
+        return _error(e, 404 if str(e) == "unknown long shot" else 400)
+
+
+@bp.get("/<pid>/library-clips")
+def clips_among(pid):
+    """Which of the library files ``ids`` (1,2,3) are clips of this take: {"clips": [{id, clip, current}]}."""
+    ids = [int(x) for x in (request.args.get("ids") or "").split(",") if x.strip().isdigit()]
+    try:
+        return jsonify({"clips": long_shot.clips_among(pid, ids[:500])})
+    except long_shot.LongShotError as e:
+        return _error(e, 404 if str(e) == "unknown long shot" else 400)
 
 
 @bp.post("/<pid>/editor")

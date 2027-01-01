@@ -28,7 +28,7 @@ A profile is a JSON file — `backend/profiles/<name>.json` or `extensions/<id>/
 
 ## Extensions
 
-Copy `extensions/_template/` to `extensions/<id>/` (lowercase, digits, underscore — the folder name is the id; it may be a symlink to a checkout elsewhere). Every file is optional except `extension.json`. Client folders are never committed to this repository: `extensions/.gitignore` keeps them out without naming them.
+Copy `extensions/_template/` to `extensions/<id>/` (lowercase, digits, underscore — the folder name is the id; it may be a symlink to a checkout elsewhere). Every file is optional except `extension.json`. Client folders are never committed to this repository: `extensions/.gitignore` keeps them out without naming them. One extension ships with the product and is tracked: `extensions/citizen_cane/`, the cut engine behind the Long Take page's Cut card (styles as data, an arranger, a renderer and a Shotcut project writer; see its README).
 
 ```
 extensions/<id>/

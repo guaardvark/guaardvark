@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 
 from flask import Blueprint, request
 
-from backend.services import night_shift
+from backend.services import job_handoff, night_shift
 from backend.utils.response_utils import error_response, success_response
 
 logger = logging.getLogger(__name__)
@@ -89,6 +89,13 @@ def get_kinds():
     return success_response({"kinds": schedulable.catalog()})
 
 
+def _needs_comfyui(e: job_handoff.NeedsComfyUI):
+    """409 with the code the Studio answers with the ComfyUI install offer;
+    the job is saved when the request is sent again after the install."""
+    return error_response(str(e), 409, e.missing.get("code"),
+                          details={"installable": bool(e.missing.get("installable"))})
+
+
 @night_shift_bp.route("/jobs", methods=["POST"])
 def post_job():
     """Save a job: ``when`` is ``night_shift``, ``at`` with ``at``, ``now`` to
@@ -134,6 +141,8 @@ def post_job():
         return success_response(night_shift.create_handoff_job(
             data.get("type"), str(data.get("name") or ""), data.get("request"), data.get("variant"), when, at,
             data.get("path")))
+    except job_handoff.NeedsComfyUI as e:
+        return _needs_comfyui(e)
     except ValueError as e:
         return error_response(str(e), status_code=400)
 
@@ -148,6 +157,8 @@ def put_job(task_id: int):
         return error_response("request must be the body the job is started with", status_code=400)
     try:
         return success_response(night_shift.update_job(task_id, data.get("name"), body, data.get("variant")))
+    except job_handoff.NeedsComfyUI as e:
+        return _needs_comfyui(e)
     except ValueError as e:
         return error_response(str(e), status_code=400)
     except LookupError as e:

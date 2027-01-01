@@ -136,7 +136,7 @@ const StartLongTakeDialog = ({
         loras: carried.loras,
       });
       onClose();
-      navigate(`/long-take?take=${encodeURIComponent(take.id)}`);
+      navigate(`/video-editor?take=${encodeURIComponent(take.id)}`);
     } catch (e) {
       setError(errorText(e));
     } finally {

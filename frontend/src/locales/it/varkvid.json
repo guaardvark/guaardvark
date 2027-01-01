@@ -109,7 +109,39 @@
     "noWords": "Nessuna parola a schermo ancora",
     "noNarration": "Nessuna narrazione ancora",
     "previewTooLong": "Il testo è troppo lungo per questo layout",
-    "previewIncomplete": "Questo layout ha bisogno di più testo prima di poter essere disegnato"
+    "previewIncomplete": "Questo layout ha bisogno di più testo prima di poter essere disegnato",
+    "hold": "Resta su questa inquadratura",
+    "holdHelp": "Tempo extra dopo la voce, per leggere o guardare",
+    "holdNone": "Quanto serve",
+    "tallChoose": "Altro file per il verticale",
+    "tallChange": "Cambia il file verticale",
+    "tallHelp": "Il video verticale mostra questo file.",
+    "holdSeconds_one": "{{count}} secondo in più",
+    "holdSeconds_other": "{{count}} secondi in più"
+  },
+  "hear": {
+    "voice": "Ascolta {{voice}}",
+    "shot": "Ascolta questa inquadratura",
+    "stop": "Ferma",
+    "loading": "Preparazione della voce",
+    "sample": "Ecco come suonerà il tuo video con questa voce."
+  },
+  "package": {
+    "open": "Apri un pacchetto",
+    "opening": "Apertura del pacchetto",
+    "openHelp": "Un pacchetto video (.zip) contiene uno script con immagini, clip e musica. Può essere creato qui o da qualcun altro.",
+    "save": "Salva come pacchetto",
+    "saveHelp": "Salva script, immagini, clip e musica in un unico file, da condividere o renderizzare su un altro computer.",
+    "brief": "Questo pacchetto contiene un prompt e nessuno script. Il prompt è qui sotto: premi Scrivi un piano."
+  },
+  "whole": {
+    "toggle": "Banner e nomi",
+    "banner_left": "Banner, lato sinistro",
+    "banner_right": "Banner, lato destro",
+    "bannerPicture": "Il banner è un'immagine.",
+    "bannerRemove": "Rimuovi il banner",
+    "names": "Come si pronunciano i nomi",
+    "namesHelp": "Uno per riga: il nome, un segno di uguale, come suona. I sottotitoli mantengono il nome com'è scritto."
   },
   "layouts": {
     "title": "Titolo",
@@ -122,6 +154,7 @@
     "chart": "Grafico",
     "still": "Immagine",
     "clip": "Clip video",
+    "machine": "Interno di un PC",
     "closing": "Chiusura"
   },
   "fields": {
@@ -140,7 +173,11 @@
   "notes": {
     "number_not_in_brief": "Controlla questo numero: {{value}} non è nel tuo brief",
     "shorter_than_asked": "Questo piano dura circa {{value}}s, meno di quanto richiesto.",
-    "planner_fallback": "Il planner non ha fornito un piano utilizzabile, quindi questo è costruito dalle tue parole. Modificalo o rifai il piano."
+    "planner_fallback": "Il planner non ha fornito un piano utilizzabile, quindi questo è costruito dalle tue parole. Modificalo o rifai il piano.",
+    "package_style": "Questo pacchetto chiede uno stile che qui non c'è: {{value}}. Scegline uno in Stile.",
+    "package_voice": "Il pacchetto chiede questa voce: {{value}}. È scelta la più simile; ascoltala in Voce e musica.",
+    "package_credits": "Crediti in questo pacchetto: {{value}}",
+    "package_pictures": "Immagini in questo pacchetto: {{value}}. Aggiungile alle inquadrature quando il piano è scritto."
   },
   "problems": {
     "too_long": "Questo testo non entra nel layout. Accorcialo.",
@@ -148,7 +185,12 @@
     "no_narration": "Aggiungi la narrazione per questa inquadratura.",
     "no_media": "Scegli un file per questa inquadratura.",
     "unknown_template": "Scegli un layout.",
-    "missingFields": "Questo layout ha bisogno di: {{fields}}."
+    "unknown_part": "Questa inquadratura nomina un componente, una vista o un percorso che la macchina 3D non ha.",
+    "missingFields": "Questo layout ha bisogno di: {{fields}}.",
+    "banner_missing": "L'immagine del banner non è leggibile.",
+    "banner_empty": "L'immagine del banner è vuota.",
+    "banner_covers": "Il banner copre troppo il video.",
+    "banner_too_long": "Il testo del banner non entra nella larghezza del video."
   },
   "run": {
     "video": "Video",

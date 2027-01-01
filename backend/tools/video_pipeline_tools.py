@@ -176,10 +176,21 @@ def _script_body(script_text: str, *, mcp: bool = False):
     return text, None
 
 
+def _comfyui_not_installed():
+    """comfyui_update_service.not_installed's answer, or None when ComfyUI is
+    here or the check cannot run (the stage that renders then says what it finds)."""
+    try:
+        from backend.services.comfyui_update_service import not_installed
+        return not_installed()
+    except Exception as e:  # noqa: BLE001
+        logger.debug("ComfyUI install state not read: %s", e)
+        return None
+
+
 def _comfyui_note(model_id: str):
     """A line for the result when ``model_id`` renders in ComfyUI and ComfyUI
-    is stopped now, else None. Nothing before the clip renders needs it:
-    storyboards are drawn offline (character_still_pipeline)."""
+    is stopped or not installed now, else None. Nothing before the clip
+    renders needs it: storyboards are drawn offline (character_still_pipeline)."""
     from backend.services.job_types import RenderErrorKind
     from backend.services.plugin_bridge import job_service_start_enabled
     from backend.services.video_model_registry import preflight_video_model
@@ -187,6 +198,11 @@ def _comfyui_note(model_id: str):
     ready, err = preflight_video_model(model_id)
     if ready or getattr(err, "kind", None) != RenderErrorKind.COMFYUI_DOWN:
         return None
+    missing = _comfyui_not_installed()
+    if missing:
+        # Nothing can start it: the clips cannot render until it is installed.
+        return ("The clips, the last stage, render on ComfyUI, and they cannot render yet. "
+                + missing["message"])
     if job_service_start_enabled():
         return ("ComfyUI is not running now; it is started when the clips render, the last "
                 "stage, which you start from Film Crew.")
@@ -537,6 +553,13 @@ class MusicVideoTool(BaseTool):
             if project_err:
                 return ToolResult(success=False, error=project_err)
 
+            # Every clip renders on ComfyUI: refused before a project is made, as POST /api/music-video does.
+            missing = _comfyui_not_installed()
+            if missing:
+                return ToolResult(success=False, error=missing["message"],
+                                  metadata={"error_code": missing["code"],
+                                            "installable": bool(missing.get("installable"))})
+
             title = (name or "").strip() or Path(doc.filename).stem
             svc = MusicVideoService(db.session)
             mv = svc.create(
@@ -703,6 +726,12 @@ class FilmCrewTool(BaseTool):
                     asked_err = store_image_loras(settings, {"image_loras": still_loras}, {})
             if asked_err:
                 return ToolResult(success=False, error=asked_err)
+            # Every clip renders on ComfyUI: refused before a production is made, as POST /api/production does.
+            missing = _comfyui_not_installed()
+            if missing:
+                return ToolResult(success=False, error=missing["message"],
+                                  metadata={"error_code": missing["code"],
+                                            "installable": bool(missing.get("installable"))})
             comfyui_note = _comfyui_note(picked)
 
             first = next((ln.strip() for ln in script_text.splitlines() if ln.strip()), "Film Crew")

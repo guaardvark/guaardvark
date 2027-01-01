@@ -71,7 +71,6 @@ const ImagesPage = lazyWithReload(() => import("./pages/ImagesPage"));
 const VarkVidPage = lazyWithReload(() => import("./pages/VarkVidPage"));
 const AudioFoundryPage = lazyWithReload(() => import("./pages/AudioFoundryPage"));
 const VideoToGifPage = lazyWithReload(() => import("./pages/VideoToGifPage"));
-const VideoEditorPage = lazyWithReload(() => import("./pages/VideoEditorPage"));
 const BulkImportDocumentsPage = lazyWithReload(() => import("./pages/BulkImportDocumentsPage"));
 const CodeEditorPage = lazyWithReload(() => import("./pages/CodeEditorPage"));
 const ContentLibraryPage = lazyWithReload(() => import("./pages/ContentLibraryPage"));
@@ -103,6 +102,7 @@ import BackendOfflineBanner from "./components/common/BackendOfflineBanner";
 import UpdateAppliedBanner from "./components/common/UpdateAppliedBanner";
 import ApiKeyRefusalNotice from "./components/common/ApiKeyRefusalNotice";
 import NetworkAccessNotice from "./components/common/NetworkAccessNotice";
+import { ComfyInstallOffer } from "./components/plugins/ComfyUpdate";
 import UpdateNotice from "./components/common/UpdateNotice";
 import { SnackbarProvider } from "./components/common/SnackbarProvider";
 import { ErrorProvider } from "./components/common/ErrorProvider";
@@ -201,13 +201,16 @@ const AppLayout = ({ children }) => {
           ))}
           {/* A page that crashes keeps the shell around it. Every boundary
               below clears on a route change without remounting the page. */}
-          <ErrorResetContext.Provider value={pathname}>
-            {/* A page whose code is still loading waits here, inside the
-                shell, so the navigation and footer stay on screen. */}
-            <ErrorBoundary>
-              <Suspense fallback={<PageLoading />}>{children}</Suspense>
-            </ErrorBoundary>
-          </ErrorResetContext.Provider>
+          <Box sx={{ flex: "1 1 0", minHeight: 0, overflow: "hidden", display: "flex", flexDirection: "column" }}>
+            <ErrorResetContext.Provider value={pathname}>
+              {/* A page whose code is still loading waits here, inside the
+                  shell, so the navigation and footer stay on screen. */}
+              <ErrorBoundary>
+                <Suspense fallback={<PageLoading />}>{children}</Suspense>
+              </ErrorBoundary>
+            </ErrorResetContext.Provider>
+          </Box>
+          <DidYouKnowTip />
         </Box>
         <ProgressFooterBar />
       </Box>
@@ -246,7 +249,7 @@ const GlobalSearch = () => {
   return <GlobalSearchDialog />;
 };
 
-// The floating chat, trainer, shortcut overlay, tips and search, on every page except
+// The floating chat, trainer, shortcut overlay and search, on every page except
 // the Agent Screen window: that window is the display alone, and anything
 // floating over it would sit on top of what the person is clicking.
 const AppOverlays = () => {
@@ -257,7 +260,6 @@ const AppOverlays = () => {
       <FloatingChatProvider />
       <GlobalTrainer />
       <KeyboardShortcutsOverlay />
-      <DidYouKnowTip />
       <GlobalSearch />
     </>
   );
@@ -351,6 +353,7 @@ const AppContainer = () => {
                   <ModelDownloadTracker />
                   <ApiKeyRefusalNotice />
                   <NetworkAccessNotice />
+                  <ComfyInstallOffer />
                   <UpdateNotice />
                   <ErrorProvider>
                     <FirstRunProfileDialog />
@@ -569,11 +572,12 @@ const AppContainer = () => {
                         element={
                           <AppLayout>
                             <ErrorBoundary>
-                              <VideoEditorPage />
+                              <LongTakePage />
                             </ErrorBoundary>
                           </AppLayout>
                         }
                       />
+                      <Route path="/long-take" element={<RedirectKeepingQuery to="/video-editor" />} />
                       <Route
                         path="/batch-images"
                         element={
@@ -756,16 +760,6 @@ const AppContainer = () => {
                           <AppLayout>
                             <ErrorBoundary>
                               <FilmCrewPage />
-                            </ErrorBoundary>
-                          </AppLayout>
-                        }
-                      />
-                      <Route
-                        path="/long-take"
-                        element={
-                          <AppLayout>
-                            <ErrorBoundary>
-                              <LongTakePage />
                             </ErrorBoundary>
                           </AppLayout>
                         }

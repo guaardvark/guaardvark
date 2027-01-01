@@ -96,6 +96,29 @@ class LatencyTracker:
             }
 
 
+# A search question goes to the CPU only for a model measured at or under this
+# there (config.get_embedding_vram_estimates, cpu_query_ms).
+SEARCH_CPU_MAX_MS = 100
+# Extra free memory asked for before a model held on the CPU for searches goes
+# back to the card, so desktop use moving by a few hundred MB does not swap it.
+SEARCH_CPU_RETURN_MARGIN_MB = 512
+# How long searches leave the model alone after another process (a worker
+# indexing documents) moved it back onto the card.
+SEARCH_CPU_BACKOFF_S = 600.0
+# Free memory asked for beyond the two models' own before both go on the card:
+# at exactly their sum the reranker came up a few MB short of its floor.
+SEARCH_GPU_MARGIN_MB = 128
+# The table's speed is one CPU's. Here, questions embedded on the CPU are timed,
+# and when the middle of the last few is over this the model goes back to the
+# card for the rest of the process.
+SEARCH_CPU_SLOW_MS = 250
+_CPU_TIMINGS_KEPT = 5
+# Passages in one call that mark document indexing, which gets the card back
+# from a search's CPU copy (ollama_resource_manager.reload_onto_gpu_if_room).
+INDEXING_BATCH = 8
+_PLACEMENT_TTL_S = 5.0
+
+
 class EmbeddingRouter:
     """
     Adaptive embedding router with real GPU/CPU load balancing.
@@ -144,6 +167,11 @@ class EmbeddingRouter:
         self._choice_checked_at = 0.0
         self._plugin_gate = None
         self._paths = threading.local()
+        self._placement = (0.0, False)   # (decided at, a search question goes to the CPU)
+        self._cpu_query_at = 0.0
+        self._cpu_backoff_until = 0.0
+        self._cpu_query_ms = deque(maxlen=_CPU_TIMINGS_KEPT)
+        self._cpu_too_slow = False
 
         logger.info(
             f"EmbeddingRouter initialized: profile={self.hardware_profile.value}, "
@@ -264,6 +292,11 @@ class EmbeddingRouter:
             self._prompted_clients = {}
             self._active_model_name = model_name
             self._embed_dim = embed_dim
+            self._placement = (0.0, False)
+            self._cpu_query_at = 0.0
+            self._cpu_backoff_until = 0.0
+            self._cpu_query_ms = deque(maxlen=_CPU_TIMINGS_KEPT)
+            self._cpu_too_slow = False
             self.latency_tracker = LatencyTracker(
                 window_size=self.profile_config.get("latency_window", 100)
             )
@@ -437,17 +470,102 @@ class EmbeddingRouter:
                 self._embed_dim = 4096
         return self._embed_dim
 
+    def query_on_cpu(self) -> bool:
+        """Whether a search question is embedded on the CPU now, so the search
+        reranker has the card.
+
+        Ollama keeps one copy of a model, so this is where the model lives while
+        chat searches: True when the card cannot hold this model and the
+        reranker together beside what else is on it, for a model measured fast
+        enough on the CPU. Both are counted as if on the card whether or not
+        they are loaded, so the answer does not flip as they load and unload.
+        A render or training job, and a worker that moved the model back onto
+        the card to index documents, are left alone. Never raises.
+        """
+        if not self.profile_config["gpu_enabled"]:
+            return False
+        now = time.time()
+        decided_at, on_cpu = self._placement
+        if now - decided_at < _PLACEMENT_TTL_S:
+            return on_cpu
+        try:
+            on_cpu = self._decide_query_on_cpu(now)
+        except Exception as e:  # noqa: BLE001 - placement never fails a search
+            logger.debug("Search embedder placement not decided (%s); using the GPU path", e)
+            on_cpu = False
+        self._placement = (now, on_cpu)
+        return on_cpu
+
+    def _decide_query_on_cpu(self, now: float) -> bool:
+        from backend.config import embedding_estimate
+        from backend.utils import ollama_resource_manager as orm
+        from backend.utils import reranker
+
+        model = self._model_name()
+        estimate = embedding_estimate(model)
+        cpu_ms = estimate.get("cpu_query_ms")
+        if cpu_ms is None or cpu_ms > SEARCH_CPU_MAX_MS or not estimate.get("vram_mb") or self._cpu_too_slow:
+            return False
+        if not reranker.wants_gpu_room() or orm.gpu_job_running():
+            return False
+        memory = orm._gpu_memory_mb()
+        if not memory:
+            return False
+        entry = orm.loaded_entry(model)
+        on_gpu = entry is not None and int(entry.get("size_vram") or 0) > 0
+        if on_gpu and now - self._cpu_query_at < orm.CPU_HOLD_S - 30:
+            logger.info("%s is back on the GPU while searches kept it on the CPU (another process moved it, as "
+                        "a worker does for a batch of passages); searches leave it there for %d minutes",
+                        model, SEARCH_CPU_BACKOFF_S // 60)
+            self._cpu_backoff_until = now + SEARCH_CPU_BACKOFF_S
+            self._cpu_query_at = 0.0
+            orm.release_cpu_hold(model)
+        if now < self._cpu_backoff_until:
+            return False
+        held = reranker.status()
+        room_mb = memory[0] + (estimate["vram_mb"] if on_gpu else 0) + \
+            (held["vram_mb"] if held["device"] == "cuda" else 0)
+        if room_mb < reranker.min_free_vram_mb():
+            return False   # no room for the reranker either way; the move would buy nothing
+        needed_mb = estimate["vram_mb"] + reranker.min_free_vram_mb()
+        needed_mb += SEARCH_CPU_RETURN_MARGIN_MB if entry is not None and not on_gpu else SEARCH_GPU_MARGIN_MB
+        return room_mb < needed_mb
+
+    def note_query_on_cpu(self, took_ms: Optional[float] = None) -> None:
+        """A search question was just embedded on the CPU by query_on_cpu's
+        answer, in ``took_ms``. The first one after a pause is not timed: it
+        may include loading the model."""
+        from backend.utils.ollama_resource_manager import CPU_HOLD_S, hold_on_cpu, release_cpu_hold
+        now = time.time()
+        warm = now - self._cpu_query_at < CPU_HOLD_S
+        self._cpu_query_at = now
+        hold_on_cpu(self._model_name())
+        if took_ms is None or not warm:
+            return
+        self._cpu_query_ms.append(took_ms)
+        if len(self._cpu_query_ms) == _CPU_TIMINGS_KEPT and \
+                sorted(self._cpu_query_ms)[_CPU_TIMINGS_KEPT // 2] > SEARCH_CPU_SLOW_MS:
+            logger.warning("%s takes %d ms for a search question on this CPU (over %d ms); searches use the GPU "
+                           "path again and the reranker runs only when the card has room for both",
+                           self._model_name(), sorted(self._cpu_query_ms)[_CPU_TIMINGS_KEPT // 2], SEARCH_CPU_SLOW_MS)
+            self._cpu_too_slow = True
+            self._placement = (0.0, False)
+            release_cpu_hold(self._model_name())
+
     def _route_to_gpu(self, texts: List[str], prompts: Optional[tuple] = None,
                       query: bool = False) -> List[List[float]]:
         """Embed via GPU path (default Ollama). ``query`` embeds one search query."""
         model = self._get_gpu_embedding(prompts)
         # A CPU fallback after a GPU error leaves the model on the CPU for
-        # every later call; move it back once the GPU has room.
-        try:
-            from backend.utils.ollama_resource_manager import reload_onto_gpu_if_room
-            reload_onto_gpu_if_room(self._model_name())
-        except Exception:
-            pass
+        # every later call; move it back once the GPU has room. Not for a few
+        # passages (a search removing duplicates): in a worker that would take
+        # the model from a chat that keeps it on the CPU for the reranker.
+        if query or len(texts) >= INDEXING_BATCH:
+            try:
+                from backend.utils.ollama_resource_manager import reload_onto_gpu_if_room
+                reload_onto_gpu_if_room(self._model_name())
+            except Exception:
+                pass
         start = time.time()
         try:
             if query:
@@ -616,6 +734,15 @@ class EmbeddingRouter:
         """
         with self.lock:
             self._follow_saved_choice()
+            if self.query_on_cpu():
+                try:
+                    started = time.time()
+                    out = self._route_to_cpu([query], prompts, query=True)[0]
+                    self.note_query_on_cpu((time.time() - started) * 1000)
+                    self._note_path("ollama_cpu", 1)
+                    return out
+                except Exception as e:
+                    logger.warning(f"CPU placement for a search failed, using the usual path: {e}")
             if self.profile_config["gpu_enabled"]:
                 try:
                     out = self._route_to_gpu([query], prompts, query=True)[0]

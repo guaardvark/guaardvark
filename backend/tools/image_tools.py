@@ -363,7 +363,7 @@ class ImageGeneratorTool(BaseTool):
         entries = getattr(choices._generator(), "user_entries", {}) or {}
         extras = []
         if subject_ids:
-            families, refusal = choices.request_families(model, subject_ids, default_family=None)
+            families, refusal = choices.request_families(model, subject_ids, default_family=None, image_model=model)
             problem = refusal or choices.problem(picks, families)
             if problem:
                 return [], [], prompt, problem.replace(" keyframes.", ".")
@@ -643,6 +643,15 @@ class ImageGeneratorTool(BaseTool):
     MAX_WAIT_S = 20 * 60
     POLL_INTERVAL_S = 3.0
 
+    @staticmethod
+    def _refused(e) -> ToolResult:
+        """A batch the intake refused (BatchRequestError), with its failure
+        record and, for a missing ComfyUI, the code a caller offers the install on."""
+        metadata = {"failure": e.failure} if e.failure else {}
+        if getattr(e, "code", None):
+            metadata["error_code"] = e.code
+        return ToolResult(success=False, error=str(e), metadata=metadata)
+
     def _queue(self, prompt: str, *, style: str, width: int, height: int, model: str,
                subject_ids: list, negative_prompt: str, steps=None, guidance=None,
                via_http: bool = False, wait: bool = False,
@@ -655,7 +664,11 @@ class ImageGeneratorTool(BaseTool):
         ``adapters`` are the person's LoRA picks; with them the batch is built
         by the route's own intake (queue_prompts_batch), which checks them."""
         from backend.services.stills_defaults import resolve_stills_defaults
-        sampling = resolve_stills_defaults(model, width=width, height=height, steps=steps, guidance=guidance)
+        # From another process the backend answers with what it queued, so the image
+        # generator is not loaded here only to plan the steps.
+        sampling = resolve_stills_defaults(
+            model, prompt=None if via_http else prompt,
+            width=width, height=height, steps=steps, guidance=guidance)
         params = {
             "model": model or "auto",
             "steps_explicit": False,
@@ -689,12 +702,11 @@ class ImageGeneratorTool(BaseTool):
                 try:
                     data = queue_prompts_batch({"prompts": [prompt], **params})
                 except BatchRequestError as e:
-                    return ToolResult(success=False, error=str(e),
-                                      metadata={"failure": e.failure} if e.failure else {})
+                    return self._refused(e)
                 batch_id = data["batch_id"]
                 served = data.get("parameters") or {}
                 sampling.update({k: v for k, v in served.items()
-                                 if k in ("steps", "steps_requested", "steps_notice")})
+                                 if k in ("steps", "steps_requested", "steps_notice", "width", "height")})
                 model = served.get("model") or model
                 notes = [str(w) for w in (data.get("validation") or {}).get("warnings") or []]
             elif via_http:
@@ -704,11 +716,18 @@ class ImageGeneratorTool(BaseTool):
                 # The route is the authority on what was queued: its model, steps and warnings.
                 served = data.get("parameters") or {}
                 sampling.update({k: v for k, v in served.items()
-                                 if k in ("steps", "steps_requested", "steps_notice")})
+                                 if k in ("steps", "steps_requested", "steps_notice", "width", "height")})
                 model = served.get("model") or model
                 notes = [str(w) for w in (data.get("validation") or {}).get("warnings") or []]
             else:
+                from backend.api.batch_image_generation_api import BatchRequestError, _refuse_uninstalled_model
                 from backend.services.batch_image_generator import start_batch_from_prompts
+                # The route's own refusals, before a batch is made: a model that is
+                # not installed, or a ComfyUI render on a machine without ComfyUI.
+                try:
+                    _refuse_uninstalled_model(prompt, params)
+                except BatchRequestError as e:
+                    return self._refused(e)
                 batch_id = start_batch_from_prompts([prompt], **params)
         except ImportError:
             return ToolResult(success=False, error="Batch image generation is not available.")
@@ -726,7 +745,7 @@ class ImageGeneratorTool(BaseTool):
             output="\n".join([
                 f"Image queued as batch {batch_id}.",
                 f"Prompt: {prompt}",
-                f"Size: {width}x{height} | Model: {model or 'auto'} | Style: {style}",
+                f"Size: {sampling['width']}x{sampling['height']} | Model: {model or 'auto'} | Style: {style}",
                 f"Steps: {sampling['steps']} (planned)",
                 *([sampling["steps_notice"]] if sampling.get("steps_notice") else []),
                 *[f"Note: {note}" for note in notes],
@@ -744,8 +763,8 @@ class ImageGeneratorTool(BaseTool):
                 "steps_notice": sampling.get("steps_notice"),
                 "studio_url": self.STUDIO_URL,
                 "status_tool": "get_generation_status",
-                "width": width,
-                "height": height,
+                "width": sampling["width"],
+                "height": sampling["height"],
                 "model": model or "auto",
                 "subject_ids": list(subject_ids or []),
             },
@@ -3444,6 +3463,42 @@ def run_model_3d(src: str, *, seed=None, source: Optional[dict] = None,
             return ToolResult(success=False, error=refusal, metadata={"gpu_busy": True, "error_kind": "vram_busy"})
         logger.error("generate_3d_model failed: %s", e, exc_info=True)
         return _failed("3D model failed", e)
+
+
+def run_add_moves(stem: str, install: str | None = None) -> ToolResult:
+    """Give one finished 3D model its moves, as a tool result (the 3D page's job).
+    ``install`` is a pack to download first, when the work lacks it."""
+    from backend.services import tool_jobs
+    from backend.services.figure_moves.fit import NotAFigure
+    from backend.services.image_editing_packs import PackInstallFailed, install_pack
+    gpu_wait = None
+    try:
+        from backend.services.image_to_3d import add_moves
+        if install:
+            install_pack(install, should_stop=tool_jobs.stop_requested, on_progress=lambda percent: tool_jobs.note_stage(
+                "installing", "Moves for a 3D model: installing the skeleton model", percent))
+            tool_jobs.note_stage(None, "Moves for a 3D model")
+        gpu_wait = _chat_gpu_wait()
+        record = add_moves(stem, gpu_wait=gpu_wait, should_stop=(gpu_wait or {}).get("should_stop"))
+        urls, names = record.get("urls") or {}, [m["name"] for m in record.get("moves") or []]
+        return ToolResult(
+            success=True,
+            output=f"{len(names)} moves added (.glb): {urls.get('glb_moves')}",
+            metadata={"stem": stem, "glb_moves_url": urls.get("glb_moves"), "moves": names},
+        )
+    except NotAFigure as e:
+        return ToolResult(success=False, error=str(e), metadata={"error_kind": "not_a_figure"})
+    except PackInstallFailed as e:
+        return ToolResult(success=False, error=str(e), metadata={"error_kind": "model_not_installed"})
+    except Exception as e:
+        refusal = _gpu_refusal(e, gpu_wait)
+        if refusal:
+            return ToolResult(success=False, error=refusal, metadata={"gpu_busy": True, "error_kind": "vram_busy"})
+        stopped = _stopped_result(e)
+        if stopped:
+            return stopped
+        logger.error("adding moves to %s failed: %s", stem, e, exc_info=True)
+        return _failed("Adding moves failed", e)
 
 
 class InpaintImageTool(BaseTool):

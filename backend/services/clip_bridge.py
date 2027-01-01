@@ -69,6 +69,16 @@ class BridgeStopped(BridgeError):
     pass
 
 
+class BridgeNeedsComfyUI(BridgeError):
+    """A bridge refused because it renders on ComfyUI and ComfyUI is not
+    installed. ``missing`` is comfyui_update_service.not_installed's answer,
+    so a page can offer the install and send the request again."""
+
+    def __init__(self, missing: Dict[str, Any]):
+        super().__init__(str(missing.get("message") or ""))
+        self.missing = dict(missing)
+
+
 def spec() -> Dict[str, Any]:
     """The model's bridge record: clip length, pinned frames, offered sizes."""
     from backend.services.video_model_registry import model_capabilities
@@ -280,6 +290,18 @@ def current(bridge_id: str) -> Dict[str, Any]:
     return b
 
 
+def refuse_unready() -> None:
+    """Raise when the bridge's video model cannot render now: BridgeNeedsComfyUI
+    when ComfyUI is not installed, else BridgeError with the reason."""
+    refused = long_shot.render_refusal_for(MODEL)
+    if not refused:
+        return
+    missing = getattr(refused, "comfyui", None)
+    if missing:
+        raise BridgeNeedsComfyUI(missing)
+    raise BridgeError(str(refused))
+
+
 def start(bridge_id: str) -> Dict[str, Any]:
     """Queue the bridge's render; a bridge that is already running is refused."""
     from backend.celery_app import celery
@@ -287,9 +309,7 @@ def start(bridge_id: str) -> Dict[str, Any]:
     if b.get("status") == "running":
         raise BridgeError("this bridge is already rendering")
     # Before the bridge is claimed: its video model must be able to run, as a long take's must.
-    refused = long_shot.render_refusal_for(MODEL)
-    if refused:
-        raise BridgeError(refused)
+    refuse_unready()
     task_id = uuid.uuid4().hex
     b.update(status="running", run=time.time(), task_id=task_id, error=None)
     save(b)

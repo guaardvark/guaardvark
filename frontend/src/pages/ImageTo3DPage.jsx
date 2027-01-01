@@ -19,6 +19,7 @@ import {
   IconButton,
   LinearProgress,
   Link,
+  MenuItem,
   Stack,
   Switch,
   TextField,
@@ -30,15 +31,18 @@ import {
 import CloseIcon from "@mui/icons-material/Close";
 import DownloadIcon from "@mui/icons-material/Download";
 import CasinoIcon from "@mui/icons-material/Casino";
+import DirectionsRunIcon from "@mui/icons-material/DirectionsRun";
 import ViewInArIcon from "@mui/icons-material/ViewInAr";
 import {
   deleteModel,
   getCapabilities,
   getJob,
   listModels,
+  startMoves,
   startRun,
   uploadPhoto,
 } from "../api/imageTo3dService";
+import { offerComfyInstall } from "../api/pluginsService";
 import { loadRecentMedia, thumbnailUrl } from "../components/dashboard/recentMedia";
 import lazyWithReload from "../utils/lazyWithReload";
 import { useUiTranslation } from "../i18n";
@@ -50,9 +54,11 @@ import { usePageHasHeader } from "../components/layout/pageHeaderSlot";
 const GlbViewer = lazyWithReload(() => import("../components/viewer/GlbViewer"));
 const ImageModelsModal = lazyWithReload(() => import("../components/modals/ImageModelsModal"));
 
-const POLL_WAIT_S = 20;
+const POLL_WAIT_S = 5;
 const PENDING_KEY = "imageTo3d.pendingJob.v1";
 const MAX_SEED = 2 ** 31 - 1;
+// What a figure does the moment its moves are ready.
+const FIRST_MOVE = "Walk";
 
 const readStored = (key) => {
   try {
@@ -93,9 +99,12 @@ const ImageTo3DPage = () => {
   });
   const [library, setLibrary] = useState(null);
   const [seed, setSeed] = useState("");
-  const [running, setRunning] = useState(false);
+  // What the run under way makes: "model", "moves" or null.
+  const [running, setRunning] = useState(null);
   const [job, setJob] = useState(null);
   const [error, setError] = useState(null);
+  const [movesError, setMovesError] = useState(null);
+  const [move, setMove] = useState("");
   const [models, setModels] = useState([]);
   const [current, setCurrent] = useState(null);
   const [clay, setClay] = useState(false);
@@ -138,23 +147,33 @@ const ImageTo3DPage = () => {
     if (cast) setSource({ kind: "cast", cast, url: castImageUrl(cast) });
   }, [location.search]);
 
-  const finish = useCallback(async (snapshot) => {
+  const show = useCallback((row) => {
+    setCurrent(row);
+    setMove("");
+    setMovesError(null);
+    setViewYaw(0);
+  }, []);
+
+  const finish = useCallback(async (snapshot, kind) => {
     writeStored(PENDING_KEY, null);
-    setRunning(false);
+    setRunning(null);
     setJob(null);
     const result = snapshot.result || {};
+    if (kind === "moves") loadCaps();
     if (snapshot.status === "done" && result.success) {
       const rows = await loadModels();
       const stem = result.metadata?.stem;
-      setCurrent(rows.find((r) => r.stem === stem) || rows[0] || null);
-      setViewYaw(0);
+      show(rows.find((r) => r.stem === stem) || rows[0] || null);
+      if (kind === "moves") setMove(FIRST_MOVE);
+    } else if (kind === "moves") {
+      setMovesError(result.error || t("imageTo3d.movesFailed"));
     } else {
       setError(result.error || t("imageTo3d.failed"));
     }
-  }, [loadModels, t]);
+  }, [loadCaps, loadModels, show, t]);
 
   // Each poll loop owns a token; starting another (or leaving) ends the old one.
-  const poll = useCallback(async (jobId) => {
+  const poll = useCallback(async (jobId, kind) => {
     const token = {};
     pollingRef.current = token;
     let failures = 0;
@@ -171,15 +190,15 @@ const ImageTo3DPage = () => {
           continue;
         }
         writeStored(PENDING_KEY, null);
-        setRunning(false);
+        setRunning(null);
         setJob(null);
-        setError(t("imageTo3d.lost", { message: err.message }));
+        (kind === "moves" ? setMovesError : setError)(t("imageTo3d.lost", { message: err.message }));
         return;
       }
       if (pollingRef.current !== token) return;
       setJob(snapshot);
       if (snapshot.status === "done" || snapshot.status === "failed") {
-        finish(snapshot);
+        finish(snapshot, kind);
         return;
       }
     }
@@ -189,9 +208,10 @@ const ImageTo3DPage = () => {
   useEffect(() => {
     const pending = readStored(PENDING_KEY);
     if (pending?.jobId) {
-      setRunning(true);
+      const kind = pending.kind || "model";
+      setRunning(kind);
       setJob({ status: "queued", job_id: pending.jobId, elapsed_s: 0 });
-      poll(pending.jobId);
+      poll(pending.jobId, kind);
     }
     return () => {
       pollingRef.current = null;
@@ -231,15 +251,35 @@ const ImageTo3DPage = () => {
     else if (source.kind === "library") payload.document_id = source.documentId;
     else payload.image = source.url;
     setError(null);
-    setRunning(true);
+    setRunning("model");
     try {
       const snapshot = (await startRun(payload)).data;
       writeStored(PENDING_KEY, { jobId: snapshot.job_id });
       setJob(snapshot);
-      poll(snapshot.job_id);
+      poll(snapshot.job_id, "model");
     } catch (err) {
-      setRunning(false);
-      setError(t("imageTo3d.startFailed", { message: err.message }));
+      setRunning(null);
+      // ComfyUI is not on this machine: install it here, then send the same request.
+      if (!offerComfyInstall(err, () => run(false))) {
+        setError(t("imageTo3d.startFailed", { message: err.message }));
+      }
+    }
+  };
+
+  // A press that lacks the skeleton model is one job too: it installs, then adds the moves, whoever is still here.
+  const addMoves = async () => {
+    const { stem } = current;
+    setMovesError(null);
+    setRunning("moves");
+    try {
+      const snapshot = (await startMoves(stem)).data;
+      writeStored(PENDING_KEY, { jobId: snapshot.job_id, kind: "moves" });
+      setJob(snapshot);
+      poll(snapshot.job_id, "moves");
+    } catch (err) {
+      setRunning(null);
+      setMovesError(t("imageTo3d.startFailed", { message: err.message }));
+      loadCaps();
     }
   };
 
@@ -248,14 +288,16 @@ const ImageTo3DPage = () => {
     try {
       await deleteModel(row.stem);
       const rows = await loadModels();
-      if (current?.stem === row.stem) setCurrent(rows[0] || null);
+      if (current?.stem === row.stem) show(rows[0] || null);
     } catch (err) {
       setError(err.message);
     }
   };
 
   const measured = caps?.measured;
-  const blocked = !caps?.available;
+  // Without ComfyUI the model's own files can still be here: Make stays pressable, and the press offers the install.
+  const blocked = !caps?.available && !(caps?.installed && caps?.comfyui_missing);
+  const moves = (current?.urls?.glb_moves && current.moves) || [];
 
   // Make sits in the page header; a page shown without a header keeps it in the Picture card.
   const headerHasMake = usePageHasHeader();
@@ -343,7 +385,7 @@ const ImageTo3DPage = () => {
               })}
             </Typography>
           )}
-          {running && (
+          {running === "model" && (
             <Box>
               <LinearProgress />
               <Typography variant="caption" sx={{ color: "text.secondary" }}>
@@ -363,7 +405,7 @@ const ImageTo3DPage = () => {
               <Box className="non-draggable" sx={{ position: "relative", flex: 1, minHeight: 160 }}>
                 <Box sx={{ position: "absolute", inset: 0 }}>
                   <React.Suspense fallback={<LinearProgress />}>
-                    <GlbViewer url={current.urls?.glb} clay={clay} turntable={turntable} viewYaw={viewYaw} viewKey={viewKey} height="100%" />
+                    <GlbViewer url={current.urls?.glb_moves || current.urls?.glb} clay={clay} turntable={turntable} move={move} viewYaw={viewYaw} viewKey={viewKey} height="100%" />
                   </React.Suspense>
                 </Box>
               </Box>
@@ -379,11 +421,64 @@ const ImageTo3DPage = () => {
                 </ToggleButtonGroup>
                 <FormControlLabel control={<Switch checked={clay} onChange={(e) => setClay(e.target.checked)} />} label={t("imageTo3d.clay")} />
                 <FormControlLabel control={<Switch checked={turntable} onChange={(e) => setTurntable(e.target.checked)} />} label={t("imageTo3d.turntable")} />
+                {moves.length > 0 ? (
+                  <TextField
+                    select
+                    size="small"
+                    label={t("imageTo3d.move")}
+                    value={move}
+                    onChange={(e) => setMove(e.target.value)}
+                    slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }}
+                    sx={{ minWidth: 180 }}
+                  >
+                    <MenuItem value="">{t("imageTo3d.moveNone")}</MenuItem>
+                    {moves.map(({ name }) => (
+                      <MenuItem key={name} value={name}>{t(`imageTo3d.moves.${name}`, { defaultValue: name })}</MenuItem>
+                    ))}
+                  </TextField>
+                ) : (
+                  <Tooltip title={t("imageTo3d.addMovesHelp")}>
+                    <span>
+                      <Button
+                        size="small"
+                        variant="outlined"
+                        startIcon={<DirectionsRunIcon />}
+                        disabled={Boolean(running) || !caps}
+                        onClick={addMoves}
+                      >
+                        {caps && !caps.moves?.installed
+                          ? t("imageTo3d.addMovesInstall", { gb: caps.moves?.install?.download_gb ?? "" })
+                          : t("imageTo3d.addMoves")}
+                      </Button>
+                    </span>
+                  </Tooltip>
+                )}
               </Stack>
+              {running === "moves" && (
+                <Box>
+                  <LinearProgress
+                    variant={job?.stage === "installing" && job.progress ? "determinate" : "indeterminate"}
+                    value={job?.progress || 0}
+                  />
+                  <Typography variant="caption" sx={{ color: "text.secondary" }}>
+                    {job?.stage === "installing"
+                      ? t("imageTo3d.movesInstalling")
+                      : job?.status === "queued"
+                        ? t("imageTo3d.queued")
+                        : t("imageTo3d.movesRunning", { s: Math.round(job?.elapsed_s || 0) })}
+                  </Typography>
+                </Box>
+              )}
+              {movesError && <Alert severity="warning" onClose={() => setMovesError(null)}>{movesError}</Alert>}
               <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
                 <Button size="small" startIcon={<DownloadIcon />} href={current.urls?.glb} download>
                   {t("imageTo3d.downloadGlb")}
                 </Button>
+                {current.urls?.glb_moves && (
+                  <Button size="small" startIcon={<DownloadIcon />} href={current.urls.glb_moves} download>
+                    {t("imageTo3d.downloadMoves")}
+                  </Button>
+                )}
                 {current.urls?.glb_vertexcolor && (
                   <Button size="small" startIcon={<DownloadIcon />} href={current.urls.glb_vertexcolor} download>
                     {t("imageTo3d.downloadVc")}
@@ -426,7 +521,7 @@ const ImageTo3DPage = () => {
           <Box sx={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(150px, 1fr))", gap: 1 }}>
             {models.map((row) => (
               <Card key={row.stem} variant="outlined" sx={{ position: "relative", outline: current?.stem === row.stem ? 2 : 0, outlineColor: "primary.main" }}>
-                <CardActionArea onClick={() => { setCurrent(row); setViewYaw(0); }}>
+                <CardActionArea onClick={() => show(row)}>
                   <CardMedia component="img" image={row.urls?.preview_png || row.urls?.clay_png} alt={row.stem} sx={{ aspectRatio: "1", objectFit: "cover" }} />
                   <Typography variant="caption" sx={{ px: 1, display: "block" }} noWrap>
                     {row.cast?.name || fullDateTime(row.created_at) || row.created_at}
