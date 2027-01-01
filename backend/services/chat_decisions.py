@@ -349,17 +349,17 @@ def infographic_question(message: str, request: str, *, max_labels: int, images:
             {"type": "object", "properties": properties, "required": list(properties)})
 
 
-def _whole_facts(entries: List[str]) -> List[str]:
-    """The facts in the model's list. A small model splits "Launch:" from its date,
-    or a list at its commas, so an entry that ends open goes on in the next one. A
-    lone word is no fact; the same models have listed the reply's field names."""
-    facts: List[str] = []
+def _joined(entries: List[str]) -> List[str]:
+    """``entries`` with the split ones put together: a small model gives "Launch:" and
+    its date as two, or breaks a list at its commas, so an entry that ends open goes
+    on in the next one."""
+    whole: List[str] = []
     for entry in entries:
-        if facts and facts[-1].endswith((":", ",")):
-            facts[-1] = f"{facts[-1]} {entry}"
+        if whole and whole[-1].endswith((":", ",")):
+            whole[-1] = f"{whole[-1]} {entry}"
         else:
-            facts.append(entry)
-    return [f for f in dict.fromkeys(facts) if len(re.findall(r"\w+", f)) > 1]
+            whole.append(entry)
+    return list(dict.fromkeys(whole))
 
 
 def _on_page(fact: str, texts: List[str]) -> bool:
@@ -389,10 +389,11 @@ def read_infographic_answer(reply: str, *, max_labels: int, message: str = "") -
     if data is None:
         return None
     title, scene, footer = _text(data.get("title")), _text(data.get("scene")), _text(data.get("footer"))
-    labels = _texts(data.get("labels"))[:max_labels]
+    labels = _joined(_texts(data.get("labels")))[:max_labels]
     if not scene or not (title or labels):
         return None
-    facts = _whole_facts(_texts(data.get("facts")))
+    # A lone word is no fact; a small model has listed the reply's field names here.
+    facts = [f for f in _joined(_texts(data.get("facts"))) if len(re.findall(r"\w+", f)) > 1]
     if not facts and footer and not _on_page(footer, [message]):
         footer = ""
     skipped = _texts(data.get("skip"))

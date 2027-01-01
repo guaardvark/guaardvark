@@ -267,6 +267,11 @@ def test_facts_split_by_a_small_model_are_put_together():
                               "Moon rock brought back: 47.5 pounds"]
 
 
+def test_labels_split_by_a_small_model_are_put_together():
+    plan = _plan(labels=["Launch Date:", "July 16, 1969", "Crew Members:"], max_labels=3)
+    assert plan["labels"] == ["Launch Date: July 16, 1969", FACTS[1]] and plan["left_out"] == []
+
+
 def test_a_lone_word_is_not_a_fact():
     plan = _plan(facts=["title", "label", *FACTS])
     assert plan["labels"] == FACTS and plan["left_out"] == []
