@@ -6,6 +6,7 @@ Uses Ollama client directly for token-by-token streaming (bypasses LlamaIndex Pr
 """
 
 import os
+import base64
 import hashlib
 import json
 import logging
@@ -16,7 +17,7 @@ import uuid
 import threading
 from concurrent.futures import ThreadPoolExecutor, as_completed as futures_completed
 from pathlib import Path
-from typing import Dict, List, Any, Optional, Callable
+from typing import Dict, List, Any, Optional, Callable, Tuple
 
 logger = logging.getLogger(__name__)
 
@@ -939,9 +940,12 @@ _IMAGE_ATTACHMENT_TOOLS = (
 # Tools handed the attached picture when called without one. The 3D tool takes
 # it but is not pinned on every picture turn the way the photo tools are.
 _IMAGE_INPUT_TOOLS = _IMAGE_ATTACHMENT_TOOLS + ("generate_3d_model",)
+# Offered as well when the chat model has a picture turn and no action was decided for it.
+_PICTURE_TURN_TOOLS = _IMAGE_INPUT_TOOLS + ("generate_infographic",)
 _IMAGE_RESULT_TOOLS = frozenset({
     "generate_image", "generate_animation", "edit_image",
     "remove_background", "inpaint_image", "outpaint_image", "generate_identity",
+    "generate_infographic",
 })
 
 
@@ -1355,7 +1359,8 @@ def _wants_image_tools(message: str) -> bool:
 # without asking for a render, neither offers nor runs them.
 _MEDIA_CREATE_TOOLS = frozenset(IMAGE_TOOLS) | {"generate_music_video", "start_film_crew", "generate_varkvid",
                                                  "make_gif", "render_varkvid", "revise_varkvid",
-                                                 "generate_long_take", "long_take_step", "bridge_clips"}
+                                                 "generate_long_take", "long_take_step", "bridge_clips",
+                                                 "generate_infographic"}
 # "Write a prompt for Z-Image and render it": the render is asked for without
 # an image noun. "Make it" is left out, as in "make it 300 words".
 _RENDER_IT_RE = re.compile(r"\b(?:generate|render)\s+(?:it|that|this|one|them)\b", re.IGNORECASE)
@@ -1615,7 +1620,7 @@ _ANIMATE_AS_IS_PROMPT = "The scene comes to life with natural, gentle motion; th
 # model off the card before they run.
 GPU_HEAVY_TOOLS = frozenset({
     "generate_image", "generate_animation", "edit_image", "generate_video",
-    "inpaint_image", "outpaint_image", "generate_identity",
+    "inpaint_image", "outpaint_image", "generate_identity", "generate_infographic",
 })
 
 
@@ -2134,6 +2139,13 @@ def attached_picture_note(message: Optional[str], history, has_picture: bool) ->
     return ATTACHED_PICTURE_IN_CONVERSATION
 
 
+# The chat model that cannot see answers from this alone. At the analyzer's usual 256
+# tokens a page of seven facts was cut before the last, and the chat model made that
+# one up; the writing comes first and there is room for it.
+_DESCRIBE_PICTURE = "Copy any writing in this image word for word, then describe the image in detail."
+_DESCRIBE_TOKENS = 700
+
+
 def pasted_image_prompt(user_message: Optional[str]) -> str:
     """The guide-dog prompt for one attached picture.
 
@@ -2142,8 +2154,8 @@ def pasted_image_prompt(user_message: Optional[str]) -> str:
     question, so the vision model gets the plain description prompt.
     """
     if not is_default_picture_message(user_message):
-        return f"Describe this image in detail. The user asks: {user_message}"
-    return "Describe this image in detail. What do you see?"
+        return f"{_DESCRIBE_PICTURE} The user asks: {user_message}"
+    return f"{_DESCRIBE_PICTURE} What do you see?"
 
 
 def _pin_image_edit_tools(has_image: bool, selected: List[str], all_tool_names: List[str]) -> List[str]:
@@ -2160,7 +2172,7 @@ def _pin_image_edit_tools(has_image: bool, selected: List[str], all_tool_names: 
     if not has_image:
         return selected
     available = set(all_tool_names)
-    extra = [t for t in _IMAGE_ATTACHMENT_TOOLS if t in available and t not in selected]
+    extra = [t for t in _PICTURE_TURN_TOOLS if t in available and t not in selected]
     return extra + list(selected) if extra else selected
 
 
@@ -2355,9 +2367,92 @@ _SESSION_LAST_EDIT: Dict[str, str] = {}
 _SESSION_IMAGE_FOCUS: set = set()
 
 
+# Chats whose last turns are about a picture someone shared: {"path": the picture in
+# view, "shared": the one the person sent, "made": the picture in view was made here
+# from it, "description": what a vision model said of it, for a chat model that cannot
+# see}. The next message is decided with that picture in view; one about something
+# else ends it. Lost on restart, like the two above; the chat history still shows the
+# model the shared picture.
+_SESSION_PICTURE_TALK: Dict[str, Dict[str, Any]] = {}
+
+
 def _remember_session_image(session_id: str, path: str) -> None:
     _SESSION_LAST_EDIT[session_id] = path
     _SESSION_IMAGE_FOCUS.add(session_id)
+    if session_id in _SESSION_PICTURE_TALK:
+        shared = _SESSION_PICTURE_TALK[session_id].get("shared")
+        _SESSION_PICTURE_TALK[session_id] = {"path": path, "made": True, "description": None, "shared": shared}
+
+
+def _result_image_file(metadata: Optional[Dict[str, Any]]) -> Optional[str]:
+    """The file behind an image tool's result, or None."""
+    name = (metadata or {}).get("filename")
+    if not name:
+        return None
+    from backend.config import OUTPUT_DIR
+    path = os.path.join(OUTPUT_DIR, "generated_images", name)
+    if os.path.exists(path):
+        return path
+    from backend.services.infographic_generator import InfographicGenerator
+    found = InfographicGenerator.image_path(name)
+    return str(found) if found else None
+
+
+# The most characters of each earlier message a picture question carries.
+_PICTURE_EARLIER_CHARS = 600
+
+
+def _chat_picture_file(url: Optional[str]) -> Optional[str]:
+    """The saved copy of a picture sent in chat, from its history URL, or None."""
+    name = os.path.basename(str(url or ""))
+    if not name.startswith("chat_image_"):
+        return None
+    from backend.config import UPLOAD_DIR
+    path = os.path.join(UPLOAD_DIR, "chat_images", name)
+    return path if os.path.isfile(path) else None
+
+
+def _picture_base64(path: Optional[str]) -> Optional[str]:
+    try:
+        with open(path, "rb") as f:
+            return base64.b64encode(f.read()).decode("ascii")
+    except (OSError, TypeError):
+        return None
+
+
+def _picture_aspect(path: str) -> str:
+    """The infographic shape nearest to the picture's own, or "" when it cannot be read."""
+    from PIL import Image, ImageOps
+    from backend.services.infographic_generator import nearest_aspect
+    try:
+        with Image.open(path) as picture:
+            return nearest_aspect(*ImageOps.exif_transpose(picture).size)
+    except OSError:
+        return ""
+
+
+def _with_history_picture(history: List[Dict[str, Any]], model: str) -> List[Dict[str, Any]]:
+    """``history`` with the latest shared picture back on the message that brought
+    it, for a model that sees; the earlier ones stay a mention in words."""
+    at = next((i for i in range(len(history) - 1, -1, -1) if history[i].get("image_urls")), None)
+    if at is None:
+        return history
+    from backend.utils.chat_utils import is_vision_model
+    if not is_vision_model(model):
+        return history
+    images = [b for b in (_picture_base64(_chat_picture_file(u)) for u in history[at]["image_urls"]) if b]
+    if not images:
+        return history
+    return history[:at] + [{**history[at], "images": images}] + history[at + 1:]
+
+
+def _prompt_message(entry: Dict[str, Any]) -> Dict[str, Any]:
+    """A history entry as Ollama takes it."""
+    message = {"role": entry["role"] if entry["role"] in ("user", "system") else "assistant",
+               "content": entry["content"]}
+    if entry.get("images"):
+        message["images"] = entry["images"]
+    return message
 
 
 # Pending image prompt after GPU-busy or failed generate_image — enables "try again" retry.
@@ -3455,6 +3550,8 @@ class UnifiedChatEngine:
             self._project_id = project_id
             self._image_data = image_data
             self._image_url = image_url
+            self._picture_action = None
+            self._picture_descriptions = None
             self._is_voice_message = is_voice_message
             self._brain_state = brain_state
             self._skip_tools = skip_tools
@@ -3584,7 +3681,6 @@ class UnifiedChatEngine:
         if not data:
             return None
         try:
-            import base64, os, uuid
             from backend.config import OUTPUT_DIR
             if isinstance(data, str) and data.startswith("data:"):
                 data = data.split(",", 1)[1]
@@ -3688,7 +3784,8 @@ class UnifiedChatEngine:
         # has the chat model, or the turn ends here with what the person can
         # press to fix it.
         blocked = self._chat_model_blocker(emit_fn)
-        if not blocked and self._image_data:
+        about_picture = getattr(self, "_picture_action", None) == "answer"
+        if not blocked and (self._image_data or about_picture):
             # A picture the chat model is asked about needs a model that sees.
             blocked = picture_reader_blocker(getattr(self.llm, "model", None))
         if blocked:
@@ -3712,7 +3809,7 @@ class UnifiedChatEngine:
         rag_context = ""
         self._rag_error = None
         conversational = is_conversational(message)
-        has_image = bool(self._image_data)
+        has_image = bool(self._image_data) or about_picture
         rag_context = self._rag_for_turn(message, history, options, conversational, has_image)
         _t = self._stage_done("retrieval", _t)
         if rag_context:
@@ -3745,7 +3842,11 @@ class UnifiedChatEngine:
             or declines_tools(message)
             or options.get("file_generation") in ("offered", "started")
         )
-        withheld_tools = _MEDIA_CREATE_TOOLS if _withholds_media_tools(message) else frozenset()
+        writes_text = _withholds_media_tools(message)
+        withheld_tools = _MEDIA_CREATE_TOOLS if writes_text else frozenset()
+        if about_picture:
+            # Decided with the picture in view: this turn is answered in words.
+            withheld_tools = _MEDIA_CREATE_TOOLS | frozenset(_PICTURE_TURN_TOOLS)
         # What this message needs beyond the steady system prompt goes with the
         # message (steady_prompt); None keeps it all in the system prompt.
         from backend.services import steady_prompt
@@ -4036,9 +4137,11 @@ class UnifiedChatEngine:
         held_passages = (getattr(self, "_prov", None) or {}).pop("rag_passages", None) if hold_rag_for_code else None
 
         # History messages
-        for msg in history:
-            role = msg["role"] if msg["role"] in ("user", "system") else "assistant"
-            ollama_messages.append({"role": role, "content": msg["content"]})
+        if not getattr(self, "_render_time", None) or about_picture:
+            # Not while a render has the card: the stand-in model would read the
+            # picture on the processor for a message that is not about it.
+            history = _with_history_picture(history, model_name)
+        ollama_messages.extend(_prompt_message(m) for m in history)
 
         # Dynamic context as user message (CLI/runtime context + RAG + web results)
         user_content = message
@@ -4049,7 +4152,7 @@ class UnifiedChatEngine:
         picture_note = attached_picture_note(message, history, bool(self._image_data))
         if picture_note:
             context_parts.append(picture_note)
-        if withheld_tools:
+        if writes_text:
             from backend.services.chat_prompt_blocks import REWRITE_THE_TEXT_NOTE, WRITE_THE_TEXT_NOTE
             context_parts.append(REWRITE_THE_TEXT_NOTE if asks_for_rewrite(message) else WRITE_THE_TEXT_NOTE)
         from backend.services.context_providers import (
@@ -4177,13 +4280,16 @@ class UnifiedChatEngine:
             if is_vision_model(model_name):
                 user_msg["images"] = attached
             else:
-                descriptions = self._describe_attached_images(attached, message, session_id)
+                descriptions = getattr(self, "_picture_descriptions", None) \
+                    or self._describe_attached_images(attached, message, session_id)
                 note = pasted_images_note(descriptions)
                 if note:
                     user_msg["content"] = f"{note}\n\n{user_msg['content']}"
                 else:
                     # Last-ditch: attach raw images (multimodal) if the guide dog failed.
                     user_msg["images"] = attached
+        elif about_picture and _SESSION_PICTURE_TALK.get(session_id):
+            self._attach_picture_in_view(user_msg, session_id, model_name)
         elif options.get("camera_frame"):
             # The live camera frame is context, not self._image_data, so RAG
             # still runs and no edit intercept takes it. A model that can see
@@ -5420,6 +5526,15 @@ class UnifiedChatEngine:
 
         image = bool(getattr(self, "_image_data", None))
         facts, hit = self._shortcut_decision(message, session_id, options, image)
+        decided = self._picture_turn(message, session_id, options, hit, emit_fn)
+        if decided is not None:
+            action = decided["action"]
+            if is_aborted(session_id) or action == "answer":
+                return None
+            if action != "other":
+                # The chat model has the turn when the tool's own check turns it down.
+                return self._shortcut(*self._picture_route(action, decided["request"], message, session_id),
+                                      message, session_id, options, emit_fn, request_id)
         # The image_intent question (off unless switched on) is put to the chat
         # model by the edit and new-picture shortcuts themselves. While it is
         # on, those two apply their own rule, each in its place in the order:
@@ -5433,6 +5548,12 @@ class UnifiedChatEngine:
         def decide_again(route):
             declined.add(route.value)
             return tr.engine_shortcut(message, options, facts, image=image, skip=frozenset(declined))
+
+        if decided is not None:
+            # Not about the picture, so no rule may take it for a change to one.
+            asks_model = False
+            declined.add(tr.Route.NAMED_IMAGE.value)
+            hit = decide_again(tr.Route.EDIT_IMAGE)
 
         while True:
             route, args = hit if hit is not None else (None, {})
@@ -5495,6 +5616,7 @@ class UnifiedChatEngine:
 
         if chat_install() and route in (
                 Route.IMAGE_RETRY, Route.EDIT_RETRY, Route.NAMED_IMAGE, Route.EDIT_IMAGE,
+                Route.INFOGRAPHIC, Route.MODEL_3D,
                 Route.MUSIC_VIDEO, Route.FILM_CREW, Route.VIDEO, Route.NEW_IMAGE):
             return self._pipeline_usage_notice(
                 session_id, emit_fn, request_id, message,
@@ -5531,7 +5653,197 @@ class UnifiedChatEngine:
             return self._try_video_generate_direct(message, session_id, emit_fn, request_id, options, routed=args)
         if route is Route.NEW_IMAGE:
             return self._try_image_generate_direct(message, session_id, emit_fn, request_id, options, routed=args)
+        if route is Route.INFOGRAPHIC:
+            return self._try_infographic_direct(message, session_id, emit_fn, request_id, options, routed=args)
+        if route is Route.MODEL_3D:
+            return self._run_direct_tool_execution(
+                "generate_3d_model", {"image": args["image"]}, session_id, emit_fn, request_id, message, options)
         return None
+
+    # ── A shared picture: the chat model decides, with the picture in view ─────
+
+    def _picture_turn(self, message: str, session_id: str, options: Dict[str, Any], hit,
+                      emit_fn: Callable) -> Optional[Dict[str, str]]:
+        """What this message wants done with the shared picture in view: the
+        chat model's {"action", "request", "why"} (chat_decisions.picture_question),
+        or None when there is no such picture, the turn is a command or has no
+        words of the person's own, or no chat model can be asked.
+
+        A model that gives no usable answer about a picture sent with this
+        message counts as "answer" without the tools being withheld: the turn
+        goes to the chat model, which has the picture and the tools."""
+        from backend.services import chat_decisions
+        from backend.services import turn_router as tr
+
+        attached = bool(getattr(self, "_image_data", None))
+        talk = _SESSION_PICTURE_TALK.get(session_id)
+        if attached:
+            path = _chat_picture_file(getattr(self, "_image_url", None)) or self._materialize_attached_image()
+            talk = {"path": path, "made": False, "description": None, "shared": path}
+            if path:
+                _SESSION_PICTURE_TALK[session_id] = talk
+        if not talk or not talk.get("path") or not os.path.exists(talk["path"]):
+            _SESSION_PICTURE_TALK.pop(session_id, None)
+            return None
+        route = hit[0] if hit is not None else None
+        if (route in (tr.Route.WORKSTATION, tr.Route.DIRECT_TOOL, tr.Route.IMAGE_RETRY, tr.Route.EDIT_RETRY,
+                      tr.Route.MEDIA_CONTROL)
+                or message.lstrip().startswith("/") or is_default_picture_message(message)
+                or getattr(self, "_skip_tools", False) or options.get("skip_tools")
+                or not tr.shortcuts_allowed(message, options)):
+            return None
+        actions = chat_decisions.picture_actions(
+            self.registry.get_tool, commands_only=_media_requires_explicit_command())
+        if not set(actions) - {"answer", "other"}:
+            return None
+        self._use_render_time_model(emit_fn)
+        if self._chat_model_blocker(emit_fn):
+            return None
+
+        started = time.perf_counter()
+        images, description = self._picture_for_model(talk, message, session_id, options, emit_fn)
+        messages, schema = chat_decisions.picture_question(
+            message, actions, images=images, description=description, earlier=self._earlier_words(session_id))
+        reply = self._ask_about_picture(messages, schema, session_id, emit_fn, chat_decisions.PICTURE_ANSWER_TOKENS)
+        decided = chat_decisions.read_picture_answer(reply, actions)
+        self._picture_action = decided["action"] if decided else None
+        self._prov_note("picture_turn", {
+            "action": self._picture_action, "why": (decided or {}).get("why") or "the model gave no usable answer",
+            "request": (decided or {}).get("request") or "", "by_rule": route.value if route else None,
+            "saw": "picture" if images else "description" if description else "words",
+            "attached": attached, "ms": int((time.perf_counter() - started) * 1000),
+        })
+        self._stage_done("picture_turn", started)
+        if decided is None:
+            logger.warning("Picture turn: %s gave no usable decision: %r",
+                           getattr(self.llm, "model", None), (reply or "")[:200])
+            return {"action": "answer", "request": "", "why": ""} if attached else None
+        logger.info("Picture turn: %s (%s)", decided["action"], decided["why"][:160])
+        if decided["action"] == "other" and not attached:
+            _SESSION_PICTURE_TALK.pop(session_id, None)
+        return decided
+
+    def _picture_for_model(self, talk: Dict[str, Any], message: str, session_id: str, options: Dict[str, Any],
+                           emit_fn: Callable) -> Tuple[Optional[List[str]], Optional[str]]:
+        """(pictures, None) for a chat model that sees, else (None, what a vision
+        model says they show), else (None, None) when nothing here can look."""
+        from backend.utils.chat_utils import is_vision_model, vision_model_need
+
+        emit_fn("chat:thinking", {"iteration": 0, "status": "Looking at the picture..."})
+        if getattr(self, "_image_data", None):
+            pictures = attached_images_for_turn(self._image_data, options)
+        else:
+            pictures = [p for p in [_picture_base64(talk["path"])] if p]
+        if is_vision_model(getattr(self.llm, "model", "")):
+            return pictures, None
+        if talk.get("description"):
+            return None, talk["description"]
+        if vision_model_need():
+            return None, None
+        described = self._describe_attached_images(pictures, message, session_id)
+        if getattr(self, "_image_data", None) and any(described):
+            self._picture_descriptions = described
+        talk["description"] = "\n".join(d for d in described if d) or None
+        return None, talk["description"]
+
+    def _earlier_words(self, session_id: str) -> str:
+        """The last exchange before this message, for what "it" and "yes" refer to."""
+        lines = []
+        for entry in self._load_history(session_id, limit=2):
+            if entry["role"] in ("user", "assistant") and (entry.get("content") or "").strip():
+                who = "Person" if entry["role"] == "user" else "Assistant"
+                lines.append(f"{who}: {cut_on_whitespace(entry['content'], _PICTURE_EARLIER_CHARS)}")
+        return "\n".join(lines)
+
+    def _ask_about_picture(self, messages: List[Dict[str, Any]], schema: Dict[str, Any], session_id: str,
+                           emit_fn: Callable, max_tokens: int) -> str:
+        """The chat model's JSON reply, or "" when the call failed. Asked like any
+        chat call, so the model keeps its window and its place on the card."""
+        kept = {name: getattr(self, name, None)
+                for name in ("_think", "_turn_first_chunk", "_native_toolcalls_active", "_last_call_window")}
+        self._think, self._turn_first_chunk, self._native_toolcalls_active = False, True, False
+        try:
+            text, _in, _out = self._call_llm_streaming(
+                messages, emit_fn, session_id, emit_tokens=False, max_tokens=max_tokens, reply_schema=schema)
+            return text or ""
+        except Exception as e:  # noqa: BLE001 - the chat model then has the turn as usual
+            logger.warning("Picture question failed: %s", e)
+            return ""
+        finally:
+            for name, value in kept.items():
+                setattr(self, name, value)
+
+    def _picture_route(self, action: str, request: str, message: str, session_id: str):
+        """(route, route_args) that carry out a decided picture action."""
+        from backend.services.chat_decisions import PICTURE_ACTION_TOOLS
+        from backend.services.media_director import verbatim_prompts_enabled
+        from backend.services.turn_router import Route
+
+        path = _SESSION_PICTURE_TALK[session_id]["path"]
+        args: Dict[str, Any] = {"tool": PICTURE_ACTION_TOOLS[action], "image": path}
+        if action == "edit":
+            # "Use my exact words" is the person's own setting for edits.
+            args["instruction"] = message.strip() if verbatim_prompts_enabled() else request
+            return Route.EDIT_IMAGE, args
+        if action in ("same_person", "cut_out", "extend"):
+            return Route.NAMED_IMAGE, {**args, "prompt": request, "instruction": request or message.strip()}
+        route = {"new_picture": Route.NEW_IMAGE, "video": Route.VIDEO, "infographic": Route.INFOGRAPHIC,
+                 "model_3d": Route.MODEL_3D}[action]
+        return route, {**args, "prompt": request}
+
+    def _attach_picture_in_view(self, user_msg: Dict[str, Any], session_id: str, model: str) -> None:
+        """Give a reply about the picture in view that picture: a result made here
+        rides on the message (the shared one is on its own message in the history),
+        and a model that cannot see gets the description."""
+        from backend.utils.chat_utils import is_vision_model
+        talk = _SESSION_PICTURE_TALK[session_id]
+        if not is_vision_model(model):
+            note = pasted_images_note([talk.get("description")])
+            if note:
+                user_msg["content"] = f"{note}\n\n{user_msg['content']}"
+            return
+        if talk.get("made"):
+            picture = _picture_base64(talk["path"])
+            if picture:
+                user_msg["content"] = ("[Attached: the latest picture made in this chat from the one the user "
+                                       f"shared.]\n\n{user_msg['content']}")
+                user_msg["images"] = [picture]
+
+    def _try_infographic_direct(self, message: str, session_id: str, emit_fn: Callable, request_id: str,
+                                options: Optional[Dict[str, Any]] = None,
+                                routed: Optional[Dict[str, Any]] = None) -> Optional[Dict[str, Any]]:
+        """Plan the page from the picture in view, then render it. None when the
+        model planned no page: the chat model then has the turn."""
+        from backend.services import chat_decisions
+        from backend.services.infographic_generator import InfographicModelMissing, get_infographic_generator
+
+        generator = get_infographic_generator()
+        try:
+            model_id = generator.fact_page_model()
+        except InfographicModelMissing as e:
+            return self._pipeline_usage_notice(session_id, emit_fn, request_id, message, str(e))
+        most = generator.label_limit(model_id)
+        talk = _SESSION_PICTURE_TALK[session_id]
+        shared = talk.get("shared")
+        if talk.get("made") and shared and os.path.exists(shared):
+            # A page made here may have drawn a word wrong, so the facts of the
+            # next one come from the person's own picture.
+            talk = {"path": shared, "description": None}
+        images, description = self._picture_for_model(talk, message, session_id, options or {}, emit_fn)
+        emit_fn("chat:thinking", {"iteration": 0, "status": "Planning the new page from the picture..."})
+        messages, schema = chat_decisions.infographic_question(
+            message, (routed or {}).get("prompt") or "", max_labels=most, images=images, description=description,
+            aspect=_picture_aspect(talk["path"]))
+        reply = self._ask_about_picture(
+            messages, schema, session_id, emit_fn, chat_decisions.INFOGRAPHIC_ANSWER_TOKENS)
+        if is_aborted(session_id):
+            return None
+        plan = chat_decisions.read_infographic_answer(reply, max_labels=most, message=message)
+        if plan is None:
+            logger.warning("Picture turn: no infographic plan in %r", (reply or "")[:200])
+            return None
+        return self._run_direct_tool_execution(
+            "generate_infographic", plan, session_id, emit_fn, request_id, message, options)
 
     def _try_direct_tool(
         self,
@@ -5951,12 +6263,9 @@ class UnifiedChatEngine:
             # so _try_image_edit_direct can pick it up via _SESSION_LAST_EDIT even without a fresh attachment.
             if tool_name in _IMAGE_RESULT_TOOLS:
                 try:
-                    from backend.config import OUTPUT_DIR
-                    _fn = (result.metadata or {}).get("filename")
-                    if _fn:
-                        _local = os.path.join(OUTPUT_DIR, "generated_images", _fn)
-                        if os.path.exists(_local):
-                            _remember_session_image(session_id, _local)
+                    _local = _result_image_file(result.metadata)
+                    if _local:
+                        _remember_session_image(session_id, _local)
                 except Exception:
                     pass
 
@@ -6211,7 +6520,7 @@ class UnifiedChatEngine:
                                 options: Optional[Dict[str, Any]] = None,
                                 routed: Optional[Dict[str, Any]] = None) -> Optional[Dict[str, Any]]:
         """Identity, background removal or outpaint on the picture at hand."""
-        img_path = self._chat_image_source(session_id, message)
+        img_path = (routed or {}).get("image") or self._chat_image_source(session_id, message)
         if not img_path:
             return None
         tool = routed.get("tool") if routed is not None else self._named_image_tool(message)
@@ -6219,8 +6528,9 @@ class UnifiedChatEngine:
         if tool == "generate_identity":
             # A request that names the identity tool carries its own scene; one
             # that points at the person in the photo is rewritten around them.
-            prompt = (identity_prompt_from_message(message) if user_wants_identity_generate(message)
-                      else photo_person_prompt(message))
+            prompt = (routed or {}).get("prompt") or (
+                identity_prompt_from_message(message) if user_wants_identity_generate(message)
+                else photo_person_prompt(message))
             logger.info("Identity direct: generate_identity(prompt=%r)", prompt[:80])
             return self._run_direct_tool_execution(
                 "generate_identity",
@@ -6237,8 +6547,8 @@ class UnifiedChatEngine:
             )
 
         if tool == "outpaint_image":
-            pad = parse_outpaint_pad(message)
-            instruction = (message or "").strip()
+            instruction = (routed or {}).get("instruction") or (message or "").strip()
+            pad = parse_outpaint_pad(instruction)
             logger.info("Outpaint direct: outpaint_image pad=%s", pad)
             return self._run_direct_tool_execution(
                 "outpaint_image",
@@ -6279,17 +6589,18 @@ class UnifiedChatEngine:
                 return None
             if not self.registry.get_tool("edit_image"):
                 return None
-        img_path = self._materialize_attached_image() if attached else last
+        img_path = (routed or {}).get("image") or (self._materialize_attached_image() if attached else last)
         followup = not attached
         if not img_path:
             return None
-        instruction = (message or "").strip()
+        written = (routed or {}).get("instruction")
+        instruction = written or (message or "").strip()
         # Quality: while gemma4 is still resident, rewrite a TERSE edit request into a
         # precise Kontext edit directive (target + change + what-to-preserve). Runs BEFORE
         # any eviction (gemma4 is loaded here); edit_image then evicts it under its own
         # gpu_session and renders — so the order is refine -> evict -> render. Detailed
         # instructions (>=12 words) pass through untouched.
-        if len(instruction.split()) < 12:
+        if not written and len(instruction.split()) < 12:
             try:
                 from backend.services.media_director import refine_edit_instruction
                 refined = refine_edit_instruction(instruction)
@@ -6437,10 +6748,11 @@ class UnifiedChatEngine:
         from backend.services.image_prompt_sanitize import sanitize_image_prompt
         # Strip "generate an image of…" chrome so the engine gets pure visual text
         # (CLI intent_router already does this; browser NL path did not).
-        prompt = sanitize_image_prompt(message)
+        written = (routed or {}).get("prompt")
+        prompt = sanitize_image_prompt(written or message)
         if not prompt:
             return None
-        reference = None if getattr(self, "_image_data", None) else earlier_picture_reference(message)
+        reference = None if written or getattr(self, "_image_data", None) else earlier_picture_reference(message)
         if reference == "changed":
             # The chat model has the conversation and the image tools, and folds
             # the change into the earlier prompt.
@@ -6498,6 +6810,10 @@ class UnifiedChatEngine:
                                    and self.registry.get_tool("generate_video")):
             return None
 
+        if (routed or {}).get("prompt"):
+            return self._run_direct_tool_execution(
+                "generate_video", {"prompt": routed["prompt"], "first_image": routed["image"]},
+                session_id, emit_fn, request_id, message, options)
         prompt = _VIDEO_CHROME_RE.sub("", message).strip() or message.strip()
         params = {"prompt": prompt}
         first_frame = self._video_first_frame(message, session_id)
@@ -6690,6 +7006,7 @@ class UnifiedChatEngine:
                              session_id: str, emit_tokens: bool = True,
                              max_tokens: int = 768, iteration: int = 1,
                              _full_window_retry: bool = False,
+                             reply_schema: Optional[Dict[str, Any]] = None,
                              ) -> tuple:
         """Stream one LLM call, sending visible tokens in batches (_TokenCoalescer).
 
@@ -6701,14 +7018,14 @@ class UnifiedChatEngine:
             return self._call_llm_streaming_unbatched(
                 messages, emit_fn, session_id, emit_tokens=emit_tokens,
                 max_tokens=max_tokens, iteration=iteration,
-                _full_window_retry=_full_window_retry,
+                _full_window_retry=_full_window_retry, reply_schema=reply_schema,
             )
         batched = _TokenCoalescer(emit_fn)
         try:
             return self._call_llm_streaming_unbatched(
                 messages, batched, session_id, emit_tokens=emit_tokens,
                 max_tokens=max_tokens, iteration=iteration,
-                _full_window_retry=_full_window_retry,
+                _full_window_retry=_full_window_retry, reply_schema=reply_schema,
             )
         finally:
             batched.flush()
@@ -6717,6 +7034,7 @@ class UnifiedChatEngine:
                                       session_id: str, emit_tokens: bool = True,
                                       max_tokens: int = 768, iteration: int = 1,
                                       _full_window_retry: bool = False,
+                                      reply_schema: Optional[Dict[str, Any]] = None,
                                       ) -> tuple:
         """Call the LLM with streaming via Ollama client directly.
 
@@ -6730,6 +7048,7 @@ class UnifiedChatEngine:
             max_tokens: Answer budget (num_predict). With thinking on, the
                         reasoning budget from config is added on top.
             iteration: ReACT iteration tagged on ``chat:reasoning`` events.
+            reply_schema: JSON schema the reply must follow, asked at temperature 0.
 
         Returns:
             (text, input_tokens, output_tokens) — token counts come from the
@@ -6963,6 +7282,9 @@ class UnifiedChatEngine:
             )
             if _native_active and _native_schema:
                 _chat_kwargs["tools"] = _native_schema
+            if reply_schema:
+                _chat_kwargs["format"] = reply_schema
+                _chat_kwargs["options"] = {**opts, "temperature": 0.0}
             # Honor the per-chat/global thinking toggle (resolved in _run_chat).
             # Only thinking-capable models accept `think`; passing it to others can
             # error, so gate on is_thinking_model. Default-off keeps chat snappy.
@@ -7178,6 +7500,7 @@ class UnifiedChatEngine:
                 return self._call_llm_streaming(
                     refit, emit_fn, session_id, emit_tokens=emit_tokens,
                     max_tokens=max_tokens, iteration=iteration, _full_window_retry=True,
+                    reply_schema=reply_schema,
                 )
 
             # Hand the collected structured tool_calls back to the ReACT loop
@@ -7200,7 +7523,7 @@ class UnifiedChatEngine:
                 )
                 return self._call_llm_streaming(
                     messages, emit_fn, session_id, emit_tokens=emit_tokens,
-                    max_tokens=max_tokens, iteration=iteration,
+                    max_tokens=max_tokens, iteration=iteration, reply_schema=reply_schema,
                 )
             if _unreadable_call(error_str) and not is_aborted(session_id):
                 asked = sum(m.get("content") == _UNREADABLE_CALL_NUDGE for m in messages)
@@ -7217,6 +7540,7 @@ class UnifiedChatEngine:
                         list(messages) + [{"role": "system", "content": _UNREADABLE_CALL_NUDGE}],
                         emit_fn, session_id, emit_tokens=emit_tokens,
                         max_tokens=max_tokens, iteration=iteration, _full_window_retry=_full_window_retry,
+                        reply_schema=reply_schema,
                     )
             # Ollama serialization crash: thinking model output contains XML
             # that breaks Go's JSON encoder.  Retry with sanitized messages.
@@ -7500,7 +7824,7 @@ class UnifiedChatEngine:
             image = Image.open(BytesIO(img_bytes))
             image.load()  # Force decode — catches deferred errors
 
-            result = analyzer.analyze(image, prompt)
+            result = analyzer.analyze(image, prompt, num_predict=_DESCRIBE_TOKENS)
             desc = (result.description or "").strip()
 
             if result.success and desc:
@@ -7518,7 +7842,7 @@ class UnifiedChatEngine:
 
         # --- Attempt 2: Raw base64 fallback (bypasses PIL entirely) ---
         try:
-            result = analyzer.analyze_base64(image_b64, prompt)
+            result = analyzer.analyze_base64(image_b64, prompt, num_predict=_DESCRIBE_TOKENS)
             desc = (result.description or "").strip()
 
             if result.success and desc:
@@ -7605,12 +7929,17 @@ class UnifiedChatEngine:
                 last_reply = next((m for m in reversed(messages) if m.role == "assistant"), None)
                 for m in messages:
                     content = m.content
+                    pictures = []
                     # Add image context marker if message had an image
                     if m.extra_data and isinstance(m.extra_data, dict):
                         if m.extra_data.get("hasImage") or m.extra_data.get("messageType") == "image_upload":
                             fname = m.extra_data.get("imageFileName", "image")
                             content = f"[User attached an image: {fname}] {content}"
-                    result.append({"role": m.role, "content": content})
+                            pictures = m.extra_data.get("imageUrls") or [m.extra_data.get("imageUrl")]
+                    entry = {"role": m.role, "content": content}
+                    if m.role == "user" and any(pictures):
+                        entry["image_urls"] = [u for u in pictures if u]
+                    result.append(entry)
                     if m is last_reply:
                         note = _tool_results_note(m.extra_data)
                         if note:
@@ -8555,9 +8884,7 @@ You are a private, local AI assistant running on the user's own hardware. There 
             if not history or history[-1]["role"] == "user":
                 return
             messages = [{"role": "system", "content": system}] + [
-                {"role": m["role"] if m["role"] in ("user", "system") else "assistant", "content": m["content"]}
-                for m in history
-            ]
+                _prompt_message(m) for m in _with_history_picture(history, model)]
             request: Dict[str, Any] = {}
             thinks = model_supports_thinking(model)
             if thinks:

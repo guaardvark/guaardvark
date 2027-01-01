@@ -24,8 +24,10 @@ from backend.tests.fixtures.turn_router import harness
 ROWS = harness.load_corpus()
 IDS = [r["id"] for r in ROWS]
 
-# Routes no chat turn reaches through AgentBrain today.
-NOT_REACHED_BY_THE_CHAIN = {tr.Route.FILE_GENERATION, tr.Route.CLI_COMMAND}
+# Routes no rule gives a turn: the browser's file card, the CLI's commands, and
+# the two only the chat model decides, with a shared picture in view.
+NOT_REACHED_BY_THE_CHAIN = {tr.Route.FILE_GENERATION, tr.Route.CLI_COMMAND,
+                            tr.Route.INFOGRAPHIC, tr.Route.MODEL_3D}
 
 
 @pytest.fixture

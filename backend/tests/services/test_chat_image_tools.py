@@ -553,9 +553,10 @@ def test_history_returns_every_picture_of_a_multi_picture_turn():
 
 def test_pasted_image_prompt_relays_a_question_but_not_the_default_message():
     assert pasted_image_prompt("what breed is this?") == (
-        "Describe this image in detail. The user asks: what breed is this?"
+        "Copy any writing in this image word for word, then describe the image in detail. "
+        "The user asks: what breed is this?"
     )
-    plain = "Describe this image in detail. What do you see?"
+    plain = "Copy any writing in this image word for word, then describe the image in detail. What do you see?"
     # The entry points' default messages for a picture without text, one or
     # several, carry no question for the guide dog.
     assert pasted_image_prompt("Describe this image.") == plain

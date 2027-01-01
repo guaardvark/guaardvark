@@ -24,6 +24,11 @@ decision telemetry (``decision_telemetry``). The characterization corpus in
 ``backend/tests/fixtures/turn_router/legacy_corpus.json`` pins ``legacy_route``
 to the handler that takes each turn; a change to either side shows up there.
 
+A turn with a shared picture in view is the exception to the rule's say: the
+engine asks the chat model, which sees the picture, what the message wants
+(``chat_decisions.picture_question``) and runs that route. The decision here
+still records what the rules gave, and stands when no chat model can answer.
+
 A route is chosen before anything runs. A handler that then fails at run time
 (a media reflex whose tool reports failure, a screen task whose loop raises)
 falls through exactly as before; the decision records the choice, not the
@@ -70,6 +75,8 @@ class Route(str, Enum):
     EDIT_IMAGE = "edit_image"
     EDIT_RETRY = "edit_retry"        # "try again" after a GPU-busy edit
     NAMED_IMAGE = "named_image"      # identity, background removal or outpaint on the picture at hand
+    INFOGRAPHIC = "infographic"      # a page made from a shared picture (decided by the chat model)
+    MODEL_3D = "model_3d"            # a 3D model of a shared picture (decided by the chat model)
     VIDEO = "video"
     MUSIC_VIDEO = "music_video"
     FILM_CREW = "film_crew"
@@ -95,6 +102,8 @@ ROUTE_SIDE_EFFECT: Dict[Route, str] = {
     Route.EDIT_IMAGE: "gpu_job",
     Route.EDIT_RETRY: "gpu_job",
     Route.NAMED_IMAGE: "gpu_job",
+    Route.INFOGRAPHIC: "gpu_job",
+    Route.MODEL_3D: "gpu_job",
     Route.VIDEO: "gpu_job",
     Route.MUSIC_VIDEO: "gpu_job",
     Route.FILM_CREW: "gpu_job",
@@ -129,6 +138,7 @@ DIRECT_TOOL_SIDE_EFFECT: Dict[str, str] = {
     "inpaint_image": "gpu_job",
     "generate_identity": "gpu_job",
     "generate_3d_model": "gpu_job",
+    "generate_infographic": "gpu_job",
     "web_search": "web_egress",
     "save_memory": "file_db_write",
     "schedule_job": "file_db_write",

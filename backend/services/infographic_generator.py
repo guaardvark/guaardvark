@@ -9,12 +9,13 @@
 from __future__ import annotations
 
 import logging
+import math
 import random
 import re
 import shutil
 import time
 import uuid
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -46,6 +47,27 @@ INFOGRAPHIC_MODELS: List[Dict[str, Any]] = [
      "license_note": "Qwen Research License: non-commercial use only."},
 ]
 
+# The most labels in the 2026-10-27 posters, whose labels were one short phrase.
+# A page planned from a shared picture carries whole facts (names, dates, sums),
+# which is harder. Measured 2026-12-31, one Apollo 11 page with a title and a
+# footer, read by eye: MOSS-Image 2 of 2 clean at five labels; Krea 2 Turbo 0 of 3
+# at five and 0 of 3 at six ("Armshtong", "NACA", labels run together); Z-Image
+# Turbo 1 of 3 at four, one page with the wrong launch date. So such a page goes
+# to MOSS-Image when it is installed (FACT_PAGE_MODEL). A page typed on the
+# Infographic page keeps its own default and may hold more labels.
+MEASURED_LABELS = 5
+FACT_PAGE_MODEL = "moss-image"
+
+# What a vision model is asked to check a drawn page (misdrawn). Measured
+# 2026-12-31 on ten pages sorted by eye, three clean: gemma4:12b judged 10 right,
+# qwen3.5:4b 9 (it read "Apallo" as Apollo). Neither called a clean page wrong.
+# A known word with one letter off can still pass: gemma4:12b let a page headed
+# "Apillo 11" through in chat the same day.
+READ_PAGE_PROMPT = (
+    "Copy every piece of text on this page, one block per entry, letter by letter as it is drawn. Keep every "
+    'misspelling, doubled word and broken word; correct nothing. Reply with JSON: {"texts": ["..."]}'
+)
+
 # Seconds a render waits for the GPU (another render, or the cooldown after
 # one) before it gives up.
 GPU_WAIT_S = 600
@@ -75,6 +97,15 @@ ASPECT_DIMS: Dict[str, tuple] = {
 _ASPECT_WORDS = {"16:9": "wide", "1:1": "square", "9:16": "tall vertical", "4:5": "portrait", "3:2": "landscape"}
 _NUMBER_WORDS = {1: "one", 2: "two", 3: "three", 4: "four", 5: "five", 6: "six", 7: "seven", 8: "eight"}
 _ORDINALS = ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth"]
+
+
+def _letters(text: str) -> str:
+    return re.sub(r"[\W_]+", "", text or "").casefold()
+
+
+def nearest_aspect(width: int, height: int) -> str:
+    """The offered aspect whose shape is closest to ``width`` x ``height``."""
+    return min(ASPECT_DIMS, key=lambda a: abs(math.log((width / height) / (ASPECT_DIMS[a][0] / ASPECT_DIMS[a][1]))))
 
 
 def _clean(text: str) -> str:
@@ -143,6 +174,21 @@ class InfographicSpec:
             "hashtags": list(self.hashtags), "callouts": list(self.callouts),
             "style": self.style, "aspect": self.aspect,
         }
+
+    def prompt_for(self, model_id: Optional[str]) -> str:
+        """compose_prompt() within what ``model_id`` reads. A model drops the end
+        of a prompt that is too long, which is where the labels and the footer
+        are, so the artwork is described in fewer words instead."""
+        from backend.services.prompt_token_budget import estimate_prompt_tokens, max_prompt_tokens
+
+        text, limit = self.compose_prompt(), max_prompt_tokens(model_id)
+        if self.raw_prompt.strip() or not limit:
+            return text
+        scene = _clean(self.scene).split()
+        while scene and estimate_prompt_tokens(text) > limit:
+            scene = scene[:-5]
+            text = replace(self, scene=" ".join(scene).rstrip(",;:")).compose_prompt()
+        return text
 
     def label(self) -> str:
         """A short name for the queue and history."""
@@ -218,14 +264,15 @@ class InfographicGenerator:
     def preview(self, spec: InfographicSpec, model: Optional[str] = None) -> Dict[str, Any]:
         """What a render of this spec would be sent with: the prompt as the
         model receives it, the model that would render it and the size. The
-        model is None when none is installed; the prompt does not depend on it."""
+        model is None when none is installed; the prompt depends on it only when
+        it is longer than that model reads."""
         rows = {row["id"]: row for row in self.models()}
         row = rows.get(model or "")
         model_id = model if row and row["installed"] else self.default_model()
         width, height = self.canvas(spec.aspect, model_id) if model_id else ASPECT_DIMS.get(
             spec.aspect, ASPECT_DIMS["16:9"])
         return {
-            "prompt": spec.compose_prompt(),
+            "prompt": spec.prompt_for(model_id),
             "model": model_id,
             "model_name": rows[model_id]["name"] if model_id in rows else None,
             "width": width,
@@ -238,6 +285,22 @@ class InfographicGenerator:
             if row["default"] and row["installed"] and not row["commercial_blocked"]:
                 return row["id"]
         return None
+
+    def fact_page_model(self) -> str:
+        """The model for a page planned from a shared picture. Raises
+        InfographicModelMissing when no infographic model is installed."""
+        try:
+            return self.resolve_model(FACT_PAGE_MODEL)
+        except InfographicModelMissing:
+            return self.resolve_model(None)
+
+    def label_limit(self, model_id: Optional[str]) -> int:
+        """The most labels to plan a page with for ``model_id``: one fewer than
+        where it drops labels, else MEASURED_LABELS."""
+        for entry in INFOGRAPHIC_MODELS:
+            if entry["id"] == model_id and entry.get("crowded_at"):
+                return entry["crowded_at"] - 1
+        return MEASURED_LABELS
 
     def resolve_model(self, requested: Optional[str]) -> str:
         rows = {row["id"]: row for row in self.models()}
@@ -276,7 +339,7 @@ class InfographicGenerator:
     @staticmethod
     def render_still(prompt_text: str, *, model_id: str, width: int, height: int, seed: int,
                      hold_gpu: bool, keep_pipeline: bool = False,
-                     output_dir: Optional[Path] = None):
+                     output_dir: Optional[Path] = None, should_stop=None):
         """The render the models above were measured with: the prompt as
         written, no enhancer, no face or hand passes. Both the single render
         and the batch queue come through here, so the same seed gives the
@@ -300,19 +363,58 @@ class InfographicGenerator:
             keep_pipeline=keep_pipeline,
             output="path",
             output_dir=output_dir,
+            should_stop=should_stop,
         )
         still = results[0] if results else None
+        if still is not None and (still.metadata or {}).get("stopped"):
+            from backend.services.gpu_resource_policy import RenderStopped
+            raise RenderStopped("The render was stopped.")
         if still is None or not still.success or not still.image_path:
             raise RuntimeError((still.error if still else None) or "The render produced no image.")
         return still
 
+    @staticmethod
+    def misdrawn(image_path, spec: InfographicSpec) -> List[str]:
+        """The texts of ``spec`` the drawn page gets wrong, read back by the
+        vision model. Empty when they are all there, or when nothing here can read."""
+        from PIL import Image
+        from backend.services.nl_control_plane import parse_json_reply
+        from backend.utils.chat_utils import vision_model_need
+        from backend.utils.vision_analyzer import VisionAnalyzer
+
+        texts = [_clean(t) for t in (spec.title, *spec.callouts, spec.footer) if _clean(t)]
+        if spec.raw_prompt.strip() or not texts or vision_model_need():
+            return []
+        try:
+            with Image.open(image_path) as page:
+                read = VisionAnalyzer().analyze_images(
+                    [page.convert("RGB")], READ_PAGE_PROMPT, num_predict=700, temperature=0.0, json_format=True)
+        except Exception as e:  # noqa: BLE001 - an unread page is still a page
+            logger.warning("Infographic not read back: %s", e)
+            return []
+        if not read.success:
+            logger.warning("Infographic not read back: %s", read.error)
+            return []
+        ok, reply = parse_json_reply(read.description)
+        blocks = reply.get("texts") if ok and isinstance(reply, dict) else None
+        page_letters = _letters(" ".join(map(str, blocks)) if isinstance(blocks, list) else read.description)
+        wrong = [t for t in texts if _letters(t) not in page_letters]
+        logger.info("[INFOGRAPHIC] read back by %s: %d of %d texts wrong %s",
+                    read.model_used, len(wrong), len(texts), wrong)
+        return wrong
+
     def generate(self, spec: InfographicSpec, seed: Optional[int] = None,
-                 model: Optional[str] = None) -> Dict[str, Any]:
+                 model: Optional[str] = None, gpu_wait: Optional[Dict[str, Any]] = None,
+                 attempts: int = 1) -> Dict[str, Any]:
         """Render one infographic and wait for it, queueing behind any render
-        already on the GPU.
+        already on the GPU. ``gpu_wait`` (wait_s, on_wait, should_stop) replaces
+        the usual GPU_WAIT_S wait, for a caller with a person watching.
+        ``attempts`` above 1 reads the page back and draws it again while a text
+        is wrong; the page with the fewest wrong texts is kept and filed.
 
         Returns {filename, image_url, prompt, model, model_name, width, height,
-        seed, duration_s, document_id}.
+        seed, duration_s, document_id, misdrawn}; ``misdrawn`` lists the texts
+        the kept page gets wrong (empty when it was not read).
         """
         from backend.services.gpu_resource_policy import (
             compositor_vram_reserve_mb,
@@ -322,32 +424,47 @@ class InfographicGenerator:
         from backend.services.offline_image_generator import get_image_generator
 
         model_id = self.resolve_model(model)
-        prompt_text = spec.compose_prompt()
+        prompt_text = spec.prompt_for(model_id)
         width, height = self.canvas(spec.aspect, model_id)
         seed = seed if seed is not None else random.randint(1, 2**31 - 1)
         out_dir = _output_dir()
 
         generator = get_image_generator()
         started = time.monotonic()
+
         # One lease for the whole render, waiting its turn; the pipeline's own
-        # session inside it is a same-thread pass-through.
-        with gpu_session_when_free(
-            JobKind.VIDEO_RENDER, f"infographic_{uuid.uuid4().hex[:8]}",
-            wait_s=GPU_WAIT_S,
-            evict_ollama=True,
-            vram_estimate_mb=generator._vram_estimate_mb(model_id, width, height),
-            ram_estimate_gb=generator._ram_estimate_gb(model_id, width, height),
-            require_fit=True,
-            cross_process=True,
-            vram_reserve_mb=compositor_vram_reserve_mb(),
-        ):
-            logger.info(
-                f"[INFOGRAPHIC] {model_id} {width}x{height} seed={seed} style={spec.style}"
+        # session inside it is a same-thread pass-through. Reading the page back
+        # happens outside it: the vision model needs the card.
+        def lease():
+            return gpu_session_when_free(
+                JobKind.VIDEO_RENDER, f"infographic_{uuid.uuid4().hex[:8]}",
+                **{"wait_s": GPU_WAIT_S, **{k: v for k, v in (gpu_wait or {}).items()
+                                            if k in ("wait_s", "on_wait", "should_stop")}},
+                evict_ollama=True,
+                vram_estimate_mb=generator._vram_estimate_mb(model_id, width, height),
+                ram_estimate_gb=generator._ram_estimate_gb(model_id, width, height),
+                require_fit=True,
+                cross_process=True,
+                vram_reserve_mb=compositor_vram_reserve_mb(),
             )
-            still = self.render_still(
-                prompt_text, model_id=model_id, width=width, height=height, seed=seed,
-                hold_gpu=True, output_dir=out_dir,
-            )
+
+        still, wrong = None, []
+        for attempt in range(max(attempts, 1)):
+            this_seed = seed + attempt
+            with lease():
+                logger.info(f"[INFOGRAPHIC] {model_id} {width}x{height} seed={this_seed} style={spec.style}")
+                drawn = self.render_still(
+                    prompt_text, model_id=model_id, width=width, height=height, seed=this_seed,
+                    hold_gpu=True, output_dir=out_dir, should_stop=(gpu_wait or {}).get("should_stop"),
+                )
+            errors = self.misdrawn(drawn.image_path, spec) if attempts > 1 else []
+            if still is None or len(errors) < len(wrong):
+                still, drawn, wrong, kept_seed = drawn, still, errors, this_seed
+            if drawn is not None:
+                Path(drawn.image_path).unlink(missing_ok=True)
+            if not wrong:
+                break
+        seed = kept_seed
 
         name = f"infographic_{datetime.now().strftime('%Y%m%d_%H%M%S')}_{uuid.uuid4().hex[:6]}.png"
         dest = out_dir / name
@@ -378,6 +495,7 @@ class InfographicGenerator:
             "seed": seed,
             "duration_s": round(time.monotonic() - started, 2),
             "document_id": document_id,
+            "misdrawn": wrong,
         }
 
     # -- queue ----------------------------------------------------------------
@@ -412,7 +530,7 @@ class InfographicGenerator:
 
         prompts: List[BatchPrompt] = []
         for spec in specs:
-            text = spec.compose_prompt()
+            text = spec.prompt_for(model_id)
             width, height = self.canvas(spec.aspect, model_id)
             record = spec.record()
             for _ in range(quantity):
