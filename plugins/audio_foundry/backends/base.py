@@ -41,6 +41,25 @@ def raise_if_cancelled(cancel_event: Any, when: str) -> None:
         raise GenerationCancelled(f"cancelled {when}")
 
 
+_loading = threading.local()
+
+
+@contextlib.contextmanager
+def cancels_load(cancel_event: Any) -> Iterator[None]:
+    """Let a cancel end a model load this thread runs inside the block, in the
+    backends whose model is a process of its own (``load_cancel_event``)."""
+    _loading.cancel_event = cancel_event
+    try:
+        yield
+    finally:
+        _loading.cancel_event = None
+
+
+def load_cancel_event() -> Any:
+    """The cancel event of the job this thread is loading a model for, or None."""
+    return getattr(_loading, "cancel_event", None)
+
+
 @contextlib.contextmanager
 def stop_between_layers(model: Any, cancel_event: Any, when: str) -> Iterator[None]:
     """Let a cancel end a torch model's forward pass at its next layer.
