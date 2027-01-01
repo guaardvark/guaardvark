@@ -269,10 +269,13 @@ def _video_rows(listed: Set[str]) -> List[Dict[str, Any]]:
         if m["id"] in listed:
             continue
         entries = reg.install_plan(m["id"])
-        rows.append(_row(_video_kind(m), m["id"], m["name"], installed=m["is_ready"],
-                         download_gb=m["install_size_gb"], tracker="video", install_body={"model_id": m["id"]},
-                         source=m, paths=_entries_paths(entries), own=_entry_paths(m["id"]), entries=entries,
-                         description=m["description"], uses=m["applies_to"]))
+        row = _row(_video_kind(m), m["id"], m["name"], installed=m["is_ready"],
+                   download_gb=m["install_size_gb"], tracker="video", install_body={"model_id": m["id"]},
+                   source=m, paths=_entries_paths(entries), own=_entry_paths(m["id"]), entries=entries,
+                   description=m["description"], uses=m["applies_to"])
+        # Add new model picks the models a LoRA or an encoder can go on by these.
+        row.update(type=m["type"], lora_stack=bool(m.get("lora_stack")), encoder_swap=bool(m.get("encoder_swap")))
+        rows.append(row)
     return rows
 
 
