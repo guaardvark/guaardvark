@@ -253,7 +253,7 @@ def test_a_long_bible_is_kept_whole_and_the_limits_are_told(client):
     sid = client.post("/api/cast-library/subjects", json={"kind": "character", "name": "Alex"}).get_json()["id"]
     data = client.patch(f"/api/cast-library/subjects/{sid}", json={"bible": bible}).get_json()
     assert data["bible"] == bible
-    assert data["bible_limits"] == {"picture": None, "full_body": 280, "room": 4000, "model": "Z-Image Turbo"}
+    assert data["bible_limits"] == {"picture": None, "shared": 480, "full_body": 280, "room": 4000, "model": "Z-Image Turbo"}
     s = db.session.get(Subject, sid)
     s.training_settings_json = {"base_model_id": "moss-image"}
     db.session.commit()

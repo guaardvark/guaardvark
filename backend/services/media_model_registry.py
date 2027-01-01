@@ -430,6 +430,12 @@ IMAGE_FAMILY_SPECS: dict[str, dict[str, Any]] = {
         # ArcFace likeness to the photos: 0.68 at 480, 0.64 whole. Nothing longer
         # than 805 characters was tried. Head-to-toe pictures keep their own 280.
         "max_bible_chars": None,
+        # The same for each of several members in one picture, where it is the other
+        # way round. Measured 2027-01-01, the same two members together, seeds 1101,
+        # 2202 and 3303: of nine marks looked for in each picture (tattoos, nose ring,
+        # hoops, chains, lipstick, pearls, watch), 7 of 27 were on the wrong person at
+        # 480 and 18 of 27 whole. A member beside a prop or a place was not compared.
+        "max_bible_chars_shared": 480,
         "vram_mb": 11000, "ram_gb": 21.0, "vram_slope_mb_per_mp": 500, "ram_slope_gb_per_mp": 1.0,
         # vram_mb above is the model-offload price: the mode on cards over
         # group_offload_at_or_below_vram_gb and the one an unknown card is priced

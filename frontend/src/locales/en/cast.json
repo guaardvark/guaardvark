@@ -65,8 +65,8 @@
     "bibleOver": "The whole text is kept, but a picture drawn with the trained LoRA reads only the first {{limit}}, up to “… {{words}}”. Put what matters most first, or shorten it.",
     "bibleFullBody": "A head-to-toe picture reads up to {{limit}} of them.",
     "bibleChars": "{{chars}} characters.",
-    "bibleWhole": "A picture drawn with the trained LoRA on {{model}} reads all of it.",
-    "bibleShared": "Your request always comes first: with a second character or a very long request, each description gets a share of about {{room}} characters.",
+    "bibleWhole": "When this character is alone in the picture, the trained LoRA on {{model}} reads all of it.",
+    "bibleShared": "Beside another cast member, each gives the first {{limit}} characters, so their looks do not mix.",
     "bibleCrowded": "The whole text is kept, but {{model}} reads about {{room}} characters in all, and your request comes first. Put what matters most at the start, or shorten it."
   },
   "generate": {

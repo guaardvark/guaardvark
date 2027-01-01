@@ -65,8 +65,8 @@
     "bibleOver": "全文都会保存,但用训练好的 LoRA 绘制的图片只读取前 {{limit}} 个字符,到“… {{words}}”为止。请把最重要的内容放在前面,或缩短文字。",
     "bibleFullBody": "全身图片最多读取其中 {{limit}} 个字符。",
     "bibleChars": "{{chars}} 个字符。",
-    "bibleWhole": "在 {{model}} 上用训练好的 LoRA 绘制的图片会读取全文。",
-    "bibleShared": "你的请求始终优先:有第二个角色或请求很长时,各个描述会分享大约 {{room}} 个字符的空间。",
+    "bibleWhole": "当图片中只有这个角色时,在 {{model}} 上训练好的 LoRA 会读取全文。",
+    "bibleShared": "与其他角色同时出现时,每个角色只读取前 {{limit}} 个字符,以免外貌混淆。",
     "bibleCrowded": "全文都会保存,但 {{model}} 总共读取大约 {{room}} 个字符,并且你的请求优先。请把最重要的内容放在开头,或缩短文字。"
   },
   "generate": {

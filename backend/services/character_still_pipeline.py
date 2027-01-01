@@ -122,7 +122,8 @@ def _loras_and_lock(
 
 def _lock_for_model(subjs: list, base: str, family: str, engine: str, route: dict, full_body: bool) -> str:
     """The identity lock with as much of the members' bibles as the model that
-    renders reads (``max_bible_chars`` and ``max_prompt_tokens`` of its family).
+    renders reads (``max_bible_chars``, or ``max_bible_chars_shared`` for several
+    members, and ``max_prompt_tokens`` of its family).
     ComfyUI's tokenizers read the whole prompt, so only the offline pipelines
     have a token limit."""
     from backend.services.cast_lock import bible_max_chars, lock_that_fits
@@ -132,7 +133,8 @@ def _lock_for_model(subjs: list, base: str, family: str, engine: str, route: dic
     if limit:
         from backend.services.offline_image_generator import get_image_generator
         count = prompt_counter(get_image_generator(), family, route.get("offline_model_key"))
-    return lock_that_fits(subjs, base, max_chars=bible_max_chars(family), token_limit=limit,
+    members = sum(1 for s in subjs if getattr(s, "lora_path", None))
+    return lock_that_fits(subjs, base, max_chars=bible_max_chars(family, members), token_limit=limit,
                           count=count, full_body=full_body)
 
 

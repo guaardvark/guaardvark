@@ -65,8 +65,8 @@
     "bibleOver": "Der ganze Text bleibt gespeichert, aber ein Bild mit dem trainierten LoRA liest nur die ersten {{limit}}, bis „… {{words}}“. Schreib das Wichtigste an den Anfang oder kürze den Text.",
     "bibleFullBody": "Ein Ganzkörperbild liest davon höchstens {{limit}}.",
     "bibleChars": "{{chars}} Zeichen.",
-    "bibleWhole": "Ein Bild mit dem trainierten LoRA auf {{model}} liest den ganzen Text.",
-    "bibleShared": "Deine Anfrage kommt immer zuerst: Bei einer zweiten Figur oder einer sehr langen Anfrage bekommt jede Beschreibung einen Anteil von etwa {{room}} Zeichen.",
+    "bibleWhole": "Ist diese Figur allein im Bild, liest das trainierte LoRA auf {{model}} den ganzen Text.",
+    "bibleShared": "Neben einer weiteren Figur zählen von jeder nur die ersten {{limit}} Zeichen, damit sich ihr Aussehen nicht vermischt.",
     "bibleCrowded": "Der ganze Text bleibt gespeichert, aber {{model}} liest insgesamt etwa {{room}} Zeichen, und deine Anfrage kommt zuerst. Schreib das Wichtigste an den Anfang oder kürze den Text."
   },
   "generate": {

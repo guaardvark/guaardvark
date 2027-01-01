@@ -160,7 +160,7 @@ const REQUEST_CHARS = 400;
 
 /** What a picture with the member's LoRA reads of the bible, under the field. */
 const bibleNote = (t, reach, crowded, limits) => {
-  const { picture, room, model } = limits;
+  const { picture, room, model, shared } = limits;
   const fullBody = t('cast.overview.bibleFullBody', { limit: limits.full_body });
   if (picture) {
     const count = t('cast.overview.bibleCount', { chars: reach.count, limit: picture });
@@ -168,7 +168,7 @@ const bibleNote = (t, reach, crowded, limits) => {
   }
   const count = t('cast.overview.bibleChars', { chars: reach.count });
   if (crowded) return `${count} ${t('cast.overview.bibleCrowded', { model, room })}`;
-  return [count, t('cast.overview.bibleWhole', { model }), room && t('cast.overview.bibleShared', { room }), fullBody]
+  return [count, t('cast.overview.bibleWhole', { model }), shared && t('cast.overview.bibleShared', { limit: shared }), fullBody]
     .filter(Boolean).join(' ');
 };
 

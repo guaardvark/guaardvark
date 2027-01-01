@@ -65,8 +65,8 @@
     "bibleOver": "Le texte entier est conservé, mais une image faite avec le LoRA entraîné ne lit que les {{limit}} premiers, jusqu’à « … {{words}} ». Mettez le plus important au début ou raccourcissez-le.",
     "bibleFullBody": "Une image en pied en lit au plus {{limit}}.",
     "bibleChars": "{{chars}} caractères.",
-    "bibleWhole": "Une image faite avec le LoRA entraîné sur {{model}} le lit en entier.",
-    "bibleShared": "Votre demande passe toujours en premier : avec un second personnage ou une demande très longue, chaque description reçoit une part d’environ {{room}} caractères.",
+    "bibleWhole": "Quand ce personnage est seul dans l’image, le LoRA entraîné sur {{model}} lit tout le texte.",
+    "bibleShared": "À côté d’un autre personnage, seuls les {{limit}} premiers caractères de chacun sont lus, pour que leurs traits ne se mélangent pas.",
     "bibleCrowded": "Le texte entier est conservé, mais {{model}} lit environ {{room}} caractères en tout, et votre demande passe en premier. Mettez le plus important au début ou raccourcissez-le."
   },
   "generate": {

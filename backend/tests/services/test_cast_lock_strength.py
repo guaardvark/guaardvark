@@ -126,6 +126,7 @@ def test_only_the_measured_family_reads_a_whole_bible():
     from backend.services.media_model_registry import IMAGE_FAMILY_SPECS
     assert bible_max_chars("zimage") is None and bible_max_chars("zimage-turbo") is None
     assert {bible_max_chars(f) for f in IMAGE_FAMILY_SPECS if f != "zimage"} == {480}
+    assert {bible_max_chars(f, members=2) for f in IMAGE_FAMILY_SPECS} == {480}
 
 
 def test_the_request_keeps_its_room_and_the_bibles_share_the_rest():

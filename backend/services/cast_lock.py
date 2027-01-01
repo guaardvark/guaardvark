@@ -193,11 +193,13 @@ _IDENTITY_CORE_RE = re.compile(r"(a photo of [^,]+, [^,]+), (.+)", re.IGNORECASE
 _PHRASE_END_RE = re.compile(r"[,.;](?=\s)")
 
 
-def bible_max_chars(family: Optional[str]) -> Optional[int]:
-    """Characters of a bible a picture on ``family`` reads, or None for as much
-    as its prompt has room for (``lock_that_fits``)."""
+def bible_max_chars(family: Optional[str], members: int = 1) -> Optional[int]:
+    """Characters of each bible a picture of ``members`` cast members on
+    ``family`` reads, or None for as much as its prompt has room for
+    (``lock_that_fits``)."""
     from backend.services.image_render_limits import limits_for
-    return limits_for(family).get("max_bible_chars", DEFAULT_BIBLE_LOCK_MAX_CHARS)
+    key = "max_bible_chars_shared" if members > 1 else "max_bible_chars"
+    return limits_for(family).get(key, DEFAULT_BIBLE_LOCK_MAX_CHARS)
 
 
 def _cut_at_phrase(text: str, max_chars: int) -> str:

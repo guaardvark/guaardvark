@@ -65,8 +65,8 @@
     "bibleOver": "Il testo intero resta salvato, ma un'immagine fatta con il LoRA addestrato legge solo i primi {{limit}}, fino a «… {{words}}». Metti prima ciò che conta di più o accorcialo.",
     "bibleFullBody": "Un'immagine a figura intera ne legge al massimo {{limit}}.",
     "bibleChars": "{{chars}} caratteri.",
-    "bibleWhole": "Un'immagine fatta con il LoRA addestrato su {{model}} lo legge tutto.",
-    "bibleShared": "La tua richiesta viene sempre prima: con un secondo personaggio o una richiesta molto lunga, ogni descrizione riceve una parte di circa {{room}} caratteri.",
+    "bibleWhole": "Quando questo personaggio è solo nell'immagine, il LoRA addestrato su {{model}} legge tutto il testo.",
+    "bibleShared": "Accanto a un altro personaggio, di ciascuno si leggono i primi {{limit}} caratteri, così i loro tratti non si mescolano.",
     "bibleCrowded": "Il testo intero resta salvato, ma {{model}} legge circa {{room}} caratteri in tutto e la tua richiesta viene prima. Metti all'inizio ciò che conta di più o accorcialo."
   },
   "generate": {

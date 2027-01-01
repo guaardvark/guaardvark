@@ -86,10 +86,10 @@ def test_render_injects_trigger_and_uses_offline_for_zimage(tmp_path, zimage_rou
         Comfy.assert_not_called()
 
 
-@pytest.mark.parametrize("family, tokens, read", [
-    ("zimage", 1024, "all"), ("zimage", 200, "some"), ("moss-image", None, "480"),
+@pytest.mark.parametrize("family, tokens, members, read", [
+    ("zimage", 1024, 1, "all"), ("zimage", 200, 1, "some"), ("zimage", 1024, 2, "480"), ("moss-image", None, 1, "480"),
 ])
-def test_how_much_of_the_bible_a_picture_reads(tmp_path, zimage_route, monkeypatch, family, tokens, read):
+def test_how_much_of_the_bible_a_picture_reads(tmp_path, zimage_route, monkeypatch, family, tokens, members, read):
     from types import SimpleNamespace
     monkeypatch.delenv("GUAARDVARK_ZIMAGE_USE_COMFYUI", raising=False)
     out = tmp_path / "out.png"
@@ -99,6 +99,8 @@ def test_how_much_of_the_bible_a_picture_reads(tmp_path, zimage_route, monkeypat
                              training_settings_json={"base_model_id": "zimage-turbo" if family == "zimage" else family,
                                                      "class_token": "woman"})
     route = zimage_route
+    cast = [member, SimpleNamespace(**{**vars(member), "lora_path": str(tmp_path / "y.safetensors"), "trigger_word": "tik",
+                                       "bible": "A man with a beard."})][:members]
     gen = MagicMock()
     gen.generate_image.return_value = SimpleNamespace(success=True, image_path=str(out), seed_used=1, error=None, metadata={})
     comfy = MagicMock()
@@ -108,7 +110,7 @@ def test_how_much_of_the_bible_a_picture_reads(tmp_path, zimage_route, monkeypat
     monkeypatch.setattr("backend.services.comfyui_image_generator.ComfyUIImageGenerator", lambda **k: comfy)
     monkeypatch.setattr("backend.services.prompt_token_budget.max_prompt_tokens", lambda f: tokens)
     request = "waiting under a clock at a train station " + "with suitcases " * 30
-    used = render_character_still(request, subjects=[member], output_path=str(tmp_path / "d.png")).prompt_used
+    used = render_character_still(request, subjects=cast, output_path=str(tmp_path / "d.png")).prompt_used
     assert used.endswith(request.strip())
     coats = used.count("green coat")
     if read == "all":

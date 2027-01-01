@@ -235,8 +235,8 @@ def _bible_limits(s: Subject, train_base: str) -> dict:
     (cast_lock). The stored text is never shortened.
 
     ``picture``: characters, or None when all of it is read as far as the prompt
-    has room; ``room`` is then that room in characters, about, for the request
-    and every member together (None: no limit). ``model``: the base it is for,
+    has room; ``room`` is then that room in characters, about, the request
+    included (None: no limit). ``shared``: the same beside another member. ``model``: the base it is for,
     the default LoRA's or else the one the member trains on."""
     from backend.services.cast_lora_selection import default_base
     from backend.services.prompt_token_budget import CHARS_PER_TOKEN, max_prompt_tokens
@@ -246,6 +246,7 @@ def _bible_limits(s: Subject, train_base: str) -> dict:
     tokens = None if family == "zimage" and zimage_via_comfyui_enabled() else max_prompt_tokens(family)
     return {
         "picture": bible_max_chars(family),
+        "shared": bible_max_chars(family, members=2),
         "full_body": FULL_BODY_BIBLE_MAX_CHARS,
         "room": tokens * CHARS_PER_TOKEN // 500 * 500 if tokens else None,
         "model": prof.get("name"),
