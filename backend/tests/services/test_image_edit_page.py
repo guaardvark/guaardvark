@@ -6,7 +6,7 @@ import os
 import pytest
 
 try:
-    from PIL import Image
+    from PIL import Image, ImageOps
     from backend.services.comfyui_image_generator import ComfyUIImageGenerator
     from backend.services import face_reference
     from backend.services import video_model_registry as registry
@@ -631,8 +631,8 @@ def upscaler(crop_client, tmp_path, monkeypatch):
 
     def service(path, payload, timeout=None):
         state.sent.append(payload)
-        # As the service reads a picture: three colors, the orientation tag ignored.
-        picture = Image.open(payload["input_path"]).convert("RGB")
+        # As the service gives a picture back: upright.
+        picture = ImageOps.exif_transpose(Image.open(payload["input_path"])).convert("RGB")
         times = int(payload.get("scale") or 4)
         picture.resize((picture.width * times, picture.height * times), Image.NEAREST).save(payload["output_path"])
         return {"status": "completed"}, 200
@@ -657,7 +657,7 @@ def upscaler(crop_client, tmp_path, monkeypatch):
     runs._waiting.clear()
 
 
-def test_an_upscale_reads_the_photo_as_it_was_sent_and_comes_back_upright(upscaler, tmp_path):
+def test_an_upscale_reads_the_photo_as_it_was_sent(upscaler, tmp_path):
     exif = Image.Exif()
     exif[0x0112] = 6
     _quadrants(600, 400).save(tmp_path / "phone.jpg", quality=95, exif=exif)
@@ -673,29 +673,17 @@ def test_an_upscale_reads_the_photo_as_it_was_sent_and_comes_back_upright(upscal
     assert {k: payload.get(k) for k in ("model", "scale", "sharpen", "two_pass")} == {
         "model": "four", "scale": None, "sharpen": 0.3, "two_pass": None}
     assert (result.metadata["width"], result.metadata["height"]) == (1600, 2400)
-    with Image.open(tmp_path / "generated_images" / result.metadata["filename"]) as made:
-        # Turned right: what was bottom left is now top left.
-        assert made.size == (1600, 2400) and made.getpixel((200, 200))[2] > 200 and made.getpixel((200, 200))[0] < 60
     assert record["request"]["name"] == "phone.jpg"
 
 
-def test_a_plain_photo_keeps_the_file_the_upscaler_wrote(upscaler, tmp_path, monkeypatch):
-    from backend.api import image_edit_api as api
-    saved = []
-    monkeypatch.setattr(api.os, "replace", lambda a, b: saved.append(b) or os.rename(a, b))
-    photo = _upload(upscaler.client, _quadrants(300, 200))
+def test_a_photo_the_upscaler_cannot_decode_is_handed_over_as_a_png(upscaler, tmp_path):
+    photo = _upload(upscaler.client, _quadrants(60, 40))
+    stem = os.path.basename(photo["url"])[len("page_src_"):-len(".png")]
+    os.remove(tmp_path / "edit_inputs" / f"page_orig_{stem}.png")
+    _quadrants(60, 40).save(tmp_path / "edit_inputs" / f"page_orig_{stem}.gif")
     _record, result = upscaler.run({"image": photo["url"], "settings": {"scale": "3"}})
-    assert result.metadata["width"] == 900 and not any("generated_images" in str(p) for p in saved)
-
-
-def test_an_upscaled_cut_out_stays_transparent(upscaler, tmp_path):
-    cut = _quadrants(60, 40).convert("RGBA")
-    cut.putalpha(Image.linear_gradient("L").resize((60, 40)))
-    photo = _upload(upscaler.client, cut)
-    _record, result = upscaler.run({"image": photo["url"], "settings": {}})
-    with Image.open(tmp_path / "generated_images" / result.metadata["filename"]) as made:
-        assert made.mode == "RGBA" and made.size == (240, 160)
-        assert made.getpixel((120, 2))[3] < 20 and made.getpixel((120, 157))[3] > 235
+    assert upscaler.sent[0]["input_path"].endswith(".png") and result.metadata["width"] == 180
+    assert not [n for n in os.listdir(tmp_path / "edit_inputs") if n.startswith("upscale_in_")]
 
 
 def test_a_large_upscale_is_edited_as_a_copy_and_both_go_with_it(upscaler, tmp_path):

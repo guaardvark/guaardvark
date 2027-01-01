@@ -2,6 +2,7 @@
 
 Endpoints are sync (run in uvicorn thread pool). Single worker process.
 """
+import io
 import json
 import logging
 import os
@@ -16,6 +17,7 @@ import cv2
 import numpy as np
 import torch
 from fastapi import FastAPI, Request, HTTPException, UploadFile, File, Form
+from PIL import Image
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from starlette.background import BackgroundTask
@@ -66,9 +68,13 @@ _running_job_id: Optional[str] = None
 
 # How inputs are read: always 8-bit, 3-channel BGR, which is what the model
 # conversion expects. IMREAD_UNCHANGED gave grayscale files two dimensions and
-# 16-bit files values the uint8 cast wrapped. The EXIF rotation tag is ignored,
-# as IMREAD_UNCHANGED did, so output orientation stays as before.
+# 16-bit files values the uint8 cast wrapped. The model gets the pixels as they
+# are stored; the EXIF rotation and the transparency this leaves out are put
+# back on the result (_Picture.as_seen).
 _READ_FLAGS = cv2.IMREAD_COLOR | cv2.IMREAD_IGNORE_ORIENTATION
+# A picture PIL opens here has passed OpenCV's own limit on size, and one that
+# was upscaled before can be over PIL's.
+Image.MAX_IMAGE_PIXELS = None
 
 # Single-worker queue. The GPU is one resource — running N jobs in parallel
 # just means everyone fights for VRAM and the model swaps. So we serialize:
@@ -287,6 +293,46 @@ def _free_output_path(path: str) -> str:
         return path
     root, ext = os.path.splitext(path)
     return f"{root}_{uuid.uuid4().hex[:8]}{ext}"
+
+
+class _Picture:
+    """A still to upscale, and what the model does not get of it."""
+
+    # What each EXIF orientation takes to be seen upright.
+    _TURNS = {
+        2: lambda p: cv2.flip(p, 1), 3: lambda p: cv2.rotate(p, cv2.ROTATE_180), 4: lambda p: cv2.flip(p, 0),
+        5: cv2.transpose, 6: lambda p: cv2.rotate(p, cv2.ROTATE_90_CLOCKWISE),
+        7: lambda p: cv2.rotate(cv2.transpose(p), cv2.ROTATE_180),
+        8: lambda p: cv2.rotate(p, cv2.ROTATE_90_COUNTERCLOCKWISE),
+    }
+
+    def __init__(self, source):
+        """``source``: a file's path, or its bytes. ``image`` is None when it cannot be read."""
+        self.image = (cv2.imdecode(np.frombuffer(source, np.uint8), _READ_FLAGS) if isinstance(source, bytes)
+                      else cv2.imread(source, _READ_FLAGS))
+        self._turn, self._alpha = None, None
+        if self.image is None:
+            return
+        try:
+            with Image.open(io.BytesIO(source) if isinstance(source, bytes) else source) as picture:
+                # A PNG that names no orientation ahead of its pixels has none;
+                # getexif would decode all of it to look behind them.
+                if picture.format != "PNG" or "exif" in picture.info:
+                    self._turn = self._TURNS.get(picture.getexif().get(0x0112))
+                if "A" in picture.getbands() or "transparency" in picture.info:
+                    alpha = np.asarray(picture.convert("RGBA").getchannel("A"))
+                    self._alpha = None if alpha.min() == 255 else alpha
+        except (OSError, SyntaxError, ValueError) as e:
+            # OpenCV reads a few files PIL does not; they upscale as stored.
+            logger.warning(f"Orientation and transparency of a picture were not read: {e}")
+
+    def as_seen(self, output: np.ndarray) -> np.ndarray:
+        """The upscaled ``output`` upright, and as transparent as the picture was.
+        The same array when the picture had neither."""
+        if self._alpha is not None:
+            alpha = cv2.resize(self._alpha, (output.shape[1], output.shape[0]), interpolation=cv2.INTER_LANCZOS4)
+            output = np.dstack((output, alpha))
+        return output if self._turn is None else self._turn(output)
 
 
 def _target_size(img, target_width: Optional[int]):
@@ -720,7 +766,8 @@ def _run_image_batch_job(
             if cancel_event.is_set():
                 raise InterruptedError("Job cancelled")
 
-            img = cv2.imread(input_path, _READ_FLAGS)
+            picture = _Picture(input_path)
+            img = picture.image
             if img is None:
                 failures.append(f"{os.path.basename(input_path)}: unreadable")
                 done += 1
@@ -749,7 +796,7 @@ def _run_image_batch_job(
                 done += 1
                 _job_manager.update_progress(job_id, done, 0.0)
                 continue
-            if not _atomic_imwrite(output_path, output):
+            if not _atomic_imwrite(output_path, picture.as_seen(output)):
                 failures.append(f"{os.path.basename(input_path)}: write failed")
                 done += 1
                 _job_manager.update_progress(job_id, done, 0.0)
@@ -884,7 +931,8 @@ def upscale_image_endpoint(req: ImageUpscaleRequest, request: Request):
     if not os.path.isfile(input_path):
         raise HTTPException(400, f"Input file not found: {req.input_path}")
 
-    img = cv2.imread(input_path, _READ_FLAGS)
+    picture = _Picture(input_path)
+    img = picture.image
     if img is None:
         raise HTTPException(400, f"Could not read image: {req.input_path}")
     _require_installed(req.model)
@@ -914,7 +962,7 @@ def upscale_image_endpoint(req: ImageUpscaleRequest, request: Request):
         )
     _free_cache_unless_job()
 
-    if not _atomic_imwrite(output_path, output):
+    if not _atomic_imwrite(output_path, picture.as_seen(output)):
         raise HTTPException(500, f"Could not write image: {req.output_path}")
     return {"status": "completed", "output_path": output_path}
 
@@ -933,8 +981,8 @@ async def upscale_image_upload(
 ):
     verify_token(request)
     contents = await file.read()
-    arr = np.frombuffer(contents, np.uint8)
-    img = cv2.imdecode(arr, _READ_FLAGS)
+    picture = _Picture(contents)
+    img = picture.image
     if img is None:
         raise HTTPException(400, "Could not decode image")
     _require_installed(model)
@@ -962,7 +1010,7 @@ async def upscale_image_upload(
 
     import tempfile
     tmp_file = tempfile.NamedTemporaryFile(suffix=".png", delete=False)
-    cv2.imwrite(tmp_file.name, output)
+    cv2.imwrite(tmp_file.name, picture.as_seen(output))
     # FileResponse needs the file alive until the client finishes reading,
     # so delete=False is required. The BackgroundTask ensures we still
     # reap it after the response stream closes — no orphaned temp PNGs.

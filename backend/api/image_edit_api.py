@@ -1034,37 +1034,6 @@ def _upscale_source(path: str, folder: str) -> str:
         return copy
 
 
-def _finish_upscale(source: str, made: str) -> tuple:
-    """Give the upscaled file what the upscaler drops from a photo, and return
-    its size. It reads neither the orientation tag, so a phone photo came back on
-    its side, nor transparency, so a cut-out came back on a solid ground. A photo
-    with neither keeps the file as the upscaler wrote it."""
-    from PIL import Image
-    turns = {2: Image.Transpose.FLIP_LEFT_RIGHT, 3: Image.Transpose.ROTATE_180, 4: Image.Transpose.FLIP_TOP_BOTTOM,
-             5: Image.Transpose.TRANSPOSE, 6: Image.Transpose.ROTATE_270, 7: Image.Transpose.TRANSVERSE,
-             8: Image.Transpose.ROTATE_90}
-    with _open_picture(source) as photo:
-        turn = turns.get(_orientation(photo))
-        alpha = None
-        if "A" in photo.getbands() or "transparency" in photo.info:
-            alpha = photo.convert("RGBA").getchannel("A")
-            if alpha.getextrema() == (255, 255):
-                alpha = None
-    with _open_picture(made) as picture:
-        size = picture.size
-        if alpha is None and turn is None:
-            return size
-        picture = picture.convert("RGB")
-    if alpha is not None:
-        picture.putalpha(alpha.resize(size, Image.Resampling.LANCZOS))
-    if turn is not None:
-        picture = picture.transpose(turn)
-    part = f"{made}.part"
-    picture.save(part, "PNG", compress_level=1)
-    os.replace(part, made)
-    return picture.size
-
-
 def _upscale_problem(source: str, options: Dict[str, Any], listing: Dict[str, Any]) -> Optional[str]:
     """Why this picture cannot be upscaled with ``options`` on this machine, or None."""
     import shutil
@@ -1176,7 +1145,8 @@ def _upscale(source: str, options: Dict[str, Any]):
                   "should_stop": tool_jobs.stop_requested})
         # The service cannot stop a picture it has started; a stop asked for meanwhile drops it here.
         raise_if_stopped(tool_jobs.stop_requested, "upscaling")
-        width, height = _finish_upscale(read, output)
+        with _open_picture(output) as made:
+            width, height = made.size
         _crop_as_photo(output)
     except upscaling_api.PictureNotUpscaled as e:
         _forget_picture(output)
