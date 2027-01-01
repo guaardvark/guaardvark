@@ -373,6 +373,7 @@ const CutCard = ({ cut, setCut, styles, stylesError, take, onAddTakeClips, takeC
     setBusy(kind);
     setNote(null);
     let next = { key, arrange: current.arrange };
+    let missing = null;
     try {
       if (next.arrange?.status !== "done") {
         next = { key, arrange: await arrange() };
@@ -392,11 +393,16 @@ const CutCard = ({ cut, setCut, styles, stylesError, take, onAddTakeClips, takeC
       }
     } catch (e) {
       if (!alive.current) return;
-      if (e instanceof CutNotInstalled) setNeedsInstall({ downloads: e.downloads, then: kind });
+      if (e instanceof CutNotInstalled) missing = { downloads: e.downloads, then: kind };
       else setWork({ ...next, error: cutError(e) });
     } finally {
       following.current = null;
       if (alive.current) setBusy(null);
+    }
+    // The press gets the packages itself and carries on. The notice says what is fetched, and offers Install again if it fails.
+    if (missing && alive.current) {
+      setNeedsInstall(missing);
+      await install(missing.then);
     }
   };
 
@@ -514,8 +520,7 @@ const CutCard = ({ cut, setCut, styles, stylesError, take, onAddTakeClips, takeC
     }
   };
 
-  const install = async () => {
-    const then = needsInstall.then;
+  const install = async (then) => {
     setBusy("installing");
     try {
       await installCutEngine();
@@ -526,7 +531,7 @@ const CutCard = ({ cut, setCut, styles, stylesError, take, onAddTakeClips, takeC
     } catch (e) {
       if (alive.current) {
         setBusy(null);
-        if (!offerNetworkAccess(e, () => installNow.current())) setNote(cutError(e));
+        if (!offerNetworkAccess(e, () => installNow.current(then))) setNote(cutError(e));
       }
     }
   };
@@ -637,7 +642,7 @@ const CutCard = ({ cut, setCut, styles, stylesError, take, onAddTakeClips, takeC
   const videoName = made ? made.doc.filename : `${rendered?.result?.name || "cut"}.mp4`;
 
   workNow.current = {
-    ready, busy: Boolean(busy), part, failed: busy ? null : failed || null,
+    ready, busy: Boolean(busy), installing: busy === "installing", part, failed: busy ? null : failed || (needsInstall && note) || null,
     done: made && !busy && !textStale ? { url: videoUrl, name: videoName } : null,
   };
   const keys = clipKeys(cut.clips);
@@ -832,9 +837,9 @@ const CutCard = ({ cut, setCut, styles, stylesError, take, onAddTakeClips, takeC
           </Box>
         )}
 
-        {needsInstall && busy !== "installing" && (
-          <Alert severity="info" action={(
-            <Button color="inherit" size="small" onClick={install}>{t("videoEditor.tools.cut.install")}</Button>
+        {needsInstall && (
+          <Alert severity="info" action={busy !== "installing" && (
+            <Button color="inherit" size="small" onClick={() => install(needsInstall.then)}>{t("videoEditor.tools.cut.install")}</Button>
           )}>
             {t("videoEditor.tools.cut.needsInstall")} {needsInstall.downloads}
           </Alert>

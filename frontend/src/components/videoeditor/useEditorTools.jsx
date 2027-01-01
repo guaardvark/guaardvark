@@ -501,7 +501,7 @@ export default function useEditorTools({ take, onPickImage, takeClips = null, on
   // "Make the video" is the Cut card's: `asked` carries a press to it, and the page brings the card forward.
   const taken = useRef(0);
   const [asked, setAsked] = useState(null);
-  const [work, setWork] = useState(null); // { ready, busy, part }: what the Cut card is doing; null while it is not on the page
+  const [work, setWork] = useState(null); // { ready, busy, installing, part }: what the Cut card is doing; null while it is not on the page
   const actionsOf = useRef(null);
   const make = () => setAsked((was) => ({ at: (was?.at || 0) + 1, taken }));
 

@@ -413,7 +413,7 @@ const CutTimeline = ({
         <Box sx={{ flex: 1 }} />
         <Typography variant="caption" noWrap sx={{ opacity: 0.7 }}>{sizeText}</Typography>
         <Button size="small" variant="contained" data-testid="cut-timeline-make" disabled={!canMake} onClick={onMake} sx={{ textTransform: "none", ml: 0.5 }}>
-          {t(making ? "videoEditor.tools.cut.rendering" : "videoEditor.tools.cut.render")}
+          {t(work?.installing ? "videoEditor.tools.cut.installing" : making ? "videoEditor.tools.cut.rendering" : "videoEditor.tools.cut.render")}
         </Button>
       </Box>
       {making && <LinearProgress variant={work.part == null ? "indeterminate" : "determinate"} value={work.part == null ? undefined : work.part * 100} sx={{ flexShrink: 0 }} />}

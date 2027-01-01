@@ -74,6 +74,7 @@
 - **Put text on the picture.** Drag Text onto the Cut card's preview, drag it to its place, and set its words, size, color, turn and when it shows. Make the video draws it exactly there; moving it afterwards redraws only the text.
 - **More on the Cut card.** Each clip has a thumbnail and shows the part the Art Director kept, and an arranged cut has its song volume back.
 - **The install screen stays in place.** While the installer waited on a system package, its status board slid across the terminal and left broken lines behind. It now redraws in one place.
+- **Make the video sets itself up.** The first time, Make the video installs the cutter it needs (about 35 MB) and then makes your video. It used to stop at a notice you had to scroll to.
 
 ## 3.12.3 — Approving a tool from another device needs the key
 
