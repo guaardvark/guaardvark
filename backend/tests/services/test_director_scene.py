@@ -142,6 +142,28 @@ def test_a_film_that_closes_elsewhere_gets_there(opens, closes, where, says):
     assert (says in problems[0]) if says else problems == []
 
 
+@pytest.mark.parametrize("color, hair, says", [
+    ("dark brown", "dark hair tied in a tight bun", "dark brown hair tied in a tight bun"),
+    ("gray", "cropped hair", "cropped gray hair"),
+    ("black", "black hair in a low bun", "black hair in a low bun"),
+    ("red", "two long braids", "red hair, two long braids"),
+    ("bald", "a bare head", "bald"),
+    ("brown", "hair under a straw hat", "brown hair under a straw hat"),
+])
+def test_every_picture_says_the_color_of_someones_hair(color, hair, says):
+    person = {**RANGER, "looks": "a lean woman in her fifties", "hair_color": color, "hair": hair, "face": "a crooked nose"}
+    front = director.picture_text(_shot(), [person])
+    behind = director.picture_text(_shot("P1 walks on.", who=[{"id": "P1", "seen": "back"}]), [person])
+    assert f"fifties, {says}, a crooked nose, wearing" in front and f"fifties, {says}, wearing" in behind
+
+
+def test_the_color_of_hair_is_a_choice_the_form_makes():
+    people = [director.scene_schema(1, director.SceneForm(staged=x))["properties"]["people"]["items"] for x in (True, False)]
+    assert "hair_color" in people[0]["required"] and "hair_color" not in people[1]["properties"]
+    colors = people[0]["properties"]["hair_color"]["enum"]
+    assert "bald" in colors and not {"dark", "covered"} & set(colors)
+
+
 @pytest.mark.parametrize("action, says", [
     ("The ranger P1 waits.", "The ranger, a lean woman in her fifties with a gray braid, wearing an olive shirt and dusty boots, waits."),
     ("P1 holds the boy's P2 hand.", "holds the boy's hand."),

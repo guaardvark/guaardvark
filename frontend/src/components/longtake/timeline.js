@@ -33,6 +33,20 @@ export function pose(leg, seconds, move, settings, shift, zoom) {
   return [{}, { opacity: p }];
 }
 
+// The marks of the strip under the player, and how many of them stand out. On a described video
+// (separate shots) the quick steps inside a shot are its action, so only its joins and cuts are marked.
+export function stripMarks(seams, described = false) {
+  const ratio = Number(seams?.flag_ratio);
+  const mark = (kind) => (row) => ({
+    ...row, kind, hot: typeof row.flagged === "boolean" ? row.flagged : Number(row.ratio) > ratio,
+  });
+  const joins = (seams?.rows || []).filter((row) => row.ratio != null).map(mark("join"));
+  const jumps = described ? [] : (seams?.hardest_jumps || []).map(mark("jump"));
+  // Where the video is meant to cut: shown, never judged.
+  const cuts = (seams?.cuts || []).map((frame) => ({ frame, kind: "cut", hot: false }));
+  return { marks: [...joins, ...jumps, ...cuts], standOut: (described ? joins : jumps).filter((row) => row.hot).length };
+}
+
 export function issues(take, duration) {
   const { seams, plan, layout } = take;
   if (!seams?.frames || !duration) return [];

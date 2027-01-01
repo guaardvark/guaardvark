@@ -187,6 +187,15 @@ describe("ClipRow", () => {
     expect(screen.getByTestId("clip-join")).toHaveTextContent("The join with clip 2 shows no jump. This clip opens at 1.6 times the speed clip 2 ends at.");
   });
 
+  it("still shows a failed clip and a broken join on a described video", () => {
+    const t = take(["ready", "ready", "failed"], { shots: true });
+    t.plan.keyframes[2].cut = true;
+    t.plan.segments[1].join = { ratio: 3.2, flagged: true };
+    render(<ClipRow take={t} locked={false} selected={null} {...handlers()} />);
+    expect(screen.getAllByTestId("clip-state").map((mark) => mark.dataset.state)).toEqual(["ready", "ready", "failed"]);
+    expect(screen.getAllByTestId("join-stands-out")).toHaveLength(1);
+  });
+
   it("lets an earlier version be brought back or deleted", () => {
     const h = show();
     openPicture(1);

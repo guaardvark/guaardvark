@@ -57,6 +57,7 @@ import FollowBuilder from "../components/longtake/FollowBuilder";
 import ForkTake from "../components/longtake/ForkTake";
 import { LoadTemplateButton, SaveTemplateButton } from "../components/common/ProjectTemplateButtons";
 import RenderReview from "../components/longtake/RenderReview";
+import { stripMarks } from "../components/longtake/timeline";
 import RenderQueue from "../components/longtake/RenderQueue";
 import LongTakeFilmstrip from "../components/longtake/LongTakeFilmstrip";
 import LongTakeJoinSettings from "../components/longtake/LongTakeJoinSettings";
@@ -149,20 +150,13 @@ const joinedSpan = (take, rows) => {
   return last.start + last.length;
 };
 
-const JumpTimeline = ({ seams, videoRef, duration }) => {
+const JumpTimeline = ({ seams, videoRef, duration, described }) => {
   const { t } = useUiTranslation();
   const frames = Number(seams?.frames) || 0;
-  if (!frames) return null;
-  const jumps = seams.hardest_jumps || [];
+  const { marks, standOut } = stripMarks(seams, described);
+  if (!frames || (described && marks.length === 0)) return null;
   const cuts = seams.cuts || [];
   const flagRatio = Number(seams.flag_ratio);
-  const isFlagged = (row) => row.kind !== "cut" && (typeof row.flagged === "boolean" ? row.flagged : Number(row.ratio) > flagRatio);
-  const marks = [
-    ...(seams.rows || []).filter((row) => row.ratio != null).map((row) => ({ ...row, kind: "join" })),
-    ...jumps.map((row) => ({ ...row, kind: "jump" })),
-    // Where the video is meant to cut: shown, never judged.
-    ...cuts.map((frame) => ({ frame, kind: "cut" })),
-  ];
   // duration is the loaded file's length in seconds; null until its metadata is read.
   const timeOf = (frame) => (duration ? (frame / frames) * duration : null);
   const seek = (frame) => {
@@ -172,13 +166,11 @@ const JumpTimeline = ({ seams, videoRef, duration }) => {
     video.currentTime = Math.max(0, at - 0.5);
     video.play().catch(() => {});
   };
-  const flagged = jumps.filter(isFlagged).length;
   return (
     <Box>
       <Box sx={{ position: "relative", height: 18, borderRadius: 1, bgcolor: "action.hover" }}>
         {marks.map((mark) => {
           const at = timeOf(mark.frame);
-          const hot = isFlagged(mark);
           return (
             <Tooltip
               key={`${mark.kind}-${mark.frame}`}
@@ -209,7 +201,7 @@ const JumpTimeline = ({ seams, videoRef, duration }) => {
                     borderRadius: 1,
                     ...(mark.kind === "cut"
                       ? { color: "text.primary", background: "repeating-linear-gradient(to bottom, currentColor 0 3px, transparent 3px 6px)" }
-                      : { bgcolor: hot ? "warning.main" : mark.kind === "join" ? "text.disabled" : "text.secondary" }),
+                      : { bgcolor: mark.hot ? "warning.main" : mark.kind === "join" ? "text.disabled" : "text.secondary" }),
                   },
                 }}
               />
@@ -218,9 +210,8 @@ const JumpTimeline = ({ seams, videoRef, duration }) => {
         })}
       </Box>
       <Typography variant="caption" sx={{ display: "block", mt: 0.25, opacity: 0.7 }}>
-        {flagged
-          ? t("longTake.player.jumpsSome", { count: flagged, ratio: flagRatio })
-          : t("longTake.player.jumpsNone", { ratio: flagRatio })}
+        {standOut > 0 && t("longTake.player.jumpsSome", { count: standOut, ratio: flagRatio })}
+        {standOut === 0 && !described && t("longTake.player.jumpsNone", { ratio: flagRatio })}
         {cuts.length > 0 && ` ${t("longTake.player.cuts", { count: cuts.length })}`}
       </Typography>
     </Box>
@@ -2627,7 +2618,7 @@ const LongTakePage = () => {
               }}
               style={{ width: "100%", height: "100%", objectFit: "contain", display: "block" }} />
           </Box>
-          {!clipUrl && <JumpTimeline seams={take?.seams} videoRef={videoRef} duration={videoDuration} />}
+          {!clipUrl && <JumpTimeline seams={take?.seams} videoRef={videoRef} duration={videoDuration} described={Boolean(take?.shots)} />}
           <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap" }}>
             <Button variant="outlined" size="small" component="a" href={clipUrl || finalUrl} download>
               {t("longTake.actions.download")}

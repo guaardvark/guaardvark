@@ -4,7 +4,7 @@ import React, { useState } from "react";
 import { Box, Button, CircularProgress, FormControl, InputLabel, MenuItem, Select, Stack, TextField, Typography } from "@mui/material";
 import { useUiTranslation } from "../../i18n";
 
-const SHOT_COUNTS = [3, 4, 6, 8, 12];
+const SHOT_COUNTS = [2, 3, 4, 6, 8, 12];
 
 export default function DescribeVideo({ shotSeconds, maxSeconds, busy, onWrite }) {
   const { t } = useUiTranslation();
