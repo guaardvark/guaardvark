@@ -568,10 +568,13 @@ def route_and_execute():
                 # Save assistant response with screenshot markdown. An agent
                 # loop's facts check rides along so the note survives reload.
                 verified = result.get("verified") if result.get("type") == "agent_result" else None
+                extra = {"verified": verified} if verified is not None else {}
+                if result.get("given_from"):
+                    extra["provenance"] = {"given_from": result["given_from"]}
                 assistant_msg = LLMMessage(
                     session_id=session_id, role="assistant",
                     content=display_content, timestamp=datetime.now(),
-                    extra_data={"verified": verified} if verified is not None else None,
+                    extra_data=extra or None,
                 )
                 db.session.add(assistant_msg)
 

@@ -2290,27 +2290,43 @@ _stats_locks: Dict[str, threading.Lock] = {}
 _stats_guard = threading.Lock()
 
 
-def files_given(results) -> List[Dict[str, Any]]:
-    """The files a set of search results came from, best first as found:
-    ``[{"document_id", "source", "passages", "relevance"}]``.
+def passage_from(meta: Dict[str, Any], score=None, at: Optional[str] = None) -> Optional[Dict[str, Any]]:
+    """Which file a passage came from, as a saved reply records it:
+    ``{"document_id", "source", "relevance", "at"}``, or None for a passage
+    that belongs to no file (a corpus summary).
 
-    ``results`` are search_with_llamaindex's. A passage that belongs to no file
-    (a corpus summary) is left out; ``relevance`` is the reranker's best score
-    for the file, absent when it did not run.
+    ``score`` is the reranker's. ``at`` is the line that opens the passage in
+    a tool's output, so files_given can tell whether the model got that far.
     """
+    stored = re.fullmatch(r"(?:doc_)?(\d+)(?:_.*)?", str((meta or {}).get("document_id") or ""))
+    if not stored:
+        return None
+    origin: Dict[str, Any] = {"document_id": int(stored.group(1)), "source": str(meta.get("source_filename") or "")}
+    if isinstance(score, (int, float)):
+        origin["relevance"] = round(float(score), 3)
+    if at:
+        origin["at"] = at
+    return origin
+
+
+def files_given(origins, shown: Optional[str] = None) -> List[Dict[str, Any]]:
+    """The files behind a set of passages (passage_from), in the order found:
+    ``[{"document_id", "source", "passages", "relevance"}]``, with the best
+    score of each. With ``shown``, the text the model read, a passage whose
+    opening line is not in it is left out. A file read as a whole
+    (document_path_resolver.document_at) has no ``passages``."""
+    from html import escape
     files: Dict[int, Dict[str, Any]] = {}
-    for result in results or []:
-        meta = result.get("metadata") or {}
-        stored = re.fullmatch(r"(?:doc_)?(\d+)(?:_.*)?", str(meta.get("document_id") or ""))
-        if not stored:
+    for origin in origins or []:
+        at = origin.get("at")
+        if shown is not None and at and at not in shown and escape(at, quote=False) not in shown:
             continue
-        doc_id = int(stored.group(1))
-        entry = files.setdefault(doc_id, {
-            "document_id": doc_id, "source": str(meta.get("source_filename") or ""), "passages": 0})
-        entry["passages"] += 1
-        score = result.get("rerank_score")
-        if isinstance(score, (int, float)):
-            entry["relevance"] = max(round(float(score), 3), entry.get("relevance", 0.0))
+        entry = files.setdefault(origin["document_id"], {
+            "document_id": origin["document_id"], "source": origin["source"]})
+        if not origin.get("whole"):
+            entry["passages"] = entry.get("passages", 0) + 1
+        if "relevance" in origin:
+            entry["relevance"] = max(origin["relevance"], entry.get("relevance", origin["relevance"]))
     return list(files.values())
 
 

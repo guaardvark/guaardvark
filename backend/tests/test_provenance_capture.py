@@ -218,13 +218,66 @@ def test_a_reply_names_the_files_its_passages_came_from(app):
     assert prov["given_from"] == [{"document_id": 12, "source": "lease.pdf", "passages": 2, "relevance": 0.912}]
 
 
-def test_a_document_tool_call_keeps_only_the_files_the_model_read():
-    from backend.services.agent_tools import ToolResult
+def _search_result(monkeypatch, names, text="Rent is due. " * 45, query="late fee in lease.pdf"):
+    import backend.tools.rag_tools as rag_tools
+    monkeypatch.setattr(rag_tools, "is_mcp_transport", lambda tool: False)
+    monkeypatch.setattr(rag_tools, "search_with_llamaindex", lambda *a, **k: {"trace": {"legs": ["vector"]}, "results": [
+        {"text": text, "score": 0.5, "rerank_score": round(0.9 - n / 100, 2),
+         "metadata": {"source_filename": name, "document_id": f"doc_{doc_id}_x"}} for n, (doc_id, name) in enumerate(names)]})
+    return rag_tools.KnowledgeSearchTool().execute(query, top_k=len(names))
+
+
+def test_a_search_call_records_only_the_passages_the_model_read(monkeypatch):
+    """Nine long passages do not fit the tool's window: the cut ones are not
+    counted, also when the question itself names the file."""
     from backend.services.unified_chat_engine import _given_from
     from backend.utils.agent_output_parser import format_tool_result_for_llm
-    files = [{"document_id": 3, "source": "a & b.md", "passages": 1}, {"document_id": 4, "source": "cut.md", "passages": 1}]
-    result = ToolResult(success=True, output="[1] a & b.md\nRent is due.", metadata={"given_from": files})
-    shown = format_tool_result_for_llm("search_knowledge_base", result, format="xml")
-    assert _given_from(result, shown) == {"given_from": files[:1]}
-    assert "given_from" not in shown and "cut.md" not in shown, "the record is for the page, not the prompt"
-    assert _given_from(ToolResult(success=False, error="x", metadata={"given_from": files}), shown) == {}
+    result = _search_result(monkeypatch, [(3, "a & b.md")] * 8 + [(4, "lease.pdf")])
+    whole = format_tool_result_for_llm("search_knowledge_base", result, format="xml")
+    assert "passages_from" not in whole, "the record is for the page, not the prompt"
+    shown = whole[:4000]
+    read = shown.count("] a & b.md")
+    assert 0 < read < 8 and "lease.pdf" in shown
+    assert _given_from(result, shown) == {"given_from": [
+        {"document_id": 3, "source": "a & b.md", "passages": read, "relevance": 0.9}]}
+    assert [f["document_id"] for f in _given_from(result, whole)["given_from"]] == [3, 4]
+    result.success = False
+    assert _given_from(result, whole) == {}
+
+
+def test_reading_on_in_a_cut_result_records_the_passages_read(monkeypatch, tmp_path):
+    from backend.services import research_workspace as rw
+    from backend.services.unified_chat_engine import _given_from
+    from backend.tools.research_tools import ReadResultTool
+    monkeypatch.setattr(rw, "_session_dir", lambda session_id: tmp_path)
+    result = _search_result(monkeypatch, [(3, "a.md"), (4, "b.md"), (5, "c.md")], text="one\ntwo\nthree")
+    kept = rw.keep("s1", "search_knowledge_base", {}, result.output, result.metadata["passages_from"])
+    lines = result.output.split("\n")
+    two = next(n for n, line in enumerate(lines, 1) if line.startswith("[2]"))
+    read = ReadResultTool().execute(id=kept["id"], start_line=two + 1, end_line=two + 2, _agent_context={"session_id": "s1"})
+    assert [f["document_id"] for f in _given_from(read, read.output)["given_from"]] == [4]
+    found = ReadResultTool().execute(id=kept["id"], pattern=r"^\[3\]", _agent_context={"session_id": "s1"})
+    assert [f["document_id"] for f in _given_from(found, found.output)["given_from"]] == [5]
+
+
+def test_an_agent_run_records_the_files_its_tools_read(monkeypatch):
+    from backend.services.agent_executor import AgentResult, AgentStep
+    result = _search_result(monkeypatch, [(3, "a.md"), (3, "a.md")])
+    steps = [AgentStep(iteration=1, observations=[{"tool": "search_knowledge_base", "result": result.to_dict()},
+                                                  {"tool": "web_search", "result": {"success": True, "output": "x", "metadata": None}}])]
+    assert AgentResult(final_answer="ok", steps=steps).files_given() == [
+        {"document_id": 3, "source": "a.md", "passages": 2, "relevance": 0.9}]
+
+
+def test_a_document_read_from_disk_is_recorded_as_that_document(app, monkeypatch, tmp_path):
+    from backend import config
+    from backend.models import Document
+    from backend.services.document_path_resolver import document_at
+    from backend.services.indexing_service import files_given
+    monkeypatch.setattr(config, "UPLOAD_DIR", str(tmp_path))
+    (tmp_path / "a").mkdir()
+    (tmp_path / "a" / "lease.pdf").write_text("x")
+    db.session.add(Document(id=9, filename="lease.pdf", path="a/lease.pdf"))
+    db.session.commit()
+    assert files_given(document_at(tmp_path / "a" / "lease.pdf"), "text") == [{"document_id": 9, "source": "lease.pdf"}]
+    assert document_at(tmp_path / "a" / "other.pdf") == [] and document_at("/etc/hosts") == []

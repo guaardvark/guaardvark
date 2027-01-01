@@ -392,6 +392,7 @@ class ProcessFileTool(BaseTool):
             return ToolResult(success=False, error=problem)
 
         from backend import config
+        from backend.services.document_path_resolver import document_at
         root = Path(config.GUAARDVARK_ROOT).resolve()
         shown = path.relative_to(root).as_posix() if path.is_relative_to(root) else str(path)
 
@@ -408,7 +409,8 @@ class ProcessFileTool(BaseTool):
             return ToolResult(
                 success=True,
                 output=f"Text of {shown} ({path.suffix.lstrip('.').lower()}, {words} words):\n\n{text}",
-                metadata={"file_path": shown, "format": path.suffix.lstrip(".").lower(), "word_count": words},
+                metadata={"file_path": shown, "format": path.suffix.lstrip(".").lower(), "word_count": words,
+                          "passages_from": document_at(path)},
             )
 
         try:
@@ -467,6 +469,7 @@ class ProcessFileTool(BaseTool):
             success=True,
             output=f"Text of {shown} ({', '.join(counts)}):\n\n{text}",
             metadata={
+                'passages_from': document_at(path),
                 'file_path': shown,
                 'format': fmt,
                 'size_bytes': meta.size_bytes,

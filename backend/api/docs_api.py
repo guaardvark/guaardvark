@@ -5,6 +5,7 @@ import datetime
 import json
 import logging
 import os
+import re
 from typing import Optional
 
 from flask import Blueprint, current_app, jsonify, request
@@ -293,14 +294,34 @@ def _files_a_reply_was_given(extra_data) -> list:
     return files
 
 
+def _named_by_an_older_reply(extra_data, filename: str) -> bool:
+    """Whether a reply saved without document ids was given text from a file of
+    this name: its prompt's sources, or what its document tools printed."""
+    if filename in ((extra_data.get("provenance") or {}).get("rag_sources") or []):
+        return True
+    opens_a_passage = re.compile(rf"^\[\d+\] {re.escape(filename)}(?: p\.| · | \(|$)", re.M)
+    for step in extra_data.get("steps") or []:
+        for call in (step or {}).get("tool_calls") or []:
+            if not (call or {}).get("success"):
+                continue
+            shown = str(call.get("output_preview") or "")
+            if call.get("tool_name") == "search_knowledge_base" and opens_a_passage.search(shown):
+                return True
+            if call.get("tool_name") == "read_document_section" and shown.startswith((f"{filename} —", f"{filename} ·")):
+                return True
+    return False
+
+
 def _replies_given(document) -> dict:
     """The saved chat replies that were given text from ``document``, newest
     first: ``{"replies": [{"message", "passages", "relevance", "matched_by"}],
     "unclear": n}``.
 
-    Replies saved before the document's id was kept name their files only. One
-    is matched by name when no other document has that name; otherwise it is
-    counted in ``unclear`` and not listed.
+    A reply is matched by the document's id. Two kinds are matched by file name
+    instead: replies saved before ids were kept, and replies given a document
+    of this name that has since been deleted, which is how a file is replaced.
+    When another document has the same name, those are counted in ``unclear``
+    and not listed.
     """
     from sqlalchemy import Text, cast, or_
     from backend.models import LLMMessage
@@ -311,34 +332,39 @@ def _replies_given(document) -> dict:
         db.session.query(LLMMessage)
         .filter(LLMMessage.role == "assistant")
         .filter(or_(saved.contains(f'"document_id": {document.id}', autoescape=True),
-                    saved.contains(json.dumps(document.filename), autoescape=True)))
+                    saved.contains(json.dumps(document.filename)[1:-1], autoescape=True)))
         .order_by(LLMMessage.timestamp.desc(), LLMMessage.id.desc())
         .all()
     )
-    name_is_shared = None
+    name_is_shared = db.session.query(DBDocument.id).filter(
+        DBDocument.filename == document.filename, DBDocument.id != document.id).first() is not None
+    still_here = {}
+
+    def deleted(doc_id) -> bool:
+        if doc_id not in still_here:
+            still_here[doc_id] = db.session.get(DBDocument, doc_id) is not None
+        return not still_here[doc_id]
+
     replies, unclear = [], 0
     for row in rows:
         extra = row.extra_data if isinstance(row.extra_data, dict) else {}
         files = _files_a_reply_was_given(extra)
-        if files:
-            mine = [f for f in files if f.get("document_id") == document.id]
-            if mine:
-                scores = [f["relevance"] for f in mine if isinstance(f.get("relevance"), (int, float))]
-                replies.append({"message": row, "passages": sum(int(f.get("passages") or 0) for f in mine),
-                                "relevance": max(scores) if scores else None, "matched_by": "id"})
-            continue
-        if document.filename not in ((extra.get("provenance") or {}).get("rag_sources") or []):
-            continue
-        if name_is_shared is None:
-            name_is_shared = db.session.query(DBDocument.id).filter(
-                DBDocument.filename == document.filename, DBDocument.id != document.id).first() is not None
-        if name_is_shared:
-            unclear += 1
-            continue
-        passages = [p for p in (extra["provenance"].get("rag_passages") or []) if p.get("source") == document.filename]
-        scores = [p["score"] for p in passages if isinstance(p.get("score"), (int, float))]
-        replies.append({"message": row, "passages": len(passages) or None,
-                        "relevance": max(scores) if scores else None, "matched_by": "name"})
+        mine, matched_by = [f for f in files if f.get("document_id") == document.id], "id"
+        if not mine:
+            matched_by = "name"
+            mine = [f for f in files if f.get("source") == document.filename and deleted(f.get("document_id"))]
+            if not mine and (files or not _named_by_an_older_reply(extra, document.filename)):
+                continue
+            if name_is_shared:
+                unclear += 1
+                continue
+            if not mine:
+                mine = [{"passages": 1, "relevance": p.get("score")}
+                        for p in (extra.get("provenance") or {}).get("rag_passages") or []
+                        if p.get("source") == document.filename]
+        scores = [f["relevance"] for f in mine if isinstance(f.get("relevance"), (int, float))]
+        replies.append({"message": row, "passages": sum(int(f.get("passages") or 0) for f in mine) or None,
+                        "relevance": max(scores) if scores else None, "matched_by": matched_by})
     return {"replies": replies, "unclear": unclear}
 
 

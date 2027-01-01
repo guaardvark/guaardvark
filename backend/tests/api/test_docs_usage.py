@@ -117,3 +117,25 @@ def test_an_unindexed_document_keeps_its_record_and_an_unknown_one_is_404(app):
     db.session.commit()
     assert _usage(app, 1)["reply_count"] == 1
     assert app.test_client().get("/api/docs/99/usage").status_code == 404
+
+
+def test_older_replies_whose_document_tools_read_the_file_are_found(app):
+    search = {"tool_name": "search_knowledge_base", "success": True, "params": {"query": "lease.pdf"}}
+    _turn(1, "a", {"steps": [{"tool_calls": [{**search, "output_preview": "KNOWLEDGE BASE\n\n[1] lease.pdf p.4 (rerank 0.9)\nRent"}]}]})
+    _turn(2, "b", {"steps": [{"tool_calls": [{"tool_name": "read_document_section", "success": True,
+                                              "output_preview": "lease.pdf · section ~ Rent — passages 1-2 of 2"}]}]})
+    _turn(3, "named in the question only", {"steps": [{"tool_calls": [
+        {**search, "output_preview": 'KNOWLEDGE BASE — 1 result(s) for "lease.pdf"\n\n[1] old-lease.pdf (score 0.2)\nx'}]}]})
+    usage = _usage(app, 1)
+    assert [r["question"] for r in usage["replies"]] == ["b", "a"] and usage["matched_by_name"] == 2
+
+
+def test_a_file_deleted_and_uploaded_again_keeps_its_replies(app):
+    _turn(1, "q", {"provenance": {"given_from": [_given(1, "lease.pdf", 2, relevance=0.8)]}})
+    db.session.delete(db.session.get(Document, 1))
+    db.session.flush()
+    db.session.add(Document(id=30, filename="lease.pdf", path="a/lease.pdf", index_status="INDEXED"))
+    db.session.commit()
+    usage = _usage(app, 30)
+    assert (usage["reply_count"], usage["matched_by_name"]) == (1, 1)
+    assert (usage["replies"][0]["passages"], usage["replies"][0]["relevance"]) == (2, 0.8)

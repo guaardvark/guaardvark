@@ -209,6 +209,21 @@ def file_outside_uploads(doc) -> Optional[Path]:
         return None
 
 
+def document_at(path) -> list[dict]:
+    """The document stored at ``path``, for the record of a reply that read the
+    file from disk: ``[{"document_id", "source", "whole"}]``, or [] when the
+    file is not one of the person's documents."""
+    try:
+        from backend.config import UPLOAD_DIR
+        from backend.models import Document, db
+        rel = Path(os.path.realpath(path)).relative_to(os.path.realpath(UPLOAD_DIR)).as_posix()
+        row = db.session.query(Document.id, Document.filename).filter(Document.path == rel).first()
+    except Exception as e:  # noqa: BLE001 - not an upload, or no database here: the read itself worked
+        logger.debug("document_at: %s: %s", path, e)
+        return []
+    return [{"document_id": row.id, "source": row.filename, "whole": True}] if row else []
+
+
 def resolve_document_path(doc) -> Optional[Path]:
     """Return the first candidate path that actually exists on disk.
 

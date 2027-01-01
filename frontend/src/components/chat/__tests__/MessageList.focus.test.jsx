@@ -12,7 +12,8 @@ describe("MessageList opened at one reply", () => {
   let shown;
   beforeEach(() => {
     shown = [];
-    Element.prototype.scrollIntoView = function scrolled() { shown.push(this.textContent); };
+    Element.prototype.getBoundingClientRect = function rect() { return { top: this.textContent === "reply 2" ? 300 : 100 }; };
+    Element.prototype.scrollTo = function scrolled({ top }) { shown.push(top); };
   });
 
   it("scrolls to it once its chat has loaded, and says so", () => {
@@ -20,7 +21,7 @@ describe("MessageList opened at one reply", () => {
     const { rerender } = render(<MessageList messages={[]} focusMessageId={2} onFocused={onFocused} />);
     expect(onFocused).not.toHaveBeenCalled();
     rerender(<MessageList messages={MESSAGES} focusMessageId={2} onFocused={onFocused} />);
-    expect(shown).toEqual(["reply 2"]);
+    expect(shown).toEqual([184]);
     expect(onFocused).toHaveBeenCalledTimes(1);
   });
 

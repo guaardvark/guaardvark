@@ -91,6 +91,11 @@ const planFields = (result) => {
   return { messageType: "plan", plan: result.plan, findings: result.findings || "" };
 };
 
+// Chats started elsewhere (the floating chat, the CLI, the API) have ids of
+// other shapes than this page's own session_<time>; any id the server can store
+// is kept, so a chat opened here is still here after a reload.
+const SESSION_ID = /^[\w.:-]{1,36}$/;
+
 const ChatPage = () => {
   const { t } = useUiTranslation();
   const { projectId } = useParams();
@@ -201,7 +206,7 @@ const ChatPage = () => {
 
     let storedSessionId = localStorage.getItem(storageKey);
 
-    if (storedSessionId && !/^session_\d+$/.test(storedSessionId)) {
+    if (storedSessionId && !SESSION_ID.test(storedSessionId)) {
       console.warn("Invalid session ID format detected, creating new session");
       storedSessionId = null;
     }
@@ -452,11 +457,13 @@ const ChatPage = () => {
   useEffect(() => {
     if (prevProjectIdRef.current === projectId) return;
     prevProjectIdRef.current = projectId;
+    // A link that names a chat wins over the one this project had open.
+    if (searchParams.get("session")) return;
 
     const storageKey = `guaardvark_chat_session_id_${projectId || 'global'}`;
     let storedSessionId = localStorage.getItem(storageKey);
 
-    if (storedSessionId && !/^session_\d+$/.test(storedSessionId)) {
+    if (storedSessionId && !SESSION_ID.test(storedSessionId)) {
       storedSessionId = null;
     }
 
@@ -847,7 +854,12 @@ const ChatPage = () => {
 
       historyLoadingRef.current = currentKey;
       try {
-        const history = await getChatHistory(sessionId, null, focusMessageId ? 1000 : 100);
+        let history = await getChatHistory(sessionId, null, 100);
+        // The reply a link names can be older than the latest hundred.
+        if (focusMessageId && history?.total_count > history?.messages?.length
+          && !history.messages.some((m) => m.message_id === focusMessageId)) {
+          history = await getChatHistory(sessionId, null, history.total_count);
+        }
         // Another chat or project was opened while this one loaded: its messages
         // must not be merged into the chat now on screen.
         if (historyWantedRef.current !== currentKey) return;

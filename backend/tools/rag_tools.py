@@ -3,7 +3,7 @@ import time
 from typing import Any, Dict, List
 
 from backend.services.agent_tools import BaseTool, ToolParameter, ToolResult
-from backend.services.indexing_service import files_given, search_with_llamaindex
+from backend.services.indexing_service import passage_from, search_with_llamaindex
 from backend.utils.backend_http import is_mcp_caller, is_mcp_transport, run_tool_in_backend
 from backend.utils.page_ocr import OCR_NOTE
 
@@ -13,6 +13,27 @@ logger = logging.getLogger(__name__)
 # LLM-summarized) so the caller can cite them; this only bounds how much of a
 # long chunk is shown before an explicit truncation marker.
 _CHUNK_CHARS = 600
+
+
+def _passage_line(number: int, result: Dict[str, Any]) -> str:
+    """The line that opens a passage in the rendered block."""
+    meta = result.get("metadata") or {}
+    src = meta.get("source_filename") or meta.get("file_path") or "unknown source"
+    page = meta.get("page_label")
+    loc = f" p.{page}" if page else ""
+    # Two numbers with different meanings. When the cross-encoder ran, its
+    # relevance score is what the ranking starts from; the retrieval (fusion)
+    # score is from the step before and does not follow the order shown.
+    score = result.get("score")
+    rerank = result.get("rerank_score")
+    shown = []
+    if isinstance(rerank, (int, float)):
+        shown.append(f"rerank {rerank:.3f}")
+    if isinstance(score, (int, float)):
+        shown.append(f"retrieval {score:.3f}" if shown else f"score {score:.3f}")
+    score_s = f" ({' · '.join(shown)})" if shown else ""
+    ocr = " · OCR" if meta.get("text_quality") == "ocr" else ""
+    return f"[{number}] {src}{loc}{ocr}{score_s}"
 
 
 def _render(query: str, results: List[Dict[str, Any]], trace: Dict[str, Any]) -> str:
@@ -88,27 +109,11 @@ def _render(query: str, results: List[Dict[str, Any]], trace: Dict[str, Any]) ->
     body = []
     any_ocr = False
     for i, r in enumerate(results, 1):
-        meta = r.get("metadata") or {}
-        src = meta.get("source_filename") or meta.get("file_path") or "unknown source"
-        page = meta.get("page_label")
-        loc = f" p.{page}" if page else ""
-        # Two numbers with different meanings. When the cross-encoder ran, its
-        # relevance score is what the ranking starts from; the retrieval (fusion)
-        # score is from the step before and does not follow the order shown.
-        score = r.get("score")
-        rerank = r.get("rerank_score")
-        shown = []
-        if isinstance(rerank, (int, float)):
-            shown.append(f"rerank {rerank:.3f}")
-        if isinstance(score, (int, float)):
-            shown.append(f"retrieval {score:.3f}" if shown else f"score {score:.3f}")
-        score_s = f" ({' · '.join(shown)})" if shown else ""
         text = (r.get("text") or "").strip()
         if len(text) > _CHUNK_CHARS:
             text = text[:_CHUNK_CHARS].rstrip() + f"… [+{len(r['text']) - _CHUNK_CHARS} chars]"
-        ocr = " · OCR" if meta.get("text_quality") == "ocr" else ""
-        any_ocr = any_ocr or bool(ocr)
-        body.append(f"\n[{i}] {src}{loc}{ocr}{score_s}\n{text}")
+        any_ocr = any_ocr or (r.get("metadata") or {}).get("text_quality") == "ocr"
+        body.append(f"\n{_passage_line(i, r)}\n{text}")
 
     if any_ocr:
         head.append(OCR_NOTE)
@@ -215,10 +220,12 @@ class KnowledgeSearchTool(BaseTool):
             # An empty result set is a real answer, not a failure -- reporting it as
             # an error made "nothing indexed matches" indistinguishable from "the
             # index is broken", and the trace already carries which one it was.
+            origins = [passage_from(r.get("metadata"), r.get("rerank_score"), at=_passage_line(i, r))
+                       for i, r in enumerate(results, 1)]
             return ToolResult(
                 success=True,
                 output=_render(query, results, trace),
-                metadata={"retrieval": trace, "results": results, "given_from": files_given(results)},
+                metadata={"retrieval": trace, "results": results, "passages_from": [o for o in origins if o]},
             )
         except Exception as e:
             logger.error(f"Error in KnowledgeSearchTool: {e}", exc_info=True)

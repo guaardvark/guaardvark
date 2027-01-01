@@ -430,7 +430,7 @@ _MAX_OUTPUT_CHARS = 12000
 _BULKY_METADATA_KEYS = {"screenshot", "image", "image_base64", "base64", "data", "html", "content",
                         "raw", "result"}
 # Kept with the saved reply for the pages that read it; says nothing the output does not.
-_RECORD_ONLY_KEYS = {"given_from"}
+_RECORD_ONLY_KEYS = {"passages_from"}
 
 
 def _compact_metadata(metadata: Any) -> Any:

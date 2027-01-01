@@ -1425,7 +1425,8 @@ def _cut_observation(session_id, tool_name: str, params, result, formatted: str,
         try:
             from backend.services import research_workspace
             text, kept_id = research_workspace.cut_with_handle(
-                session_id, tool_name, params, out_text, prefix, budget)
+                session_id, tool_name, params, out_text, prefix, budget,
+                passages_from=(result.metadata or {}).get("passages_from"))
             return text + "\n</observation>", kept_id
         except Exception as exc:  # noqa: BLE001 - a full disk must not end the turn
             logger.warning("Could not keep the %s result: %s", tool_name, exc)
@@ -3372,16 +3373,14 @@ def _passage_record(passage: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def _given_from(result, shown: str) -> Dict[str, Any]:
-    """``{"given_from": [...]}`` for a call that handed the model text from the
-    person's files (``metadata.given_from``), else {}. A file whose name is not
-    in ``shown``, the part of the result the model read, was cut off and is
-    left out. Kept on the saved step: GET /api/docs/<id>/usage reads it."""
-    from html import escape
-    files = (getattr(result, "metadata", None) or {}).get("given_from")
-    if not getattr(result, "success", False) or not isinstance(files, list):
-        return {}
-    read = [f for f in files if f.get("source") and (f["source"] in shown or escape(f["source"]) in shown)]
-    return {"given_from": read} if read else {}
+    """``{"given_from": [...]}`` for a call that gave the model text from the
+    person's files (``metadata.passages_from``), else {}. ``shown`` is the part
+    of the result the model read. Kept on the saved step, where
+    GET /api/docs/<id>/usage reads it."""
+    from backend.services.indexing_service import files_given
+    origins = (getattr(result, "metadata", None) or {}).get("passages_from")
+    files = files_given(origins, shown) if getattr(result, "success", False) and origins else []
+    return {"given_from": files} if files else {}
 
 
 def passages_shown(provenance: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
@@ -8081,9 +8080,10 @@ class UnifiedChatEngine:
         read = [_passage_record(p) for p in found.get("passages") or [] if p.get("text")]
         if read:
             self._prov_note("rag_passages", read[:10])
-        from backend.services.indexing_service import files_given
-        files = files_given([{"metadata": {"document_id": p.get("document_id"), "source_filename": p["source"]},
-                              "rerank_score": p.get("score")} for p in found.get("passages") or []])
+        from backend.services.indexing_service import files_given, passage_from
+        origins = [passage_from({"document_id": p.get("document_id"), "source_filename": p["source"]}, p.get("score"))
+                   for p in found.get("passages") or []]
+        files = files_given([o for o in origins if o])
         if files:
             self._prov_note("given_from", files)
         return "\n\n".join(chunks)

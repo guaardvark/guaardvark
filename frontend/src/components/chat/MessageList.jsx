@@ -27,7 +27,12 @@ const MessageList = forwardRef(({ messages, sessionId, onOrchestratorUpdate, foc
       : scrollRef.current?.querySelector(`[data-message-id="${focusMessageId}"]`)?.firstElementChild;
     if (target) {
       focusedRef.current = safeMessages.length;
-      target.scrollIntoView({ block: "start" });
+      // Only the list moves: scrollIntoView would also scroll the page around it.
+      const list = scrollRef.current;
+      list.scrollTo?.({
+        top: list.scrollTop + target.getBoundingClientRect().top - list.getBoundingClientRect().top - 16,
+        behavior: "instant",
+      });
       target.animate?.([{ outline: "2px solid currentColor", outlineOffset: "4px" }, { outline: "2px solid transparent", outlineOffset: "4px" }], { duration: 2500 });
       onFocused?.();
       return;

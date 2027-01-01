@@ -747,6 +747,7 @@ class ReadFileTool(BaseTool):
         return not (target and is_within(target, own))
 
     def execute(self, path: str = None, start_line: int = None, **_ignored) -> ToolResult:
+        from backend.services.document_path_resolver import document_at
         from backend.utils.path_safety import is_sensitive
 
         target = self._resolve(path)
@@ -800,7 +801,7 @@ class ReadFileTool(BaseTool):
                               metadata={"lines": 0})
         tail = f"\n[more follows: call read_file again with start_line={last + 1}]" if more else "\n[end of file]"
         return ToolResult(success=True, output=f"{shown}, lines {start}-{last}:\n" + "\n".join(out) + tail,
-                          metadata={"lines": len(out), "more": more})
+                          metadata={"lines": len(out), "more": more, "passages_from": document_at(target)})
 
 
 def _human_size(n: int) -> str:

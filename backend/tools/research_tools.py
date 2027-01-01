@@ -78,7 +78,8 @@ class ReadResultTool(BaseTool):
             cite = " Cite the page, not the line number." if found.get("paged") else ""
             return ToolResult(success=True, output=(
                 f"{head}. {found['count']} lines match '{pattern}'.{more}\n{found['text']}\n"
-                f"[Read around a match with read_result(id=\"{rid}\", start_line=<its number>).{cite}]"))
+                f"[Read around a match with read_result(id=\"{rid}\", start_line=<its number>).{cite}]"),
+                metadata={"passages_from": rw.passages_read(text, info.get("passages_from"), found["lines"])})
 
         try:
             page = rw.read_lines(text, start_line, end_line)
@@ -102,7 +103,9 @@ class ReadResultTool(BaseTool):
                                                        f"{page['total']}: the end of {rid}.]")
         return ToolResult(success=True, output=f"{head}.{pages_note}\n{page['text']}\n{footer}",
                           metadata={"id": rid, "first": page["first"], "last": page["last"],
-                                    "total": page["total"]})
+                                    "total": page["total"],
+                                    "passages_from": rw.passages_read(
+                                        text, info.get("passages_from"), range(page["first"], page["last"] + 1))})
 
 
 class RecallConversationTool(BaseTool):
