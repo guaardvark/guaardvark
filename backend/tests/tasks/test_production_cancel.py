@@ -229,3 +229,24 @@ def test_an_old_run_cannot_finish_a_production_that_was_cancelled_and_retried(ap
     now = _now(production)
     assert now.status == now.current_stage == "screenwriting"
     assert now.settings_json[STAGE_RUN_KEY]["id"] == second[0]
+
+
+def test_the_render_has_let_go_of_the_card_when_the_score_is_made(app, production, tmp_path, monkeypatch):
+    from backend.services.gpu_resource_policy import gpu_holder_now
+    monkeypatch.setattr("backend.config.STORAGE_DIR", str(tmp_path))
+    _at(production, "rendering", shots=1, tmp_path=tmp_path)
+    held = {}
+
+    class Clips(_Clips):
+        def i2v_from_image(self, **kw):
+            held["clip"] = gpu_holder_now()
+            return super().i2v_from_image(**kw)
+
+    foundry = MagicMock()
+    foundry.generate_music.side_effect = lambda **kw: held.update(score=gpu_holder_now())
+    with patch("backend.services.swarm.clients.VideoEditorComposeClient") as composer, \
+         patch("backend.services.plugin_bridge.job_service_start_enabled", return_value=False):
+        composer.return_value.compose_arrangement.return_value = None
+        tasks.run_editor(production.id, i2v=Clips(), audio_foundry=foundry, ffmpeg=_ffmpeg())
+    assert held == {"clip": f"video_render:prod_{production.id}", "score": None}
+    assert _now(production).current_stage == "complete"

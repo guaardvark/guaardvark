@@ -275,3 +275,66 @@ def test_without_a_scene_renderer_the_per_shot_path_is_unchanged(tmp_path):
     shots = [_scene_shot(1, 1, 3, dialogue="Hi")]
     editor.render(production_id=7, production_name="p", shots=shots, output_dir=str(tmp_path))
     assert i2v.i2v_from_image.call_count == 1 and audio.tts.call_count == 1
+
+
+def _whole_editor(tmp_path):
+    i2v, audio, ffmpeg = _make_editor(tmp_path)
+    return Editor(i2v=i2v, audio_foundry=audio, ffmpeg=ffmpeg)
+
+
+def _order_of(editor):
+    """Record the order of the steps the shared mocks see."""
+    order = []
+    clip, line, score = (editor.i2v.i2v_from_image.side_effect, editor.audio_foundry.tts.side_effect,
+                         editor.audio_foundry.generate_music.side_effect)
+    editor.i2v.i2v_from_image.side_effect = lambda **k: order.append("clip") or (clip(**k) if clip else k["output_path"])
+    editor.audio_foundry.tts.side_effect = lambda **k: order.append("line") or (line(**k) if line else k["output_path"])
+    editor.audio_foundry.generate_music.side_effect = (
+        lambda **k: order.append("score") or (score(**k) if score else k["output_path"]))
+    return order
+
+
+def test_the_card_is_given_back_after_the_last_line_and_before_the_score(tmp_path):
+    editor = _whole_editor(tmp_path)
+    order = _order_of(editor)
+    editor.release_gpu = lambda: order.append("release")
+    editor.render(production_id=1, production_name="p", shots=[_make_shot(1, dialogue="Hello"), _make_shot(2)],
+                  output_dir=str(tmp_path))
+    assert order == ["clip", "clip", "line", "release", "score"]
+
+
+def test_the_score_waits_while_another_job_has_the_card(tmp_path, monkeypatch):
+    from backend.services.swarm.agents import editor as module
+    from backend.services.swarm.clients import AudioFoundryBusy
+    monkeypatch.setattr(module, "SCORE_RETRY_S", 0)
+    editor = _whole_editor(tmp_path)
+    answers = iter([AudioFoundryBusy("The GPU is held by video_render:other"), None])
+
+    def music(**k):
+        answer = next(answers)
+        if answer:
+            raise answer
+        return k["output_path"]
+
+    editor.audio_foundry.generate_music.side_effect = music
+    result = editor.render(production_id=1, production_name="p", shots=[_make_shot(1)], output_dir=str(tmp_path))
+    assert result.music_path and result.sound_notes == []
+
+    monkeypatch.setattr(module, "SCORE_WAIT_S", 0)
+    answers = iter([AudioFoundryBusy("The GPU is held by video_render:other")])
+    given_up = editor.render(production_id=1, production_name="p", shots=[_make_shot(1)], output_dir=str(tmp_path))
+    assert given_up.music_path is None and "held by video_render:other" in given_up.sound_notes[0]
+
+
+def test_a_cancel_while_the_score_waits_ends_the_render(tmp_path, monkeypatch):
+    import pytest
+    from backend.services.swarm.agents import editor as module
+    from backend.services.swarm.clients import AudioFoundryBusy
+    monkeypatch.setattr(module, "SCORE_RETRY_S", 0)
+    editor = _whole_editor(tmp_path)
+    asked = []
+    editor.audio_foundry.generate_music.side_effect = lambda **k: asked.append(1) or (_ for _ in ()).throw(AudioFoundryBusy("busy"))
+    editor.stopped = lambda: bool(asked)
+    with pytest.raises(module.RenderCancelled):
+        editor.render(production_id=1, production_name="p", shots=[_make_shot(1)], output_dir=str(tmp_path))
+    editor.ffmpeg.concat_with_audio.assert_not_called()
