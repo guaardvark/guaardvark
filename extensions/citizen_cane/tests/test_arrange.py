@@ -733,6 +733,29 @@ def test_a_song_can_lie_under_the_order_given(tmp_path):
     assert not build(source, tmp_path, style="straight-cut", options={"song_use": "loud"})["ok"]
 
 
+def test_a_song_turned_down_stays_down_unless_the_clips_set_the_level(tmp_path):
+    loud, mute = video(tmp_path / "loud.mp4", 32, sound=True), video(tmp_path / "mute.mp4", 32)
+    hush = tmp_path / "hush.mp4"   # records, but nothing was said
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(mute), "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo", "-shortest",
+                    "-c:v", "copy", str(hush)], check=True)
+    song = str(tone(tmp_path / "song.wav", 9))
+
+    def level(clip, song=song, **options):
+        source = {"kind": "files", "files": [str(clip)], **({"song": song} if song else {})}
+        plan = build(source, tmp_path, style="straight-cut", options={"song_use": "under", **options})
+        assert plan["ok"], plan["problems"]
+        assert not list(tmp_path.rglob("own_sound.*.wav"))
+        return plan["edit"]["audio"]["bed"].get("level_db", 0.0)
+
+    for clip in (mute, hush):
+        assert level(clip) == 0
+        assert level(clip, song_volume=0.2) == pytest.approx(-13.98, abs=0.05)
+    assert level(loud, clip_volume=0, song_volume=0.5) == pytest.approx(-6.02, abs=0.05)
+    assert level(loud, song=None, clip_volume=0.5) == pytest.approx(-6.02, abs=0.05)
+    assert -1.5 < level(loud, song_volume=0.2) < 0
+    assert level(loud, song=None, clip_volume=2) == 0
+
+
 def test_a_video_stored_on_its_side_is_read_upright():
     from cane.timeline import shown_size
     assert shown_size({"width": 1920, "height": 1080, "side_data_list": [{"rotation": -90}]}) == (1080, 1920)

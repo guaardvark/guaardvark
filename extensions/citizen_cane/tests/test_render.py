@@ -2,6 +2,7 @@
 mux and the alpha clips, all on small frames (180x320 and 320x180) cut from synthetic footage."""
 import copy
 import json
+import subprocess
 
 import pytest
 
@@ -9,6 +10,7 @@ pytestmark = pytest.mark.render
 skia = pytest.importorskip("skia")
 np = pytest.importorskip("numpy")
 
+from cane import hdr  # noqa: E402
 from cane import render as R  # noqa: E402
 from cane.moves import lettering  # noqa: E402
 
@@ -472,6 +474,12 @@ def test_the_mix_is_brought_to_the_styles_loudness_under_its_peak(tiny_style, ti
     assert raw_lufs == pytest.approx(result["input_lufs"], abs=0.2)
 
 
+def test_a_bed_turned_down_is_kept_that_far_under_the_styles_loudness(tiny_style, tiny_edit, media, tmp_path):
+    edit = tiny_edit(("red.mov", 3.0), audio={"bed": {"path": str(media / "tone.wav"), "level_db": -14.0}})
+    R.render_audio(R.Plan(tiny_style, edit), 3.0, tmp_path / "mix.wav", tmp_path)
+    assert loudness(tmp_path / "mix.wav")[0] == pytest.approx(tiny_style["gx_style"]["audio"]["lufs"] - 14, abs=1.0)
+
+
 def test_a_sting_sounds_at_its_cue_and_the_bed_fades_out_where_asked(tiny_style, tiny_edit, media, tmp_path):
     plan = R.Plan(tiny_style, tiny_edit(("red.mov", 3.0), audio={"stings": [{"cue": "pop", "at": 1.5}]}))
     R.render_audio(plan, 3.0, tmp_path / "sting.wav", tmp_path)
@@ -561,3 +569,37 @@ def test_only_chosen_overlays_can_be_rendered(tiny_style, tiny_edit, tmp_path):
     rows = R.render_alpha_clips(tiny_style, edit, tmp_path / "alpha", workers=2, only=[2, 0])
     assert [r["overlay"] for r in rows] == [0, 2]
     assert sorted(p.name for p in (tmp_path / "alpha").glob("*.mov")) == ["t_ov00_title.mov", "t_ov02_title.mov"]
+
+
+# --------------------------------------------------------------------------- HDR footage
+
+def _coded(rgb, kind):
+    """A standard-range color as an HDR camera codes it, its white at 203 nits (ITU-R BT.2408)."""
+    nits = np.linalg.inv(hdr._TO_709) @ ((np.array(rgb) / 255) ** 2.4) * 203
+    if kind == "pq":
+        y = (nits / 10000) ** (2610 / 16384)
+        return ((3424 / 4096 + 2413 / 128 * y) / (1 + 2392 / 128 * y)) ** (2523 / 32)
+    luma = (nits @ [0.2627, 0.6780, 0.0593] / 1000) ** (1 / 1.2)
+    scene = nits / 1000 / luma ** 0.2
+    return np.where(scene <= 1 / 12, np.sqrt(3 * scene), 0.17883277 * np.log(np.maximum(12 * scene - 0.28466892, 1e-9)) + 0.55991073)
+
+
+@pytest.mark.parametrize("transfer, kind", sorted(hdr.TRANSFERS.items()))
+def test_hdr_footage_is_decoded_in_the_colors_a_player_shows(tmp_path, transfer, kind):
+    for rgb, near in (((200, 60, 40), 12), ((128, 128, 128), 4), ((40, 90, 160), 6)):
+        picture = np.broadcast_to(np.round(_coded(rgb, kind) * 65535).astype("<u2"), (96, 160, 3)).tobytes() * 4
+        clip = tmp_path / f"{kind}.mov"
+        subprocess.run([R.FFMPEG, "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb48le", "-s", "160x96", "-r", "30", "-i", "-",
+                        "-vf", "scale=out_color_matrix=bt2020:out_range=tv,format=yuv422p10le,"
+                        f"setparams=colorspace=bt2020nc:color_primaries=bt2020:color_trc={transfer}:range=tv",
+                        "-c:v", "prores_ks", "-profile:v", "3", str(clip)], input=picture, check=True)
+        frames, w, h = R.decode_shot({"src": str(clip), "dur": 0.1}, 3, 30)
+        shown = list(frames)[1][h // 2, w // 2, :3].astype(int)
+        assert np.abs(shown - rgb).max() <= near, (rgb, shown)
+
+
+def test_hdr_highlights_roll_off_without_changing_order():
+    ramp = np.repeat(np.linspace(0, 1, 200)[:, None], 3, axis=1)
+    out = hdr.to_standard(ramp, "hlg")[:, 0]
+    assert out[0] == 0 and out[-1] == pytest.approx(1, abs=0.005) and (np.diff(out) >= -1e-9).all()
+    assert 0.82 < hdr.to_standard(np.full((1, 3), 0.75), "hlg")[0, 0] < 0.95   # diffuse white keeps room above it

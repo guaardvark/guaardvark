@@ -31,10 +31,13 @@ import math
 import os
 import re
 import subprocess
+import wave
 from dataclasses import dataclass, field
 from fractions import Fraction
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
+
+import numpy as np
 
 from . import beats as _beats
 from . import bin as B
@@ -552,8 +555,9 @@ def _from_bin(source: Dict[str, Any], style: Dict[str, Any], opts: Dict[str, Any
         song_heard = song is not None and opts["song_volume"] > 0
         if any(heard_in) or song_heard:
             ctx.step("gathering the sound")
-            edit["audio"] = {"bed": {"path": str(_own_sound(
-                shots, heard_in, ctx, volume=opts["clip_volume"], song=song if song_heard else None, song_volume=opts["song_volume"]))}}
+            bed, level = _own_sound(shots, heard_in, ctx, volume=opts["clip_volume"], song=song if song_heard else None,
+                                    song_volume=opts["song_volume"])
+            edit["audio"] = {"bed": {"path": str(bed), **({"level_db": level} if level else {})}}
             facts.update(sound="clips" if not song_heard else "both" if any(heard_in) else "song",
                          quiet=heard_in.count(False), **({"song": called(song)} if song_heard else {}))
         else:
@@ -567,12 +571,18 @@ def _from_bin(source: Dict[str, Any], style: Dict[str, Any], opts: Dict[str, Any
 
 
 def _own_sound(shots: Sequence[Dict[str, Any]], heard_in: Sequence[bool], ctx: _Ctx, *, volume: float = 1.0,
-               song: Optional[Path] = None, song_volume: float = 1.0) -> Path:
+               song: Optional[Path] = None, song_volume: float = 1.0) -> Tuple[Path, float]:
     """The clips' own sound as one file, each clip's sound exactly as long as its shot and
     silence where a clip has none, so it plays under the cut as a song would. A sound that starts
     after its picture, or has gaps, as phones record it, keeps its place. With a `song`,
-    the song is mixed in from its start and ends with the last clip."""
+    the song is mixed in from its start and ends with the last clip.
+
+    Also how far under the style's loudness that sound belongs, in dB. The render brings every mix to
+    one loudness, which would undo a volume turned down with nothing else heard beside it. Each
+    sound's own volume counts by its share of the mix: a song at 20 % alone, or over clips that
+    record silence, plays at 20 %, and under speech the speech sets the level."""
     out = ctx.out_dir / "own_sound.wav"
+    stems = {"clips": (ctx.out_dir / "own_sound.clips.wav", volume), "song": (ctx.out_dir / "own_sound.song.wav", song_volume)}
     cmd, parts, n = [ctx.cfg.ffmpeg, "-v", "error", "-y"], [], 0
     for i, (shot, heard) in enumerate(zip(shots, heard_in)):
         dur = f"{shot['dur']:.6f}"
@@ -586,17 +596,36 @@ def _own_sound(shots: Sequence[Dict[str, Any]], heard_in: Sequence[bool], ctx: _
             parts.append(f"anullsrc=r=48000:cl=stereo,aformat=sample_fmts=s16,atrim=0:{dur},asetpts=N/SR/TB[a{i}]")
     joined = "".join(f"[a{i}]" for i in range(len(shots))) + f"concat=n={len(shots)}:v=0:a=1,volume={volume:.3f}"
     if song is None:
-        parts.append(f"{joined}[out]")
+        del stems["song"]
+        parts.append(f"{joined},asplit[out][clips_]")
     else:
         cmd += ["-i", str(song)]
-        parts.append(f"{joined}[clips]")
-        parts.append(f"[{n}:a:0]aresample=48000,aformat=sample_fmts=s16:channel_layouts=stereo,volume={song_volume:.3f}[song]")
+        parts.append(f"{joined},asplit[clips][clips_]")
+        parts.append(f"[{n}:a:0]aresample=48000,aformat=sample_fmts=s16:channel_layouts=stereo,volume={song_volume:.3f},"
+                     f"atrim=0:{sum(s['dur'] for s in shots):.6f},asplit[song][song_]")
         parts.append("[clips][song]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.97:level=false[out]")
     cmd += ["-filter_complex", ";".join(parts), "-map", "[out]", "-c:a", "pcm_s16le", str(out)]
+    for name, (path, _) in stems.items():
+        cmd += ["-map", f"[{name}_]", "-c:a", "pcm_s16le", str(path)]
     r = subprocess.run(cmd, capture_output=True, text=True)
     if r.returncode != 0 or not out.is_file():
         raise RuntimeError(f"the clips' sound could not be read: {(r.stderr or '').strip()[-300:]}")
-    return out
+    heard = [(_power(path), v) for path, v in stems.values()]
+    for path, _ in stems.values():
+        path.unlink()
+    total = sum(power for power, _ in heard)
+    level = sum(power / total * 20 * math.log10(v) for power, v in heard if power) if total else 0.0
+    return out, round(min(level, 0.0), 2)
+
+
+def _power(path: Path) -> float:
+    """The mean square of a 16-bit WAV's samples, read a piece at a time."""
+    total = count = 0
+    with wave.open(str(path)) as f:
+        while raw := f.readframes(1 << 20):
+            samples = np.frombuffer(raw, "<i2").astype(np.float64)
+            total, count = total + float(samples @ samples), count + len(samples)
+    return total / count if count else 0.0
 
 
 # --------------------------------------------------------------------------- a Long Take

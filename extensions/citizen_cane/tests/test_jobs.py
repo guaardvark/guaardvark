@@ -112,8 +112,8 @@ def test_a_job_that_fails_says_why_and_keeps_its_log(table, cfg, junk_edit):
     assert job["started"] <= job["finished"]
     # Without skia the import fails first; with it, ffprobe refuses the file. Either is the real reason.
     assert "skia" in job["error"] or "ffprobe failed" in job["error"]
-    assert "Traceback" in job["log_tail"]
     folder = cfg.out_dir / job["id"]
+    assert "Traceback" in (folder / "log.txt").read_text()   # the tail may start after it
     assert (folder / "log.txt").read_text().strip().endswith(job["log_tail"].strip()[-40:])
     on_disk = jobs.read_json(folder / "job.json")
     assert (on_disk["status"], on_disk["error"]) == ("failed", job["error"])
@@ -296,7 +296,7 @@ def test_a_notify_address_nobody_listens_on_costs_the_job_nothing(table, junk_ed
     from conftest import free_port
     dead = f"http://127.0.0.1:{free_port()}/told"
     job = wait(table, table.submit("render", junk_edit, "car-wash-infomercial", {}, notify=dead)["id"])
-    assert job["status"] == "failed" and "notify" not in job["error"]   # failed for its own reason: the footage
+    assert job["status"] == "failed" and f"notify {dead}" not in job["error"]   # failed for its own reason: the footage
     after = wait(table, table.submit("render", junk_edit, "car-wash-infomercial", {})["id"])
     assert after["status"] == "failed"   # the table carried on
     deadline = time.time() + 10

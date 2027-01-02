@@ -21,6 +21,7 @@ from typing import Any, Dict, Iterator, List, Optional, Tuple
 import numpy as np
 import skia
 
+from . import hdr
 from .moves import lettering, motion
 from .style import ASSETS_DIR, load_catalog
 from .timeline import Export, Timeline, shown_size
@@ -186,13 +187,19 @@ class Plan:
         return self._sizes[key]
 
 
-def _as_shown(path: str, h: int) -> str:
-    """The filter that turns a source into RGB as a player does: by its own color tags, and where it
-    has none as HD (BT.709) from 720 lines up. ffmpeg alone reads an untagged HD file as SD."""
-    js = json.loads(run([FFPROBE, "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=color_space,pix_fmt",
+def _as_shown(path: str, h: int) -> Tuple[str, Optional[Path]]:
+    """The filter that turns a source into RGB as a player does, and the folder it reads from: by its
+    own color tags, HDR brought to standard range, and where it has no tags as HD (BT.709) from
+    720 lines up. ffmpeg alone reads an untagged HD file as SD, and HDR as if it were not."""
+    js = json.loads(run([FFPROBE, "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=color_space,color_transfer,pix_fmt",
                          "-of", "json", str(path)]).stdout)["streams"][0]
     untagged = js.get("color_space") in (None, "", "unknown") and str(js.get("pix_fmt", "")).startswith("yuv")
-    return ",scale=in_color_matrix=bt709" if untagged and h >= 720 else ""
+    if js.get("color_transfer") in hdr.TRANSFERS:
+        # Named without its folder: a path inside a filter would need escaping.
+        table = hdr.table(js["color_transfer"])
+        matrix = "scale=in_color_matrix=bt2020," if untagged else ""
+        return f",{matrix}format=gbrp16le,lut3d=file={table.name}:interp=tetrahedral", table.parent
+    return ",scale=in_color_matrix=bt709" if untagged and h >= 720 else "", None
 
 
 def decode_shot(shot: Dict[str, Any], n: int, fps: int) -> Tuple[Iterator[np.ndarray], int, int]:
@@ -201,22 +208,24 @@ def decode_shot(shot: Dict[str, Any], n: int, fps: int) -> Tuple[Iterator[np.nda
 
     Frames are read as they are asked for: a minute of 1080p is 15 GB once decoded."""
     w, h = probe_size(shot["src"])
+    folder = None
     if shot.get("kind") == "still":
         cmd = [FFMPEG, "-v", "error", "-i", str(shot["src"]), "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "rgba", "-"]
     else:
         speed = shot.get("speed", 1.0)
-        vf = (f"setpts=PTS/{speed},fps={fps}" if speed != 1.0 else f"fps={fps}") + _as_shown(shot["src"], h)
+        shown, folder = _as_shown(shot["src"], h)
+        vf = (f"setpts=PTS/{speed},fps={fps}" if speed != 1.0 else f"fps={fps}") + shown
         # Six decimals: a join at frame 3 of a 32 fps take is 0.09375 s, and four would round the seek
         # past that frame and start the shot one frame late.
-        cmd = [FFMPEG, "-v", "error", "-ss", f"{shot.get('from', 0):.6f}", "-i", str(shot["src"]), "-vf", vf,
+        cmd = [FFMPEG, "-v", "error", "-ss", f"{shot.get('from', 0):.6f}", "-i", os.path.abspath(shot["src"]), "-vf", vf,
                "-frames:v", str(n), "-f", "rawvideo", "-pix_fmt", "rgba", "-"]
-    return _read_frames(cmd, w, h, f"no frames from {shot['src']} at {shot.get('from', 0)}"), w, h
+    return _read_frames(cmd, w, h, f"no frames from {shot['src']} at {shot.get('from', 0)}", folder), w, h
 
 
-def _read_frames(cmd: List[str], w: int, h: int, none: str) -> Iterator[np.ndarray]:
+def _read_frames(cmd: List[str], w: int, h: int, none: str, cwd: Optional[Path] = None) -> Iterator[np.ndarray]:
     size, got = w * h * 4, 0
     with tempfile.TemporaryFile() as said:
-        source = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=said)
+        source = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=said, cwd=cwd)
         try:
             while len(raw := source.stdout.read(size)) == size:
                 got += 1
@@ -483,7 +492,8 @@ def render_audio(plan: Plan, total: float, out_wav: Path, work: Path) -> Dict[st
     measured = float(js["input_i"])
     # Under 0.4 s of audio, or digital silence, measures as -inf; the mix then keeps its level.
     quiet = not math.isfinite(measured)
-    gain = 0.0 if quiet else a["lufs"] - measured
+    # A bed somebody turned down stays down: the make-up gain aims that far under the style's loudness.
+    gain = 0.0 if quiet else a["lufs"] + (ea.get("bed") or {}).get("level_db", 0.0) - measured
     limit = 10 ** (a.get("peak_db", -1.0) / 20)
     run([FFMPEG, "-v", "error", "-y", "-i", str(raw), "-af",
          f"volume={gain:.2f}dB,alimiter=limit={limit:.4f}:level=disabled:attack=2:release=60",

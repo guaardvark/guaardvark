@@ -52,7 +52,8 @@
             "path": {"type": "string", "minLength": 1},
             "from": {"description": "Seconds into the file where the bed starts.", "type": ["number", "null"], "minimum": 0},
             "fade_out_at": {"type": ["number", "null"], "minimum": 0},
-            "fade_out": {"description": "Fade length in seconds. Default: the style's.", "type": "number", "exclusiveMinimum": 0}
+            "fade_out": {"description": "Fade length in seconds. Default: the style's.", "type": "number", "exclusiveMinimum": 0},
+            "level_db": {"description": "How far under the style's loudness the mix is kept, in dB, for a bed that was turned down. Default: 0.", "type": "number", "maximum": 0}
           }
         },
         "stings": {
