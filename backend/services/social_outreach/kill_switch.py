@@ -13,7 +13,7 @@ Brakes for outreach, under that stop:
   2. A person's approval for every draft. There is no setting that lets a draft post
      without one; what may happen after the approval is per platform (platforms.py).
   3. cadence checks — Redis-backed, per-platform. Hard caps: 1 post / 30 min / platform (a machine may set
-     its own gap with GUAARDVARK_OUTREACH_MIN_GAP_SECONDS, never under 5 min), 8 posts / 24h / platform.
+     its own gap with GUAARDVARK_OUTREACH_MIN_GAP_SECONDS, never under 1 min), 8 posts / 24h / platform.
 
 Plus task-level abort on 2 servo failures (enforced by the loop, not here).
 
@@ -31,7 +31,7 @@ logger = logging.getLogger(__name__)
 
 # Hard caps — the default and the floor change in code, not in Settings, so a misclick can't open the firehose.
 DEFAULT_MIN_GAP_SECONDS = 30 * 60        # 1 per 30 min per platform
-MIN_GAP_FLOOR_SECONDS = 5 * 60           # the shortest gap a machine may set for itself
+MIN_GAP_FLOOR_SECONDS = 60               # the shortest gap a machine may set for itself; the queue is worked once a minute
 MIN_GAP_ENV = "GUAARDVARK_OUTREACH_MIN_GAP_SECONDS"
 
 

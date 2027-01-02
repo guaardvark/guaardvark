@@ -56,3 +56,9 @@ def test_cadence_allows_when_under_cap(monkeypatch):
     
     allowed, _ = kill_switch.cadence_allows_post("reddit")
     assert allowed is True
+
+
+@pytest.mark.parametrize("raw, expected", [("", 1800), ("60", 60), ("5", 60), ("7200", 7200), ("soon", 1800)])
+def test_min_gap_is_the_default_unless_the_machine_sets_one(monkeypatch, raw, expected):
+    monkeypatch.setenv(kill_switch.MIN_GAP_ENV, raw)
+    assert kill_switch._min_gap_seconds() == expected
