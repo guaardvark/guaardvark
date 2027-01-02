@@ -67,6 +67,13 @@ def figure_moves_dir() -> Path:
     return Path(root) / "data" / "models" / "figure_moves"
 
 
+def picture_guide_dir() -> Path:
+    """Home of the ControlNet and guide models (dest "picture_guide"), read by
+    backend/services/picture_guide.py."""
+    root = os.environ.get("GUAARDVARK_ROOT") or str(Path(__file__).resolve().parents[2])
+    return Path(root) / "data" / "models" / "picture_guide"
+
+
 def _comfyui_external() -> bool:
     """Whether ComfyUI runs outside this backend (GUAARDVARK_COMFYUI_EXTERNAL)."""
     try:
@@ -161,7 +168,7 @@ def resolve_entry_dir(entry: dict) -> Path:
     the first of facexlib_weight_dirs), "rife" (see rife_weight_dir), "bgremove"
     (the backend's background-removal service), "face_restoration" (the
     backend's image face restoration), "figure_moves" (the backend's skeletons for
-    3D figures), "hf_cache" (the Hugging Face cache, for nodes
+    3D figures), "picture_guide" (the backend's Follow a picture), "hf_cache" (the Hugging Face cache, for nodes
     that call hf_hub_download; the directory is only used for progress, the
     ready check goes through the cache probe).
     """
@@ -176,6 +183,8 @@ def resolve_entry_dir(entry: dict) -> Path:
         return face_restoration_dir()
     if dest == "figure_moves":
         return figure_moves_dir()
+    if dest == "picture_guide":
+        return picture_guide_dir()
     if dest == "hf_cache":
         from backend.services.local_weights import hf_repo_cache_dir
         return hf_repo_cache_dir(entry["hf_repo"])
@@ -2583,6 +2592,144 @@ VIDEO_MODEL_REGISTRY = {
             },
         ],
         "size_gb": 0.18,
+        "vram_mb": 0,
+        "type": "editing",
+    },
+    # ── Follow a picture (Image page) ────────────────────────────────────────
+    # The Z-Image Turbo ControlNet and the CPU models that make its guides, read by
+    # backend/services/picture_guide.py. Pinned to the files that were measured
+    # (media_model_registry, zimage "control").
+    "zimage-control": {
+        "license": _APACHE,
+        "license_source": "huggingface.co/alibaba-pai/Z-Image-Turbo-Fun-Controlnet-Union-2.1 model card, read 2027-01-01",
+        "name": "Follow a picture (Z-Image ControlNet)",
+        "description": "Z-Image Turbo pictures that follow the pose, depth or outline of a picture "
+                       "you choose. Apache-2.0.",
+        "hf_repo": "alibaba-pai/Z-Image-Turbo-Fun-Controlnet-Union-2.1",
+        "dest": "picture_guide",
+        "local_subdir": "picture_guide",
+        "files": [
+            {
+                "src": "Z-Image-Turbo-Fun-Controlnet-Union-2.1-2602-8steps.safetensors",
+                "dst": "Z-Image-Turbo-Fun-Controlnet-Union-2.1-2602-8steps.safetensors",
+                "revision": "5155fc56d17821007d6f62ac192c09e0f0e72016",
+                "sha256": "d1251cc7bc3486bc61d25c3be498ef394c31c85ddf4ee9137d2e933411f4a689",
+            },
+        ],
+        "file_bytes": {"Z-Image-Turbo-Fun-Controlnet-Union-2.1-2602-8steps.safetensors": 6712485600},
+        "requires": ["guide-depth", "guide-person", "guide-pose"],
+        "size_gb": 6.25,
+        "vram_mb": 0,
+        "type": "editing",
+    },
+    "guide-depth": {
+        "license": _APACHE,
+        "license_source": "huggingface.co/depth-anything/Depth-Anything-V2-Small-hf model card, read 2027-01-01",
+        "name": "Depth Anything V2 Small",
+        "description": "Reads how far away each part of a picture is, for Follow a picture. Apache-2.0.",
+        "hf_repo": "depth-anything/Depth-Anything-V2-Small-hf",
+        "dest": "picture_guide",
+        "local_subdir": "picture_guide",
+        "files": [
+            {
+                "src": "model.safetensors",
+                "dst": "depth/model.safetensors",
+                "revision": "5426e4f0f36572d16453bbda7a8389317b1bef99",
+                "sha256": "3152477ce0d8d6978d76b995120de97cb5b928701fd0f817769f59e249a16b70",
+            },
+            {
+                "src": "config.json",
+                "dst": "depth/config.json",
+                "revision": "5426e4f0f36572d16453bbda7a8389317b1bef99",
+                "sha256": "c56698d3643dde1f83ea2212759e6b31a22b8f827246a36dd007ee8a22b3ff75",
+            },
+            {
+                "src": "preprocessor_config.json",
+                "dst": "depth/preprocessor_config.json",
+                "revision": "5426e4f0f36572d16453bbda7a8389317b1bef99",
+                "sha256": "d41175c0d889477ca8fc67191e540faef14baf6275157b3fdecf78469e6bbf84",
+            },
+        ],
+        "file_bytes": {
+            "depth/model.safetensors": 99173660,
+            "depth/config.json": 950,
+            "depth/preprocessor_config.json": 775,
+        },
+        "size_gb": 0.1,
+        "vram_mb": 0,
+        "type": "editing",
+    },
+    "guide-person": {
+        "license": _APACHE,
+        "license_source": "huggingface.co/PekingU/rtdetr_r18vd_coco_o365 model card, read 2027-01-01",
+        "name": "RT-DETR people finder",
+        "description": "Finds the people in a picture, for Follow a picture. Apache-2.0.",
+        "hf_repo": "PekingU/rtdetr_r18vd_coco_o365",
+        "dest": "picture_guide",
+        "local_subdir": "picture_guide",
+        "files": [
+            {
+                "src": "model.safetensors",
+                "dst": "person/model.safetensors",
+                "revision": "386c43855d01bcd966e548f3296fbd2cd2a2a40b",
+                "sha256": "eadade7a507b87cabe5d6a75b935dbd9fc59b1b843f36f7e3b24eafc856c0774",
+            },
+            {
+                "src": "config.json",
+                "dst": "person/config.json",
+                "revision": "386c43855d01bcd966e548f3296fbd2cd2a2a40b",
+                "sha256": "8493be71f51a1c0a741f8f71ec151039227579379de7bcba047c0470d9320c3c",
+            },
+            {
+                "src": "preprocessor_config.json",
+                "dst": "person/preprocessor_config.json",
+                "revision": "386c43855d01bcd966e548f3296fbd2cd2a2a40b",
+                "sha256": "ffb4b9461a1dad746be8f0f9c8330ed7743a1ba5fba4f75c232cd281b3d4c64a",
+            },
+        ],
+        "file_bytes": {
+            "person/model.safetensors": 80904152,
+            "person/config.json": 5267,
+            "person/preprocessor_config.json": 841,
+        },
+        "size_gb": 0.08,
+        "vram_mb": 0,
+        "type": "editing",
+    },
+    "guide-pose": {
+        "license": _APACHE,
+        "license_source": "huggingface.co/usyd-community/vitpose-base-simple model card, read 2027-01-01",
+        "name": "ViTPose body pose",
+        "description": "Reads each person's pose, for Follow a picture. Apache-2.0.",
+        "hf_repo": "usyd-community/vitpose-base-simple",
+        "dest": "picture_guide",
+        "local_subdir": "picture_guide",
+        "files": [
+            {
+                "src": "model.safetensors",
+                "dst": "pose/model.safetensors",
+                "revision": "a93ac0c67e0b7e2c55287d21d4c460c8f3c54d45",
+                "sha256": "85375373893ddd3641f3912821073e53f5435f9e966e1dca59d004454bfe4fdf",
+            },
+            {
+                "src": "config.json",
+                "dst": "pose/config.json",
+                "revision": "a93ac0c67e0b7e2c55287d21d4c460c8f3c54d45",
+                "sha256": "72fc2f0fc29eef43e87aa0ddd4c1269c5226ae157a99d0057019dd40129fed7c",
+            },
+            {
+                "src": "preprocessor_config.json",
+                "dst": "pose/preprocessor_config.json",
+                "revision": "a93ac0c67e0b7e2c55287d21d4c460c8f3c54d45",
+                "sha256": "9b11cadc98c30b968a70cc1658ce1fbd74b721b0f21402a2ff8bc1dc9d1474a0",
+            },
+        ],
+        "file_bytes": {
+            "pose/model.safetensors": 343673076,
+            "pose/config.json": 1798,
+            "pose/preprocessor_config.json": 363,
+        },
+        "size_gb": 0.32,
         "vram_mb": 0,
         "type": "editing",
     },

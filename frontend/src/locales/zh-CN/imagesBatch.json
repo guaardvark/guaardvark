@@ -381,5 +381,30 @@
     "shotHint": "开启一个 LoRA 以让此静止帧拥有自己的列表，而非使用视频的列表。若拥有自己的列表且未开启任何 LoRA，则将不带图像 LoRA 进行绘制。",
     "shotReset": "使用视频的图像 LoRA",
     "stale": "使用其他图像 LoRA 绘制。重新生成此镜头以重新绘制。"
+  },
+  "follow": {
+    "title": "参考图片",
+    "about": "添加一张图片，Z-Image Turbo 将以相同的姿态、深度或轮廓生成新图片。其余内容由您的提示词决定。",
+    "add": "添加参考图片",
+    "remove": "停止参考图片",
+    "picture": "您的图片",
+    "guide": "参考内容",
+    "what": "选择参考内容",
+    "kinds": {
+      "pose": "姿态",
+      "depth": "深度",
+      "outline": "轮廓"
+    },
+    "help": {
+      "pose": "保留人物的站姿或动作。人物身份和穿着由您的提示词决定。",
+      "depth": "保留布局：哪些近，哪些远，以及中间的形状。",
+      "outline": "保留线条、服装和包含的物体。用于在保持相同场景的同时呈现新外观。"
+    },
+    "strength": "匹配强度",
+    "matchShape": "使用图片的形状",
+    "wrongModel": "只有 Z-Image Turbo 支持参考图片。",
+    "useModel": "使用 Z-Image Turbo",
+    "switched": "模型已切换至支持参考图片的 Z-Image Turbo。",
+    "wrongCast": "此角色是为其他模型训练的，无法参考图片。请移除其中一个。"
   }
 }

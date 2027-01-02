@@ -128,7 +128,9 @@ OUTPUT_HISTORY = (
     # The source, likeness and mask images those edits were given, with the
     # consent sidecar written beside one.
     ("tool_outputs", "edit_inputs",
-     re.compile(r"^(page_src|page_orig|edit_src|identity_ref|identity_mask)_[0-9a-f]{12}\.[A-Za-z0-9]+(\.consent)?$")),
+     re.compile(r"^((page_src|page_orig|edit_src|identity_ref|identity_mask)_[0-9a-f]{12}\.[A-Za-z0-9]+(\.consent)?"
+                # The pose, depth or outline picture_guide made from one of them.
+                r"|guide_(pose|depth|outline)_v\d+_[0-9a-f]{16}\.png(\.\d+\.\d+\.part)?)$")),
     ("tool_outputs", "identity_scenes",
      re.compile(r"^scene_" + _STAMP + r"_[0-9a-f]{8}\.[A-Za-z0-9]+\.json$")),
     ("narrations", "narrations", re.compile(r"^narration_" + _STAMP + r"\.(wav|mp3)$")),

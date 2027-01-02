@@ -188,12 +188,16 @@ def run_stills_pipeline(
     replace_legacy_sd_markers: bool = True,
     allow_model_download: bool = False,
     should_stop: Callable[[], bool] | None = None,
+    control: dict | None = None,
 ) -> list[StillResult]:
     """Generate one or more stills with shared policy. Never raises for per-prompt failures.
 
     ``should_stop`` is asked before each still and while it renders; once it
     answers True the render in flight ends, the stills not yet started are
     skipped, and each of those results has ``metadata["stopped"]`` set.
+
+    ``control`` is a guide every still follows (ImageGenerationRequest.control);
+    a model that cannot follow one is refused.
     """
     from backend.services.image_prompt_sanitize import sanitize_image_prompt
     from backend.services.stills_defaults import fit_auto_canvas, resolve_stills_defaults
@@ -249,6 +253,7 @@ def run_stills_pipeline(
                     remove_background=remove_background, extra_guidance=extra_guidance,
                     hold_gpu=hold_gpu, replace_legacy_sd_markers=replace_legacy_sd_markers,
                     allow_model_download=allow_model_download, should_stop=should_stop,
+                    control=control,
                 )
             return made
         if picks[0]:
@@ -363,6 +368,7 @@ def run_stills_pipeline(
                 hold_gpu=hold_gpu,
                 allow_model_download=allow_model_download,
                 should_stop=should_stop,
+                control=control,
             )
         )
     for result in results:
@@ -406,6 +412,7 @@ def _generate_one(
     hold_gpu: bool,
     allow_model_download: bool = False,
     should_stop: Callable[[], bool] | None = None,
+    control: dict | None = None,
 ) -> StillResult:
     from backend.services.offline_image_generator import (
         ImageGenerationRequest,
@@ -420,6 +427,11 @@ def _generate_one(
     mid = (model or "").lower()
     finish = dict(restore_faces=restore_faces, face_restoration_weight=face_restoration_weight,
                   remove_background=remove_background)
+    if control and (comfy_t2i_family(model) or mid in ("comfyui", "comfy")):
+        return StillResult(
+            success=False, prompt_used=prompt, enhance_mode=enhance_mode,
+            error="Following a picture works with Z-Image Turbo. Pick it as the model, or take the picture out.",
+        )
     if comfy_t2i_family(model):
         return finish_still(_generate_comfy_flux(
             prompt=prompt, negative=negative, model=model,
@@ -507,6 +519,7 @@ def _generate_one(
         lora_scales=lora_scales,
         allow_model_download=allow_model_download,
         should_stop=should_stop,
+        control=control,
     )
 
     try:
@@ -525,6 +538,8 @@ def _generate_one(
                 generator._ram_estimate_gb(model, width, height)
                 if hasattr(generator, "_ram_estimate_gb") else 10.0
             )
+            if control:
+                ram_est += generator._control_ram_gb(control)
             vram_est = (
                 generator._vram_estimate_mb(model, width, height)
                 if hasattr(generator, "_vram_estimate_mb") else 11000

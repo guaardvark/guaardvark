@@ -167,6 +167,11 @@ def _resolve(ref: Any) -> Optional[str]:
     return None
 
 
+def picture_path(ref: Any) -> Optional[str]:
+    """The picture the page names, as it works on it, or None."""
+    return _resolve(ref)
+
+
 def _original_of(path: str) -> str:
     """The full-size file behind a photo that was scaled down on its way in, else ``path``."""
     import glob

@@ -395,5 +395,30 @@
     "shotHint": "Włącz LoRA, aby nadać tej klatce własną listę zamiast listy wideo. Z własną listą i bez niczego włączonego, klatka jest rysowana bez LoRA obrazu.",
     "shotReset": "Użyj LoRasów obrazu z wideo",
     "stale": "Narysowane z innymi LoRA obrazów. Ponów generowanie tego ujęcia, aby je przerysować."
+  },
+  "follow": {
+    "title": "Wzoruj się na obrazie",
+    "about": "Dodaj obraz, a Z-Image Turbo stworzy nowy w tej samej pozie, z tą samą głębią lub wzdłuż tego samego konturu. Resztę decyduje Twój prompt.",
+    "add": "Dodaj obraz, na którym się wzorować",
+    "remove": "Przestań wzorować się na obrazie",
+    "picture": "Twój obraz",
+    "guide": "Co jest odwzorowywane",
+    "what": "Co odwzorować",
+    "kinds": {
+      "pose": "Poza",
+      "depth": "Głębia",
+      "outline": "Kontur"
+    },
+    "help": {
+      "pose": "Zachowuje sposób, w jaki ludzie stoją lub się poruszają. To, kim są i w co są ubrani, wynika z Twojego promptu.",
+      "depth": "Zachowuje układ: co jest blisko, co daleko i kształty pomiędzy.",
+      "outline": "Zachowuje linie, ubrania i włączone obiekty. Dla tej samej sceny w nowym wyglądzie."
+    },
+    "strength": "Jak ściśle",
+    "matchShape": "Użyj kształtu obrazu",
+    "wrongModel": "Tylko Z-Image Turbo może wzorować się na obrazie.",
+    "useModel": "Użyj Z-Image Turbo",
+    "switched": "Ustawiono model Z-Image Turbo, który może wzorować się na obrazie.",
+    "wrongCast": "Ta postać została wytrenowana dla innego modelu i nie może wzorować się na obrazie. Usuń postać albo obraz."
   }
 }

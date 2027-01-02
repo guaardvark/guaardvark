@@ -324,6 +324,7 @@
     "backend/services/stills_*.py",
     "backend/services/zimage_lora_check.py",
     "backend/services/background_removal.py",
+    "backend/services/picture_guide.py",
     "backend/services/face_restoration_service.py",
     "backend/services/user_image_models.py",
     "backend/services/user_model_families.py",

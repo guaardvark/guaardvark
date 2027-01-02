@@ -30,6 +30,16 @@ export const uploadPhoto = async (file, { checkFaces = false } = {}) => {
   return handleResponse(response);
 };
 
+// The pose, depth or outline a render would follow in an uploaded picture -> { url, kind }
+export const makePictureGuide = async (imageUrl, kind) => {
+  const response = await fetch(`${API_BASE_URL}/batch-image/guide`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ image: imageUrl, kind }),
+  });
+  return handleResponse(response, { quiet: true });
+};
+
 // The strokes painted over a photo (a PNG, opaque where the edit may go) -> { url, coverage }
 export const uploadMask = async (imageUrl, strokes) => {
   const formData = new FormData();

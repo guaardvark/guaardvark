@@ -106,6 +106,9 @@ class BatchPrompt:
     # User text encoders (Manage Image Models) for a ComfyUI stills render,
     # {slot: loader filename}; resolved at API time like the LoRAs.
     text_encoders: Dict[str, str] = field(default_factory=dict)
+    # A guide the picture follows, {"guide": path, "kind", "strength"}, made and
+    # checked at API time (batch_image_generation_api._apply_picture_control).
+    control: Optional[Dict[str, Any]] = None
     content_preset: Optional[str] = None
     auto_enhance: bool = True
     # stills_policy enhance rung the caller named (none | picks | offline);
@@ -166,7 +169,8 @@ class BatchImageRequest:
 # Request fields a batch's retry_data keeps as they were sent, when sent, so a
 # retry or a re-run from the Jobs page asks for the same without the page's
 # copy of its form.
-SENT_SETTINGS = ("negative_prompt", "seed", "subject_ids", "text_encoders", "steps_explicit", "quality_preset")
+SENT_SETTINGS = ("negative_prompt", "seed", "subject_ids", "text_encoders", "steps_explicit", "quality_preset",
+                 "control")
 
 
 def sent_settings(body: Dict[str, Any]) -> Dict[str, Any]:
@@ -831,7 +835,7 @@ class BatchImageGenerator:
         if prompt.loras or getattr(prompt, "subject_ids", None):
             model_key = self._character_model_key(prompt)
             # Only Z-Image cast renders use the offline pipeline (character_still_pipeline).
-            if model_key != "zimage-turbo" or self._zimage_via_comfyui_enabled():
+            if model_key != "zimage-turbo" or (self._zimage_via_comfyui_enabled() and not prompt.control):
                 return None
         elif self._should_use_comfy_stills(prompt):
             return None
@@ -873,7 +877,7 @@ class BatchImageGenerator:
                 model_key = self._character_model_key(prompt)
             else:
                 model_key = self._prompt_model_key(prompt)
-            if self._is_zimage_model(model_key) and self._zimage_via_comfyui_enabled():
+            if self._is_zimage_model(model_key) and self._zimage_via_comfyui_enabled() and not prompt.control:
                 # The flag sends Z-Image to ComfyUI (_generate_with_comfyui_zimage),
                 # so the offline pipeline's RAM is never taken here.
                 fam_vram, fam_ram = self._comfy_zimage_price(model_key)
@@ -924,6 +928,8 @@ class BatchImageGenerator:
                 model_vram = gen._vram_estimate_mb(catalog_id, pw, ph)
                 model_ram = gen._ram_estimate_gb(catalog_id, pw, ph)
 
+            if prompt.control:
+                model_ram += gen._control_ram_gb(prompt.control)
             vram_mb = max(vram_mb, model_vram)
             ram_gb = max(ram_gb, model_ram)
         return vram_mb, ram_gb
@@ -1344,8 +1350,8 @@ class BatchImageGenerator:
         the one the estimate priced: before, only a prompt naming Z-Image took
         this route, and Auto fell through to the offline pipeline in the Flask
         process (#688). An Auto infographic picks its own model."""
-        if not self._zimage_via_comfyui_enabled():
-            return False
+        if prompt.control or not self._zimage_via_comfyui_enabled():
+            return False  # only the offline pipeline follows a guide
         if (prompt.model or "").strip().lower() in ("", "auto") \
                 and (prompt.metadata or {}).get("render") == "infographic":
             return False
@@ -1480,6 +1486,7 @@ class BatchImageGenerator:
                 image_model=prompt.model,
                 lora_strength=getattr(prompt, "lora_strength", None),
                 extra_loras=list(getattr(prompt, "cast_extra_loras", None) or []) or None,
+                control=prompt.control,
             )
             meta = still.metadata or {}
             logger.info(
@@ -1602,6 +1609,7 @@ class BatchImageGenerator:
                     loras=list(getattr(prompt, "adapter_loras", None) or []) or None,
                     lora_scale=float(getattr(prompt, "adapter_scale", 0.8) or 0.8),
                     lora_scales=dict(getattr(prompt, "adapter_scales", None) or {}) or None,
+                    control=prompt.control,
                 )
                 still = stills[0] if stills else None
                 if still and still.success:
@@ -1715,6 +1723,8 @@ class BatchImageGenerator:
                        if (result.metadata or {}).get("text_encoders") else {}),
                     **({"infographic": prompt.metadata["infographic"]}
                        if (prompt.metadata or {}).get("infographic") else {}),
+                    **({"control": {k: prompt.control[k] for k in ("kind", "strength")}}
+                       if prompt.control else {}),
                     # The Cast LoRA strength this image was drawn at, for its
                     # details and for Regenerate.
                     **({"lora_strength": float(result.metadata["lora_strength"])}
@@ -3221,7 +3231,7 @@ class BatchImageGenerator:
                         'content_preset', 'auto_enhance', 'enhance', 'enhance_anatomy',
                         'enhance_faces', 'enhance_hands', 'loras', 'subject_ids',
                         'trigger_word', 'adapter_loras', 'adapter_scale', 'adapter_scales',
-                        'text_encoders', 'lora_strength', 'cast_extra_loras']
+                        'text_encoders', 'lora_strength', 'cast_extra_loras', 'control']
 
         model = kwargs.get("model") or "auto"
         filled = dict(kwargs)

@@ -388,5 +388,30 @@
     "shotHint": "Zet een LoRA aan om deze still zijn eigen lijst te geven in plaats van die van de video. Met een eigen lijst en niets aan, wordt het getekend zonder afbeeldings-LoRA.",
     "shotReset": "Gebruik de afbeeldings-LoRAs van de video",
     "stale": "Getekend met andere afbeeldings-LoRAs. Genereer deze shot opnieuw om het opnieuw te tekenen."
+  },
+  "follow": {
+    "title": "Volg een afbeelding",
+    "about": "Voeg een afbeelding toe en Z-Image Turbo maakt een nieuwe in dezelfde pose, met dezelfde diepte of langs dezelfde omtrek. Je prompt bepaalt de rest.",
+    "add": "Voeg afbeelding toe om te volgen",
+    "remove": "Stop met volgen van een afbeelding",
+    "picture": "Jouw afbeelding",
+    "guide": "Wat wordt gevolgd",
+    "what": "Wat te volgen",
+    "kinds": {
+      "pose": "Pose",
+      "depth": "Diepte",
+      "outline": "Omtrek"
+    },
+    "help": {
+      "pose": "Behoudt hoe mensen staan of bewegen. Wie ze zijn en wat ze dragen komt uit je prompt.",
+      "depth": "Behoudt de lay-out: wat dichtbij is, wat ver weg is en de vormen daartussen.",
+      "outline": "Behoudt de lijnen, kleding en objecten. Voor dezelfde scène in een nieuwe look."
+    },
+    "strength": "Hoe nauwkeurig",
+    "matchShape": "Gebruik de vorm van de afbeelding",
+    "wrongModel": "Alleen Z-Image Turbo kan een afbeelding volgen.",
+    "useModel": "Gebruik Z-Image Turbo",
+    "switched": "Model ingesteld op Z-Image Turbo, het model dat een afbeelding kan volgen.",
+    "wrongCast": "Dit personage is getraind voor een ander model en kan geen afbeelding volgen. Verwijder er een."
   }
 }

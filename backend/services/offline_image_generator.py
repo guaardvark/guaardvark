@@ -314,6 +314,9 @@ class ImageGenerationRequest:
     # True ends the render without decoding or saving, and the result carries
     # metadata {"stopped": True}. Chat passes its turn's Stop check here.
     should_stop: Optional[Callable[[], bool]] = None
+    # A guide the picture follows (picture_guide): {"guide": path, "kind", "strength"}.
+    # Z-Image only.
+    control: Optional[Dict[str, Any]] = None
 
 @dataclass
 class ImageGenerationResult:
@@ -1327,6 +1330,87 @@ class OfflineImageGenerator:
             return ZImageImg2ImgPipeline is not None
         return family in ("sdxl", "sd")
 
+    # The Z-Image ControlNet, loaded by the first render that follows a picture.
+    _control_net = None
+
+    def _control_pipeline(self):
+        """The loaded Z-Image pipeline with the ControlNet beside it. The ControlNet
+        stays loaded until the pipeline is unloaded; the transformer, encoder and
+        VAE are the pipeline's own and come back as they were."""
+        from diffusers import ZImageControlNetPipeline
+        from backend.services.picture_guide import load_control_net
+        base = self._pipeline
+        offloaded = self._pipeline_offload_mode != "full"
+        net = self._control_net
+        if net is None:
+            net = load_control_net(base.transformer.dtype)
+            if self._device == "cuda":
+                # Streamed a layer at a time in every mode. Hooked before it borrows
+                # the transformer's embedders, which carry hooks of their own.
+                net.enable_group_offload(
+                    onload_device=torch.device(self._device), offload_type="leaf_level",
+                    use_stream=True, low_cpu_mem_usage=True,
+                )
+            else:
+                net.to(self._device)
+            if self._pipeline_offload_mode == "model":
+                # It runs before the transformer and borrows its embedders, which
+                # model offload puts on the card only for the transformer's own turn.
+                transformer = base.transformer
+
+                def _bring_transformer(_module, _args):
+                    hook = getattr(transformer, "_hf_hook", None)
+                    if hook is not None:
+                        hook.pre_forward(transformer)
+
+                net.register_forward_pre_hook(_bring_transformer)
+            self._control_net = net
+        pipe = ZImageControlNetPipeline(
+            scheduler=base.scheduler, vae=base.vae, text_encoder=base.text_encoder,
+            tokenizer=base.tokenizer, transformer=base.transformer, controlnet=net,
+        )
+        if offloaded and self._device == "cuda":
+            # Borrowed bare parameters are not modules, so no hook of the ControlNet
+            # moves them: it gets copies of its own on the card.
+            # Sequential offload leaves them without data between forwards, so its
+            # hook is asked for them first.
+            hook = (getattr(base.transformer, "_hf_hook", None)
+                    if self._pipeline_offload_mode == "sequential" else None)
+            if hook is not None:
+                hook.pre_forward(base.transformer)
+            try:
+                for name in ("x_pad_token", "cap_pad_token"):
+                    own = getattr(base.transformer, name).detach().to(self._device, copy=True)
+                    setattr(net, name, torch.nn.Parameter(own, requires_grad=False))
+            finally:
+                if hook is not None:
+                    hook.post_forward(base.transformer, None)
+        return pipe
+
+    def _drop_control_net(self) -> None:
+        """Let the ControlNet go, without touching the transformer parts it borrowed."""
+        net, self._control_net = self._control_net, None
+        if net is None:
+            return
+        for name in ("t_embedder", "all_x_embedder", "cap_embedder", "rope_embedder",
+                     "noise_refiner", "context_refiner"):
+            setattr(net, name, None)
+
+    def _control_refusal(self, request: "ImageGenerationRequest", family: str) -> Optional[str]:
+        """Why this render cannot follow its guide, or None."""
+        if not request.control:
+            return None
+        if family != "zimage":
+            return "Following a picture works with Z-Image Turbo. Pick it as the model, or take the picture out."
+        from backend.services import picture_guide
+        try:
+            picture_guide.require_installed()
+        except picture_guide.GuideError as e:
+            return str(e)
+        if not os.path.isfile(str(request.control.get("guide") or "")):
+            return "The guide made from your picture is no longer on disk. Add the picture again."
+        return None
+
     def _build_img2img_pipeline(self, family: str):
         """Share weights from the loaded txt2img pipeline for img2img edits."""
         if family == 'krea2':
@@ -1572,6 +1656,14 @@ class OfflineImageGenerator:
             probe=lambda: self._cuda_total_vram_gb() * 1024,
             sequential=True if getattr(self, "_force_sequential_offload", False) else None,
         )
+
+    def _control_ram_gb(self, control: Optional[Dict[str, Any]]) -> float:
+        """RAM a render that follows a picture needs on top of its model's: the
+        ControlNet's weights, unless they are loaded already."""
+        if not control or self._control_net is not None:
+            return 0.0
+        from backend.services.picture_guide import control_spec
+        return float(control_spec()["ram_gb"])
 
     def _ram_estimate_gb(
         self, model_id: str, width: Optional[int] = None, height: Optional[int] = None
@@ -3415,7 +3507,13 @@ Negative Prompt: {negative_prompt}""",
                 )
             result.image_size = (request.width, request.height)
 
-            ram_est = self._ram_estimate_gb(request.model, request.width, request.height)
+            refusal = self._control_refusal(request, _clamp_family)
+            if refusal:
+                result.error = refusal
+                return result
+
+            ram_est = self._ram_estimate_gb(request.model, request.width, request.height) \
+                + self._control_ram_gb(request.control)
             vram_est = self._vram_estimate_mb(request.model, request.width, request.height)
 
             _gpu_stack = None
@@ -3743,17 +3841,34 @@ Negative Prompt: {negative_prompt}""",
                         )
                     if family in ('zimage', 'krea2'):
                         self._ensure_flow_scheduler(family)
-                        return self._pipeline(
-                            prompt=pos_prompt,
-                            negative_prompt=neg_prompt,
-                            width=request.width,
-                            height=request.height,
-                            num_inference_steps=request.num_inference_steps,
-                            guidance_scale=request.guidance_scale,
-                            generator=generator,
-                            max_sequence_length=self._prompt_token_limit(family),
-                            **_watchdog_kwargs,
-                        )
+                        pipe, control_kwargs = self._pipeline, {}
+                        if request.control:
+                            from backend.services.picture_guide import fit_guide
+                            pipe = self._control_pipeline()
+                            with Image.open(request.control["guide"]) as guide:
+                                control_kwargs = {
+                                    "control_image": fit_guide(
+                                        guide, request.width, request.height, request.control["kind"]),
+                                    "controlnet_conditioning_scale": float(request.control["strength"]),
+                                }
+                        try:
+                            return pipe(
+                                prompt=pos_prompt,
+                                negative_prompt=neg_prompt,
+                                width=request.width,
+                                height=request.height,
+                                num_inference_steps=request.num_inference_steps,
+                                guidance_scale=request.guidance_scale,
+                                generator=generator,
+                                max_sequence_length=self._prompt_token_limit(family),
+                                **control_kwargs,
+                                **_watchdog_kwargs,
+                            )
+                        finally:
+                            # Model offload belongs to the loaded pipeline, so only it
+                            # can take the transformer and VAE off the card again.
+                            if pipe is not self._pipeline and self._pipeline_offload_mode == "model":
+                                self._pipeline.maybe_free_model_hooks()
                     if self._device == "cuda":
                         # Match autocast dtype to the LOADED model dtype. The model is
                         # loaded in bf16 on Ada+ (see _load_pipeline), but autocast's
@@ -4017,6 +4132,12 @@ Negative Prompt: {negative_prompt}""",
                                     f"({oom_summary}). Not falling back to '{fb_key}', which "
                                     "cannot use the LoRA. Free GPU memory or render smaller, "
                                     "then retry."
+                                ) from infer_err
+                            if request.control:
+                                raise RuntimeError(
+                                    f"CUDA out of memory with {failed_label} following a picture "
+                                    f"({oom_summary}). Not falling back to '{fb_key}', which cannot "
+                                    "follow one. Free GPU memory or render smaller, then retry."
                                 ) from infer_err
                             logger.warning(
                                 f"{failed_label} OOM → falling back to '{fb_key}'"
@@ -4590,6 +4711,7 @@ Negative Prompt: {negative_prompt}""",
         self._pipeline = None
         self._img2img_pipeline = None
         self._img2img_family = None
+        self._drop_control_net()
         self._current_model = None
         self._pipeline_offload_mode = None
         self._compile_unet_orig = None

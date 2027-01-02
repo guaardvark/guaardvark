@@ -73,6 +73,15 @@ PACKS = (
                        "Apache-2.0.",
         "tools": ("remove_background",),
     },
+    {
+        "id": "zimage-control",
+        "name": "Follow a picture (Z-Image ControlNet)",
+        "short": "the Z-Image ControlNet pack",
+        "description": "On the Image page, Z-Image Turbo pictures follow the pose, depth or outline "
+                       "of a picture you choose. Installs the ControlNet and the small models that "
+                       "read a pose and depth. Apache-2.0.",
+        "tools": ("follow_picture",),
+    },
     # Image-to-3D: listed in the modal's own "3D models" section (group "3d").
     {
         "id": "trellis2-int8",
@@ -102,6 +111,7 @@ TOOL_LABELS = {
     "outpaint_image": "Outpainting",
     "generate_identity": "Identity generation",
     "remove_background": "Background removal",
+    "follow_picture": "Following a picture",
     "generate_3d_model": "Image-to-3D",
     "add_3d_moves": "Adding moves",
 }

@@ -270,6 +270,12 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
   // Cast LoRA strength for this render; null = the Settings value (not sent).
   const [castLoraStrength, setCastLoraStrength] = useState(null);
 
+  // Follow a picture: null, or { image, width, height, kind, strength }.
+  const [control, setControl] = useState(null);
+  // What the server can follow and the pack it needs, from /batch-image/models.
+  const [pictureGuides, setPictureGuides] = useState(null);
+  const [guidePack, setGuidePack] = useState(null);
+
   // Pre-cast a character when arriving from the Cast Library "Generate" button
   // (/batch-images?character=<id>).
   useEffect(() => {
@@ -393,6 +399,8 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
         setAutoSource(data.data.auto_source || null);
         setAutoRouterModels(Array.isArray(data.data.auto_models) ? data.data.auto_models : []);
         setUnavailableModels(data.data.unavailable_models || []);
+        setPictureGuides(data.data.picture_guides || null);
+        setGuidePack((data.data.editing || []).find((p) => p.id === data.data.picture_guides?.pack) || null);
         // A LoRA or encoder Commercial-safe models refuses is not offered; Manage models says why.
         setUserAdapters(usableImageLoras(data.data.adapters));
         setNotInstalledAdapterCount((data.data.adapters || []).filter((a) => !a.is_downloaded).length);
@@ -541,12 +549,19 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
   // server, which knows the base); blueprints use none.
   const installNeed = useMemo(() => {
     if (inputMode === 'blueprint') return null;
-    if (!castLocked) return modelInstallNeed(modelOptions, params.model);
-    if (!castInstall?.model) return null;
+    // The pack a followed picture needs, once the model itself is here.
+    const guideNeed = control && inputMode !== 'csv' && guidePack && !guidePack.installed
+      ? { option: { value: guidePack.id, name: guidePack.name, sizeGb: guidePack.download_gb }, blocks: true }
+      : null;
+    if (!castLocked) {
+      const need = modelInstallNeed(modelOptions, params.model);
+      return need?.blocks ? need : guideNeed || need;
+    }
+    if (!castInstall?.model) return guideNeed;
     const option = modelOptions.find((o) => o.value === castInstall.model)
       || { value: castInstall.model, name: castInstall.model };
     return { option, blocks: true, cast: true };
-  }, [inputMode, castLocked, castInstall, modelOptions, params.model]);
+  }, [inputMode, castLocked, castInstall, modelOptions, params.model, control, guidePack]);
   const installStartOff = installNeed?.blocks
     ? t(installNeed.cast ? 'imagesBatch.install.startOffCast' : 'imagesBatch.install.startOff', { model: installNeed.option.name })
     : '';
@@ -1104,6 +1119,29 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
     setParams((prev) => paramsForModel(prev, modelValue, modelValue === 'auto' ? autoModel : modelValue));
   };
 
+  // Only Z-Image follows a picture, so adding one picks it, and says so.
+  const switchToFollowModel = () => {
+    handleModelChange('zimage-turbo');
+    toast?.showMessage(t('imagesBatch.follow.switched'), 'info');
+  };
+  const follow = pictureGuides ? {
+    // A batch sent without a strength shows the one the server rendered with.
+    value: control && { ...control, strength: control.strength ?? pictureGuides.kinds[control.kind]?.strength },
+    onChange: setControl,
+    onAdded: () => { if (!castLocked && !isZimage) switchToFollowModel(); },
+    kinds: pictureGuides.kinds,
+    installed: !!guidePack?.installed,
+    wrongModel: !castLocked && !isZimage,
+    wrongCast: castLocked && !!castLoraFamilies[0] && castLoraFamilies[0].id !== 'zimage',
+    onUseModel: switchToFollowModel,
+    // The 1K size nearest the picture's shape, so its guide fills the canvas.
+    onMatchShape: ({ width, height }) => {
+      const off = (p) => Math.abs(Math.log((p.width / p.height) / (width / height)));
+      const [best] = dimensionPresets.filter((p) => p.pack === '1k').sort((a, b) => off(a) - off(b));
+      if (best) setParams((prev) => ({ ...prev, width: best.width, height: best.height }));
+    },
+  } : null;
+
   // Keep the controls set for the model that renders: on Auto, when the model
   // list names (or changes) what Auto renders with, and after saved settings or
   // a Regenerate bring values set for another model or a preset its family
@@ -1299,6 +1337,7 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
           // The LoRAs this request sends, which a Media-page Regenerate asks for.
           adapters: sentAdapters,
           selectedEncoders,
+          ...(control ? { control } : {}),
           // The encoders this request sends (picks for another family are not),
           // so a Regenerate from the Media page asks for the same ones.
           textEncoders: pickedEncoderIds,
@@ -1317,6 +1356,7 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
           ...(sentAdapters.length ? { auto_cast: false } : {}),
           // Text encoders picked under the model select; none = shipped.
           ...(pickedEncoderIds.length ? { text_encoders: pickedEncoderIds } : {}),
+          ...(control ? { control } : {}),
           // No enhance named: each prompt goes with the Style's words only
           // (stills_policy.resolve_enhance_mode, "picks").
           negative_prompt: negativePrompt,
@@ -1489,6 +1529,7 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
         if (Array.isArray(cfg.castSubjectIds)) setCastSubjectIds(cfg.castSubjectIds);
         setCastLoraStrength(typeof cfg.castLoraStrength === 'number' ? cfg.castLoraStrength : null);
         setSeedText(typeof cfg.seedText === 'string' ? cfg.seedText : '');
+        setControl(plainObject(cfg.control));
         if (Array.isArray(cfg.selectedAdapters)) setSelectedAdapters(cfg.selectedAdapters);
         setLoraStrengths(plainObject(cfg.loraStrengths) || {});
         setSelectedEncoders(
@@ -1523,6 +1564,8 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
         }
         // Single prompt belongs in the single-prompt field, not the bulk textarea.
         setInputMode(uniquePrompts.length > 1 ? 'bulk' : 'single');
+        const followed = plainObject(rd.params?.control);
+        setControl(followed && { ...followed, kind: String(followed.kind || 'pose').trim().toLowerCase() });
         if (rd.params) {
           const p = rd.params;
           setParams((prev) => ({
@@ -1893,6 +1936,7 @@ const BatchImageGeneratorPage = ({ embedded = false }) => {
                 family={family}
                 fileInputRef={fileInputRef}
                 finalPrompts={finalPrompts}
+                follow={follow}
                 gpuBusy={gpuBusy}
                 handleBlueprintFileUpload={actions.handleBlueprintFileUpload}
                 handleDirectorExpand={actions.handleDirectorExpand}

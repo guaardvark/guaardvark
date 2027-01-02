@@ -388,5 +388,30 @@
     "shotHint": "Attiva un LoRA per dare a questa immagine statica la propria lista invece di quella del video. Con la propria lista e nulla attivo, viene disegnata senza LoRA immagine.",
     "shotReset": "Usa i LoRA immagine del video",
     "stale": "Disegnato con altri LoRA immagine. Rigenera questo shot per ridisegnarlo."
+  },
+  "follow": {
+    "title": "Segui un'immagine",
+    "about": "Aggiungi un'immagine e Z-Image Turbo ne creerà una nuova con la stessa posa, la stessa profondità o lungo lo stesso contorno. Il tuo prompt decide tutto il resto.",
+    "add": "Aggiungi l'immagine da seguire",
+    "remove": "Smetti di seguire un'immagine",
+    "picture": "La tua immagine",
+    "guide": "Cosa viene seguito",
+    "what": "Cosa seguire",
+    "kinds": {
+      "pose": "Posa",
+      "depth": "Profondità",
+      "outline": "Contorno"
+    },
+    "help": {
+      "pose": "Mantiene il modo in cui le persone stanno o si muovono. Chi sono e cosa indossano deriva dal tuo prompt.",
+      "depth": "Mantiene il layout: cosa è vicino, cosa è lontano e le forme tra di essi.",
+      "outline": "Mantiene le linee, i vestiti e gli oggetti inclusi. Per la stessa scena con un nuovo look."
+    },
+    "strength": "Quanto fedelmente",
+    "matchShape": "Usa la forma dell'immagine",
+    "wrongModel": "Solo Z-Image Turbo può seguire un'immagine.",
+    "useModel": "Usa Z-Image Turbo",
+    "switched": "Modello impostato su Z-Image Turbo, quello che può seguire un'immagine.",
+    "wrongCast": "Questo personaggio è stato addestrato per un altro modello e non può seguire un'immagine. Rimuovine uno."
   }
 }

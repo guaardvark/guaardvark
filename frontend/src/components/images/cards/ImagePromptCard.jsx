@@ -25,6 +25,7 @@ import {
 } from '@mui/icons-material';
 import CharacterPicker from '../../filmcrew/CharacterPicker';
 import CastStrengthSlider from '../CastStrengthSlider';
+import FollowPicture from '../FollowPicture';
 import { POLLABLE_STATUSES } from '../../../hooks/useImageBatchQueue';
 import DeferredPromptField from '../DeferredPromptField';
 import PromptTokenCounter from '../PromptTokenCounter';
@@ -73,6 +74,8 @@ function ImagePromptCard({
   downloadTemplate,
   fileInputRef,
   finalPrompts,
+  // Follow a picture: its props, or null where the server offers no guides.
+  follow,
   gpuBusy,
   handleBlueprintFileUpload,
   handleDirectorExpand,
@@ -244,6 +247,7 @@ function ImagePromptCard({
             onChange={(e) => setLookAndFeel(e.target.value)}
             slotProps={{ inputLabel: { shrink: true } }}
           />
+          {follow && <FollowPicture {...follow} />}
           {/* Shown only for models that read a negative prompt. */}
           {!unusedNegAnat && (
             <TextField

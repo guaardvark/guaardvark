@@ -73,7 +73,8 @@
     "encoderSlot": "Substitui o",
     "noEncoderFamily": "Nenhum modelo nesta lista aceita um codificador de texto de substituição.",
     "encoderHint": "Um arquivo. Selecione-o na página de Geração de Imagem em Codificador de texto e ele substituirá o original em todos os modelos dessa família. O codificador original permanece instalado.",
-    "fileArch": "cabeçalho: {{arch}}"
+    "fileArch": "cabeçalho: {{arch}}",
+    "wholeRepoOnly": "Modelos {{family}} são adicionados como um repositório diffusers completo. Este link contém arquivos individuais, que não podem ser adicionados para {{family}}."
   },
   "addVideoModel": {
     "roleEncoder": "Codificador de texto",

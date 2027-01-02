@@ -73,7 +73,8 @@
     "encoderSlot": "Vervangt",
     "noEncoderFamily": "Geen model in deze lijst gebruikt een vervangende tekstencoder.",
     "encoderHint": "Eén bestand. Selecteer het op de Afbeelding Gen-pagina onder Tekstencoder en het vervangt de standaardversie voor elk model van die familie. De standaard encoder blijft geïnstalleerd.",
-    "fileArch": "header: {{arch}}"
+    "fileArch": "header: {{arch}}",
+    "wholeRepoOnly": "{{family}} modellen worden toegevoegd als een volledig diffusers-repo. Deze link bevat losse bestanden, die niet kunnen worden toegevoegd voor {{family}}."
   },
   "addVideoModel": {
     "roleEncoder": "Tekstencoder",

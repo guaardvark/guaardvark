@@ -324,6 +324,24 @@ def cast_strength_start(subject_ids: Sequence[int], image_model: Optional[str] =
     strength = stacked_lora_strength(model, resolve_lora_strength(model, None), len(paths))
     return {"strength": round(float(strength), 2), "family": (route.get("family") or "").lower()}
 
+# A cast render cannot follow a picture unless its LoRAs are for Z-Image.
+CONTROL_CAST_REFUSAL = (
+    "Following a picture works with Z-Image Turbo, and this character was trained for another model. "
+    "Take the picture or the character out."
+)
+
+
+def cast_follows_picture(
+    subject_ids: Sequence[int] | None, lora_paths: Sequence[str] | None, image_model: str | None = None,
+) -> bool:
+    """Whether a render of these members is a Z-Image one, which can follow a guide."""
+    start = cast_strength_start(list(subject_ids or []), image_model)
+    if start:
+        return start["family"] == "zimage"
+    route, err = _cast_route([p for p in lora_paths or [] if p], [])
+    return not err and (route.get("family") or "").lower() == "zimage"
+
+
 def render_character_still(
     prompt: str,
     *,
@@ -349,6 +367,7 @@ def render_character_still(
     image_model: str | None = None,
     should_stop: Callable[[], bool] | None = None,
     extra_loras: Sequence[dict] | None = None,
+    control: dict | None = None,
 ) -> StillResult:
     """Render one identity-locked still. Never raises — returns StillResult.
 
@@ -367,6 +386,9 @@ def render_character_still(
 
     ``should_stop`` ends the render once it answers True; the result then has
     ``metadata["stopped"]`` set.
+
+    ``control`` is a guide the picture follows (ImageGenerationRequest.control),
+    for members whose LoRAs are for Z-Image.
     """
     from backend.services.cast_lock import (
         apply_lock,
@@ -473,7 +495,15 @@ def render_character_still(
         # Z-Image defaults to the offline Diffusers pipeline, but that path is
         # CUDA-only. On Apple Silicon (MPS) route through ComfyUI when the
         # operator opts in via GUAARDVARK_ZIMAGE_USE_COMFYUI=1.
-        engine = "comfy" if _zimage_via_comfyui_enabled() else "offline"
+        # Only the offline pipeline follows a guide.
+        engine = "comfy" if _zimage_via_comfyui_enabled() and not control else "offline"
+    elif control:
+        return StillResult(
+            success=False,
+            error=CONTROL_CAST_REFUSAL,
+            prompt_used=final_prompt,
+            metadata={"source": source, "loras": paths},
+        )
 
     if lock and include_bible and apply_subject_loras:
         lock = _lock_for_model(subjs, base, family, engine, route, full_body)
@@ -557,6 +587,7 @@ def render_character_still(
                 lora_scales=extra_scales or None,
                 keep_pipeline_loaded=keep_pipeline,
                 should_stop=should_stop,
+                control=control,
             ))
             st = (getattr(result, "metadata", None) or {}).get("steps", st)
             meta["steps"] = st

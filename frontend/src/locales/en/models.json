@@ -73,7 +73,8 @@
     "encoderSlot": "Stands in for",
     "noEncoderFamily": "No model in this list takes a replacement text encoder.",
     "encoderHint": "One file. Pick it on the Image Gen page under Text encoder and it stands in for the shipped one on every model of that family. The shipped encoder stays installed.",
-    "fileArch": "header: {{arch}}"
+    "fileArch": "header: {{arch}}",
+    "wholeRepoOnly": "{{family}} models are added as a whole diffusers repo. This link holds single files, which cannot be added for {{family}}."
   },
   "addVideoModel": {
     "roleEncoder": "Text encoder",

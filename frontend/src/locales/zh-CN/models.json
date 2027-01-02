@@ -72,7 +72,8 @@
     "encoderSlot": "替代",
     "noEncoderFamily": "此列表中的模型均不接受替换文本编码器。",
     "encoderHint": "单个文件。在“图像生成”页面下的“文本编码器”中选择它，它将替换该系列中所有模型的默认编码器。原有的编码器仍将保留。",
-    "fileArch": "文件头：{{arch}}"
+    "fileArch": "文件头：{{arch}}",
+    "wholeRepoOnly": "{{family}} 模型作为完整的 diffusers 仓库添加。此链接包含单个文件，无法用于添加 {{family}}。"
   },
   "addVideoModel": {
     "roleEncoder": "文本编码器",

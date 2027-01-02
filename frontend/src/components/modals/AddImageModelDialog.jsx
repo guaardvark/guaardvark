@@ -62,6 +62,7 @@ const AddImageModelDialog = ({ open, onClose, showMessage, onAdded }) => {
     if (preview && !preview.has_model_index) return families.filter((f) => f.single_file);
     return families;
   }, [families, role, preview]);
+  const recognized = families.find((f) => f.id === preview?.suggested_family && !familyChoices.includes(f));
   const familySpec = familyChoices.find((f) => f.id === family);
   const slotChoices = role === "encoder" ? familySpec?.encoder_slots || [] : [];
   const slotOk = role !== "encoder" || slotChoices.some((s) => s.id === slot);
@@ -264,6 +265,12 @@ const AddImageModelDialog = ({ open, onClose, showMessage, onAdded }) => {
                 ))}
               </Select>
             </FormControl>
+            {/* A family Look up recognized that takes no single file (Z-Image, Krea 2). */}
+            {role === "generation" && recognized && !familyOk && (
+              <Typography variant="body2" color="error">
+                {t("models.addImageModel.wholeRepoOnly", { family: recognized.label })}
+              </Typography>
+            )}
             {familyChoices.length === 0 && (
               <Typography variant="body2" color="error">
                 {role === "lora"

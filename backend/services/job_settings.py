@@ -151,6 +151,8 @@ def image_batch_request(saved: Optional[dict]) -> Optional[dict]:
         body["auto_cast"] = False
     if cfg.get("textEncoders"):
         body["text_encoders"] = list(cfg["textEncoders"])
+    if cfg.get("control"):
+        body["control"] = cfg["control"]
     body["negative_prompt"] = cfg.get("negativePrompt") or ""
     body["ui_config"] = cfg
     body["prompts"] = list(prompts)

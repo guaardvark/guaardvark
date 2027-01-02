@@ -388,5 +388,30 @@
     "shotHint": "Turn a LoRA on to give this still its own list in place of the video's. With its own list and nothing on, it is drawn with no image LoRA.",
     "shotReset": "Use the video's image LoRAs",
     "stale": "Drawn with other image LoRAs. Regenerate this shot to redraw it."
+  },
+  "follow": {
+    "title": "Follow a picture",
+    "about": "Add a picture and Z-Image Turbo makes a new one in the same pose, with the same depth or along the same outline. Your prompt decides everything else.",
+    "add": "Add the picture to follow",
+    "remove": "Stop following a picture",
+    "picture": "Your picture",
+    "guide": "What is followed",
+    "what": "What to follow",
+    "kinds": {
+      "pose": "Pose",
+      "depth": "Depth",
+      "outline": "Outline"
+    },
+    "help": {
+      "pose": "Keeps how the people stand or move. Who they are and what they wear comes from your prompt.",
+      "depth": "Keeps the layout: what is near, what is far and the shapes between.",
+      "outline": "Keeps the lines, clothing and objects included. For the same scene in a new look."
+    },
+    "strength": "How closely",
+    "matchShape": "Use the picture's shape",
+    "wrongModel": "Only Z-Image Turbo can follow a picture.",
+    "useModel": "Use Z-Image Turbo",
+    "switched": "Model set to Z-Image Turbo, the one that can follow a picture.",
+    "wrongCast": "This character was trained for another model and cannot follow a picture. Take one of them out."
   }
 }

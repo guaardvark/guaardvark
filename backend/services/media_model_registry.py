@@ -461,6 +461,26 @@ IMAGE_FAMILY_SPECS: dict[str, dict[str, Any]] = {
         # and 33.5 let the render RAM stop abort step 0 twice, so the row carries the
         # LoRA peak plus a little room.
         "group_offload_at_or_below_vram_gb": 18.0, "group_offload_pin_rss_gb": 39.5,
+        # Following a picture (picture_guide, the "zimage-control" pack): the
+        # ControlNet's weights join the pipeline's in RAM and stream to the card a
+        # layer at a time. Measured 2027-01-01 on a 16 GB card, 1024², 9 steps, group
+        # offload low-RAM: peak 2519 MB allocated against 2447 without it, 23 s a
+        # picture against 17. Strengths, one reference (a crouching skater) redrawn
+        # as a fisherman: pose 0.7 followed loosely, 0.9 held the stance with clothes
+        # from the prompt; depth 0.7 held it, 0.9 also carried over helmet and
+        # skates; outline 0.5 was ignored, 0.7 kept every line, clothing included.
+        # The same strengths then held on three more references (a seated cellist, two
+        # boxers, a diner interior), one seed each. Sequential offload gave the same
+        # pixels; model offload peaked at 13555 MB against 12374 without it.
+        # The 1.9 GB "lite" file did not hold a pose at 0.8 or 1.0.
+        "control": {
+            "ram_gb": 6.3,
+            "kinds": {
+                "pose": {"strength": 0.9, "min": 0.7, "max": 1.0},
+                "depth": {"strength": 0.7, "min": 0.6, "max": 1.0},
+                "outline": {"strength": 0.7, "min": 0.6, "max": 1.0},
+            },
+        },
         # RAM when GUAARDVARK_ZIMAGE_USE_COMFYUI=1 sends Z-Image to ComfyUI: the
         # offline pipeline's ram_gb above is not loaded then. Measured 2026-12-10,
         # RX 7900 XTX (24 GB), 28 GB RAM, ComfyUI 0.46.0 in its own container with

@@ -334,6 +334,20 @@ IMAGE_FAMILIES = (
     },
 )
 
+# A ControlNet is not a model of its own: Add new model says where the one
+# Guaardvark uses is, or that this one has no render to go with.
+CONTROLNET_TOKENS = ("controlnet", "control-net", "control_net", "control-lora", "t2i-adapter")
+CONTROLNET_MESSAGE = (
+    "This is a ControlNet, which guides a render instead of making pictures itself, so it is not added here. "
+)
+CONTROLNET_ZIMAGE = (
+    "Guaardvark has one for Z-Image built in: on the Image page, open Follow a picture, add a picture and "
+    "choose its pose, depth or outline."
+)
+CONTROLNET_OTHER = (
+    "Guaardvark can follow a picture with Z-Image Turbo only: on the Image page, open Follow a picture."
+)
+
 UNWIRED_FAMILIES = (
     {
         # Qwen-Image 1.0. Edit and 2.1 pastes are claimed first (_qwen_claim), so
@@ -1049,6 +1063,19 @@ def match_families(
     # fine-tuned from it and keeps its layers; only the 1.0 checkpoint has no
     # graph here.
     qwen_base_lora = False
+    if domain == "image" and _hit(f"{src or ''} {hf_repo or ''}".lower(), CONTROLNET_TOKENS, whole_words=False):
+        zimage = any(tok in blob for tok in ("z-image", "zimage", "z_image"))
+        return [{
+            "family": "controlnet",
+            "label": "ControlNet",
+            "role": "generation",
+            "like": None,
+            "wired": False,
+            "confidence": "high",
+            "reason": CONTROLNET_MESSAGE + (CONTROLNET_ZIMAGE if zimage else CONTROLNET_OTHER),
+            "moe": False,
+            "engine": None,
+        }]
     unwired = []
     for row in UNWIRED_FAMILIES:
         if row["domain"] != domain:

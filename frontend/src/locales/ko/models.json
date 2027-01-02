@@ -72,7 +72,8 @@
     "encoderSlot": "대체용",
     "noEncoderFamily": "이 목록의 모델 중 교체용 텍스트 인코더를 사용하는 모델이 없습니다.",
     "encoderHint": "하나의 파일입니다. 이미지 생성 페이지의 텍스트 인코더 항목에서 선택하면 해당 제품군의 모든 모델에 기본 인코더 대신 적용됩니다. 기존 인코더는 그대로 유지됩니다.",
-    "fileArch": "헤더: {{arch}}"
+    "fileArch": "헤더: {{arch}}",
+    "wholeRepoOnly": "{{family}} 모델은 전체 diffusers 저장소로 추가됩니다. 이 링크는 단일 파일만 포함하고 있어 {{family}}용으로 추가할 수 없습니다."
   },
   "addVideoModel": {
     "roleEncoder": "텍스트 인코더",

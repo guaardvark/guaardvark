@@ -1040,6 +1040,11 @@ def _lora_auto_pin(gen, model: Optional[str], sampling_model, adapters: list) ->
     return None if err else pinned
 
 
+def _picture_guides() -> dict:
+    from backend.services.picture_guide import PACK_ID, kinds
+    return {"pack": PACK_ID, "kinds": kinds()}
+
+
 _VRAM_GB: list = []
 
 
@@ -1244,6 +1249,9 @@ def image_models_payload(generator, check: bool = False) -> Dict[str, Any]:
         # prompts can land on different models here).
         "auto_source": auto_source,
         "auto_models": auto_models,
+        # What a Z-Image render can follow in a picture, with each one's
+        # strength; the pack it needs is listed under "editing".
+        "picture_guides": _picture_guides(),
         # The RAM this system sees (under WSL, what Ubuntu was given) and the
         # admission floor, for the cards' RAM figures and Install's warning.
         "machine": {
@@ -2322,6 +2330,7 @@ def _refuse_uninstalled_model(prompt: str, params: dict) -> None:
             loras=list(params.get("loras") or []),
             subject_ids=list(params.get("subject_ids") or []),
             adapter_loras=list(params.get("adapter_loras") or []),
+            control=params.get("control"),
         )
     except Exception as e:  # noqa: BLE001
         logger.debug("model preflight skipped: %s", e)
@@ -2439,6 +2448,83 @@ def _add_cast_extra_loras(adapters: list, params: dict) -> None:
         params["adapters"] = _recorded_adapters(get_batch_image_generator().image_generator, picks)
 
 
+def _apply_picture_control(data: dict, params: dict) -> None:
+    """Resolve ``control`` ({"image": served URL, "kind", "strength"}): make the
+    guide now, so a picture with nobody in it, a missing model or a model that
+    cannot follow one is said before anything is queued. Auto renders with
+    Z-Image Turbo, the model the ControlNet is for."""
+    asked = data.get("control")
+    if not asked:
+        return
+    from backend.services import picture_guide
+    if not isinstance(asked, dict):
+        raise BatchRequestError("control must name a picture, what to follow and how closely.")
+    kind = str(asked.get("kind") or "pose").strip().lower()
+    spec = picture_guide.kinds().get(kind)
+    if spec is None:
+        raise BatchRequestError(f"Unknown guide '{kind}'. Known: {', '.join(picture_guide.kinds())}.")
+    try:
+        strength = float(asked["strength"]) if asked.get("strength") is not None else spec["strength"]
+    except (TypeError, ValueError):
+        strength = -1.0
+    if not 0.0 < strength <= 2.0:
+        raise BatchRequestError("How closely to follow the picture is a number above 0 and up to 2.")
+
+    gen = get_batch_image_generator().image_generator
+    if params.get("subject_ids") or params.get("loras"):
+        from backend.services.character_still_pipeline import CONTROL_CAST_REFUSAL, cast_follows_picture
+        if not cast_follows_picture(params.get("subject_ids"), params.get("loras"), params.get("model")):
+            raise BatchRequestError(CONTROL_CAST_REFUSAL)
+    else:
+        model = params.get("lora_auto_model") or params.get("model") or "auto"
+        if model.strip().lower() == "auto":
+            params["model"] = "zimage-turbo"
+        elif gen is not None and gen._model_family(gen.available_models.get(model, model)) != "zimage":
+            raise BatchRequestError(
+                "Following a picture works with Z-Image Turbo. Pick it as the model, or take the picture out."
+            )
+    try:
+        path = _guide_source(asked.get("image"))
+        guide = picture_guide.stored_guide(path, kind)
+    except picture_guide.GuideNotInstalled as e:
+        from backend.services.job_types import RenderErrorKind
+        raise BatchRequestError(
+            str(e), 409, failure=describe_failure(RenderErrorKind.MODEL_NOT_INSTALLED, str(e), "image"),
+        ) from e
+    except (picture_guide.GuideError, OSError) as e:
+        raise BatchRequestError(str(e)) from e
+    params["control"] = {"guide": guide, "kind": kind, "strength": strength}
+
+
+def _guide_source(ref) -> str:
+    """The disk path of the picture to follow, one the Image pages uploaded or made."""
+    from backend.api.image_edit_api import picture_path
+    from backend.services.picture_guide import GuideError
+    path = picture_path(ref)
+    if not path:
+        raise GuideError("The picture to follow is no longer on this machine. Add it again.")
+    return path
+
+
+@batch_image_bp.route("/guide", methods=["POST"])
+def make_picture_guide():
+    """The guide a render would follow, made from a picture the page uploaded, to
+    look at before rendering."""
+    from backend.services import picture_guide
+    data = request.get_json(silent=True) or {}
+    kind = str(data.get("kind") or "pose").strip().lower()
+    try:
+        path = picture_guide.stored_guide(_guide_source(data.get("image")), kind)
+    except picture_guide.GuideNotInstalled as e:
+        return error_response(str(e), 409)
+    except picture_guide.GuideError as e:
+        return error_response(str(e), 400)
+    except Exception as e:  # noqa: BLE001
+        logger.error("picture guide failed: %s", e, exc_info=True)
+        return error_response(f"The guide could not be made: {e}", 500)
+    return success_response({"url": f"/api/outputs/edit_inputs/{os.path.basename(path)}", "kind": kind})
+
+
 def queue_prompts_batch(data: dict) -> dict:
     """Validate a prompts batch as Image Gen sends it and queue it.
 
@@ -2544,6 +2630,8 @@ def queue_prompts_batch(data: dict) -> dict:
             )
         else:
             params["text_encoders"] = chosen
+
+    _apply_picture_control(data, params)
 
     try:
         _fit_auto_sampling(data.get("sampling_model"), params, get_batch_image_generator().image_generator)

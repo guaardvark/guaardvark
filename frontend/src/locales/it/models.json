@@ -73,7 +73,8 @@
     "encoderSlot": "Sostituisce",
     "noEncoderFamily": "Nessun modello in questa lista richiede un encoder testuale sostitutivo.",
     "encoderHint": "Un file. Selezionalo nella pagina Gen Immagini sotto Text encoder e sostituirà quello predefinito per ogni modello di quella famiglia. L'encoder originale rimane installato.",
-    "fileArch": "intestazione: {{arch}}"
+    "fileArch": "intestazione: {{arch}}",
+    "wholeRepoOnly": "I modelli {{family}} vengono aggiunti come un intero repository diffusers. Questo link contiene file singoli, che non possono essere aggiunti per {{family}}."
   },
   "addVideoModel": {
     "roleEncoder": "Encoder di testo",

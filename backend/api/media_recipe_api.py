@@ -230,9 +230,11 @@ def image_regenerate_body(meta: Dict[str, Any], rd: Dict[str, Any], same_seed: b
             body["adapters"] = adapters
         if isinstance(cfg.get("textEncoders"), list) and cfg["textEncoders"]:
             body["text_encoders"] = [str(e) for e in cfg["textEncoders"] if e]
+        if isinstance(cfg.get("control"), dict):
+            body["control"] = cfg["control"]
     else:
         for key in ("model", "style", "width", "height", "steps", "guidance", "content_preset",
-                    "auto_enhance", "restore_faces", "remove_background"):
+                    "auto_enhance", "restore_faces", "remove_background", "control"):
             if params.get(key) is not None:
                 body[key] = params[key]
     # The LoRAs as the batch rendered them, with the strength each was applied

@@ -73,7 +73,8 @@
     "encoderSlot": "Dient als Ersatz für",
     "noEncoderFamily": "Keines der Modelle in dieser Liste verwendet einen ersatzten Text-Encoder.",
     "encoderHint": "Eine Datei. Wähle sie auf der Seite Bildgenerierung unter Text-Encoder aus, und sie ersetzt den Standard-Encoder bei jedem Modell dieser Familie. Der ursprüngliche Encoder bleibt installiert.",
-    "fileArch": "Header: {{arch}}"
+    "fileArch": "Header: {{arch}}",
+    "wholeRepoOnly": "{{family}} Modelle werden als gesamtes diffusers-Repo hinzugefügt. Dieser Link enthält einzelne Dateien, die nicht für {{family}} hinzugefügt werden können."
   },
   "addVideoModel": {
     "roleEncoder": "Text-Encoder",

@@ -388,5 +388,30 @@
     "shotHint": "Aktiviere ein LoRA, um diesem Standbild eine eigene Liste anstelle der des Videos zu geben. Mit einer eigenen Liste und ohne aktivierte LoRAs wird es ohne Bild-LoRA gezeichnet.",
     "shotReset": "Bild-LoRAs des Videos verwenden",
     "stale": "Mit anderen Bild-LoRAs gezeichnet. Generiere diesen Shot neu, um ihn neu zu zeichnen."
+  },
+  "follow": {
+    "title": "Einem Bild folgen",
+    "about": "Füge ein Bild hinzu und Z-Image Turbo erstellt ein neues in derselben Pose, mit derselben Tiefe oder entlang derselben Umrisslinie. Dein Prompt entscheidet über alles Weitere.",
+    "add": "Bild hinzufügen, dem gefolgt werden soll",
+    "remove": "Dem Bild nicht mehr folgen",
+    "picture": "Dein Bild",
+    "guide": "Was übernommen wird",
+    "what": "Was übernommen werden soll",
+    "kinds": {
+      "pose": "Pose",
+      "depth": "Tiefe",
+      "outline": "Umriss"
+    },
+    "help": {
+      "pose": "Behält die Haltung der Personen oder deren Bewegung bei. Wer sie sind und was sie tragen, kommt aus deinem Prompt.",
+      "depth": "Behält das Layout bei: was nah, was fern und die Formen dazwischen.",
+      "outline": "Behält die Linien, Kleidung und enthaltenen Objekte bei. Für dieselbe Szene in einem neuen Look."
+    },
+    "strength": "Wie genau",
+    "matchShape": "Form des Bildes verwenden",
+    "wrongModel": "Nur Z-Image Turbo kann einem Bild folgen.",
+    "useModel": "Z-Image Turbo verwenden",
+    "switched": "Modell auf Z-Image Turbo eingestellt, dasjenige, das einem Bild folgen kann.",
+    "wrongCast": "Dieser Charakter wurde für ein anderes Modell trainiert und kann keinem Bild folgen. Nimm einen davon heraus."
   }
 }

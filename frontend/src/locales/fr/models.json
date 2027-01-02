@@ -73,7 +73,8 @@
     "encoderSlot": "Remplace",
     "noEncoderFamily": "Aucun modèle dans cette liste n'accepte un encodeur de texte de remplacement.",
     "encoderHint": "Un fichier. Sélectionnez-le sur la page Gén. Image sous Encodeur de texte et il remplacera celui d'origine pour chaque modèle de cette famille. L'encodeur d'origine reste installé.",
-    "fileArch": "en-tête : {{arch}}"
+    "fileArch": "en-tête : {{arch}}",
+    "wholeRepoOnly": "Les modèles {{family}} sont ajoutés comme un dépôt diffusers complet. Ce lien contient des fichiers individuels, qui ne peuvent pas être ajoutés pour {{family}}."
   },
   "addVideoModel": {
     "roleEncoder": "Encodeur de texte",

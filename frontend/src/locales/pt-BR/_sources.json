@@ -22335,6 +22335,82 @@
     "keyframeLoras.stale": {
       "en": "2466553da183",
       "out": "10916d2742da"
+    },
+    "follow.title": {
+      "en": "83b84251a2f1",
+      "out": "288126555705"
+    },
+    "follow.about": {
+      "en": "54b193cca47f",
+      "out": "76da7f99b636"
+    },
+    "follow.add": {
+      "en": "762a987c6e7c",
+      "out": "41ad630b6484"
+    },
+    "follow.remove": {
+      "en": "23fbc3d558a3",
+      "out": "f0c4a913d0c0"
+    },
+    "follow.picture": {
+      "en": "b7871841f7f2",
+      "out": "7dae4f777326"
+    },
+    "follow.guide": {
+      "en": "5eb31d33142a",
+      "out": "bb5e6633b6f3"
+    },
+    "follow.what": {
+      "en": "5a74ff060fd0",
+      "out": "320aaed3d62a"
+    },
+    "follow.kinds.pose": {
+      "en": "d92a04e3cad3",
+      "out": "d92a04e3cad3"
+    },
+    "follow.kinds.depth": {
+      "en": "df0e298e3562",
+      "out": "abbc7b60a82f"
+    },
+    "follow.kinds.outline": {
+      "en": "cdd6290b6b28",
+      "out": "4e1de10ed349"
+    },
+    "follow.help.pose": {
+      "en": "c5718e0d0b77",
+      "out": "b9a1ddcb777f"
+    },
+    "follow.help.depth": {
+      "en": "3a079c39f5eb",
+      "out": "72d6e0234baf"
+    },
+    "follow.help.outline": {
+      "en": "b297af8dd341",
+      "out": "e8f5852a38ca"
+    },
+    "follow.strength": {
+      "en": "b8271801fa61",
+      "out": "d450a5b45a74"
+    },
+    "follow.matchShape": {
+      "en": "98d0d906eb90",
+      "out": "f3752f77fe42"
+    },
+    "follow.wrongModel": {
+      "en": "4e2bcd101f11",
+      "out": "c4b8e7bc991d"
+    },
+    "follow.useModel": {
+      "en": "44ca65fe9292",
+      "out": "455ba25a41b1"
+    },
+    "follow.switched": {
+      "en": "06dcba90660e",
+      "out": "b2130f0be6b9"
+    },
+    "follow.wrongCast": {
+      "en": "9b77579227c4",
+      "out": "18031372c77b"
     }
   },
   "inboundGuard": {
@@ -30802,6 +30878,10 @@
     "addImageModel.fileArch": {
       "en": "ceac1cc407a7",
       "out": "1095a316ef9f"
+    },
+    "addImageModel.wholeRepoOnly": {
+      "en": "69d633b39aa9",
+      "out": "b4a270d652b5"
     },
     "addVideoModel.roleEncoder": {
       "en": "da91b1aa1cb2",

@@ -73,7 +73,8 @@
     "encoderSlot": "Sustituye al",
     "noEncoderFamily": "Ningún modelo en esta lista utiliza un codificador de texto de reemplazo.",
     "encoderHint": "Un archivo. Selecciónalo en la página de Gen. de imagen bajo Codificador de texto y sustituirá al que viene por defecto en todos los modelos de esa familia. El codificador original permanecerá instalado.",
-    "fileArch": "cabecera: {{arch}}"
+    "fileArch": "cabecera: {{arch}}",
+    "wholeRepoOnly": "Los modelos de {{family}} se añaden como un repositorio completo de diffusers. Este enlace contiene archivos individuales, que no pueden añadirse para {{family}}."
   },
   "addVideoModel": {
     "roleEncoder": "Codificador de texto",

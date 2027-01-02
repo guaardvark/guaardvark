@@ -74,7 +74,8 @@
     "encoderSlot": "Zastępuje",
     "noEncoderFamily": "Żaden model na tej liście nie obsługuje zamiennego enkodera tekstowego.",
     "encoderHint": "Jeden plik. Wybierz go na stronie Generowanie obrazów w sekcji Enkoder tekstowy, aby zastąpił fabryczny enkoder w każdym modelu z tej rodziny. Fabryczny enkoder pozostaje zainstalowany.",
-    "fileArch": "nagłówek: {{arch}}"
+    "fileArch": "nagłówek: {{arch}}",
+    "wholeRepoOnly": "Modele {{family}} są dodawane jako całe repozytorium diffusers. Ten link zawiera pojedyncze pliki, których nie można dodać dla {{family}}."
   },
   "addVideoModel": {
     "roleEncoder": "Kodowanie tekstu",
