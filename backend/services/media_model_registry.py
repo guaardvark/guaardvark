@@ -32,6 +32,8 @@ SDXL_LEGACY = "sdxl-legacy"
 KREA2_TURBO = "krea2-turbo"
 IDEOGRAM4 = "ideogram4"
 MOSS_IMAGE = "moss-image"
+FLUX3_KLEIN = "flux3-klein"
+QWEN_IMAGE_21 = "qwen-image-21"
 AUTO = "auto"
 
 DEFAULT_STILLS_MODEL = ZIMAGE_TURBO
@@ -251,7 +253,8 @@ MEDIA_MODEL_REGISTRY: dict[str, dict[str, Any]] = {
             "Trains with ai-toolkit on the files MOSS-Image renders with; renders through ComfyUI."
         ),
         "family": "moss-image",
-        "roles": ["lora_train"],
+        # A Stills choice too: Image Gen renders it through ComfyUI (#689).
+        "roles": ["stills_t2i", "lora_train"],
         "recommended": False,
         "tier": "optional",
         "offline_model_key": None,
@@ -311,6 +314,63 @@ MEDIA_MODEL_REGISTRY: dict[str, dict[str, Any]] = {
         "vram_train_measured": "9697 MB trainer peak (11654 MB card, 1957 MB others), 1024 px, rank 32, 30 steps, 2026-12-07",
         "vram_infer_mb": 8200,
         "order": 4,
+    },
+    # Stills models Image Gen renders through ComfyUI only, choosable as the
+    # Stills default like Ideogram 4 (#689). Not train bases: Guaardvark trains
+    # no LoRA on them, and FLUX 3 Klein renders take no LoRAs yet. The license
+    # records are the video registry entries' (a test keeps them the same).
+    FLUX3_KLEIN: {
+        "id": FLUX3_KLEIN,
+        "license": model_license._record(
+            "FLUX Kommunity License v1.0", None,
+            "https://huggingface.co/black-forest-labs/flux-3-image-klein-comfy/blob/main/LICENSE.md",
+            "conditional",
+            "non-commercial, except that an organisation under US$5,000,000 annual revenue may "
+            "run it to make pictures it uses commercially, with content filtering and AI disclosure"),
+        "name": "FLUX 3 Image Klein",
+        "description": (
+            "BFL's FLUX 3 open-weights stills model with its prompt upsampler; renders through "
+            "ComfyUI. No LoRAs."
+        ),
+        "family": "flux3-klein",
+        "roles": ["stills_t2i"],
+        "recommended": False,
+        "tier": "optional",
+        "offline_model_key": None,
+        "hf_id": "black-forest-labs/flux-3-image-klein-comfy",
+        "lora_format": None,
+        "inference_engine": "comfy",
+        "comfy_model_tag": "flux3-klein",
+        "train_backend": None,
+        "train_ready": False,
+        "train_status_note": "Not used for character LoRA training.",
+        "vram_train_mb": 0,
+        "order": 5,
+    },
+    QWEN_IMAGE_21: {
+        "id": QWEN_IMAGE_21,
+        "license": model_license._record(
+            "Qwen Research License", None,
+            "https://huggingface.co/Qwen/Qwen-Image-2.1/blob/main/LICENSE", "no",
+            "Research and evaluation only; commercial use needs a license from Tongyi Lab."),
+        "name": "Qwen-Image 2.1",
+        "description": (
+            "Prose prompts, lettering and native 2K stills; renders through ComfyUI."
+        ),
+        "family": "qwen-image-21",
+        "roles": ["stills_t2i"],
+        "recommended": False,
+        "tier": "optional",
+        "offline_model_key": None,
+        "hf_id": "Qwen/Qwen-Image-2.1",
+        "lora_format": None,
+        "inference_engine": "comfy",
+        "comfy_model_tag": "qwen-image-21",
+        "train_backend": None,
+        "train_ready": False,
+        "train_status_note": "Not used for character LoRA training.",
+        "vram_train_mb": 0,
+        "order": 6,
     },
     SDXL_LEGACY: {
         "id": SDXL_LEGACY,
@@ -1339,5 +1399,24 @@ def public_settings_payload() -> dict[str, Any]:
         # train_defaults: what the Cast page's fields become when the base changes.
         "train_profiles": [{**p, "train_defaults": defaults_for_base(p["id"])}
                            for p in list_profiles(role="lora_train", include_legacy=True)],
-        "stills_profiles": list_profiles(role="stills_t2i", include_legacy=True),
+        "stills_profiles": [_with_installed(p) for p in list_profiles(role="stills_t2i", include_legacy=True)],
     }
+
+
+def _with_installed(profile: dict) -> dict:
+    """A Stills profile with ``installed`` for a ComfyUI-only model (its video
+    registry install plan), so the Settings picker can say a choice is missing
+    instead of Auto quietly rendering with another model. Offline models are
+    left unmarked."""
+    if profile.get("offline_model_key") or profile.get("inference_engine") != "comfy":
+        return profile
+    try:
+        from backend.services.video_model_registry import VIDEO_MODEL_REGISTRY, is_plan_installed
+        tag = profile.get("comfy_model_tag") or profile["id"]
+        if tag not in VIDEO_MODEL_REGISTRY:
+            return profile
+        # install_id: what the video downloader takes to install it.
+        return {**profile, "installed": bool(is_plan_installed(tag)), "install_id": tag}
+    except Exception as e:  # noqa: BLE001 - the picker lists the model without it
+        logger.debug("Stills install check failed for %s: %s", profile.get("id"), e)
+        return profile

@@ -26,6 +26,7 @@ import ManageBackupsModal from "../components/modals/ManageBackupsModal";
 import PurgeIndexModal from "../components/modals/PurgeIndexModal";
 import ThemeSelectorModal from "../components/modals/ThemeSelectorModal";
 import UncleClaudeSection from "../components/settings/UncleClaudeSection";
+import StillsModelPicker from "../components/settings/StillsModelPicker";
 import InboundGuardSection from "../components/settings/InboundGuardSection";
 import AgentDisplaySection from "../components/settings/AgentDisplaySection";
 import KillSwitchModal from "../components/modals/KillSwitchModal";
@@ -1300,33 +1301,35 @@ const SettingsPage = () => {
     fetchVerbatim();
   }, []);
 
-  useEffect(() => {
-    const fetchMediaModels = async () => {
-      try {
-        const result = await apiService.getMediaModels();
-        const data = result?.data ?? result;
-        if (data && typeof data === "object" && !data.error) {
-          if (data.character_lora_strength && typeof data.character_lora_strength === "object") {
-            lastSavedLoraRef.current = { ...data.character_lora_strength };
-            setLoraSaveState({ zimage: "saved", sdxl: "saved", flux: "saved" });
-          }
-          setMediaModelsState((prev) => ({
-            ...prev,
-            stills_model: data.stills_chosen || "auto",
-            cast_train_base: data.cast_train_base || prev.cast_train_base,
-            max_quality_model: data.max_quality_model || prev.max_quality_model,
-            character_lora_strength:
-              data.character_lora_strength || prev.character_lora_strength,
-            train_profiles: data.train_profiles || data.profiles || [],
-            stills_profiles: data.stills_profiles || data.profiles || [],
-          }));
+  // Read again after a Stills install, so the picker sees it installed.
+  const fetchMediaModels = useCallback(async () => {
+    try {
+      const result = await apiService.getMediaModels();
+      const data = result?.data ?? result;
+      if (data && typeof data === "object" && !data.error) {
+        if (data.character_lora_strength && typeof data.character_lora_strength === "object") {
+          lastSavedLoraRef.current = { ...data.character_lora_strength };
+          setLoraSaveState({ zimage: "saved", sdxl: "saved", flux: "saved" });
         }
-      } catch (err) {
-        console.warn("Failed to fetch media models:", err);
+        setMediaModelsState((prev) => ({
+          ...prev,
+          stills_model: data.stills_chosen || "auto",
+          cast_train_base: data.cast_train_base || prev.cast_train_base,
+          max_quality_model: data.max_quality_model || prev.max_quality_model,
+          character_lora_strength:
+            data.character_lora_strength || prev.character_lora_strength,
+          train_profiles: data.train_profiles || data.profiles || [],
+          stills_profiles: data.stills_profiles || data.profiles || [],
+        }));
       }
-    };
-    fetchMediaModels();
+    } catch (err) {
+      console.warn("Failed to fetch media models:", err);
+    }
   }, []);
+
+  useEffect(() => {
+    fetchMediaModels();
+  }, [fetchMediaModels]);
 
   useEffect(() => {
     const fetchBehaviorLearning = async () => {
@@ -3253,42 +3256,20 @@ const SettingsPage = () => {
         help={t("settings.generationPanel.stillsModelsHelp")}
       >
         <Line>
-          <FormControl size="small" className="grow">
-            <InputLabel id="media-stills-label">{t("settings.generationPanel.stills")}</InputLabel>
-            <Select
-              labelId="media-stills-label"
-              label={t("settings.generationPanel.stills")}
-              value={mediaModels.stills_model || "auto"}
-              onChange={(e) =>
-                saveMediaModel(
-                  "stills_model",
-                  e.target.value,
-                  t("settings.generationPanel.stillsModel"),
-                  t("settings.generationPanel.stillsModelFailed"),
-                )
-              }
-            >
-              {[
-                // Saves "auto": Auto picks render by card size again, the way
-                // back once a model has been chosen.
-                { id: "auto", name: t("settings.generationPanel.auto") },
-                ...(mediaModels.stills_profiles?.length
-                  ? mediaModels.stills_profiles
-                  : [
-                      { id: "zimage-turbo", name: "Z-Image Turbo" },
-                      { id: "flux-dev", name: "FLUX.1 Dev" },
-                      { id: "krea2-turbo", name: "Krea 2 Turbo" },
-                      { id: "sdxl-legacy", name: "SDXL (Legacy)" },
-                    ]),
-              ].map((p) => (
-                <MenuItem key={p.id} value={p.id}>
-                  {p.name || p.id}
-                  {p.recommended ? " ★" : ""}
-                  {p.deprecated ? ` ${t("settings.generationPanel.legacy")}` : ""}
-                </MenuItem>
-              ))}
-            </Select>
-          </FormControl>
+          <StillsModelPicker
+            value={mediaModels.stills_model}
+            profiles={mediaModels.stills_profiles}
+            onSave={(id) =>
+              saveMediaModel(
+                "stills_model",
+                id,
+                t("settings.generationPanel.stillsModel"),
+                t("settings.generationPanel.stillsModelFailed"),
+              )
+            }
+            reload={fetchMediaModels}
+            showMessage={showMessage}
+          />
           <FormControl size="small" className="grow">
             <InputLabel id="media-train-label">{t("settings.generationPanel.castLoraBase")}</InputLabel>
             <Select
