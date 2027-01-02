@@ -119,7 +119,7 @@ export default function FollowPicture({ value, onChange, onAdded, kinds, install
               aria-label={t("imagesBatch.follow.what")}
               sx={{ "& .MuiToggleButton-root": { textTransform: "none", py: 0.4, lineHeight: 1.2 } }}
             >
-              {Object.keys(kinds).filter((k) => KIND_LABELS[k]).map((k) => (
+              {Object.keys(KIND_LABELS).filter((k) => kinds[k]).map((k) => (
                 <ToggleButton key={k} value={k}>{t(KIND_LABELS[k])}</ToggleButton>
               ))}
             </ToggleButtonGroup>

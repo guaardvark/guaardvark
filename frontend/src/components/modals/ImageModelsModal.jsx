@@ -285,13 +285,15 @@ const ImageModelsModal = ({ open, onClose, showMessage, installModelId }) => {
             >
               {pack.description}
             </Typography>
-            <Typography
-              variant="caption"
-              component="span"
-              sx={{ color: "text.secondary", display: "block" }}
-            >
-              {t("models.imageModels.chatTools", { tools: (pack.tools || []).join(", ") })}
-            </Typography>
+            {pack.chat_tools?.length > 0 && (
+              <Typography
+                variant="caption"
+                component="span"
+                sx={{ color: "text.secondary", display: "block" }}
+              >
+                {t("models.imageModels.chatTools", { tools: pack.chat_tools.join(", ") })}
+              </Typography>
+            )}
             {(pack.notices || []).map((n) => (
               <Typography
                 key={n.name}

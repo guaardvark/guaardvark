@@ -116,6 +116,9 @@ TOOL_LABELS = {
     "add_3d_moves": "Adding moves",
 }
 
+# What only a page offers, so Manage Image Models does not name it as a chat tool.
+PAGE_ONLY = frozenset({"follow_picture", "add_3d_moves"})
+
 
 def _enabled(pack: dict) -> bool:
     flag = pack.get("flag")
@@ -213,6 +216,7 @@ def pack_rows() -> List[Dict]:
             "missing_files": [] if installed else api._missing_check_files(pack["id"]),
             "incomplete_files": {} if installed else api._incomplete_check_files(pack["id"]),
             "tools": list(pack["tools"]),
+            "chat_tools": [t for t in pack["tools"] if t not in PAGE_ONLY],
             "entries": plan,
             "group": pack.get("group", "editing"),
             # Licenses in the plan that ask for a credit (DINOv3 under
