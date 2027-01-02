@@ -26,6 +26,12 @@ except Exception:
 REPO = Path(__file__).resolve().parents[3]
 
 
+@pytest.fixture(autouse=True)
+def _a_machine_with_a_card(monkeypatch):
+    """These models are asked for on a machine that has a graphics card, whatever runs the tests."""
+    monkeypatch.setattr(vmr, "_no_gpu_hardware", lambda: False)
+
+
 class Services:
     """Which plugins answer, and which starts were asked for."""
 

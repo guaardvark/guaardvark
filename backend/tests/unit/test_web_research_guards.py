@@ -23,7 +23,8 @@ from backend.tools import web_tools
 from backend.utils import web_scraper
 from backend.utils.web_fetch import PUBLIC_ONLY_NOTE
 
-PRIVATE = "http://127.0.0.1:5000/api/health"
+# An address on this machine that nothing else in the test process polls.
+PRIVATE = "http://127.9.9.9:5000/api/health"
 PUBLIC = "http://93.184.216.34"
 PAGE = b"<html><head><title>Public guide</title></head><body><main>How to run a local model.</main></body></html>"
 OFF = "Web search is off. Turn it on in Settings → Network Access to run web research."
@@ -134,7 +135,7 @@ def test_batch_scrape_reads_public_pages_and_refuses_the_rest(app, outbound):
     assert by_url[f"{PUBLIC}/guide"]["title"] == "Public guide"
     assert by_url[PRIVATE]["error"].startswith(f"Refused to fetch {PRIVATE}")
     assert by_url[f"{PUBLIC}/redirect"]["error"].startswith(f"Refused to fetch {PRIVATE}")
-    assert not any(url.startswith("http://127.") for url in outbound["sent"])
+    assert not any(url.startswith("http://127.9.9.9") for url in outbound["sent"])
 
 
 def test_combined_research_reads_only_public_results_and_says_which_it_skipped(app, outbound):
@@ -145,7 +146,7 @@ def test_combined_research_reads_only_public_results_and_says_which_it_skipped(a
     assert [skipped["url"] for skipped in found["scrape_errors"]] == [PRIVATE, f"{PUBLIC}/redirect"]
     assert all(skipped["error"].startswith(f"Refused to fetch {PRIVATE}") for skipped in found["scrape_errors"])
     assert outbound["searched"] == ["how to run a local model"]
-    assert not any(url.startswith("http://127.") for url in outbound["sent"])
+    assert not any(url.startswith("http://127.9.9.9") for url in outbound["sent"])
 
 
 def test_the_youtube_recon_searches_only_with_web_access_on(app, outbound, tmp_path, monkeypatch):
