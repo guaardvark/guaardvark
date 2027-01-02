@@ -1,0 +1,6 @@
+{
+  "header": {
+    "model": "Model: {{model}}",
+    "modelDefault": "Domyślny"
+  }
+}

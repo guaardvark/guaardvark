@@ -1,0 +1,6 @@
+{
+  "header": {
+    "model": "モデル: {{model}}",
+    "modelDefault": "デフォルト"
+  }
+}

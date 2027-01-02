@@ -1,0 +1,6 @@
+{
+  "header": {
+    "model": "模型：{{model}}",
+    "modelDefault": "默认"
+  }
+}

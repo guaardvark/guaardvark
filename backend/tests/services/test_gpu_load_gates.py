@@ -149,10 +149,20 @@ def test_run_storyboard_artist_uses_gpu_gate(monkeypatch):
     seen = {}
 
     class _Ctx:
+        run_id = 1
+
+        @staticmethod
+        def raise_if_stopped():
+            pass
+
         class production:
             id = 555
             name = "SB Prod"
             settings_json = None
+
+        @staticmethod
+        def stopped():
+            return False
 
     from contextlib import contextmanager
 
@@ -161,6 +171,7 @@ def test_run_storyboard_artist_uses_gpu_gate(monkeypatch):
         yield _Ctx()
 
     monkeypatch.setattr(pst, "_agent_run", _fake_agent_run)
+    monkeypatch.setattr(pst.ProductionService, "name_run_job", lambda self, *a: None)
 
     class _Shot:
         id = 1
