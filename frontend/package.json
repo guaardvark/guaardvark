@@ -46,7 +46,7 @@
     "socket.io-client": "^4.8.4",
     "three": "^0.188.0",
     "zod": "^4.6.7",
-    "zustand": "^5.1.0"
+    "zustand": "^5.1.1"
   },
   "devDependencies": {
     "@testing-library/jest-dom": "^8.0.0",
