@@ -4,7 +4,7 @@
 
 Guaardvark's own code is MIT-licensed. The models it installs are not part of
 that: each one comes under its publisher's license, and some of those rule out
-paid work. This page lists the 191 models and model files Guaardvark can
+paid work. This page lists the 195 models and model files Guaardvark can
 install, the license each one is under (33 licenses in all) and whether
 that license allows commercial use.
 
@@ -20,7 +20,7 @@ A model you add yourself from Hugging Face is not listed here. Guaardvark reads
 the license tag on its model card, and treats a missing or custom tag as "Not
 confirmed".
 
-Of the 191 rows, 119 allow commercial use, 52 allow it with conditions, 18 do not, and 2 are not confirmed.
+Of the 195 rows, 123 allow commercial use, 52 allow it with conditions, 18 do not, and 2 are not confirmed.
 
 ## Video
 
@@ -111,6 +111,10 @@ Of the 191 rows, 119 allow commercial use, 52 allow it with conditions, 18 do no
 | GFPGAN v1.4 (image face restoration) | [Apache License 2.0 with non-commercial third-party components](https://github.com/TencentARC/GFPGAN/blob/master/LICENSE) | Not confirmed. The license excepts third-party components that are non-commercial. | The terms were not confirmed for commercial use; read the license before any paid work. |
 | Background removal, BiRefNet general | [MIT License](https://opensource.org/license/mit) | Yes | Paid and client work is allowed; the license's notice and credit terms still apply. |
 | Background removal, u2net | [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0) | Yes | Paid and client work is allowed; the license's notice and credit terms still apply. |
+| Follow a picture (Z-Image ControlNet) | [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0) | Yes | Paid and client work is allowed; the license's notice and credit terms still apply. |
+| Depth Anything V2 Small | [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0) | Yes | Paid and client work is allowed; the license's notice and credit terms still apply. |
+| RT-DETR people finder | [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0) | Yes | Paid and client work is allowed; the license's notice and credit terms still apply. |
+| ViTPose body pose | [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0) | Yes | Paid and client work is allowed; the license's notice and credit terms still apply. |
 | BiRefNet cut-out for ComfyUI | [MIT License](https://opensource.org/license/mit) | Yes | Paid and client work is allowed; the license's notice and credit terms still apply. |
 | MiniMax H3 Stills (Int8, 16GB) | [MiniMax H3 Community License](https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE) | Yes, with conditions: it grants no license in the EU, the UK, South Korea or the USA without MiniMax's application form; elsewhere commercial products must show 'MiniMax H3' and need written authorization above US$20M yearly revenue. | Paid and client work is allowed only while you meet the condition shown. |
 | Z-Image Turbo (Best daily) | [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0) | Yes | Paid and client work is allowed; the license's notice and credit terms still apply. |
