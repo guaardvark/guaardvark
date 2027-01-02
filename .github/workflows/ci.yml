@@ -402,6 +402,7 @@ jobs:
             backend/tests/test_agent_preload_vision_model.py \
             backend/tests/test_privileged_apt_root.py \
             backend/tests/test_agent_type_refusal_address_bar.py \
+            backend/tests/test_agent_done_needs_enter.py \
             backend/tests/test_plugin_health_non_json.py \
             backend/tests/test_demo_steps_keep_coordinates.py \
             backend/tests/test_cast_training_settings_keep_identity.py \
