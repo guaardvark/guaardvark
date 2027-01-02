@@ -1,9 +1,13 @@
 """scripts/lib/venv_pins.sh: when the pinned opencv version changes, every
 installed opencv distribution must be named for reinstall together, because
 pip only moves the ones a resolve touches and they share one cv2/ directory."""
+import re
 import subprocess
 import sys
 from pathlib import Path
+
+import pytest
+from packaging.requirements import Requirement
 
 ROOT = Path(__file__).resolve().parents[3]
 LIB = ROOT / "scripts" / "lib" / "venv_pins.sh"
@@ -50,3 +54,18 @@ def test_start_and_heal_call_the_probe_and_parse_as_bash():
     for rel in ("start.sh", "scripts/heal_backend_venv.sh"):
         assert "venv_opencv_misaligned" in (ROOT / rel).read_text()
         subprocess.run(["bash", "-n", str(ROOT / rel)], check=True)
+
+
+@pytest.mark.parametrize("system, release, opencv", [
+    ("linux", "6.8.0-45-generic", "5.1.0.95"), ("linux", "5.15.167.4-microsoft-standard-WSL2", "5.1.0.95"),
+    ("darwin", "22.6.0", "5.0.0.93"), ("darwin", "23.1.0", "5.0.0.93"), ("darwin", "24.0.0", "5.1.0.95"), ("darwin", "25.2.0", "5.1.0.95"),
+])
+def test_one_opencv_version_applies_on_every_system(system, release, opencv):
+    """Markers hold no version comparison of the kernel's name: pip 25.0 raises InvalidVersion on a Linux one."""
+    lines = [line for line in (ROOT / "backend" / "constraints.txt").read_text().splitlines() if line.startswith("opencv-")]
+    pins = [Requirement(line) for line in lines]
+    for name in ("opencv-python", "opencv-python-headless", "opencv-contrib-python"):
+        held = [str(p.specifier) for p in pins if p.name == name
+                and p.marker.evaluate({"sys_platform": system, "platform_release": release})]
+        assert held == [f"=={opencv}"]
+    assert not any(re.search(r"platform_(release|version)\s*[<>=~]", line) for line in lines)

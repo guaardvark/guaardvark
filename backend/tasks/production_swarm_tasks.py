@@ -661,6 +661,7 @@ def _shot_loras_and_prompt(shot) -> tuple[list[str], str]:
         try:
             subjects = select_cast_loras(subjects).subjects
         except Exception as e:  # noqa: BLE001 - the render raises a refusal again, with its message
+            import logging
             logging.getLogger(__name__).info("shot %s: cast LoRA selection: %s", getattr(shot, "id", None), e)
     lora_paths, _lock = subjects_to_lock(subjects, include_bible=False)
     base = (
