@@ -13,7 +13,7 @@ anthropic>=1.13.0
 banks>=2.5.1
 beautifulsoup4==4.15.0
 celery==5.7.0
-certifi>=2026.10.18
+certifi>=2026.11.20
 croniter==8.0.1
 cryptography>=51.0.1
 defusedxml>=0.7.1
