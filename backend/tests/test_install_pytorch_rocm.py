@@ -5,6 +5,7 @@ built inside the container fell back to rocm6.3 (torch 2.9.1), below Audio Found
 torch>=2.10.0, so pip swapped in the PyPI CUDA wheel. The image now exports its
 channel as GUAARDVARK_ROCM_WHL; rocm7.2 installs the image's pins plus TorchCodec
 from the CPU index, and an old pytorch-triton-rocm is removed beside triton-rocm.
+Bare metal defaults to rocm7.2 as well (#419); rocm6.3 stays as an override.
 pip, python and rocm-smi are faked; nothing is downloaded.
 """
 from __future__ import annotations
@@ -73,8 +74,19 @@ def test_the_image_channel_rocm72_installs_the_images_torch_and_torchcodec(tmp_p
     assert "install --no-deps --index-url https://download.pytorch.org/whl/cpu torchcodec==0.17.0" in calls
 
 
-def test_without_the_variable_the_default_stays_rocm63(tmp_path):
+def test_without_the_variable_bare_metal_gets_the_images_rocm72_torch(tmp_path):
     result, calls = _run(tmp_path, None)
+    assert result.returncode == 0, result.stdout + result.stderr
+    download = next(c for c in calls if c.startswith("download "))
+    assert download.endswith("--index-url https://download.pytorch.org/whl/rocm7.2 "
+                             "torch==2.14.1 torchvision==0.29.1 torchaudio==2.11.0")
+    install = next(c for c in calls if c.startswith("install --upgrade --force-reinstall"))
+    assert install.endswith("torch==2.14.1 torchvision==0.29.1 torchaudio==2.11.0")
+    assert "install --no-deps --index-url https://download.pytorch.org/whl/cpu torchcodec==0.17.0" in calls
+
+
+def test_the_rocm63_override_still_installs_that_channel(tmp_path):
+    result, calls = _run(tmp_path, "rocm6.3")
     assert result.returncode == 0, result.stdout + result.stderr
     download = next(c for c in calls if c.startswith("download "))
     assert download.endswith("--index-url https://download.pytorch.org/whl/rocm6.3 torch torchvision torchaudio")
@@ -84,7 +96,7 @@ def test_without_the_variable_the_default_stays_rocm63(tmp_path):
 def test_a_cuda_images_channel_in_the_variable_is_not_taken_for_rocm(tmp_path):
     result, calls = _run(tmp_path, "cu132")
     assert result.returncode == 0, result.stdout + result.stderr
-    assert any("/whl/rocm6.3 " in c for c in calls if c.startswith("download "))
+    assert any("/whl/rocm7.2 " in c for c in calls if c.startswith("download "))
     assert not any("cu132" in c for c in calls)
 
 
@@ -105,7 +117,11 @@ def test_the_policy_reports_the_same_channel(monkeypatch):
         monkeypatch.setenv("GUAARDVARK_ROCM_WHL", "rocm7.2")
         assert importlib.reload(hp).torch_channel({"vendor": "amd"}) == "rocm7.2"
         monkeypatch.setenv("GUAARDVARK_ROCM_WHL", "cu132")
+        assert importlib.reload(hp).torch_channel({"vendor": "amd"}) == "rocm7.2"
+        monkeypatch.setenv("GUAARDVARK_ROCM_WHL", "rocm6.3")
         assert importlib.reload(hp).torch_channel({"vendor": "amd"}) == "rocm6.3"
+        monkeypatch.delenv("GUAARDVARK_ROCM_WHL")
+        assert importlib.reload(hp).torch_channel({"vendor": "amd"}) == "rocm7.2"
     finally:
         monkeypatch.delenv("GUAARDVARK_ROCM_WHL", raising=False)
         importlib.reload(hp)

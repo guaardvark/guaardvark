@@ -4,6 +4,7 @@
 # to .env next to this file and prints it; enter it once in Settings → API key
 # in each browser.
 # GPU: ./start-docker.sh --gpu  (or: docker compose -f docker-compose.yml -f docker-compose.gpu.yml up)
+# AMD GPU (ROCm): docker compose -f docker-compose.yml -f docker-compose.rocm.yml up
 ###############################################################################
 
 services:
