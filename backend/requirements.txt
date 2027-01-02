@@ -84,7 +84,7 @@ Mako>=1.4.3
 multidict>=7.2.1
 opentelemetry-api>=1.46.1
 banks>=2.5.1
-google-auth==2.62.0
+google-auth==2.63.7
 # Interconnector machine keys and request signatures (backend/utils/node_auth.py,
 # Ed25519). google-auth installs it too; it is named here because the fleet's
 # signing depends on it. The floor is the version these signatures were built on.
