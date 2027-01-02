@@ -18,7 +18,7 @@ croniter==8.0.1
 cryptography>=51.0.1
 defusedxml>=0.7.1
 dnspython>=2.9.2
-flask-cors==6.0.5
+flask-cors==6.1.0
 Flask-Executor==1.0.0
 Flask-Migrate==4.1.0
 Flask-SocketIO==5.7.3
