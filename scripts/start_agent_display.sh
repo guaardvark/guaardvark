@@ -117,6 +117,19 @@ seed_agent_desktop() {
     # standard XDG names). Idempotent.
     mkdir -p "$AGENT_DESKTOP_DIR"/{Documents,Downloads,Pictures,"Outreach Drafts",Trash}
 
+    # The files every agent desktop comes with: scripts/agent_starter_files mirrors
+    # the desktop, so a file added there reaches the same folder here. A file the
+    # agent or the person has changed is never overwritten; a missing one comes back.
+    local starter="$GUAARDVARK_ROOT/scripts/agent_starter_files" rel
+    if [ -d "$starter" ]; then
+        (cd "$starter" && find . -type f -print0) | while IFS= read -r -d '' rel; do
+            rel="${rel#./}"
+            [ -e "$AGENT_DESKTOP_DIR/$rel" ] && continue
+            mkdir -p "$(dirname "$AGENT_DESKTOP_DIR/$rel")" && cp "$starter/$rel" "$AGENT_DESKTOP_DIR/$rel" \
+                || echo "  Could not add $rel to the agent desktop" >&2
+        done
+    fi
+
     # Firefox launcher icon. Without this, fresh clones boot to a desktop
     # with folder icons but no app launcher — and every prompt/recipe that
     # says "click the Firefox icon on the desktop" becomes priming for

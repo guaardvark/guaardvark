@@ -152,6 +152,7 @@
     "frontend/src/hooks/useKeyboardForwarding.js",
     "scripts/agent_*.py",
     "scripts/start_agent_display.sh",
+    "scripts/agent_starter_files/*",
     "scripts/xfce_template/*",
     "backend/services/demonstration_lessons.py",
     "backend/services/lesson_hand_actions.py",
