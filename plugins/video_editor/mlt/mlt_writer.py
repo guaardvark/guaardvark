@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
 
+from . import hdr
 from .frame_math import FrameRate, frames_to_smpte, seconds_to_absolute_frame
 from .mlt_parser import MediaAsset, ProjectProfile
 
@@ -128,9 +129,9 @@ def write_project(
     for i, cut in enumerate(cuts):
         chain_id = f"chain{i}"
         video_chain_ids.append(chain_id)
-        _append_chain(mlt, chain_id, cut.source_path, cut.duration_frames, fps)
+        _append_chain(mlt, chain_id, cut.source_path, cut.duration_frames, fps, out_path.parent)
 
-    _append_chain(mlt, "audio_chain", audio_path, audio_out_frame - audio_in_frame, fps, audio=True)
+    _append_chain(mlt, "audio_chain", audio_path, audio_out_frame - audio_in_frame, fps, out_path.parent, audio=True)
 
     _append_video_playlist(mlt, cuts, video_chain_ids, fps)
     _append_audio_playlist(mlt, audio_in_frame, audio_out_frame, fps)
@@ -185,6 +186,7 @@ def _append_chain(
     resource: str,
     length_frames: int,
     fps: FrameRate,
+    folder: Path,
     *,
     audio: bool = False,
 ) -> None:
@@ -204,6 +206,7 @@ def _append_chain(
         _prop(chain, "mlt_service", "avformat-novalidate")
     else:
         _prop(chain, "mlt_service", "avformat-novalidate")
+        hdr.add_standard_range(chain, resource, folder)
 
 
 def _append_video_playlist(

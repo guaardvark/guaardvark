@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import Any, Optional
 
 from . import filters as filter_catalog
+from . import hdr
 from . import transitions as transition_catalog
 from .frame_math import FrameRate, frames_to_smpte, seconds_to_absolute_frame
 from .frame_sampler import _probe_duration
@@ -130,6 +131,7 @@ def compose_timeline(
         length_frames=video_out_frame,
         fps=fps,
         audio=False,
+        folder=out_path.parent,
     )
     _append_text_filters(mlt, video_chain_id, timeline.text_elements, fps, profile)
 
@@ -144,6 +146,7 @@ def compose_timeline(
             length_frames=clip_duration_frames,
             fps=fps,
             audio=True,
+            folder=out_path.parent,
             volume=timeline.audio_volume,
         )
 
@@ -206,6 +209,7 @@ def _append_chain(
     fps: FrameRate,
     *,
     audio: bool,
+    folder: Path,
     volume: Optional[float] = None,
 ) -> None:
     from lxml import etree
@@ -222,6 +226,8 @@ def _append_chain(
             f = etree.SubElement(chain, "filter", attrib={"id": f"{chain_id}_vol"})
             _prop(f, "mlt_service", "volume")
             _prop(f, "gain", f"{volume:.3f}")
+    else:
+        hdr.add_standard_range(chain, resource, folder)
 
 
 def _append_text_filters(
@@ -479,7 +485,8 @@ def compose_arrangement(
         max_source_out = max(
             p.source_out_frames for p in placed if p.source_path == src_path
         )
-        _append_chain(mlt, cid, src_path, length_frames=max_source_out, fps=fps, audio=False)
+        _append_chain(mlt, cid, src_path, length_frames=max_source_out, fps=fps,
+                      audio=False, folder=out_path.parent)
 
     # A filter sits on the clip's chain over the part of the source that entry
     # shows (`in`/`out` in source time), so it is seen wherever in the clip the
@@ -509,7 +516,7 @@ def compose_arrangement(
         _append_chain(
             mlt, audio_chain_id, audio_path,
             length_frames=audio_end_frames,
-            fps=fps, audio=True, volume=audio_volume,
+            fps=fps, audio=True, folder=out_path.parent, volume=audio_volume,
         )
 
     # Video playlists: V1 always, V2 only if needed.
