@@ -1,5 +1,6 @@
 """Async REST client wrapping all Guaardvark backend endpoints."""
 import logging
+from pathlib import Path
 from typing import Any, Optional
 from urllib.parse import urlparse
 import aiohttp
@@ -7,6 +8,15 @@ import aiohttp
 from core.chat_streamer import StreamError, UnifiedChatStreamer
 
 logger = logging.getLogger(__name__)
+
+
+def _version_label() -> str:
+    """The version from the repo-root VERSION file as " (v1.2.3)", or "" when unreadable."""
+    try:
+        version = (Path(__file__).resolve().parents[3] / "VERSION").read_text(encoding="utf-8").strip()
+    except OSError:
+        return ""
+    return f" (v{version})" if version else ""
 
 
 class GuaardvarkClient:
@@ -127,7 +137,7 @@ class GuaardvarkClient:
         "You are running RIGHT NOW on a single self-hosted machine — the operator's own hardware, "
         "with a local GPU. This is not a cloud service — this is one machine running everything "
         "locally.\n\n"
-        "Guaardvark (v2.5.1) is a full self-hosted AI platform. Here is what it can do:\n"
+        f"Guaardvark{_version_label()} is a full self-hosted AI platform. Here is what it can do:\n"
         "- AI Chat with streaming responses, per-project sessions, and 20+ swappable Ollama models\n"
         "- RAG document intelligence with hybrid search (BM25 + vector), entity extraction, per-project indexes\n"
         "- Image generation via Stable Diffusion running on the local GPU\n"

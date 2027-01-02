@@ -122,7 +122,7 @@ def get_system_status():
         "model_count": 0,
         "ollama_reachable": False,
         "timestamp": datetime.now().timestamp(),
-        "version": current_app.config.get("APP_VERSION", "N/A"),
+        "version": current_app.config.get("APP_VERSION") or _app_version(),
         "python_version": python_version_str,
         "platform": platform_str,
         "db_path": "N/A",

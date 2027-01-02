@@ -76,7 +76,7 @@ class DemoCog(commands.Cog):
                     color=0x00FF41,  # Matrix green
                 )
                 status_embed.add_field(
-                    name="Platform", value=f"Guaardvark v2.5.1", inline=True
+                    name="Platform", value=f"Guaardvark v{diag.get('version', '?')}", inline=True
                 )
                 status_embed.add_field(
                     name="Backend", value="Online", inline=True
