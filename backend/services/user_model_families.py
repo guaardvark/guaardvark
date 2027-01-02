@@ -90,7 +90,7 @@ IMAGE_FAMILIES = (
         "layout": "snapshot",
         "single_file": False,
         "lora_engine": "offline",
-        "tokens": ("z-image", "zimage"),
+        "tokens": ("z-image", "z_image", "zimage"),
         "pipeline_tags": (),
         "index_classes": ("ZImagePipeline", "ZImageImg2ImgPipeline"),
     },

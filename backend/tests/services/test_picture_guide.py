@@ -167,6 +167,13 @@ def test_a_plain_zimage_link_is_still_offered():
     assert matches and matches[0]["wired"] and matches[0]["family"] == "zimage"
 
 
+def test_a_single_zimage_file_named_with_underscores_is_recognized():
+    from backend.services.user_model_families import match_families
+    src = "split_files/diffusion_models/z_image_turbo_bf16.safetensors"
+    matches = match_families(domain="image", files=[{"src": src}], src=src, hf_repo="Comfy-Org/z_image_turbo")
+    assert matches and matches[0]["family"] == "zimage" and matches[0]["role"] == "generation"
+
+
 def test_clearing_the_history_takes_the_guides_with_the_pictures():
     from backend.services.generation_history_service import OUTPUT_HISTORY
     pattern = next(p for _key, folder, p in OUTPUT_HISTORY if folder == "edit_inputs")
