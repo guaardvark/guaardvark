@@ -30,7 +30,7 @@ body:
     id: version
     attributes:
       label: Guaardvark version
-      placeholder: "3.12.3"
+      placeholder: "3.13.0"
     validations:
       required: true
 
