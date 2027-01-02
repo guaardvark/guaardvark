@@ -8,7 +8,7 @@
 # (backend/tests/test_requirements_chat.py); change a version there first.
 
 aiohttp>=3.14.5
-alembic==1.20.0
+alembic==1.20.1
 anthropic>=1.13.0
 banks>=2.5.1
 beautifulsoup4==4.15.0
