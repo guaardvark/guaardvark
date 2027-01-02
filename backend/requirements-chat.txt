@@ -9,7 +9,7 @@
 
 aiohttp>=3.14.5
 alembic==1.20.0
-anthropic>=1.13.0
+anthropic>=2.25.0
 banks>=2.5.1
 beautifulsoup4==4.15.0
 celery==5.7.0
