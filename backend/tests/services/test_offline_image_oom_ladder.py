@@ -175,7 +175,8 @@ def test_tiling_gate_refuses_2k_without_tiling(gen, harness):
     assert harness["pipeline"].call_count == 0, "forward must never start"
 
 
-def test_cpu_device_refuses_dit_families(gen, harness):
+def test_cpu_device_refuses_dit_families(gen, harness, monkeypatch):
+    monkeypatch.setattr(oig.torch.cuda, "is_available", lambda: False)
     gen._device = "cpu"
     result = gen.generate_image(_request(1024, 1024))
     assert result.success is False
