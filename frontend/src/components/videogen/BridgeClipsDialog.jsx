@@ -360,7 +360,7 @@ const BridgeClipsDialog = ({ open, onClose }) => {
       <DialogActions>
         {bridge?.status === "done" ? (
           <>
-            <Button color="error" onClick={remove} sx={{ textTransform: "none", mr: "auto" }}>{t("clipBridge.delete")}</Button>
+            <Button onClick={remove} sx={{ textTransform: "none", mr: "auto" }}>{t("clipBridge.delete")}</Button>
             <Button onClick={() => setBridge(null)} sx={{ textTransform: "none" }}>{t("clipBridge.makeAnother")}</Button>
           </>
         ) : null}

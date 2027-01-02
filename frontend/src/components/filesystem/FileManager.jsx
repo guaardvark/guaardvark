@@ -2314,7 +2314,6 @@ const FileManager = () => {
           <Button 
             onClick={confirmDialog.onConfirm} 
             variant="contained" 
-            color="error"
             disabled={isOperationInProgress}
             startIcon={isOperationInProgress ? <CircularProgress size={16} /> : null}
           >

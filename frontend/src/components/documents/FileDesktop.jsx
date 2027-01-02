@@ -3323,7 +3323,7 @@ const FileDesktop = forwardRef(({
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setDeleteConfirmOpen(false)}>{t('documents.actions.cancel')}</Button>
-          <Button onClick={handleDeleteConfirm} variant="contained" color="error">
+          <Button onClick={handleDeleteConfirm} variant="contained">
             {t('documents.delete.confirm')}
           </Button>
         </DialogActions>

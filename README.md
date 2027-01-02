@@ -95,6 +95,8 @@ Upscaling to 8K, [voice chat and consent-gated voice cloning](docs/guide.md#musi
 
 Away from home it connects over your own Tailscale network: turn on Remote Access in Settings and scan the QR code. [What the app does](docs/guide.md#android-app) · [Source](mobile/android/README.md)
 
+No Google Play on your phone? The same app is an APK on the [3.12.3 release](https://github.com/guaardvark/guaardvark/releases/tag/v3.12.3). The two are signed with different keys, so neither updates over the other: to switch, uninstall the one you have first, then pair the phone again.
+
 ## Connect your coding agent
 
 Claude Code, Codex, Cursor, Grok, Gemini CLI and others can use your Guaardvark over MCP, so you can ask for "a music video from this song" in the same window you write code in. Open a new terminal in your Guaardvark folder:

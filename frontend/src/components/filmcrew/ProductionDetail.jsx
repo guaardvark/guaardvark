@@ -116,7 +116,6 @@ const ProductionDetail = ({
           <Button
             size="small"
             variant="outlined"
-            color="error"
             disabled={deleting}
             onClick={() => onDelete?.(production.id)}
           >
