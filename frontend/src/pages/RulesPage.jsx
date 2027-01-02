@@ -860,7 +860,6 @@ const RulesPage = () => {
                   {
                     label: t("rules.page.menu.delete"),
                     onClick: () => handleDeleteRule(rowMenu.payload.id),
-                    color: "error.main",
                     dividerBefore: true,
                   },
                 ]

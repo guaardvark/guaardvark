@@ -224,7 +224,6 @@ const BatchHistoryCard = React.memo(function BatchHistoryCard({
               !live && {
                 label: t('images.batchCard.deleteMenu'),
                 onClick: () => deleteRef.current?.open(),
-                color: 'error.main',
               },
             ]
           : []

@@ -1483,7 +1483,6 @@ const StickyNotesPage = () => {
               if (deleteConfirm) handleDeleteNote(deleteConfirm.noteId, deleteConfirm.source);
               setDeleteConfirm(null);
             }}
-            color="error"
             variant="contained"
             size="small"
           >

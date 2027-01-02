@@ -447,7 +447,7 @@ const DragDropImageUpload = React.forwardRef(function DragDropImageUpload(
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setConfirmIdx(null)} disabled={deleting}>{t("filmCrew.upload.cancel")}</Button>
-          <Button onClick={confirmDeleteExisting} color="error" variant="contained" disabled={deleting}>
+          <Button onClick={confirmDeleteExisting} variant="contained" disabled={deleting}>
             {deleting ? t("filmCrew.upload.deleting") : t("filmCrew.upload.delete")}
           </Button>
         </DialogActions>

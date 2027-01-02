@@ -458,7 +458,6 @@ const ChatSessionDrawer = ({
                   {
                     label: t("chat.sessions.delete"),
                     onClick: () => askDelete(rowMenu.payload),
-                    color: "error.main",
                     dividerBefore: true,
                   },
                 ]

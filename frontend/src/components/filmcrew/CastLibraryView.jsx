@@ -337,7 +337,6 @@ const CastLibraryView = ({ onOpenSubject, asCards = false, intro } = {}) => {
                 {
                   label: t('filmCrew.castLibrary.remove'),
                   onClick: () => handleDelete(cardMenu.payload.id),
-                  color: 'error.main',
                   dividerBefore: true,
                 },
               ]

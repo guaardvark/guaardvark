@@ -426,7 +426,6 @@ const TaskPage = () => {
         label: t(waiting ? "jobs.nightShift.remove" : "common.delete"),
         onClick: () => confirmDelete(row),
         dividerBefore: true,
-        color: "error.main",
       },
     ];
   };

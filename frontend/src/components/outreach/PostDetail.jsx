@@ -166,7 +166,7 @@ const PostDetail = ({ record, spec, connection, accountLabel, onChanged, onInfo,
           </Button>
         )}
         {removal.show && (
-          <Button color="error" disabled={busy || !removal.ok} title={removal.reason || ""} onClick={() => setDeleting(true)}>
+          <Button disabled={busy || !removal.ok} title={removal.reason || ""} onClick={() => setDeleting(true)}>
             {t("social.posts.deleteOnPlatform")}
           </Button>
         )}

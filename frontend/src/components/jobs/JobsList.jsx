@@ -391,7 +391,7 @@ const JobsList = ({ title: _title, subtitle: _subtitle, kinds }) => {
                   onClose={() => setClearMenuAnchorEl(null)}
                 >
                   <MenuItem onClick={() => handleClearHistory(kinds)}>
-                    <Typography color="error">{t("jobs.list.clearAllShown")}</Typography>
+                    <Typography>{t("jobs.list.clearAllShown")}</Typography>
                   </MenuItem>
                   {kinds.map((k) => (
                     <MenuItem key={k} onClick={() => handleClearHistory([k])}>

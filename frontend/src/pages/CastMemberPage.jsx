@@ -1703,7 +1703,6 @@ const CastMemberPage = () => {
                     {
                       label: t('cast.generate.remove'),
                       onClick: () => handleDeleteSample(sampleMenu.payload.sample),
-                      color: 'error.main',
                       dividerBefore: true,
                     },
                   ]

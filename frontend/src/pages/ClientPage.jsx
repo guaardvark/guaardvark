@@ -724,7 +724,6 @@ const ClientPage = () => {
           {
             label: t("clients.page.menu.delete"),
             onClick: () => handleDeleteClient(contextItem.id, contextItem.name),
-            color: 'error.main',
           },
           ...entityLinkActions('client', contextItem.id, navigate),
         ] : [

@@ -485,7 +485,6 @@ function WordPressSitesPage() {
                 {
                   label: t("wordpress.sites.menu.delete"),
                   onClick: () => handleDelete(siteMenu.payload),
-                  color: "error.main",
                   dividerBefore: true,
                 },
               ]
@@ -535,7 +534,7 @@ function WordPressSitesPage() {
             </Typography>
             <Stack direction="row" spacing={2} sx={{ justifyContent: "flex-end" }}>
               <Button onClick={() => setDeleteDialogOpen(false)}>{t("wordpress.sites.cancel")}</Button>
-              <Button variant="contained" color="error" onClick={handleDeleteConfirm}>
+              <Button variant="contained" onClick={handleDeleteConfirm}>
                 {t("wordpress.sites.delete")}
               </Button>
             </Stack>

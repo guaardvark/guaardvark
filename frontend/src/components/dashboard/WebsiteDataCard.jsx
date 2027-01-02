@@ -235,7 +235,7 @@ const WebsiteDataCard = React.forwardRef(
                     },
                     rowMenu.payload.url && { label: t("dashboard.website.copyUrl"), onClick: () => copyText(rowMenu.payload.url) },
                     { label: t("dashboard.edit"), onClick: () => handleOpenModal(rowMenu.payload), dividerBefore: true },
-                    { label: t("common.delete"), onClick: () => handleDelete(rowMenu.payload.id), color: "error.main" },
+                    { label: t("common.delete"), onClick: () => handleDelete(rowMenu.payload.id) },
                     ...entityLinkActions("website", rowMenu.payload.id, navigate),
                   ]
                 : []

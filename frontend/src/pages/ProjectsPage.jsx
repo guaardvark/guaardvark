@@ -678,7 +678,6 @@ function ProjectsPage() {
           {
             label: t("projects.list.menu.delete"),
             onClick: () => handleOpenDeleteDialog(contextItem),
-            color: 'error.main',
           },
           ...entityLinkActions('project', contextItem.id, navigate),
         ] : [
@@ -811,7 +810,6 @@ function ProjectsPage() {
           </Button>
           <Button
             onClick={handleDelete}
-            color="error"
             variant="contained"
             disabled={isSaving}
           >

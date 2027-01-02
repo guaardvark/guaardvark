@@ -514,7 +514,6 @@ const RuleActionModal = ({
             </Button>
             <Button
               variant="text"
-              color="error"
               size="small"
               onClick={handleDelete}
               disabled={isSaving}

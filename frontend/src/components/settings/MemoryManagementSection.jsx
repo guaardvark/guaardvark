@@ -714,7 +714,6 @@ const MemoryManagementSection = ({ title = translate("settingsMemory.title"), ic
                 {
                   label: t("settingsMemory.menu.delete"),
                   onClick: () => handleDelete(rowMenu.payload.id),
-                  color: "error.main",
                   dividerBefore: true,
                 },
               ]
@@ -742,7 +741,7 @@ const MemoryManagementSection = ({ title = translate("settingsMemory.title"), ic
               </>
             )}
           </Typography>
-          <Button color="error" size="small" onClick={handleClearAll}>
+          <Button size="small" onClick={handleClearAll}>
             {t("settingsMemory.clearAll")}
           </Button>
         </Box>

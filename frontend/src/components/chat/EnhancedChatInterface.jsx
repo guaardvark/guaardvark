@@ -450,7 +450,6 @@ const EnhancedChatInterface = ({
             variant="outlined"
             onClick={handleClearSession}
             disabled={isLoading}
-            color="error"
           >
             {t("chat.enhanced.clearAllMemory")}
           </Button>

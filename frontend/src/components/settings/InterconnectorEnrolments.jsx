@@ -233,7 +233,6 @@ const InterconnectorEnrolments = () => {
                       )}
                       <Button
                         size="small"
-                        color="error"
                         disabled={Boolean(busy)}
                         onClick={() => decide(row, "remove")}
                       >

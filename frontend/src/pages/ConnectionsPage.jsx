@@ -328,7 +328,7 @@ const ConnectionsPage = () => {
                     >
                       {t("connections.page.edit")}
                     </Button>
-                    <Button size="small" color="error" onClick={() => handleDelete(conn)}>
+                    <Button size="small" onClick={() => handleDelete(conn)}>
                       {t("connections.page.remove")}
                     </Button>
                   </CardActions>

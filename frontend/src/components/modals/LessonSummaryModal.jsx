@@ -352,7 +352,6 @@ export default function LessonSummaryModal({
         {onDelete && (
           <Button
             size="small"
-            color="error"
             disabled={saving}
             sx={{ mr: 'auto' }}
             onClick={onDelete}

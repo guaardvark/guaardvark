@@ -735,7 +735,6 @@ const WebsitesPage = () => {
           {
             label: t("websites.list.menu.delete"),
             onClick: () => handleDeleteWebsite(contextItem.id, contextItem.url),
-            color: 'error.main',
           },
           ...entityLinkActions('website', contextItem.id, navigate),
         ] : [

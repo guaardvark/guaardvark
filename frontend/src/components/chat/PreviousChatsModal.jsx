@@ -181,7 +181,6 @@ const PreviousChatsModal = ({ open, onClose, projectId, currentSessionId, onSele
                   {
                     label: t("chat.sessions.delete"),
                     onClick: () => handleDelete(rowMenu.payload.session_id),
-                    color: "error.main",
                     dividerBefore: true,
                   },
                 ]

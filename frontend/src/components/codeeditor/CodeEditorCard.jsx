@@ -1247,7 +1247,7 @@ ${currentTab.content}
             <Button onClick={handleCloseConfirmCancel}>
               {t("codeEditor.actions.cancel")}
             </Button>
-            <Button onClick={handleCloseConfirmDiscard} color="error" variant="contained">
+            <Button onClick={handleCloseConfirmDiscard} variant="contained">
               {t("codeEditor.unsaved.discard")}
             </Button>
           </DialogActions>
